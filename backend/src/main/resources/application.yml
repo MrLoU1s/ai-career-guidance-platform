@@ -1,5 +1,5 @@
 spring:
   application:
-    name: ambatakam-backend
+    name: careerguidance-backend
   flyway:
     enabled: true

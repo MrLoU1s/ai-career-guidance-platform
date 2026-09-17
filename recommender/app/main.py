@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-app = FastAPI(title="Ambatakam Recommender")
+app = FastAPI(title="Career Guidance Recommender")
 
 
 @app.get("/health")

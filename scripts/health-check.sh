@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Health check for all five Ambatakam services. Exits 0 only if all pass.
+# Health check for all five platform services. Exits 0 only if all pass.
 # Run from the repository root: bash scripts/health-check.sh
 set -u
 
@@ -27,7 +27,7 @@ check() {
   fi
 }
 
-if docker exec ambatakam-db-1 pg_isready -U "${POSTGRES_USER:-ambatakam}" -d "${POSTGRES_DB:-ambatakam}" >/dev/null 2>&1; then
+if docker exec careerguidance-db-1 pg_isready -U "${POSTGRES_USER:-careerguidance}" -d "${POSTGRES_DB:-careerguidance}" >/dev/null 2>&1; then
   check "db (PostgreSQL + pgvector)" "ok"
 else
   check "db (PostgreSQL + pgvector)" "pg_isready failed"
@@ -54,7 +54,7 @@ else
   check "frontend (React/Vite, /)" "HTTP $frontend_code"
 fi
 
-if docker exec ambatakam-ollama-1 ollama list >/dev/null 2>&1; then
+if docker exec careerguidance-ollama-1 ollama list >/dev/null 2>&1; then
   check "ollama (model server, ollama list)" "ok"
 else
   check "ollama (model server, ollama list)" "ollama list failed"

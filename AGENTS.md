@@ -1,4 +1,4 @@
-# AGENTS.md — Ambatakam (code repository)
+# AGENTS.md — AI Career Guidance Platform (code repository)
 
 Commands below have actually been run against this repository and confirmed
 working (per the documentation repo's Decision 26) — nothing aspirational.
@@ -27,7 +27,7 @@ its Dockerfile already passes `--timeout=100 --retries=8` for that.
     curl http://localhost:8080/actuator/health
     curl http://localhost:8000/health
     curl -o /dev/null -w "%{http_code}\n" http://localhost:5173/
-    docker exec ambatakam-db-1 psql -U ambatakam -d ambatakam -c "\dx"
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance -c "\dx"
 
 Ports above match this machine's own `.env` (5432 and 11434 were already
 held by native PostgreSQL/Ollama installs, so `db`/`ollama` are remapped to

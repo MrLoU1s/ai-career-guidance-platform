@@ -1,4 +1,4 @@
-package com.ambatakam.backend;
+package com.careerguidance.backend;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
