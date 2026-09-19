@@ -16,18 +16,25 @@ its Dockerfile already passes `--timeout=100 --retries=8` for that.
 
 ## Run
 
-    docker compose up -d db backend recommender frontend
+    docker compose up -d
 
-`ollama` is started separately — its resource measurement against Decision
-29(a)'s rule is a deliberate, distinct step, not routine bring-up.
+Brings up all six services. Verified 2026-09-19: all six reach healthy.
 
 ## Verify
+
+    bash scripts/health-check.sh
+
+Checks all six and exits non-zero on any failure. Last run: 6/6 passed.
+For individual checks:
 
     docker compose ps
     curl http://localhost:8080/actuator/health
     curl http://localhost:8000/health
     curl -o /dev/null -w "%{http_code}\n" http://localhost:5173/
     docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance -c "\dx"
+
+The mail service's web inbox is at `http://localhost:${MAILPIT_UI_PORT}` —
+mail sent in development lands there and goes nowhere near a real address.
 
 Ports above match this machine's own `.env` (5432 and 11434 were already
 held by native PostgreSQL/Ollama installs, so `db`/`ollama` are remapped to

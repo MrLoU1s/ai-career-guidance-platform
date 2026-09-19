@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Health check for all five platform services. Exits 0 only if all pass.
+# Health check for all six platform services. Exits 0 only if all pass.
 # Run from the repository root: bash scripts/health-check.sh
 set -u
 
@@ -60,8 +60,15 @@ else
   check "ollama (model server, ollama list)" "ollama list failed"
 fi
 
+mail_code=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:${MAILPIT_UI_PORT:-8025}/" 2>/dev/null)
+if [ "$mail_code" = "200" ]; then
+  check "mail (Mailpit, web inbox)" "ok"
+else
+  check "mail (Mailpit, web inbox)" "HTTP $mail_code"
+fi
+
 echo
-echo "Passed: $pass / 5"
+echo "Passed: $pass / 6"
 
 if [ "$fail" -gt 0 ]; then
   exit 1

@@ -4,7 +4,7 @@ Capstone project code (backend, frontend, ML recommender). Project
 documentation lives in a separate repository; see its `CLAUDE.md` and
 `implementation-plan.md` for the full context this code serves.
 
-This is currently a **walking skeleton**: five services wired together with
+This is currently a **walking skeleton**: six services wired together with
 health checks, no application features yet.
 
 ## Services
@@ -16,6 +16,11 @@ health checks, no application features yet.
 | `recommender` | FastAPI, Python | `GET /health` |
 | `frontend` | React + Tailwind CSS (Vite dev server) | `GET /` |
 | `ollama` | Ollama - serves Gemma 4 E4B and nomic-embed-text | `ollama list` |
+| `mail` | Mailpit - catches outgoing mail, web inbox | `GET /` on the UI port |
+
+Mail stays inside the deployment by default, so no message leaves the
+machine. Point `SMTP_HOST` and `SMTP_PORT` at a real relay to send
+externally; no code change is needed.
 
 ## Setup
 

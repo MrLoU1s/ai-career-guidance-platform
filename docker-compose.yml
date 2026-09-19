@@ -24,6 +24,11 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_MAIL_HOST: ${SMTP_HOST}
+      SPRING_MAIL_PORT: ${SMTP_PORT}
+      SPRING_MAIL_USERNAME: ${SMTP_USERNAME}
+      SPRING_MAIL_PASSWORD: ${SMTP_PASSWORD}
+      APP_MAIL_FROM: ${MAIL_FROM}
     ports:
       - "${BACKEND_PORT}:8080"
     depends_on:
@@ -76,6 +81,19 @@ services:
       timeout: 5s
       retries: 10
       start_period: 20s
+
+  # Mail stays inside the deployment (Decision 32): no message leaves the
+  # machine by default. Point SMTP_HOST/SMTP_PORT at a real relay to send
+  # externally, without changing the build.
+  mail:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "${MAILPIT_SMTP_PORT}:1025"
+      - "${MAILPIT_UI_PORT}:8025"
+    environment:
+      MP_MAX_MESSAGES: 500
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
 
 volumes:
   pgdata:
