@@ -60,3 +60,19 @@ confirming the backend's baseline Flyway migration ran.
 - The `db` service's data volume mounts at `/var/lib/postgresql`, not
   `/var/lib/postgresql/data` - the PostgreSQL 18 image manages its own
   version-specific subdirectory beneath that mount.
+
+## Access and licence
+
+This is private academic work: a Strathmore University BSc Informatics and
+Computer Science capstone. It is **not** released under an open-source
+licence, and hosting it here grants no permission to reuse, redistribute or
+adapt it.
+
+Access is granted on request to the supervisor and examiners. This statement
+is the access statement the Semester II guide accepts in place of a licence
+for a private repository.
+
+Third-party components keep their own licences. When the curated careers
+dataset moves here at Sprint 1, O\*NET-derived content carries an attribution
+and modification-statement requirement, which will be recorded in a `NOTICE`
+file beside the data.
