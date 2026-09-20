@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Health check for all six platform services. Exits 0 only if all pass.
+# Health check for all seven platform services. Exits 0 only if all pass.
 # Run from the repository root: bash scripts/health-check.sh
 set -u
 
@@ -67,8 +67,16 @@ else
   check "mail (Mailpit, web inbox)" "HTTP $mail_code"
 fi
 
+# Caddy is the only public surface; it should serve the frontend on its own port.
+caddy_code=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:${HTTP_PORT:-80}/" 2>/dev/null)
+if [ "$caddy_code" = "200" ]; then
+  check "caddy (reverse proxy, serves frontend)" "ok"
+else
+  check "caddy (reverse proxy, serves frontend)" "HTTP $caddy_code"
+fi
+
 echo
-echo "Passed: $pass / 6"
+echo "Passed: $pass / 7"
 
 if [ "$fail" -gt 0 ]; then
   exit 1

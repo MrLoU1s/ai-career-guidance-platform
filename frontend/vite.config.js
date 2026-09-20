@@ -7,5 +7,14 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
+    // In production Caddy routes /api to the backend. In development the dev
+    // server does the same, so application code always calls relative paths
+    // and never knows the backend's host in either environment.
+    proxy: {
+      '/api': {
+        target: process.env.VITE_API_PROXY_TARGET || 'http://backend:8080',
+        changeOrigin: true,
+      },
+    },
   },
 })

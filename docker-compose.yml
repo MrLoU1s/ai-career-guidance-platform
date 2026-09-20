@@ -9,7 +9,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "${POSTGRES_PORT}:5432"
+      - "127.0.0.1:${POSTGRES_PORT}:5432"
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
@@ -32,7 +32,7 @@ services:
       SPRING_MAIL_PASSWORD: ${SMTP_PASSWORD}
       APP_MAIL_FROM: ${MAIL_FROM}
     ports:
-      - "${BACKEND_PORT}:8080"
+      - "127.0.0.1:${BACKEND_PORT}:8080"
     depends_on:
       db:
         condition: service_healthy
@@ -48,7 +48,7 @@ services:
     build:
       context: ./recommender
     ports:
-      - "${RECOMMENDER_PORT}:8000"
+      - "127.0.0.1:${RECOMMENDER_PORT}:8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
@@ -61,9 +61,9 @@ services:
     build:
       context: ./frontend
     environment:
-      VITE_BACKEND_URL: http://localhost:${BACKEND_PORT}
+      VITE_BACKEND_URL: /api
     ports:
-      - "${FRONTEND_PORT}:5173"
+      - "127.0.0.1:${FRONTEND_PORT}:5173"
     depends_on:
       - backend
     healthcheck:
@@ -77,7 +77,7 @@ services:
     restart: unless-stopped
     image: ollama/ollama:0.34.1
     ports:
-      - "${OLLAMA_PORT}:11434"
+      - "127.0.0.1:${OLLAMA_PORT}:11434"
     volumes:
       - ${OLLAMA_MODELS_HOST_PATH}:/root/.ollama
     healthcheck:
@@ -94,12 +94,35 @@ services:
     restart: unless-stopped
     image: axllent/mailpit:v1.21
     ports:
-      - "${MAILPIT_SMTP_PORT}:1025"
-      - "${MAILPIT_UI_PORT}:8025"
+      - "127.0.0.1:${MAILPIT_SMTP_PORT}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT}:8025"
     environment:
       MP_MAX_MESSAGES: 500
       MP_SMTP_AUTH_ACCEPT_ANY: 1
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
 
+  # The only door in. Everything else is bound to loopback, so Caddy is the
+  # single public surface: it terminates TLS, serves the frontend, and routes
+  # /api to the backend on the same origin - so no CORS and no host baked into
+  # the frontend build. Set SITE_ADDRESS to the domain and Caddy obtains a
+  # certificate automatically; left unset it serves plain HTTP for local use.
+  caddy:
+    restart: unless-stopped
+    image: caddy:2-alpine
+    ports:
+      - "${HTTP_PORT}:80"
+      - "${HTTPS_PORT}:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+
 volumes:
   pgdata:
+  caddy_data:
+  caddy_config:

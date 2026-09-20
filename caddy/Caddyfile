@@ -1,0 +1,29 @@
+# SITE_ADDRESS unset  -> ":80", plain HTTP on any host. Local development.
+# SITE_ADDRESS set    -> e.g. "careerguide.com", and Caddy obtains and renews a
+#                        Let's Encrypt certificate on its own. Nothing else to do.
+{$SITE_ADDRESS::80} {
+	# The API shares the frontend's origin, so the browser never learns a
+	# separate host. That is what removes CORS and keeps the server's address
+	# out of the frontend build.
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		reverse_proxy frontend:5173
+	}
+
+	# Actuator is deliberately not routed. Health checks stay internal.
+
+	encode gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	log {
+		output stderr
+	}
+}
