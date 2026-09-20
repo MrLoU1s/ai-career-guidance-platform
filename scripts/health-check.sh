@@ -23,14 +23,28 @@ if [ -f .env ]; then
   set +a
 fi
 
-TIMEOUT="${HEALTHCHECK_TIMEOUT:-120}"
+TIMEOUT="${HEALTHCHECK_TIMEOUT:-150}"
 if [ "${1:-}" = "--no-wait" ]; then
   TIMEOUT=0
+fi
+
+# Probing seven services is pointless if the engine itself is down, and seven
+# identical timeouts is a far worse diagnostic than one clear line.
+if ! docker info >/dev/null 2>&1; then
+  echo "[FAIL] Docker engine is not reachable - is Docker running?"
+  echo
+  echo "Passed: 0 / 7"
+  exit 1
 fi
 
 pass=0
 fail=0
 started=$(date +%s)
+
+# ONE deadline for the whole run, not one per service. The services start in
+# parallel, so "ready" is a single event; a per-service timeout would multiply
+# by seven and take a quarter of an hour to report a stopped stack.
+DEADLINE=$(( started + TIMEOUT ))
 
 # --- individual probes: each exits 0 when the service is ready ---------------
 
@@ -53,7 +67,6 @@ probe_http() {
 await() {
   local name="$1"
   shift
-  local deadline=$(( $(date +%s) + TIMEOUT ))
   local waited_from
   waited_from=$(date +%s)
 
@@ -68,14 +81,14 @@ await() {
       pass=$(( pass + 1 ))
       return 0
     fi
-    [ "$(date +%s)" -ge "$deadline" ] && break
+    [ "$(date +%s)" -ge "$DEADLINE" ] && break
     sleep 3
   done
 
   if [ "$TIMEOUT" -eq 0 ]; then
     printf '[FAIL] %s - not responding\n' "$name"
   else
-    printf '[FAIL] %s - still not ready after %ds\n' "$name" "$TIMEOUT"
+    printf '[FAIL] %s - not ready within the %ds budget\n' "$name" "$TIMEOUT"
   fi
   fail=$(( fail + 1 ))
   return 1
