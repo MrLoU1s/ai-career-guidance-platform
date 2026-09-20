@@ -73,6 +73,18 @@ git pull
 docker compose up -d
 ```
 
+**Check `.env.example` after a pull.** It is version-controlled and `.env` is not,
+so a change that introduces a new variable arrives with the example but not with
+your live file. Compare them:
+
+```
+diff <(cut -d= -f1 .env.example | sort -u) <(cut -d= -f1 .env | sort -u)
+```
+
+Anything listed only on the left is missing from `.env`. A missing variable does
+not always fail loudly — Compose substitutes an empty string, and a service may
+start and then misbehave.
+
 If the change touched a `Dockerfile`, source code or a dependency file, rebuild
 first — and detach it, because builds outlive a dropped SSH session:
 
