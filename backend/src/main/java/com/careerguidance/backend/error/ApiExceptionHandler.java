@@ -9,11 +9,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import com.careerguidance.backend.auth.InvalidCredentialsException;
 
 /**
  * The one place error responses are shaped. Every error is an RFC 9457 Problem Details body
@@ -44,6 +47,22 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         body.setDetail("One or more fields are invalid.");
         body.setProperty("errors", errors);
         return handleExceptionInternal(ex, body, headers, status, request);
+    }
+
+    /** FR-01: one message for every sign-in failure. */
+    @ExceptionHandler(InvalidCredentialsException.class)
+    ProblemDetail handleInvalidCredentials(InvalidCredentialsException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, InvalidCredentialsException.MESSAGE);
+    }
+
+    /**
+     * NFR-05: a signed-in caller with the wrong role. {@code @PreAuthorize} throws inside Spring MVC, so
+     * this advice sees it before the security filter chain would; without this handler the catch-all
+     * below would turn a correct refusal into a 500.
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail handleAccessDenied(AccessDeniedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "You do not have access to this resource.");
     }
 
     /** Anything unanticipated: a generic 500 that says nothing about the internals. */

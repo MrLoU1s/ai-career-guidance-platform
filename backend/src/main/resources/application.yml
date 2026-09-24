@@ -19,3 +19,15 @@ spring:
     # Set explicitly: no lazy loading from inside a controller, and a session
     # never outlives the service-layer transaction.
     open-in-view: false
+
+app:
+  auth:
+    # Secret; comes only from the environment (JWT_SIGNING_KEY in .env).
+    signing-key: ${APP_AUTH_SIGNING_KEY:}
+    # FR-01 rule 3 (Decision 41(e)): a normal sign-in, and "Keep me signed in".
+    token-lifetime: 2h
+    kept-token-lifetime: 7d
+  admin:
+    # FR-01 rule 9; from ADMIN_EMAIL / ADMIN_INITIAL_PASSWORD in .env.
+    email: ${APP_ADMIN_EMAIL:}
+    initial-password: ${APP_ADMIN_INITIAL_PASSWORD:}

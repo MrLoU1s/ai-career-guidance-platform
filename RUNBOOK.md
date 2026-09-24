@@ -96,6 +96,36 @@ docker compose up -d
 
 `Ctrl+C` stops the watching, not the build. Reattach with `tail -f build.log`.
 
+## Sign-in secrets and the first administrator (Sprint 1a)
+
+Three variables arrived with Sprint 1a (FR-01, Decision 41). The backend **will not
+start** without `JWT_SIGNING_KEY`: it fails at startup with a message naming the
+variable, rather than inventing a key of its own.
+
+```
+# on the server, in /opt/careerguidance
+echo "JWT_SIGNING_KEY=$(openssl rand -base64 32)" >> .env
+echo "ADMIN_EMAIL=<the administrator's address>" >> .env
+echo "ADMIN_INITIAL_PASSWORD=<8-64 characters>" >> .env
+docker compose up -d backend
+docker compose logs backend | grep "first administrator"
+```
+
+- **`JWT_SIGNING_KEY`** signs every sign-in token. Anyone holding it can forge a
+  token for any account, so it lives only in `.env`. Changing it signs everyone out.
+  Use a different key on the server from the one on the laptop.
+- **`ADMIN_EMAIL` / `ADMIN_INITIAL_PASSWORD`** create the first administrator, and
+  only when no administrator exists yet. Look for *"Created the first administrator
+  account from the environment"* in the log.
+- **Then delete `ADMIN_INITIAL_PASSWORD` from `.env`.** It is used exactly once;
+  leaving it there keeps a live administrator password in a file for no reason. The
+  account keeps working without it. Removing the line does not remove the account.
+- Administrator passwords cannot be recovered by email (FR-11 is student-only). If
+  the administrator password is lost, delete that one row and let the next start
+  recreate it from the variables:
+  `docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance -c "DELETE FROM users WHERE role = 'ADMINISTRATOR';"`
+  then set `ADMIN_INITIAL_PASSWORD` again and `docker compose up -d backend`.
+
 ## Things that will catch you
 
 - **`docker compose` only works from `/opt/careerguidance`.** Run it anywhere else

@@ -1,0 +1,91 @@
+package com.careerguidance.backend.auth;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import com.careerguidance.backend.user.User;
+import com.careerguidance.backend.user.UserRepository;
+
+/**
+ * FR-01 rule 7 in isolation: a password check runs on every path, so an unknown address costs the same
+ * as a known one, and no token is issued on any failure path.
+ */
+class AuthServiceTest {
+
+    private UserRepository users;
+    private PasswordEncoder encoder;
+    private TokenService tokens;
+    private AuthService service;
+
+    @BeforeEach
+    void setUp() {
+        users = mock(UserRepository.class);
+        encoder = mock(PasswordEncoder.class);
+        tokens = mock(TokenService.class);
+        when(encoder.encode(anyString())).thenReturn("{bcrypt}decoy");
+        service = new AuthService(users, encoder, tokens);
+    }
+
+    @Test
+    void unknownAddressStillRunsAPasswordCheck() {
+        when(users.findByEmail("nobody@strathmore.edu")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.signIn("nobody@strathmore.edu", "whatever-password", false))
+                .isInstanceOf(InvalidCredentialsException.class);
+        verify(encoder).matches("whatever-password", "{bcrypt}decoy");
+        verify(tokens, never()).issue(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyBoolean());
+    }
+
+    @Test
+    void accountWithoutPasswordStillRunsAPasswordCheck() {
+        User unfinished = User.newStudent("unfinished@strathmore.edu", Instant.now());
+        when(users.findByEmail("unfinished@strathmore.edu")).thenReturn(Optional.of(unfinished));
+
+        assertThatThrownBy(() -> service.signIn("unfinished@strathmore.edu", "whatever-password", false))
+                .isInstanceOf(InvalidCredentialsException.class);
+        verify(encoder).matches("whatever-password", "{bcrypt}decoy");
+    }
+
+    @Test
+    void addressIsNormalisedBeforeLookup() {
+        when(users.findByEmail("amara@strathmore.edu")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.signIn("  Amara@Strathmore.EDU ", "whatever-password", false))
+                .isInstanceOf(InvalidCredentialsException.class);
+        verify(users).findByEmail("amara@strathmore.edu");
+    }
+
+    @Test
+    void overlongPasswordIsRefusedWithoutReachingBcrypt() {
+        User user = User.newStudent("amara@strathmore.edu", Instant.now());
+        user.changePassword("{bcrypt}real");
+        when(users.findByEmail("amara@strathmore.edu")).thenReturn(Optional.of(user));
+        String seventyThreeBytes = "é".repeat(37); // 74 bytes in UTF-8, 37 characters
+
+        assertThatThrownBy(() -> service.signIn("amara@strathmore.edu", seventyThreeBytes, false))
+                .isInstanceOf(InvalidCredentialsException.class);
+        verify(encoder, never()).matches(eq(seventyThreeBytes), anyString());
+    }
+
+    @Test
+    void passwordRulesCountCharactersAndBytes() {
+        assertThat(PasswordRules.isAcceptable("seven77")).isFalse();
+        assertThat(PasswordRules.isAcceptable("eight888")).isTrue();
+        assertThat(PasswordRules.isAcceptable("x".repeat(64))).isTrue();
+        assertThat(PasswordRules.isAcceptable("x".repeat(65))).isFalse();
+        assertThat(PasswordRules.isAcceptable("é".repeat(37))).isFalse(); // 37 characters but 74 bytes
+    }
+}

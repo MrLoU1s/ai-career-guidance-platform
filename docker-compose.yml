@@ -31,6 +31,10 @@ services:
       SPRING_MAIL_USERNAME: ${SMTP_USERNAME}
       SPRING_MAIL_PASSWORD: ${SMTP_PASSWORD}
       APP_MAIL_FROM: ${MAIL_FROM}
+      # FR-01: token signing key (secret), and the first administrator (Decision 41).
+      APP_AUTH_SIGNING_KEY: ${JWT_SIGNING_KEY}
+      APP_ADMIN_EMAIL: ${ADMIN_EMAIL}
+      APP_ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD}
     ports:
       - "127.0.0.1:${BACKEND_PORT}:8080"
     depends_on:

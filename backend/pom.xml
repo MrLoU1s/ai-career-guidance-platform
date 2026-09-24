@@ -55,6 +55,13 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-validation</artifactId>
     </dependency>
+    <!-- Spring Security with its own JWT support (Nimbus): JwtEncoder issues tokens,
+         JwtDecoder validates them in the resource server (Decision 39). No third-party
+         JWT library. Boot 4 name; spring-boot-starter-oauth2-resource-server is the old alias. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
