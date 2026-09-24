@@ -1,52 +1,175 @@
 # AGENTS.md — AI Career Guidance Platform (code repository)
 
-Commands below have actually been run against this repository and confirmed
-working (per the documentation repo's Decision 26) — nothing aspirational.
+Entry point for any AI agent working in this repository (Claude Code, Codex,
+Cursor, Copilot, Gemini CLI, Antigravity). This is a signpost, not the rulebook:
+the rules live in the documentation repository and are linked below. Explicit
+instructions from Muiyuro in chat override this file.
+
+Every command here has actually been run against this repository and is
+confirmed working — nothing aspirational (documentation repo, Decision 26).
 Run from the repository root unless noted.
 
-## Build
+---
+
+## 1. What this repository is
+
+The implementation of a Strathmore University BSc ICS capstone: *An AI Career
+Guidance Platform for Personalised, Accessible Career Support Across Kenyan
+Universities*. Private. Branch `Feature/1-Louis-profile`.
+
+The **documentation** — proposal, Chapter 4 design, Chapter 5 write-up, and
+every binding decision — lives in a separate repository:
+
+    C:\Users\Muiyuro\Documents\Strathmore_University\Year 4.1\ICS Project
+
+Deployed at `https://stream.sarl` (Oracle Cloud, `/opt/careerguidance`). The
+instance is stopped between sessions to conserve the Always Free quota; its
+public IP is reserved and survives that.
+
+## 2. Before writing any code
+
+This project does **not** design as it builds. The behaviour of every feature
+was specified first, and the specification is authoritative over anything an
+agent would otherwise infer. Read, in the documentation repository:
+
+1. **`Documentation/Decisions/CLAUDE.md`** — the project constitution. Locked
+   stack, 38 numbered decisions, Hard Rules, known issues, environment gotchas.
+   Despite the filename it binds every agent.
+2. **`Documentation/Proposal/07-Chapter4-.../sources/chapter-4-system-analysis-and-design.md`**
+   — §4.2 holds FR-01…FR-11, NFR-01…NFR-11, DR-01…DR-08, IR-01…IR-06, and each
+   FR is specified with its **actor, trigger, inputs, rules, exact output, exact
+   non-output, exceptions, non-features and acceptance test** (Decision 27).
+   §4.3.1 holds the use-case descriptions with their alternate flows.
+3. **`Documentation/Decisions/design-system.md`** — before any frontend work.
+   Teal `#0D9488` / amber `#D97706`, Lexend / Source Sans 3 (Decision 18).
+   Never fall back to default Tailwind `blue-600` or Inter.
+4. **`Documentation/Decisions/session-state.md`** — where the work stands.
+
+**The non-output lines are as binding as the output lines.** FR-04, for example,
+forbids showing similarity scores, percentages, fit labels, match explanations,
+a save control or a history view. Several of those were drawn once, caught, and
+cut (Decision 21). A control added because it seems natural is scope creep
+unless a requirement covers it.
+
+## 3. Locked stack — a change needs a decision-log entry first
+
+| Layer | Technology |
+|---|---|
+| Backend | Spring Boot 4 (Java 21), REST, JWT, Spring Data JPA |
+| Frontend | React + Tailwind (Vite) |
+| Model | Gemma 4 E4B, local via Ollama — never a cloud LLM |
+| ML service | Python FastAPI (sentence-transformers + scikit-learn) |
+| Database | PostgreSQL 18 + pgvector, Flyway migrations |
+| Proxy | Caddy — TLS, and the only public service |
+| Mail | Mailpit in development, Resend in deployment |
+
+**Explicitly out of scope:** fine-tuning, multi-agent orchestration, WebSocket
+or token streaming, and any cloud LLM API call in the product.
+
+## 4. Build
 
     docker compose build backend
     docker compose build recommender
     docker compose build frontend
 
-First-time builds pull base images and resolve dependencies over the
-network; on a slow connection `recommender`'s `pip install` can time out —
-its Dockerfile already passes `--timeout=100 --retries=8` for that.
+First-time builds pull base images and resolve dependencies over the network;
+on a slow connection `recommender`'s `pip install` can time out — its Dockerfile
+already passes `--timeout=100 --retries=8`.
 
-## Run
+## 5. Run
 
     docker compose up -d
 
-Brings up all six services. Verified 2026-09-19: all six reach healthy.
+Brings up all **seven** services: `db`, `backend`, `recommender`, `frontend`,
+`ollama`, `mail`, `caddy`. Use `up -d` rather than `restart` after a machine or
+instance stop — `restart` only touches containers that already exist.
 
-## Verify
+`SITE_ADDRESS` must never be empty. `:80` locally, the domain on the server;
+set-but-empty makes Caddy misread its config and restart-loop (gotcha T19).
+
+## 6. Verify
 
     bash scripts/health-check.sh
 
-Checks all six and exits non-zero on any failure. Last run: 6/6 passed.
-For individual checks:
+Seven probes, one shared deadline, non-zero exit on any failure. It fails fast
+with one clear line if the Docker engine is down. `--no-wait` for a single
+attempt; `HEALTHCHECK_TIMEOUT` to change the budget.
+
+**Verify the effect, never the startup log.** A missing Spring Boot starter
+produces *no* warning at all, because there is no autoconfiguration present to
+complain. This has cost time twice — Flyway silently never ran, and
+`spring-boot-starter-mail` was absent while the `SPRING_MAIL_*` variables sat
+correctly in Compose (gotcha T24). Individual checks:
 
     docker compose ps
     curl http://localhost:8080/actuator/health
     curl http://localhost:8000/health
-    curl -o /dev/null -w "%{http_code}\n" http://localhost:5173/
     docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance -c "\dx"
 
-The mail service's web inbox is at `http://localhost:${MAILPIT_UI_PORT}` —
-mail sent in development lands there and goes nowhere near a real address.
+The development mail inbox is at `http://localhost:${MAILPIT_UI_PORT}` — mail
+sent in development lands there and goes nowhere near a real address.
 
-Ports above match this machine's own `.env` (5432 and 11434 were already
-held by native PostgreSQL/Ollama installs, so `db`/`ollama` are remapped to
-5433/11435 here) — check your own `.env` before reusing these literally.
+Ports above match this machine's own `.env` (5432 and 11434 are held by native
+PostgreSQL and Ollama installs here, so `db`/`ollama` are remapped to 5433 and
+11435) — check your own `.env` before reusing them literally.
 
-## Regenerate the frontend lockfile
+## 7. Deploy
 
-Only needed after changing `frontend/package.json`:
+    ssh opc@132.145.67.147
+    cd /opt/careerguidance && git pull && docker compose up -d --build
+    bash scripts/health-check.sh
 
-    docker run --rm -v "<absolute-path-to-repo>/frontend:/app" -w /app node:24-alpine npm install --package-lock-only
+`cd` first, always: `docker compose` fails with "no configuration file provided"
+from any other directory, which is easy to hit after an SSH drop (gotcha T17).
+Long builds and model pulls should be detached — `nohup docker compose build >
+build.log 2>&1 &` — so a dropped connection cannot kill them (T18).
 
-## Tear down
+**Never edit a file in place on the server.** The Vite `allowedHosts` fix was
+made that way once; the repository and the deployment diverged, a fresh clone
+would have answered 403 to every request, and it breaks DR-05 and Chapter 5's
+reproducibility claim (known issue K10). Fix it here, commit, pull there.
+
+## 8. Conventions that bind code
+
+- **Secrets.** `.env` is git-ignored and exists only on each machine.
+  `.env.example` carries names, never values. No key, password or token is ever
+  committed, pasted into a chat, or written into a report.
+- **Same origin.** The frontend calls relative paths (`/api/...`). Caddy routes
+  `/api/*` to the backend and everything else to the frontend, so CORS cannot
+  arise. Never compile an absolute backend URL into the frontend.
+- **Migrations.** Schema changes are Flyway SQL files in
+  `backend/src/main/resources/db/migration`, never `ddl-auto`.
+- **Model client injectable.** CI must be able to stub it — no test may depend
+  on a running Ollama.
+- **Generation is bounded** (NFR-11, Decision 38): one in flight per
+  authenticated student, a small bounded queue, and a fast explicit failure when
+  full. Output length is capped (Decision 35) — the deployment serves roughly
+  four answers a minute, and prompt size is nearly free while output is not.
+- **Retrieval refuses rather than guesses** (FR-03): when no passage clears the
+  similarity threshold, **no model call is made** and the student is told what
+  the knowledge base does cover.
+- **Personal data is runtime-only** (DR-04, DR-08): it never trains anything,
+  and a purge must leave the curated artifacts intact.
+
+## 9. A feature is done when
+
+1. Its behaviour matches the §4.2 specification, including the non-output lines.
+2. Tests cover the acceptance test named in that specification, plus the
+   exceptions it lists — not only the happy path.
+3. `bash scripts/health-check.sh` passes 7/7 and CI is green.
+4. Anything that deviates from the approved design is written up, because
+   Chapter 5 must record material deviations and justify them.
+5. Any new environment variable is in `.env.example` **by name** and in the
+   runbook.
+
+## 10. Regenerate the frontend lockfile
+
+Only after changing `frontend/package.json`:
+
+    docker run --rm -v "<absolute-path-to-repo>/frontend:/app" -w /app \
+      node:24-alpine npm install --package-lock-only
+
+## 11. Tear down
 
     docker compose down -v
 
