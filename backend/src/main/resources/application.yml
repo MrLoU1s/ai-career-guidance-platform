@@ -3,3 +3,19 @@ spring:
     name: careerguidance-backend
   flyway:
     enabled: true
+  datasource:
+    hikari:
+      data-source-properties:
+        # PostgreSQL puts the offending key in a constraint error's detail line
+        # ("Key (email)=(...) already exists"), and both the driver's exceptions and
+        # Hibernate's warnings carry it into the log. Addresses and token hashes must
+        # never be logged (FR-11 rule 10, FR-12 rule 8), so the detail is withheld here.
+        logServerErrorDetail: false
+  jpa:
+    # Flyway owns the schema. Hibernate only checks that the entities match it,
+    # so a drifted mapping fails at startup instead of at the first query.
+    hibernate:
+      ddl-auto: validate
+    # Set explicitly: no lazy loading from inside a controller, and a session
+    # never outlives the service-layer transaction.
+    open-in-view: false
