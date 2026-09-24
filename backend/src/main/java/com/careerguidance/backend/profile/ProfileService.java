@@ -22,4 +22,17 @@ public class ProfileService {
                 .map(ProfileView::of)
                 .orElseGet(ProfileView::empty);
     }
+
+    /**
+     * Replaces all four groups at once; the first save creates the profile. The request has already
+     * passed validation, so either every group is stored or, on a validation failure, nothing is.
+     * Saving never triggers a recommendation (FR-04 is "on request"; G-f point 7).
+     */
+    @Transactional
+    public ProfileView save(Long userId, ProfileRequest request) {
+        StudentProfile profile = profiles.findByUserId(userId).orElseGet(() -> new StudentProfile(userId));
+        profile.replaceWith(request.declaredSkills(), request.interests(),
+                request.courseHistory().toCourseHistory(), request.personalConstraints());
+        return ProfileView.of(profiles.save(profile));
+    }
 }
