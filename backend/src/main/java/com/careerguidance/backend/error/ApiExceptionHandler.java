@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import com.careerguidance.backend.account.FieldRejectedException;
+import com.careerguidance.backend.account.InvalidLinkException;
 import com.careerguidance.backend.auth.InvalidCredentialsException;
 
 /**
@@ -53,6 +55,20 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InvalidCredentialsException.class)
     ProblemDetail handleInvalidCredentials(InvalidCredentialsException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, InvalidCredentialsException.MESSAGE);
+    }
+
+    /** FR-11 / FR-12: one message for every unusable set-password link. */
+    @ExceptionHandler(InvalidLinkException.class)
+    ProblemDetail handleInvalidLink(InvalidLinkException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, InvalidLinkException.MESSAGE);
+    }
+
+    /** A field refused by a service-level rule, in the same shape as Bean Validation's field errors. */
+    @ExceptionHandler(FieldRejectedException.class)
+    ProblemDetail handleFieldRejected(FieldRejectedException ex) {
+        ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "One or more fields are invalid.");
+        body.setProperty("errors", List.of(new FieldProblem(ex.getField(), ex.getMessage())));
+        return body;
     }
 
     /**

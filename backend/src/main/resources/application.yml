@@ -20,6 +20,15 @@ spring:
     # never outlives the service-layer transaction.
     open-in-view: false
 
+management:
+  health:
+    mail:
+      # Actuator would otherwise open an SMTP connection on every health probe: every 10 s from
+      # Compose, i.e. ~8,600 connections a day to Resend when deployed, and the backend would report
+      # itself down whenever the relay blinks, although sign-in and profiles do not need mail.
+      # Mail is verified by a delivered message (gotcha T24); Mailpit has its own probe.
+      enabled: false
+
 app:
   auth:
     # Secret; comes only from the environment (JWT_SIGNING_KEY in .env).
@@ -31,3 +40,14 @@ app:
     # FR-01 rule 9; from ADMIN_EMAIL / ADMIN_INITIAL_PASSWORD in .env.
     email: ${APP_ADMIN_EMAIL:}
     initial-password: ${APP_ADMIN_INITIAL_PASSWORD:}
+  account:
+    # Where emailed links point: http://localhost:<HTTP_PORT> locally, https://stream.sarl deployed.
+    # Never derived from a request, whose Host header an attacker controls.
+    base-url: ${APP_BASE_URL:}
+    mail-from: ${APP_MAIL_FROM:}
+    # FR-11 rules 4 and 9 (Decision 41(f)).
+    link-lifetime: 30m
+    messages-per-account-per-hour: 3
+    messages-per-day: 80
+    # FR-12 rule 5: comma-separated; empty admits any domain.
+    registration-email-domains: ${APP_REGISTRATION_EMAIL_DOMAINS:}

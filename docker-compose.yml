@@ -35,6 +35,9 @@ services:
       APP_AUTH_SIGNING_KEY: ${JWT_SIGNING_KEY}
       APP_ADMIN_EMAIL: ${ADMIN_EMAIL}
       APP_ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD}
+      # FR-11 / FR-12: where emailed links point, and who may register (Decision 41).
+      APP_BASE_URL: ${APP_BASE_URL}
+      APP_REGISTRATION_EMAIL_DOMAINS: ${REGISTRATION_EMAIL_DOMAINS}
     ports:
       - "127.0.0.1:${BACKEND_PORT}:8080"
     depends_on:

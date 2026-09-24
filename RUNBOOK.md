@@ -126,6 +126,35 @@ docker compose logs backend | grep "first administrator"
   `docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance -c "DELETE FROM users WHERE role = 'ADMINISTRATOR';"`
   then set `ADMIN_INITIAL_PASSWORD` again and `docker compose up -d backend`.
 
+## Registration and password-recovery mail (Sprint 1a)
+
+Two more variables (FR-11, FR-12). The backend **will not start** without
+`APP_BASE_URL` or `MAIL_FROM`.
+
+```
+echo "APP_BASE_URL=https://stream.sarl" >> .env
+echo "REGISTRATION_EMAIL_DOMAINS=strathmore.edu" >> .env
+```
+
+- **`APP_BASE_URL`** is where every emailed link points. It is fixed here on
+  purpose: links are never built from a request's `Host` header, which anyone can
+  forge. Locally it is `http://localhost:<HTTP_PORT>`.
+- **`REGISTRATION_EMAIL_DOMAINS`** limits who can register (comma-separated,
+  exact domains). Leave it empty only if registration should be open to anyone.
+- At most 3 messages per account per hour and 80 a day in total, below Resend's
+  100-a-day free tier. Hitting the daily cap is logged, without any address.
+
+**Not yet done - the deployment pass (task 5.11).** Resend requires SMTP
+authentication over TLS, and Compose currently passes only host, port, username and
+password. JavaMail does not authenticate unless told to, so a send to Resend is
+expected to fail until the backend also receives, for example,
+`SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true` and
+`SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true` (port 587). Add them to
+`docker-compose.yml` **in the repository**, commit, pull on the server - never edit
+the server in place (K10) - and prove it with a message arriving at a real
+`strathmore.edu` inbox (Decision 41(h)). A failed send is logged as *"An account
+message could not be sent"* with only the exception type.
+
 ## Things that will catch you
 
 - **`docker compose` only works from `/opt/careerguidance`.** Run it anywhere else
