@@ -1,0 +1,64 @@
+document_id,title,category,kind,sources,licence_ids,date_taken
+cv-content,CV content: what to include and how to show your skills,cv-preparation,adapted,NCS-CV; NCS-STAR; YOUNG2019,CC-BY-4.0; OGL-3.0,2026-09-25
+cv-structure,"CV structure: sections, order and formats",cv-preparation,adapted,NCS-CV; YOUNG2019,CC-BY-4.0; OGL-3.0,2026-09-25
+cv-presentation,"CV presentation: layout, style and checking",cv-preparation,adapted,NCS-CV,OGL-3.0,2026-09-25
+cv-tailoring,Tailoring and updating a CV,cv-preparation,adapted,NCS-CV,OGL-3.0,2026-09-25
+interview-preparation,Preparing for an interview,interview-practice,adapted,NCS-INTERVIEW,OGL-3.0,2026-09-25
+interview-day-and-after,The day of the interview and afterwards,interview-practice,adapted,NCS-INTERVIEW,OGL-3.0,2026-09-25
+star-method,The STAR method,interview-practice,adapted,NCS-STAR,OGL-3.0,2026-09-25
+common-interview-questions,Common interview questions and how to approach them,interview-practice,adapted,NCS-TOP10,OGL-3.0,2026-09-25
+field-21,Science and Engineering Professionals (KeSCO sub-major group 21),sector-overview,generated,KESCO2022,MOLSP-EXTRACT,2026-09-24
+field-22,Health Professionals (KeSCO sub-major group 22),sector-overview,generated,KESCO2022,MOLSP-EXTRACT,2026-09-24
+field-24,Business and Administration Professionals (KeSCO sub-major group 24),sector-overview,generated,KESCO2022,MOLSP-EXTRACT,2026-09-24
+field-25,Information and Communications Technology Professionals (KeSCO sub-major group 25),sector-overview,generated,KESCO2022,MOLSP-EXTRACT,2026-09-24
+field-26,"Legal, Social and Cultural Professionals (KeSCO sub-major group 26)",sector-overview,generated,KESCO2022,MOLSP-EXTRACT,2026-09-24
+field-33,Business and Administration Associate Professionals (KeSCO sub-major group 33),sector-overview,generated,KESCO2022,MOLSP-EXTRACT,2026-09-24
+sector-a,"Agriculture, forestry and fishing (KeSIC section A)",sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+sector-b,Mining and quarrying (KeSIC section B),sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+sector-c,Manufacturing (KeSIC section C),sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+sector-d,"Electricity, gas, steam and air conditioning supply (KeSIC section D)",sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+sector-e,"Water supply; sewerage, waste management and remediation activities (KeSIC section E)",sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+sector-f,Construction (KeSIC section F),sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+sector-g,Wholesale and retail trade; repair of motor vehicles and motorcycles (KeSIC section G),sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+sector-h,Transportation and storage (KeSIC section H),sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+sector-i,Accommodation and Food Service Activities (KeSIC section I),sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+sector-j,Information and communication (KeSIC section J),sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+sector-k,Financial and insurance activities (KeSIC section K),sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+sector-l,Real estate activities (KeSIC section L),sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+sector-m,"Professional, scientific and technical activities (KeSIC section M)",sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+sector-n,Administrative and support service activities (KeSIC section N),sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+sector-o,Public administration and defence; compulsory social security (KeSIC section O),sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+sector-p,Education (KeSIC section P),sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+sector-q,Human health and social work activities (KeSIC section Q),sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+sector-r,"Arts, entertainment and recreation (KeSIC section R)",sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+sector-s,Other service activities (KeSIC section S),sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+sector-t,Activities of households as employers; undifferentiated goods- and services-producing activities of households for own use (KeSIC section T),sector-overview,generated,KESIC,KNBS-EXTRACT,2026-09-25
+knqf-framework-and-levels,The Kenya National Qualifications Framework: the ten levels,career-planning,adapted,KNQF-REGS-2025,KE-PUBLIC-DOMAIN,2026-09-25
+knqf-entry-and-duration,"Entry requirements, credits and duration at each level of the Kenya National Qualifications Framework",career-planning,adapted,KNQF-REGS-2025,KE-PUBLIC-DOMAIN,2026-09-25
+knqf-progression-and-recognition,"Progression, credit transfer and recognition of prior learning under the Kenya National Qualifications Framework",career-planning,adapted,KNQF-REGS-2025,KE-PUBLIC-DOMAIN,2026-09-25
+knqf-level-descriptors,What each level of the Kenya National Qualifications Framework qualifies a graduate to do,career-planning,adapted,KNQF-REGS-2025,KE-PUBLIC-DOMAIN,2026-09-25
+career-development-concepts,What career and career development mean,career-planning,adapted,ILO-HANDBOOK-2024,ILO-CC-BY-4.0,2026-09-25
+career-learning-areas,The four career learning areas and their sixteen capabilities,career-planning,adapted,ILO-HANDBOOK-2024,ILO-CC-BY-4.0,2026-09-25
+career-context-and-culture,The career learning area of context and culture,career-planning,adapted,ILO-HANDBOOK-2024,ILO-CC-BY-4.0,2026-09-25
+career-structures-and-opportunities,The career learning area of structures and opportunities,career-planning,adapted,ILO-HANDBOOK-2024,ILO-CC-BY-4.0,2026-09-25
+career-power-and-strategy,The career learning area of power and strategy,career-planning,adapted,ILO-HANDBOOK-2024,ILO-CC-BY-4.0,2026-09-25
+career-capability-and-reflection,The career learning area of capability and reflection,career-planning,adapted,ILO-HANDBOOK-2024,ILO-CC-BY-4.0,2026-09-25
+career-learning-spiral,The career learning spiral,career-planning,adapted,ILO-HANDBOOK-2024,ILO-CC-BY-4.0,2026-09-25
+profile-c001,Software Engineer: career profile,career-profile,generated,,,2026-09-27
+profile-c002,Accountant: career profile,career-profile,generated,,,2026-09-27
+profile-c003,Nurse: career profile,career-profile,generated,,,2026-09-27
+profile-c004,Civil Engineer: career profile,career-profile,generated,,,2026-09-27
+profile-c005,Pharmacist: career profile,career-profile,generated,,,2026-09-27
+profile-c006,Systems Analyst: career profile,career-profile,generated,,,2026-09-27
+profile-c007,Network Administrator: career profile,career-profile,generated,,,2026-09-27
+profile-c008,Financial and Investment Adviser: career profile,career-profile,generated,,,2026-09-27
+profile-c009,Public Relations Officer: career profile,career-profile,generated,,,2026-09-27
+profile-c010,Advocate: career profile,career-profile,generated,,,2026-09-27
+profile-c011,Political Scientist: career profile,career-profile,generated,,,2026-09-27
+profile-c012,Sociologist: career profile,career-profile,generated,,,2026-09-27
+profile-c013,Electrical Engineer: career profile,career-profile,generated,,,2026-09-27
+profile-c014,Actuary: career profile,career-profile,generated,,,2026-09-27
+profile-c015,Procurement Officer: career profile,career-profile,generated,,,2026-09-27
+profile-c016,Events Coordinator: career profile,career-profile,generated,,,2026-09-27
+profile-c017,Statistical Assistant: career profile,career-profile,generated,,,2026-09-27
+profile-c018,Medical Practitioner: career profile,career-profile,generated,,,2026-09-27

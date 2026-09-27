@@ -1,0 +1,25 @@
+# The career learning area of power and strategy
+
+> Scope: general framework adapted from an International Labour Organization handbook written for low- and middle-income countries. It describes ideas about career development, not employer expectations or practice in any one country.
+
+## What this learning area is about
+
+Careering is a process of active engagement with the world. Individuals and groups can change their lives and influence organisations and societies, but doing so depends on developing the capacity to act. In low- and middle-income countries, the ability to bring about change is limited for many people by few opportunities for work, limited access to resources, frequent crises, and political, economic and environmental shocks. People therefore often need to be resilient and flexible, and combining personal and collective strategies is central to effective career development.
+
+## Exercising agency and mobility
+
+Agency is the recognition that individuals can influence and control their own actions; it describes the power a person has over their own life. All career management takes place within boundaries, structures and limits, which are often especially clear for women and young people, but people still have agency: they can change things, choose how to respond to them, and move towards them or away from them. Many people will need more confidence to challenge and change their lives and the structures around them. The capability can include building the capacity to make decisions, to move into new roles and opportunities, and to act individually and together to change circumstances. It can also include different kinds of mobility: between occupations and sectors, between the formal and informal economy, and social and geographical mobility. It is critical to be able to reach out for help and to use programmes designed to help people break out of existing opportunity structures. Key skills that exemplify this capability are agency, challenging structures, help seeking and mobility.
+
+## Being resilient and flexible
+
+Careers are pursued in social and organisational structures that can be unfair and inefficient, so people need resilience in the face of these challenges and the capacity to be flexible and creative. The handbook treats resilience and flexibility as both psychological and social processes. A person may show resilience through their own psychological strength or by relying on family and community for help, and may show flexibility through creativity and entrepreneurial thinking or by strengthening networks of mutual aid. The handbook places these qualities within a social contract between individuals, organisations and governments, in which every party values negotiation and adaptability, and it does not want them used to make individuals bear the brunt of all social and economic change. Key skills that exemplify this capability are adaptability, building social capital, enterprise and entrepreneurship, and resilience.
+
+## Building relationships and networks
+
+Who you know matters for a career in all contexts, and it matters more where there are large informal labour markets. Developing a career involves keeping good relationships with family, community, colleagues, a professional network and other sources of mutual support. Family can be a good source of opportunity and work, and people may also work with others through organisations and social movements to improve the context for everyone's career development. This can include using social media to widen a network, joining youth and women's associations, connecting with community leaders and understanding community initiatives and priorities. It can also include managing networks of kinship and patronage to find and advance in work, and building social capital that supports engagement with new opportunities. Key skills that exemplify this capability are building social capital, co-operation and team work, respect for others, and solidarity and mutual aid.
+
+## Acting entrepreneurially
+
+A career often calls for an entrepreneurial attitude: a willingness to create, adapt and shape opportunities that suit the person's own aims. Examples are working for yourself, finding and using ways to finance a venture, launching a business, or building a social or group enterprise together with a community. Using well the entrepreneurial programmes that the ILO, government and other bodies run is likely to be key to setting up new enterprises successfully. Key skills that exemplify this capability are adaptability, awareness of regulation and markets, budgeting and financial management, and enterprise and entrepreneurship.
+
+*Adapted from the Handbook for Career Development, Geneva: International Labour Office, 2024, licensed under CC BY 4.0. Changes were made: the material was summarised and reworded. This is an adaptation of an original work by the International Labour Organization (ILO). Responsibility for the views and opinions expressed in the adaptation rests solely with the author or authors of the adaptation and are not endorsed by the ILO.*

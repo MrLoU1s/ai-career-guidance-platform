@@ -1,0 +1,33 @@
+# Software Engineer: career profile
+
+> Scope: generated from careers record C001 (dataset version 0.2.0). It states only what that record holds.
+
+## What this career is
+
+Software Engineer: Researches, analyses and evaluates the requirements for new or existing software applications and operating systems, then designs, develops, tests and maintains software solutions that meet those requirements.
+
+## Skills the work draws on
+
+The work of a Software Engineer draws on these skills:
+
+- Programming
+- Critical Thinking
+- Judgment and Decision Making
+- Reading Comprehension
+- Systems Analysis
+
+## Related fields of study
+
+Fields of study related to the work of a Software Engineer:
+
+- Computer Science
+
+## Classification
+
+Software Engineer is KeSCO-2022 occupational title 2512-12. Its KeSCO sub-major group is "Information and Communications Technology Professionals".
+
+## How people enter this career
+
+A qualification in Computer Science or a related field; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Cut-offs vary by university and year. Confirm current requirements with KUCCPS.
+
+*Generated from careers record C001 (dataset version 0.2.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*

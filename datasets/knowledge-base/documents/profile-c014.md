@@ -1,0 +1,35 @@
+# Actuary: career profile
+
+> Scope: generated from careers record C014 (dataset version 0.2.0). It states only what that record holds.
+
+## What this career is
+
+Actuary: Conducts research, improves and develops mathematical, actuarial and statistical concepts, principles, theories, models and techniques, and applies this knowledge to a wide range of tasks in fields such as engineering, business and the social sciences.
+
+## Skills the work draws on
+
+The work of a Actuary draws on these skills:
+
+- Mathematics
+- Reading Comprehension
+- Complex Problem Solving
+- Critical Thinking
+- Judgment and Decision Making
+
+## Related fields of study
+
+Fields of study related to the work of a Actuary:
+
+- Mathematics
+- Actuarial Science
+- Statistics
+
+## Classification
+
+Actuary is KeSCO-2022 occupational title 2120-14. Its KeSCO sub-major group is "Science and Engineering Professionals".
+
+## How people enter this career
+
+Formal training at tertiary level and above in mathematics or actuarial science and statistics; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
+
+*Generated from careers record C014 (dataset version 0.2.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*
