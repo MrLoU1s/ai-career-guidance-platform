@@ -155,6 +155,26 @@ the server in place (K10) - and prove it with a message arriving at a real
 `strathmore.edu` inbox (Decision 41(h)). A failed send is logged as *"An account
 message could not be sent"* with only the exception type.
 
+## The knowledge base (Sprint 1b)
+
+The backend reads the curated datasets from the repository's `datasets/` folder,
+mounted read-only at `/app/datasets` (`APP_DATASETS_DIR`), and reaches the model
+server as `http://ollama:11434` (`APP_OLLAMA_BASE_URL`). Both are fixed in
+`docker-compose.yml`, not `.env`, because they are the same on every machine.
+The retrieval configuration - encoder, chunking, k, threshold - comes from
+`datasets/curation-rules.json` and is never set anywhere else.
+
+On start the backend brings `kb_passages` up to the documents' `kb_version`. If it
+is already current it logs *"Knowledge base 0.3.3 already loaded: 333 passages"*
+and does nothing. If not, it embeds every passage with `nomic-embed-text`, which
+must be pulled into the Ollama store (`ollama list`), and replaces the table in
+one transaction: about a minute on the development machine. A failure is logged
+as *"Knowledge-base import failed; kb_passages left unchanged"* and the backend
+stays up. Verify the effect, not the log line (gotcha T24):
+
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
+      -c "SELECT count(*), min(provenance->>'kb_version') FROM kb_passages"
+
 ## Things that will catch you
 
 - **`docker compose` only works from `/opt/careerguidance`.** Run it anywhere else

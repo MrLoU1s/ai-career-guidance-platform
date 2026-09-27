@@ -38,10 +38,17 @@ services:
       # FR-11 / FR-12: where emailed links point, and who may register (Decision 41).
       APP_BASE_URL: ${APP_BASE_URL}
       APP_REGISTRATION_EMAIL_DOMAINS: ${REGISTRATION_EMAIL_DOMAINS}
+      # FR-03 / IR-02 / IR-04: the curated datasets (read-only) and the model server, by service name.
+      APP_DATASETS_DIR: /app/datasets
+      APP_OLLAMA_BASE_URL: http://ollama:11434
+    volumes:
+      - ./datasets:/app/datasets:ro
     ports:
       - "127.0.0.1:${BACKEND_PORT}:8080"
     depends_on:
       db:
+        condition: service_healthy
+      ollama:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
