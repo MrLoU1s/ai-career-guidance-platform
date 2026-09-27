@@ -1,0 +1,5 @@
+# The curated datasets moved here from the documentation repository (Decision 28) are read by a
+# deterministic chunker and by byte-for-byte re-rendering checks, so the same bytes must reach every
+# checkout: LF on every platform, whatever core.autocrlf says. Same rule the documentation repository
+# applied to its knowledge base before the move.
+datasets/** text eol=lf
