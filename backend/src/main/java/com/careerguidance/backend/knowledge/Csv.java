@@ -40,6 +40,11 @@ final class Csv {
         return rows;
     }
 
+    /** Raw records, header included, with no field-count check: for a file whose trailing free-text column has stray commas. */
+    static List<List<String>> records(String content) {
+        return parse(content.startsWith("﻿") ? content.substring(1) : content);
+    }
+
     private static List<List<String>> parse(String s) {
         List<List<String>> records = new ArrayList<>();
         List<String> fields = new ArrayList<>();

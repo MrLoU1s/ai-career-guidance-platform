@@ -45,6 +45,17 @@ class KnowledgeBaseConfig {
                 new TransactionTemplate(transactions), json);
     }
 
+    @Bean
+    RetrievalService retrievalService(RetrievalRules rules, EmbeddingClient embeddings, JdbcTemplate jdbc) {
+        return new RetrievalService(rules, embeddings, jdbc);
+    }
+
+    /** Built once at startup; an unlabelled knowledge-base category stops the backend here. */
+    @Bean
+    NotCoveredReply notCoveredReply(KnowledgeBaseProperties properties, JsonMapper json) {
+        return NotCoveredReply.load(properties.datasetsDir(), json);
+    }
+
     /**
      * Brings {@code kb_passages} up to the documents' version at startup. A failure (the model server not up
      * yet, say) is logged and leaves the stored passages untouched: sign-in and profiles do not depend on the
