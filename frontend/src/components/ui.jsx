@@ -1,0 +1,73 @@
+import { CircleAlert, Compass } from 'lucide-react'
+
+// Shared pieces, styled only with the design tokens in index.css.
+
+/** Brand line (Figures 4.9, 4.10, 4.11, 4.15). */
+export function Brand() {
+  return (
+    <span className="flex items-center gap-2 font-heading text-xl font-semibold text-ink">
+      <Compass aria-hidden="true" className="size-6 text-primary" />
+      Career Guidance Platform
+    </span>
+  )
+}
+
+/**
+ * The screen's one amber call to action (Decision 18). Its label is large and bold on purpose: white on
+ * amber is 3.2:1, which WCAG accepts for large bold text only.
+ */
+export function PrimaryButton({ children, className = '', ...props }) {
+  return (
+    <button
+      className={`rounded-lg bg-accent px-6 py-2 font-heading text-xl font-semibold text-on-accent shadow-soft transition duration-200 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+      {...props}
+    >
+      {children}
+    </button>
+  )
+}
+
+/** A fixed error area (the Figure 4.9 interpretation: a stable home, not a transient notice). */
+export function ErrorMessage({ children }) {
+  if (!children) {
+    return null
+  }
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-2 rounded-lg border border-destructive bg-destructive/5 px-4 py-2 text-destructive"
+    >
+      <CircleAlert aria-hidden="true" className="mt-1 size-4 shrink-0" />
+      <span>{children}</span>
+    </div>
+  )
+}
+
+/** A neutral notice, announced politely (for example "Your session has ended. Sign in again."). */
+export function Notice({ children }) {
+  if (!children) {
+    return null
+  }
+  return (
+    <p role="status" className="rounded-lg bg-muted-bg px-4 py-2 text-ink">
+      {children}
+    </p>
+  )
+}
+
+/** A field's own message from the server, shown as sent under the labelled field (rule R2). */
+export function FieldError({ id, children }) {
+  if (!children) {
+    return null
+  }
+  return (
+    <p id={id} className="flex items-center gap-2 text-destructive">
+      <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
+      {children}
+    </p>
+  )
+}
+
+/** Inputs have a teal edge: 3.7:1 against white, above the 3:1 WCAG asks of a control's boundary. */
+export const inputClass =
+  'w-full rounded-lg border border-primary bg-surface px-4 py-2 text-ink transition duration-150 aria-[invalid=true]:border-destructive'

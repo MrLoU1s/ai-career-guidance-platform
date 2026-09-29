@@ -1,0 +1,129 @@
+// The one module that talks to the backend (AGENTS.md section 8; Decision 53). Nothing else calls fetch.
+//
+// - Paths are relative (/api/...): Caddy, or the Vite dev server's proxy, routes them to the backend on the
+//   same origin, so no backend address is ever compiled into the app and CORS cannot arise.
+// - Every protected call carries the stored bearer token (FR-01 rule 4).
+// - Errors arrive as RFC 9457 Problem Details and are turned into an ApiError carrying the server's own
+//   detail and its per-field messages, which screens show as sent (the specification's rule R2).
+// - A 401 on a protected call means the session is over: the token is cleared and the registered handler
+//   returns the app to sign-in. A 401 from sign-in itself is a wrong password, not an ended session.
+
+import { clearSession, loadSession } from './auth/session.js'
+
+const DEFAULT_TIMEOUT_MS = 30_000
+// The server abandons an answer after 180 s (NFR-11); the client must wait longer than that.
+export const ANSWER_TIMEOUT_MS = 200_000
+
+export class ApiError extends Error {
+  /**
+   * @param {'http'|'network'|'timeout'} kind
+   * @param {number|null} status
+   * @param {string|null} detail the server's message, shown as sent
+   * @param {Record<string,string>} fieldErrors field path -> message, e.g. {"declaredSkills[2]": "at most 30 characters"}
+   */
+  constructor(kind, status = null, detail = null, fieldErrors = {}) {
+    super(detail ?? kind)
+    this.kind = kind
+    this.status = status
+    this.detail = detail
+    this.fieldErrors = fieldErrors
+  }
+}
+
+let unauthorizedHandler = () => {}
+
+/** Registered once by the auth provider: what to do when the session turns out to be over. */
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = handler
+}
+
+function sessionEnded() {
+  clearSession()
+  unauthorizedHandler()
+}
+
+async function request(path, { method = 'GET', body, auth = true, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+  const headers = { Accept: 'application/json, application/problem+json' }
+  if (auth) {
+    const session = loadSession()
+    if (session === null) {
+      sessionEnded()
+      throw new ApiError('http', 401, null)
+    }
+    headers.Authorization = `Bearer ${session.accessToken}`
+  }
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+  }
+
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  let response
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
+    })
+  } catch (error) {
+    throw new ApiError(error?.name === 'AbortError' ? 'timeout' : 'network')
+  } finally {
+    clearTimeout(timer)
+  }
+
+  const text = await response.text()
+  const payload = text ? safeJson(text) : null
+  if (response.ok) {
+    return payload
+  }
+  if (response.status === 401 && auth) {
+    sessionEnded()
+  }
+  throw problem(response.status, payload)
+}
+
+function safeJson(text) {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+function problem(status, payload) {
+  const fieldErrors = {}
+  for (const error of Array.isArray(payload?.errors) ? payload.errors : []) {
+    if (typeof error?.field === 'string' && !(error.field in fieldErrors)) {
+      fieldErrors[error.field] = String(error.message ?? '')
+    }
+  }
+  const detail = typeof payload?.detail === 'string' ? payload.detail : null
+  return new ApiError('http', status, detail, fieldErrors)
+}
+
+// FR-01, FR-11, FR-12: the four public endpoints.
+export const signIn = (email, password, keepSignedIn) =>
+  request('/auth/login', { method: 'POST', body: { email, password, keepSignedIn }, auth: false })
+export const register = (email, consentAccepted) =>
+  request('/auth/register', { method: 'POST', body: { email, consentAccepted }, auth: false })
+export const requestPasswordReset = (email) =>
+  request('/auth/password-reset', { method: 'POST', body: { email }, auth: false })
+export const setPassword = (token, newPassword) =>
+  request('/auth/password', { method: 'POST', body: { token, newPassword }, auth: false })
+
+// FR-02.
+export const getProfile = () => request('/profile')
+export const saveProfile = (profile) => request('/profile', { method: 'PUT', body: profile })
+
+// FR-03.
+export const listConversations = () => request('/conversations')
+export const startConversation = () => request('/conversations', { method: 'POST' })
+export const getMessages = (conversationId) => request(`/conversations/${encodeURIComponent(conversationId)}/messages`)
+export const ask = (conversationId, question) =>
+  request(`/conversations/${encodeURIComponent(conversationId)}/messages`, {
+    method: 'POST',
+    body: { question },
+    timeoutMs: ANSWER_TIMEOUT_MS,
+  })
+export const getCredits = () => request('/knowledge-base/credits')

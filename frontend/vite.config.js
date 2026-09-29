@@ -22,4 +22,9 @@ export default defineConfig({
       },
     },
   },
+  // Vitest (npm test): a browser-like DOM, with the network mocked at the api module or at fetch.
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./src/test/setup.js'],
+  },
 })

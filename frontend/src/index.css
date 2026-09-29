@@ -1,1 +1,74 @@
 @import "tailwindcss";
+
+/*
+ * Design tokens (Decision 18; design-system.md), defined once. The default palette is removed
+ * (--color-*: initial), so Tailwind's own colour classes (the blue, gray or teal scales) do not exist in this build:
+ * every colour in the app is one of the semantic tokens below.
+ *
+ * Contrast (WCAG 2.2, checked against these hex values): ink on surface is 9.5:1 and muted-ink 7.6:1,
+ * so all body text uses them. Primary teal is 3.7:1 on white and white on accent amber is 3.2:1:
+ * both pass for non-text (borders, icons, focus rings) and for large bold text, not for body text.
+ * So teal marks state and edges, and the amber button's label is large and bold.
+ */
+@theme {
+  --color-*: initial;
+  --color-primary: #0d9488;
+  --color-secondary: #2dd4bf;
+  --color-accent: #d97706;
+  --color-on-accent: #ffffff;
+  --color-tint: #f0fdfa;
+  --color-ink: #134e4a;
+  --color-surface: #ffffff;
+  --color-muted-bg: #e8f1f4;
+  --color-muted-ink: #475569;
+  --color-border-tint: #5eead4;
+  --color-destructive: #dc2626;
+
+  --font-*: initial;
+  --font-heading: "Lexend", sans-serif;
+  --font-body: "Source Sans 3", sans-serif;
+
+  /* Soft shadow tinted toward ink, never black (design-system.md). */
+  --shadow-soft: 0 8px 24px rgb(19 78 74 / 0.08);
+}
+
+@layer base {
+  body {
+    background-color: var(--color-tint);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    font-weight: 600;
+  }
+
+  /* One visible focus style for every interactive element (keyboard use). */
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  a[href],
+  [role="button"],
+  input[type="checkbox"],
+  label[for] {
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0ms !important;
+      animation-duration: 0ms !important;
+      animation-iteration-count: 1 !important;
+    }
+  }
+}
