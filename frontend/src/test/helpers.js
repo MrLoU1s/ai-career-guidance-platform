@@ -25,3 +25,58 @@ export function stubFetch(...responses) {
 export function bodyOf(fetchMock, call = 0) {
   return JSON.parse(fetchMock.mock.calls[call][1].body)
 }
+
+/** A response to hand to {@link stubApi}: a fresh Response is made from it each time it is used. */
+export function reply(status, body) {
+  return { status, body }
+}
+
+/** A response that is held back until the test lets it go: the wait for an answer, made deterministic. */
+export function deferred() {
+  let resolve
+  const promise = new Promise((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
+/**
+ * Stubs fetch by route, "METHOD /api/path". A route may be a reply, a function returning a reply (or a promise of
+ * one, or a rejection), or a list of replies used in turn with the last one repeating. A request no route covers
+ * is recorded in `unexpected`, which a test asserts is empty, so a screen that calls something it should not cannot
+ * pass unnoticed.
+ * The returned object counts the calls made to each route.
+ */
+export function stubApi(routes) {
+  const used = {}
+  const calls = []
+  const unexpected = []
+  const fetchMock = vi.fn((url, init = {}) => {
+    const key = `${(init.method ?? 'GET').toUpperCase()} ${url}`
+    calls.push(key)
+    const route = routes[key]
+    if (route === undefined) {
+      // Rejected like a lost connection, so a screen cannot tell it from one: the test checks `unexpected` is empty.
+      unexpected.push(key)
+      return Promise.reject(new Error(`unexpected request: ${key}`))
+    }
+    let chosen = route
+    if (Array.isArray(route)) {
+      chosen = route[Math.min(used[key] ?? 0, route.length - 1)]
+      used[key] = (used[key] ?? 0) + 1
+    }
+    const result = typeof chosen === 'function' ? chosen(init) : chosen
+    return Promise.resolve(result).then((description) => respond(description.status, description.body))
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return {
+    fetchMock,
+    calls,
+    unexpected,
+    count: (key) => calls.filter((call) => call === key).length,
+    bodyOf: (key, n = 0) => {
+      const index = calls.map((call, i) => (call === key ? i : -1)).filter((i) => i >= 0)[n]
+      return JSON.parse(fetchMock.mock.calls[index][1].body)
+    },
+  }
+}

@@ -1,0 +1,253 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Plus, SendHorizontal } from 'lucide-react'
+import { Link, useParams } from 'react-router'
+
+import { getAnswerStatus, getMessages, listConversations } from '../api.js'
+import { AnswerProgress } from '../components/AnswerProgress.jsx'
+import { Message } from '../components/Message.jsx'
+import { ErrorMessage, PrimaryButton, inputClass } from '../components/ui.jsx'
+import { describe } from '../errors.js'
+import { useChat } from '../chat/ChatContext.jsx'
+import {
+  EMPTY_THREAD,
+  NO_CONVERSATIONS,
+  OTHER_CONVERSATION,
+  PLACEHOLDER_FIRST,
+  PLACEHOLDER_FOLLOW_UP,
+} from '../chat/copy.js'
+import { STATUS_POLL_MS } from '../chat/timing.js'
+
+/** A question can be at most this long (AskRequest.MAX_LENGTH, 2000 characters). */
+const MAX_QUESTION_LENGTH = 2000
+
+const started = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+/** The title the server computed from the first question; a conversation with none yet is labelled by its start. */
+function labelOf(conversation) {
+  return conversation.title ?? `Conversation of ${started.format(new Date(conversation.startedAt))}`
+}
+
+const same = (a, b) => String(a ?? '') === String(b ?? '')
+
+// FR-03 / UC-03, screens S9 (Figure 4.11). The list of the student's conversations, the thread with each answer's
+// "Retrieved from:" line, and the question box. Everything the server says is shown as sent; the words this screen
+// adds are in chat/copy.js. There is no streaming (NFR-10), no copy, rename, delete or feedback control.
+export function Guidance() {
+  const { conversationId: param } = useParams()
+  const conversationId = param ?? null
+  const { pending, failure, version, send, clearFailure } = useChat()
+
+  const [list, setList] = useState({ state: 'loading', items: [], error: null })
+  const [thread, setThread] = useState({ state: conversationId ? 'loading' : 'ready', messages: [], error: null })
+  const [text, setText] = useState('')
+  const [alert, setAlert] = useState(null)
+  const [waiting, setWaiting] = useState(false)
+  const loadedFor = useRef(conversationId)
+  const bottom = useRef(null)
+
+  const showingPending = pending !== null && same(pending.conversationId, conversationId)
+
+  // The student's conversations, again whenever a question has been asked or has failed.
+  useEffect(() => {
+    let current = true
+    listConversations()
+      .then((items) => current && setList({ state: 'ready', items, error: null }))
+      .catch((error) => current && setList((previous) => ({ ...previous, state: 'failed', error: describe(error) })))
+    return () => {
+      current = false
+    }
+  }, [version])
+
+  // The open conversation's messages: the stored messages are the truth, so they are read again after every question.
+  useEffect(() => {
+    if (conversationId === null) {
+      loadedFor.current = null
+      setThread({ state: 'ready', messages: [], error: null })
+      return undefined
+    }
+    if (!same(loadedFor.current, conversationId)) {
+      loadedFor.current = conversationId
+      setThread({ state: 'loading', messages: [], error: null })
+    }
+    let current = true
+    getMessages(conversationId)
+      .then((messages) => current && setThread({ state: 'ready', messages, error: null }))
+      .catch((error) => {
+        if (current) {
+          const gone = error.status === 404
+          setThread((previous) => ({ state: gone ? 'notfound' : 'failed', messages: gone ? [] : previous.messages, error: describe(error) }))
+        }
+      })
+    return () => {
+      current = false
+    }
+  }, [conversationId, version])
+
+  // A question that got no answer comes back into the box, with the reason above it (G-e point 6).
+  useEffect(() => {
+    if (failure !== null && same(failure.conversationId, conversationId)) {
+      setText(failure.question)
+      setAlert(failure.message)
+      clearFailure()
+    }
+  }, [failure, conversationId, clearFailure])
+
+  useEffect(() => {
+    setAlert(null)
+  }, [conversationId])
+
+  // While this conversation's question is in flight, ask now and then whether it is queued (D5). Never otherwise.
+  useEffect(() => {
+    if (!showingPending) {
+      setWaiting(false)
+      return undefined
+    }
+    let current = true
+    const timer = setInterval(async () => {
+      try {
+        const status = await getAnswerStatus()
+        if (current) {
+          setWaiting(status.state === 'WAITING')
+        }
+      } catch {
+        // A failed status call changes nothing: the progress text stays and the question is unaffected.
+      }
+    }, STATUS_POLL_MS)
+    return () => {
+      current = false
+      clearInterval(timer)
+    }
+  }, [showingPending])
+
+  useEffect(() => {
+    bottom.current?.scrollIntoView?.({ block: 'end' })
+  }, [thread.messages.length, showingPending])
+
+  const canSend = text.trim() !== '' && pending === null && thread.state === 'ready'
+
+  const submit = useCallback(
+    (event) => {
+      event?.preventDefault()
+      const question = text.trim()
+      if (question === '' || pending !== null) {
+        return
+      }
+      setAlert(null)
+      setText('')
+      send({ conversationId, question, knownMessages: thread.messages.length })
+    },
+    [text, pending, send, conversationId, thread.messages.length],
+  )
+
+  const hasMessages = thread.messages.length > 0 || showingPending
+  // A conversation created by this very question is shown at once, not after a needless "loading".
+  const view = thread.state === 'loading' && showingPending ? 'ready' : thread.state
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-4">
+      <aside aria-label="Conversations" className="flex flex-col gap-6 lg:col-span-1">
+        <Link
+          to="/guidance"
+          className="flex items-center justify-center gap-2 rounded-lg border border-primary bg-surface px-4 py-2 font-semibold text-ink transition duration-150 hover:bg-muted-bg"
+        >
+          <Plus aria-hidden="true" className="size-5 text-primary" />
+          New conversation
+        </Link>
+        <div className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">Your conversations</h2>
+          {list.state === 'failed' && <ErrorMessage>{list.error}</ErrorMessage>}
+          {list.state === 'ready' && list.items.length === 0 && <p className="text-muted-ink">{NO_CONVERSATIONS}</p>}
+          <ul className="flex flex-col gap-1">
+            {list.items.map((conversation) => {
+              const active = same(conversation.conversationId, conversationId)
+              return (
+                <li key={conversation.conversationId}>
+                  <Link
+                    to={`/guidance/${conversation.conversationId}`}
+                    aria-current={active ? 'page' : undefined}
+                    className={`block break-words rounded-lg px-4 py-2 transition duration-150 hover:bg-muted-bg ${
+                      active ? 'bg-muted-bg font-semibold shadow-[inset_4px_0_0_var(--color-primary)]' : ''
+                    }`}
+                  >
+                    {labelOf(conversation)}
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      </aside>
+
+      <section aria-label="Conversation" className="flex flex-col gap-6 lg:col-span-3">
+        {view === 'loading' && (
+          <p role="status" className="text-muted-ink">
+            Loading the conversation…
+          </p>
+        )}
+        {view === 'notfound' && <ErrorMessage>{thread.error}</ErrorMessage>}
+        {view === 'failed' && <ErrorMessage>{thread.error}</ErrorMessage>}
+        {view === 'ready' && (
+          <>
+            {!hasMessages && <p className="text-muted-ink">{EMPTY_THREAD}</p>}
+            <ul aria-label="Messages" className="flex flex-col gap-4">
+              {thread.messages.map((message) => (
+                <Message
+                  key={message.messageId}
+                  sender={message.sender}
+                  content={message.content}
+                  retrievedFrom={message.retrievedFrom}
+                />
+              ))}
+              {showingPending && <Message sender="STUDENT" content={pending.question} pending />}
+              {showingPending && <AnswerProgress startedAt={pending.startedAt} waiting={waiting} />}
+            </ul>
+            <div ref={bottom} />
+          </>
+        )}
+
+        {view !== 'notfound' && (
+          <form onSubmit={submit} className="flex flex-col gap-4">
+            <div aria-live="polite">
+              <ErrorMessage>{alert}</ErrorMessage>
+            </div>
+            {pending !== null && !showingPending && <p className="text-muted-ink">{OTHER_CONVERSATION}</p>}
+            <div className="flex items-end gap-4">
+              <div className="flex grow flex-col gap-2">
+                <label htmlFor="question" className="sr-only">
+                  Your question
+                </label>
+                <textarea
+                  id="question"
+                  rows={3}
+                  maxLength={MAX_QUESTION_LENGTH}
+                  value={text}
+                  disabled={pending !== null}
+                  placeholder={hasMessages ? PLACEHOLDER_FOLLOW_UP : PLACEHOLDER_FIRST}
+                  onChange={(event) => setText(event.target.value)}
+                  onKeyDown={(event) => {
+                    // Enter sends and Shift+Enter starts a new line; a key that is composing text is left alone.
+                    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                      event.preventDefault()
+                      submit()
+                    }
+                  }}
+                  className={`${inputClass} resize-y`}
+                />
+              </div>
+              <PrimaryButton type="submit" disabled={!canSend} className="flex items-center gap-2">
+                <SendHorizontal aria-hidden="true" className="size-5" />
+                Send
+              </PrimaryButton>
+            </div>
+          </form>
+        )}
+      </section>
+    </div>
+  )
+}

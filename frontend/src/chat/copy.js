@@ -1,0 +1,16 @@
+// The words the chat screen adds of its own (derived copy, Decision 52(a); Decision 53, D4). Everything else it shows
+// is the server's: the answers, the "not covered" reply, and the refusal and retry messages, as sent.
+
+export const EMPTY_THREAD = 'Ask a career question. Each answer names the documents it was retrieved from.'
+export const PLACEHOLDER_FIRST = 'Ask a career question…'
+export const PLACEHOLDER_FOLLOW_UP = 'Ask a follow-up question…'
+export const NO_CONVERSATIONS = 'No conversations yet.'
+
+// While an answer is on its way. The median is 33.9 s end to end (TC-010), hence "about half a minute".
+export const PROGRESS = 'Finding the relevant passages and writing an answer. This usually takes about half a minute.'
+export const SLOW = 'This is taking longer than usual. It can take up to three minutes.'
+export const NEXT_IN_LINE = 'Your question is next in line.'
+
+// When the request itself, and not the server, ended without an answer (a timeout, after the thread was re-read).
+export const NO_ANSWER = 'No answer arrived. Please try again.'
+export const OTHER_CONVERSATION = 'Your question in another conversation is still being answered.'

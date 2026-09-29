@@ -126,4 +126,6 @@ export const ask = (conversationId, question) =>
     body: { question },
     timeoutMs: ANSWER_TIMEOUT_MS,
   })
+// Decision 53, D5: the caller's own question, NONE, WAITING or ANSWERING. Polled only while a question is in flight.
+export const getAnswerStatus = () => request('/conversations/answer-status')
 export const getCredits = () => request('/knowledge-base/credits')

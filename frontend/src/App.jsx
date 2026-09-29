@@ -1,16 +1,18 @@
 import { Route, Routes } from 'react-router'
 
 import { AuthProvider } from './auth/AuthContext.jsx'
+import { ChatProvider } from './chat/ChatContext.jsx'
 import { HomeRedirect, RequireRole, SignedOutOnly } from './auth/guards.jsx'
 import { StudentLayout } from './components/StudentLayout.jsx'
 import { AdminHome } from './pages/AdminHome.jsx'
 import { CreateAccount } from './pages/CreateAccount.jsx'
 import { Dashboard } from './pages/Dashboard.jsx'
 import { ForgotPassword } from './pages/ForgotPassword.jsx'
-import { GuidancePending } from './pages/Pending.jsx'
+import { Guidance } from './pages/Guidance.jsx'
 import { Profile } from './pages/Profile.jsx'
 import { SetPassword } from './pages/SetPassword.jsx'
 import { SignIn } from './pages/SignIn.jsx'
+import { Sources } from './pages/Sources.jsx'
 
 // The routes of the frontend screen specification (rule R5). There is deliberately no route yet for
 // Recommendations, CV Review, Interview Practice or any administrator function beyond the landing page
@@ -19,54 +21,58 @@ import { SignIn } from './pages/SignIn.jsx'
 export function App() {
   return (
     <AuthProvider>
-      <Routes>
-        <Route
-          path="/sign-in"
-          element={
-            <SignedOutOnly>
-              <SignIn />
-            </SignedOutOnly>
-          }
-        />
-        <Route
-          path="/create-account"
-          element={
-            <SignedOutOnly>
-              <CreateAccount />
-            </SignedOutOnly>
-          }
-        />
-        <Route
-          path="/forgot-password"
-          element={
-            <SignedOutOnly>
-              <ForgotPassword />
-            </SignedOutOnly>
-          }
-        />
-        {/* Open to anyone: the emailed link's token decides what happens (FR-11, FR-12). */}
-        <Route path="/set-password" element={<SetPassword />} />
-        <Route
-          path="/admin"
-          element={
-            <RequireRole role="ADMINISTRATOR">
-              <AdminHome />
-            </RequireRole>
-          }
-        />
-        <Route
-          element={
-            <RequireRole role="STUDENT">
-              <StudentLayout />
-            </RequireRole>
-          }
-        >
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/guidance" element={<GuidancePending />} />
-          <Route path="/profile" element={<Profile />} />
-        </Route>
-        <Route path="*" element={<HomeRedirect />} />
-      </Routes>
+      <ChatProvider>
+        <Routes>
+          <Route
+            path="/sign-in"
+            element={
+              <SignedOutOnly>
+                <SignIn />
+              </SignedOutOnly>
+            }
+          />
+          <Route
+            path="/create-account"
+            element={
+              <SignedOutOnly>
+                <CreateAccount />
+              </SignedOutOnly>
+            }
+          />
+          <Route
+            path="/forgot-password"
+            element={
+              <SignedOutOnly>
+                <ForgotPassword />
+              </SignedOutOnly>
+            }
+          />
+          {/* Open to anyone: the emailed link's token decides what happens (FR-11, FR-12). */}
+          <Route path="/set-password" element={<SetPassword />} />
+          <Route
+            path="/admin"
+            element={
+              <RequireRole role="ADMINISTRATOR">
+                <AdminHome />
+              </RequireRole>
+            }
+          />
+          <Route
+            element={
+              <RequireRole role="STUDENT">
+                <StudentLayout />
+              </RequireRole>
+            }
+          >
+            <Route path="/dashboard" element={<Dashboard />} />
+            {/* One route with an optional conversation, so opening a conversation keeps the same screen mounted. */}
+            <Route path="/guidance/:conversationId?" element={<Guidance />} />
+            <Route path="/sources" element={<Sources />} />
+            <Route path="/profile" element={<Profile />} />
+          </Route>
+          <Route path="*" element={<HomeRedirect />} />
+        </Routes>
+      </ChatProvider>
     </AuthProvider>
   )
 }

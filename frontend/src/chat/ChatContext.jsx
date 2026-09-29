@@ -1,0 +1,108 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
+
+import { ask, getMessages, startConversation } from '../api.js'
+import { useAuth } from '../auth/AuthContext.jsx'
+import { FALLBACK_MESSAGE, NETWORK_MESSAGE, describe } from '../errors.js'
+import { NO_ANSWER } from './copy.js'
+
+const ChatContext = createContext(null)
+
+/** The words for a question that got no answer, per Decision 53, D4: the server's own text whenever it sent one. */
+function messageFor(error) {
+  if (error?.kind === 'timeout') {
+    return NO_ANSWER
+  }
+  if (error?.kind === 'network') {
+    return NETWORK_MESSAGE
+  }
+  return describe(error) ?? Object.values(error?.fieldErrors ?? {})[0] ?? FALLBACK_MESSAGE
+}
+
+/** After a timeout or a lost connection the server may still have answered: the stored messages are the truth. */
+async function answerArrived(conversationId, knownMessages) {
+  try {
+    return (await getMessages(conversationId)).length > knownMessages
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The one question a student may have in flight (NFR-11), held above the routes so that it survives moving between
+ * screens: the request keeps running, and coming back to its conversation shows the progress again. A failure is
+ * kept until its conversation is shown, so the question can be put back in the box (G-e point 6). Nothing here is
+ * stored anywhere: after a reload the message list is the truth, and a question still being answered on the server
+ * simply appears once it is stored.
+ */
+export function ChatProvider({ children }) {
+  const { session } = useAuth()
+  const navigate = useNavigate()
+  const [pending, setPending] = useState(null)
+  const [failure, setFailure] = useState(null)
+  const [version, setVersion] = useState(0)
+  const busy = useRef(false)
+
+  // Signing out, or a session that ended, leaves nothing of the chat behind.
+  useEffect(() => {
+    if (session === null) {
+      busy.current = false
+      setPending(null)
+      setFailure(null)
+    }
+  }, [session])
+
+  const send = useCallback(
+    async ({ conversationId, question, knownMessages }) => {
+      if (busy.current) {
+        return
+      }
+      busy.current = true
+      const startedAt = Date.now()
+      let id = conversationId
+      setFailure(null)
+      setPending({ conversationId: id, question, startedAt })
+      try {
+        if (id == null) {
+          id = (await startConversation()).conversationId
+          setPending({ conversationId: id, question, startedAt })
+          navigate(`/guidance/${id}`)
+          setVersion((current) => current + 1)
+        }
+        await ask(id, question)
+      } catch (error) {
+        if (error?.status === 401) {
+          // The session is over; the api module has already sent the student back to sign-in.
+          busy.current = false
+          setPending(null)
+          return
+        }
+        if ((error?.kind === 'timeout' || error?.kind === 'network') && id != null && (await answerArrived(id, knownMessages))) {
+          // The answer was stored after all; there is nothing to apologise for.
+        } else {
+          setFailure({ conversationId: id, question, message: messageFor(error) })
+        }
+      }
+      busy.current = false
+      setPending(null)
+      setVersion((current) => current + 1)
+    },
+    [navigate],
+  )
+
+  const clearFailure = useCallback(() => setFailure(null), [])
+
+  const value = useMemo(
+    () => ({ pending, failure, version, send, clearFailure }),
+    [pending, failure, version, send, clearFailure],
+  )
+  return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>
+}
+
+export function useChat() {
+  const value = useContext(ChatContext)
+  if (value === null) {
+    throw new Error('useChat must be used inside <ChatProvider>')
+  }
+  return value
+}

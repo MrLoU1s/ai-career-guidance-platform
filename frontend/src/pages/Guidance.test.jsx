@@ -1,0 +1,404 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { App } from '../App.jsx'
+import { saveSession } from '../auth/session.js'
+import {
+  EMPTY_THREAD,
+  NEXT_IN_LINE,
+  NO_ANSWER,
+  NO_CONVERSATIONS,
+  OTHER_CONVERSATION,
+  PLACEHOLDER_FIRST,
+  PLACEHOLDER_FOLLOW_UP,
+  PROGRESS,
+  SLOW,
+} from '../chat/copy.js'
+import { NETWORK_MESSAGE } from '../errors.js'
+import { deferred, reply, stubApi } from '../test/helpers.js'
+
+// The waits are shortened so the tests need not sit through a real minute or a real five seconds.
+vi.mock('../chat/timing.js', () => ({ SLOW_AFTER_MS: 400, STATUS_POLL_MS: 100 }))
+
+const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+const at = '2026-09-29T10:00:00Z'
+
+const ask = { messageId: 1, sender: 'STUDENT', content: 'What goes in a CV?', createdAt: at, retrievedFrom: [] }
+const answer = {
+  messageId: 2,
+  sender: 'ASSISTANT',
+  content: 'Start with your contact details.\n\nThen list your experience.',
+  createdAt: at,
+  retrievedFrom: [
+    { documentId: 'cv-content', title: 'What a CV is for' },
+    { documentId: 'star-method', title: 'The STAR method' },
+  ],
+}
+const notCovered = {
+  messageId: 4,
+  sender: 'ASSISTANT',
+  content: "The knowledge base doesn't cover that question yet. It covers: preparing a CV, and career planning.",
+  createdAt: at,
+  retrievedFrom: [],
+}
+const conversation = (conversationId, title = null) => ({ conversationId, startedAt: at, title })
+
+let api
+
+function open(path, routes) {
+  saveSession({ accessToken: 't', expiresAt: future, role: 'STUDENT' }, false)
+  api = stubApi(routes)
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>,
+  )
+}
+
+afterEach(() => {
+  // Nothing the screen asked for was left unanswered by the test's routes.
+  expect(api.unexpected).toEqual([])
+})
+
+const box = () => screen.getByLabelText('Your question')
+const send = () => screen.getByRole('button', { name: 'Send' })
+const thread = () => screen.getByRole('list', { name: 'Messages' })
+
+/**
+ * A new conversation, asked and answered, with the answer held back until the test releases it. The stub keeps the
+ * state a server would: the conversation exists once created, and its messages once the answer has been given, so
+ * the tests do not depend on how many times the screen reads them.
+ */
+function newConversationRoutes(gate, extra = {}) {
+  let created = false
+  let answered = false
+  return {
+    'GET /api/conversations': () => reply(200, created ? [conversation(7, answered ? 'What goes in a CV?' : null)] : []),
+    'POST /api/conversations': () => {
+      created = true
+      return reply(201, { conversationId: 7, startedAt: at })
+    },
+    'GET /api/conversations/7/messages': () => reply(200, answered ? [ask, answer] : []),
+    'POST /api/conversations/7/messages': () =>
+      gate.promise.then((released) => {
+        answered = true
+        return released
+      }),
+    'GET /api/conversations/answer-status': reply(200, { state: 'ANSWERING' }),
+    ...extra,
+  }
+}
+
+describe('the conversation list (Figure 4.11; Decision 53, D2)', () => {
+  it("labels each conversation by the server's title, or by its start when it has none, and marks the open one", async () => {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?'), conversation(1)]),
+      'GET /api/conversations/2/messages': reply(200, [ask, answer]),
+    })
+    const list = await screen.findByRole('complementary', { name: 'Conversations' })
+    const open_ = await within(list).findByRole('link', { name: 'What goes in a CV?' })
+    expect(open_).toHaveAttribute('href', '/guidance/2')
+    expect(open_).toHaveAttribute('aria-current', 'page')
+    const untitled = within(list).getByRole('link', { name: /^Conversation of / })
+    expect(untitled).toHaveAttribute('href', '/guidance/1')
+    expect(untitled).not.toHaveAttribute('aria-current')
+  })
+
+  it('says so when there are none, and shows an empty conversation with the first-question wording', async () => {
+    open('/guidance', { 'GET /api/conversations': reply(200, []) })
+    expect(await screen.findByText(NO_CONVERSATIONS)).toBeInTheDocument()
+    expect(screen.getByText(EMPTY_THREAD)).toBeInTheDocument()
+    expect(box()).toHaveAttribute('placeholder', PLACEHOLDER_FIRST)
+    expect(api.count('GET /api/conversations/answer-status')).toBe(0)
+  })
+
+  it('offers "New conversation" and no rename, delete, copy or feedback control', async () => {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
+      'GET /api/conversations/2/messages': reply(200, [ask, answer]),
+    })
+    await screen.findByText('Start with your contact details.')
+    expect(screen.getByRole('link', { name: 'New conversation' })).toHaveAttribute('href', '/guidance')
+    const buttons = within(screen.getByRole('main')).getAllByRole('button').map((button) => button.textContent)
+    expect(buttons).toEqual(['Send'])
+    expect(screen.queryByText(/rename|delete|copy|helpful|thumbs/i)).not.toBeInTheDocument()
+  })
+})
+
+describe('the thread (FR-03; Figure 4.11)', () => {
+  it('shows the question and the answer as paragraphs, with the "Retrieved from:" line and the credits link', async () => {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
+      'GET /api/conversations/2/messages': reply(200, [ask, answer]),
+    })
+    expect(await screen.findByText('Start with your contact details.')).toBeInTheDocument()
+    expect(screen.getByText('Then list your experience.')).toBeInTheDocument()
+    expect(within(thread()).getByText('What goes in a CV?')).toBeInTheDocument()
+
+    const line = screen.getByText('Retrieved from:').closest('p')
+    expect(line).toHaveTextContent('What a CV is for; The STAR method')
+    const credits = within(line).getByRole('link', { name: 'Sources and credits' })
+    expect(credits).toHaveAttribute('href', '/sources')
+    // The source names stay plain text: only the credits link is a link (Decision 53, D3).
+    expect(within(line).getAllByRole('link')).toHaveLength(1)
+    expect(box()).toHaveAttribute('placeholder', PLACEHOLDER_FOLLOW_UP)
+  })
+
+  it('shows the not-covered reply as a normal reply, with no "Retrieved from:" line and no credits link', async () => {
+    open('/guidance/3', {
+      'GET /api/conversations': reply(200, [conversation(3, 'What is the capital of France?')]),
+      'GET /api/conversations/3/messages': reply(200, [
+        { ...ask, content: 'What is the capital of France?' },
+        notCovered,
+      ]),
+    })
+    expect(await screen.findByText(notCovered.content)).toBeInTheDocument()
+    expect(screen.queryByText('Retrieved from:')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Sources and credits' })).not.toBeInTheDocument()
+  })
+
+  it('renders an answer as untrusted plain text: no HTML, no markdown, no link made from it', async () => {
+    const hostile = '<b>bold</b> <img src=x onerror="alert(1)"> [click](https://evil.example/) https://evil.example/plain'
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2)]),
+      'GET /api/conversations/2/messages': reply(200, [ask, { ...answer, content: hostile, retrievedFrom: [] }]),
+    })
+    const paragraph = await screen.findByText(hostile)
+    expect(paragraph.querySelector('b, img, a')).toBeNull()
+    expect(thread().querySelectorAll('a, img, script')).toHaveLength(0)
+  })
+
+  it('says when the conversation does not exist, in place of the thread, with the list still usable', async () => {
+    open('/guidance/99', {
+      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
+      'GET /api/conversations/99/messages': reply(404, { status: 404, detail: 'Conversation not found.' }),
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Conversation not found.')
+    expect(screen.queryByLabelText('Your question')).not.toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'What goes in a CV?' })).toBeInTheDocument()
+  })
+
+  it('allows 2000 characters in a question and no more', async () => {
+    open('/guidance', { 'GET /api/conversations': reply(200, []) })
+    await screen.findByText(NO_CONVERSATIONS)
+    expect(box()).toHaveAttribute('maxlength', '2000')
+  })
+})
+
+describe('asking (NFR-10, NFR-11; Decision 35(e); Decision 53, D4)', () => {
+  it('creates the conversation, disables sending while the answer comes, then shows the answer with its sources', async () => {
+    const gate = deferred()
+    open('/guidance', newConversationRoutes(gate))
+    await screen.findByText(NO_CONVERSATIONS)
+
+    await userEvent.type(box(), 'What goes in a CV?{Enter}')
+
+    // In flight: the question is shown as pending, one honest sentence, and nothing can be sent.
+    expect(await screen.findByText(PROGRESS)).toBeInTheDocument()
+    expect(within(thread()).getByText('What goes in a CV?')).toBeInTheDocument()
+    expect(send()).toBeDisabled()
+    expect(box()).toBeDisabled()
+    expect(box()).toHaveValue('')
+    expect(screen.getByRole('status')).not.toHaveTextContent(/\d\s*%/)
+
+    gate.resolve(reply(200, answer))
+    expect(await screen.findByText('Start with your contact details.')).toBeInTheDocument()
+    expect(screen.queryByText(PROGRESS)).not.toBeInTheDocument()
+    expect(screen.getByText('Retrieved from:')).toBeInTheDocument()
+    expect(box()).toBeEnabled()
+    expect(send()).toBeDisabled() // nothing typed yet
+
+    // In the order the student's action caused them, and with the question as typed.
+    expect(api.calls.indexOf('POST /api/conversations')).toBeLessThan(api.calls.indexOf('POST /api/conversations/7/messages'))
+    expect(api.bodyOf('POST /api/conversations/7/messages')).toEqual({ question: 'What goes in a CV?' })
+    // The list learns the new conversation's title from the server.
+    expect(await screen.findByRole('link', { name: 'What goes in a CV?' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('sends with the button too, but not an empty or blank question', async () => {
+    const gate = deferred()
+    open('/guidance', newConversationRoutes(gate))
+    await screen.findByText(NO_CONVERSATIONS)
+    expect(send()).toBeDisabled()
+    await userEvent.type(box(), '   ')
+    expect(send()).toBeDisabled()
+    await userEvent.type(box(), 'A real question')
+    expect(send()).toBeEnabled()
+    await userEvent.click(send())
+    await screen.findByText(PROGRESS)
+    gate.resolve(reply(200, answer))
+    await screen.findByText('Start with your contact details.')
+    expect(api.bodyOf('POST /api/conversations/7/messages')).toEqual({ question: 'A real question' })
+  })
+
+  it('starts a new line on Shift+Enter without sending', async () => {
+    open('/guidance', { 'GET /api/conversations': reply(200, []) })
+    await screen.findByText(NO_CONVERSATIONS)
+    await userEvent.type(box(), 'first line{Shift>}{Enter}{/Shift}second line')
+    expect(box()).toHaveValue('first line\nsecond line')
+    expect(api.count('POST /api/conversations')).toBe(0)
+  })
+
+  it('admits after a while that the answer is slow', async () => {
+    const gate = deferred()
+    open('/guidance', newConversationRoutes(gate))
+    await screen.findByText(NO_CONVERSATIONS)
+    await userEvent.type(box(), 'A question{Enter}')
+    expect(await screen.findByText(PROGRESS)).toBeInTheDocument()
+    expect(await screen.findByText(SLOW, {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.queryByText(PROGRESS)).not.toBeInTheDocument()
+    gate.resolve(reply(200, answer))
+    await screen.findByText('Start with your contact details.')
+  })
+
+  it('polls the answer status only while its own question is in flight, and says when it is next in line', async () => {
+    const gate = deferred()
+    open('/guidance', newConversationRoutes(gate, {
+      'GET /api/conversations/answer-status': [reply(200, { state: 'ANSWERING' }), reply(200, { state: 'WAITING' })],
+    }))
+    await screen.findByText(NO_CONVERSATIONS)
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    expect(api.count('GET /api/conversations/answer-status')).toBe(0) // idle: no polling
+
+    await userEvent.type(box(), 'A question{Enter}')
+    expect(await screen.findByText(NEXT_IN_LINE, {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.queryByText(PROGRESS)).not.toBeInTheDocument()
+
+    gate.resolve(reply(200, answer))
+    await screen.findByText('Start with your contact details.')
+    const polled = api.count('GET /api/conversations/answer-status')
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    expect(api.count('GET /api/conversations/answer-status')).toBe(polled) // stopped with the question
+  })
+
+  it('carries on, unchanged, if the status call fails', async () => {
+    const gate = deferred()
+    open('/guidance', newConversationRoutes(gate, {
+      'GET /api/conversations/answer-status': reply(500, { status: 500, detail: 'Something went wrong. Please try again.' }),
+    }))
+    await screen.findByText(NO_CONVERSATIONS)
+    await userEvent.type(box(), 'A question{Enter}')
+    await screen.findByText(PROGRESS)
+    await waitFor(() => expect(api.count('GET /api/conversations/answer-status')).toBeGreaterThan(0))
+    expect(screen.getByText(PROGRESS)).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    gate.resolve(reply(200, answer))
+    await screen.findByText('Start with your contact details.')
+  })
+})
+
+describe('an answer that cannot be produced (FR-03 exceptions; NFR-11)', () => {
+  it.each([
+    ['a question already being answered', 429, 'You already have a question being answered. Wait for its answer, then ask again.'],
+    ['a full queue', 503, 'The careers assistant is busy. Please try again in a moment.'],
+    ['no answer can be produced', 503, 'An answer could not be produced right now. Please try again.'],
+    ['a server fault', 500, 'Something went wrong. Please try again.'],
+  ])('shows the server\'s own words for %s, puts the question back and stores nothing', async (_case, status, detail) => {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
+      'GET /api/conversations/2/messages': reply(200, [ask, answer]),
+      'POST /api/conversations/2/messages': reply(status, { status, detail }),
+    })
+    await screen.findByText('Start with your contact details.')
+    await userEvent.type(box(), 'Another question{Enter}')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(detail)
+    expect(box()).toHaveValue('Another question')
+    expect(box()).toBeEnabled()
+    expect(within(thread()).queryByText('Another question')).not.toBeInTheDocument()
+    expect(screen.queryByText(PROGRESS)).not.toBeInTheDocument()
+    expect(within(thread()).getAllByRole('listitem')).toHaveLength(2) // still the two stored messages
+    expect(api.count('POST /api/conversations/2/messages')).toBe(1) // never re-sent by itself
+  })
+
+  it('lets the student ask again after a failure, and the second try can succeed', async () => {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2)]),
+      'GET /api/conversations/2/messages': [reply(200, [ask, answer]), reply(200, [ask, answer]), reply(200, [ask, answer, { ...ask, messageId: 5, content: 'Try again' }, { ...answer, messageId: 6, content: 'Second time lucky.', retrievedFrom: [] }])],
+      'POST /api/conversations/2/messages': [
+        reply(503, { status: 503, detail: 'An answer could not be produced right now. Please try again.' }),
+        reply(200, { ...answer, messageId: 6, content: 'Second time lucky.', retrievedFrom: [] }),
+      ],
+    })
+    await screen.findByText('Start with your contact details.')
+    await userEvent.type(box(), 'Try again{Enter}')
+    await screen.findByRole('alert')
+    await userEvent.click(send())
+    expect(await screen.findByText('Second time lucky.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('reads the thread again after a lost connection and shows the answer if it was stored after all', async () => {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2)]),
+      'GET /api/conversations/2/messages': [
+        reply(200, [ask, answer]),
+        reply(200, [ask, answer, { ...ask, messageId: 5, content: 'Slow one' }, { ...answer, messageId: 6, content: 'It did arrive.', retrievedFrom: [] }]),
+      ],
+      'POST /api/conversations/2/messages': () => Promise.reject(new TypeError('Failed to fetch')),
+    })
+    await screen.findByText('Start with your contact details.')
+    await userEvent.type(box(), 'Slow one{Enter}')
+    expect(await screen.findByText('It did arrive.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['a lost connection', () => Promise.reject(new TypeError('Failed to fetch')), NETWORK_MESSAGE],
+    ['a request that timed out', () => Promise.reject(Object.assign(new Error('aborted'), { name: 'AbortError' })), NO_ANSWER],
+  ])('says so plainly after %s when nothing was stored, and puts the question back', async (_case, failing, message) => {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2)]),
+      'GET /api/conversations/2/messages': reply(200, [ask, answer]),
+      'POST /api/conversations/2/messages': failing,
+    })
+    await screen.findByText('Start with your contact details.')
+    await userEvent.type(box(), 'Lost one{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(box()).toHaveValue('Lost one')
+    expect(within(thread()).getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('returns to sign-in, with no failure message, if the session ended while the answer was coming', async () => {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2)]),
+      'GET /api/conversations/2/messages': reply(200, [ask, answer]),
+      'POST /api/conversations/2/messages': reply(401, { status: 401, detail: 'A valid sign-in is required.' }),
+    })
+    await screen.findByText('Start with your contact details.')
+    await userEvent.type(box(), 'Another{Enter}')
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Your session has ended. Sign in again.')
+    expect(screen.queryByText('Another')).not.toBeInTheDocument()
+  })
+})
+
+describe('leaving and coming back while an answer is on its way', () => {
+  it('keeps the question in flight across screens, and shows it again on return', async () => {
+    const gate = deferred()
+    open('/guidance', newConversationRoutes(gate, {
+      'GET /api/profile': reply(200, { declaredSkills: [], interests: [], courseHistory: { programme: null, courses: [] }, personalConstraints: [] }),
+    }))
+    await screen.findByText(NO_CONVERSATIONS)
+    await userEvent.type(box(), 'What goes in a CV?{Enter}')
+    await screen.findByText(PROGRESS)
+
+    // Away to the Profile screen and back to a new conversation: the other question is still being answered.
+    await userEvent.click(screen.getByRole('link', { name: 'Profile' }))
+    await screen.findByRole('heading', { name: 'Your profile' })
+    await userEvent.click(screen.getByRole('link', { name: 'Guidance' }))
+    expect(await screen.findByText(OTHER_CONVERSATION)).toBeInTheDocument()
+    expect(box()).toBeDisabled()
+    expect(send()).toBeDisabled()
+    expect(screen.queryByText(PROGRESS)).not.toBeInTheDocument()
+
+    // Back to the conversation itself: the progress is there again, and the answer arrives.
+    await userEvent.click(await screen.findByRole('link', { name: /Conversation of|What goes in a CV\?/ }))
+    expect(await screen.findByText(PROGRESS)).toBeInTheDocument()
+    gate.resolve(reply(200, answer))
+    expect(await screen.findByText('Start with your contact details.')).toBeInTheDocument()
+    expect(box()).toBeEnabled()
+  })
+})
