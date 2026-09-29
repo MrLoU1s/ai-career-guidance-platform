@@ -2,6 +2,8 @@ package com.careerguidance.backend.conversation;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,11 +53,23 @@ public class ConversationService {
     }
 
     public ConversationView start(long userId) {
-        return ConversationView.of(conversations.save(new Conversation(userId, Instant.now())));
+        return ConversationView.of(conversations.save(new Conversation(userId, Instant.now())), null);
     }
 
     public List<ConversationView> list(long userId) {
-        return conversations.findByUserIdOrderByStartedAtDescIdDesc(userId).stream().map(ConversationView::of).toList();
+        List<Conversation> found = conversations.findByUserIdOrderByStartedAtDescIdDesc(userId);
+        if (found.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, String> titles = messages
+                .firstBySender(found.stream().map(Conversation::getId).toList(), Message.Sender.STUDENT).stream()
+                .collect(Collectors.toMap(Message::getConversationId, m -> ConversationTitle.of(m.getContent())));
+        return found.stream().map(c -> ConversationView.of(c, titles.get(c.getId()))).toList();
+    }
+
+    /** Only the caller's own question is described (Decision 53, D5); nothing about any other student. */
+    public AnswerStatusView answerStatus(long userId) {
+        return new AnswerStatusView(guard.stateOf(userId).name());
     }
 
     public List<MessageView> messages(long userId, long conversationId) {
@@ -81,7 +95,8 @@ public class ConversationService {
                 return store(conversation, asked, askedAt, notCovered.text(), new Grounding(found.kbVersion(), List.of()));
             }
             long started = System.nanoTime();
-            Generation generated = guard.generate(() -> generation.generate(prompts.build(asked, found.passages(), history)));
+            Generation generated = guard.generate(userId,
+                    () -> generation.generate(prompts.build(asked, found.passages(), history)));
             String answer = AnswerCheck.accept(generated);
             log.info("Answer generated in {} ms: {} prompt tokens, {} generated, stop reason {}, {} passages",
                     (System.nanoTime() - started) / 1_000_000, generated.promptTokens(), generated.generatedTokens(),

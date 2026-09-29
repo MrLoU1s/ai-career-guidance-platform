@@ -43,6 +43,15 @@ public class ConversationController {
         return conversations.list(ownerOf(token));
     }
 
+    /**
+     * Whether the caller's own question is waiting for the model or being answered (Decision 53, D5). The page polls
+     * it only while a question is in flight; the answer itself still arrives as the response to the question.
+     */
+    @GetMapping("/answer-status")
+    public AnswerStatusView answerStatus(@AuthenticationPrincipal Jwt token) {
+        return conversations.answerStatus(ownerOf(token));
+    }
+
     @GetMapping("/{conversationId}/messages")
     public List<MessageView> messages(@AuthenticationPrincipal Jwt token, @PathVariable long conversationId) {
         return conversations.messages(ownerOf(token), conversationId);

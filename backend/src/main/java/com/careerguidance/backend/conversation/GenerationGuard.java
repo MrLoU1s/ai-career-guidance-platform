@@ -3,6 +3,7 @@ package com.careerguidance.backend.conversation;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
@@ -11,10 +12,19 @@ import java.util.function.Supplier;
  * explicit refusal when the queue is full. The model answers one question at a time on this hardware whatever
  * the software does (two at once share the same cores and each takes about twice as long), so the guard adds
  * order and honesty rather than a limit: nobody floods the queue, and nobody waits minutes behind a spinner.
+ *
+ * <p>It also answers the one question the student's page may ask while waiting (Decision 53, D5): is my own question
+ * waiting for the model, or being answered? {@link #stateOf} describes only the asking student.
  */
 public class GenerationGuard {
 
+    /** A student's own question, as far as the platform can say: not running, queued for the model, or in progress. */
+    public enum AnswerState {
+        NONE, WAITING, ANSWERING
+    }
+
     private final Set<Long> inFlight = ConcurrentHashMap.newKeySet();
+    private final Set<Long> waiting = ConcurrentHashMap.newKeySet();
     private final Semaphore running;
     private final int admissionLimit;
     private final AtomicInteger admitted = new AtomicInteger();
@@ -37,16 +47,34 @@ public class GenerationGuard {
     }
 
     /**
+     * Where this student's question stands. {@code WAITING} means it has been admitted and is queued for the model's
+     * slot; {@code ANSWERING} that it is in progress and not queued (retrieval or generation); {@code NONE} that the
+     * student has nothing in flight. A question the knowledge base does not cover never reaches the queue, so it is
+     * never {@code WAITING}.
+     */
+    public AnswerState stateOf(long userId) {
+        if (!inFlight.contains(userId)) {
+            return AnswerState.NONE;
+        }
+        return waiting.contains(userId) ? AnswerState.WAITING : AnswerState.ANSWERING;
+    }
+
+    /**
      * One model call. It runs at once if a slot is free, waits in order if the queue has room, and is refused at once
      * otherwise. Retrieval and the not-covered reply never come through here: they make no model call.
      */
     public <T> T generate(Supplier<T> work) {
+        return generate(null, work);
+    }
+
+    /** As {@link #generate(Supplier)}, recording that this student's question is queued while it waits for a slot. */
+    public <T> T generate(Long userId, Supplier<T> work) {
         if (admitted.incrementAndGet() > admissionLimit) {
             admitted.decrementAndGet();
             throw new ServiceBusyException();
         }
         try {
-            running.acquireUninterruptibly();
+            acquireSlot(userId);
             try {
                 return work.get();
             } finally {
@@ -54,6 +82,28 @@ public class GenerationGuard {
             }
         } finally {
             admitted.decrementAndGet();
+        }
+    }
+
+    /** A free slot is taken without ever showing as queued; only a question that must wait is marked WAITING. */
+    private void acquireSlot(Long userId) {
+        try {
+            // The timed form honours the semaphore's fairness, so an earlier waiter is never overtaken.
+            if (running.tryAcquire(0, TimeUnit.SECONDS)) {
+                return;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        if (userId != null) {
+            waiting.add(userId);
+        }
+        try {
+            running.acquireUninterruptibly();
+        } finally {
+            if (userId != null) {
+                waiting.remove(userId);
+            }
         }
     }
 }

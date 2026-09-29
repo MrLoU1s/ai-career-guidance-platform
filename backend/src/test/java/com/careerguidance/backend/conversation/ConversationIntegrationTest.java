@@ -346,6 +346,107 @@ class ConversationIntegrationTest {
         assertThat(generation.calls.get()).isEqualTo(1);
     }
 
+    // --- Decision 53, D2: a conversation is labelled by its first question ---------------------------------------
+
+    @Test
+    void aConversationIsLabelledByItsFirstQuestionCutAtAWordAndAnEmptyOneHasNoTitle() throws Exception {
+        String longQuestion = "I am in third year and I would like to know which routes into data analysis are realistic";
+        long asked = start(amara);
+        ask(amara, asked, longQuestion).andExpect(status().isOk());
+        ask(amara, asked, UNCOVERED).andExpect(status().isOk()); // a later question does not change the label
+        long empty = start(amara);
+
+        mvc.perform(get("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].conversationId").value(empty))
+                .andExpect(jsonPath("$[0].title").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$[1].conversationId").value(asked))
+                .andExpect(jsonPath("$[1].title").value("I am in third year and I would like to know which routes\u2026"));
+    }
+
+    @Test
+    void anotherStudentsQuestionsNeverAppearAsTitles() throws Exception {
+        ask(amara, start(amara), COVERED).andExpect(status().isOk());
+        String baraka = studentToken("baraka@strathmore.edu");
+        start(baraka);
+
+        mvc.perform(get("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + baraka))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    // --- Decision 53, D5: the caller's own question, waiting or being answered ---------------------------------
+
+    @Test
+    void theAnswerStatusDescribesOnlyTheCallersOwnQuestionAndReturnsOneField() throws Exception {
+        CountDownLatch inside = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        generation.behaviour = messages -> {
+            inside.countDown();
+            awaitQuietly(release);
+            return new Generation("An answer.", "stop", 900, 3);
+        };
+        String baraka = studentToken("baraka@strathmore.edu");
+        answerStatus(amara).andExpect(jsonPath("$.state").value("NONE"));
+
+        long conversation = start(amara);
+        Future<Integer> pending = threads.submit(() -> ask(amara, conversation, COVERED).andReturn().getResponse().getStatus());
+        assertThat(inside.await(10, TimeUnit.SECONDS)).isTrue();
+
+        String own = answerStatus(amara).andExpect(jsonPath("$.state").value("ANSWERING")).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<Map<String, Object>>read(own, "$")).containsOnlyKeys("state");
+        answerStatus(baraka).andExpect(jsonPath("$.state").value("NONE"));
+
+        release.countDown();
+        assertThat(pending.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+        answerStatus(amara).andExpect(jsonPath("$.state").value("NONE"));
+    }
+
+    @Test
+    void aQuestionQueuedBehindAnotherStudentsIsWaitingThenAnswering() throws Exception {
+        CountDownLatch amaraHasTheModel = new CountDownLatch(1);
+        CountDownLatch releaseAmara = new CountDownLatch(1);
+        CountDownLatch barakaHasTheModel = new CountDownLatch(1);
+        CountDownLatch releaseBaraka = new CountDownLatch(1);
+        generation.behaviour = messages -> {
+            if (generation.calls.get() == 1) {
+                amaraHasTheModel.countDown();
+                awaitQuietly(releaseAmara);
+            } else {
+                barakaHasTheModel.countDown();
+                awaitQuietly(releaseBaraka);
+            }
+            return new Generation("An answer.", "stop", 900, 3);
+        };
+        String baraka = studentToken("baraka@strathmore.edu");
+        long amaraConversation = start(amara);
+        long barakaConversation = start(baraka);
+
+        Future<Integer> amaraAsks = threads.submit(() -> ask(amara, amaraConversation, COVERED).andReturn().getResponse().getStatus());
+        assertThat(amaraHasTheModel.await(10, TimeUnit.SECONDS)).isTrue();
+        Future<Integer> barakaAsks = threads.submit(() -> ask(baraka, barakaConversation, COVERED).andReturn().getResponse().getStatus());
+
+        awaitState(baraka, "WAITING");
+        answerStatus(amara).andExpect(jsonPath("$.state").value("ANSWERING"));
+
+        releaseAmara.countDown();
+        assertThat(amaraAsks.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+        assertThat(barakaHasTheModel.await(10, TimeUnit.SECONDS)).isTrue();
+        answerStatus(baraka).andExpect(jsonPath("$.state").value("ANSWERING"));
+
+        releaseBaraka.countDown();
+        assertThat(barakaAsks.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+        answerStatus(baraka).andExpect(jsonPath("$.state").value("NONE"));
+    }
+
+    @Test
+    void theAnswerStatusIsForStudentsOnly() throws Exception {
+        String admin = token("admin@test.local", "test-admin-password");
+        mvc.perform(get("/api/conversations/answer-status").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/conversations/answer-status")).andExpect(status().isUnauthorized());
+    }
+
     // --- access (NFR-05) and input ---------------------------------------------------------------------------
 
     @Test
@@ -425,6 +526,33 @@ class ConversationIntegrationTest {
         return mvc.perform(post("/api/conversations/" + conversation + "/messages")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"question\": \"" + question + "\"}"));
+    }
+
+    private ResultActions answerStatus(String token) throws Exception {
+        return mvc.perform(get("/api/conversations/answer-status").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk());
+    }
+
+    /** Polls the status call until it reports the expected state (or fails after ten seconds). */
+    private void awaitState(String token, String expected) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        String state = "";
+        while (System.nanoTime() < deadline) {
+            state = JsonPath.read(answerStatus(token).andReturn().getResponse().getContentAsString(), "$.state");
+            if (expected.equals(state)) {
+                return;
+            }
+            Thread.sleep(20);
+        }
+        assertThat(state).isEqualTo(expected);
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            latch.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private ResultActions messages(String token, long conversation) throws Exception {
