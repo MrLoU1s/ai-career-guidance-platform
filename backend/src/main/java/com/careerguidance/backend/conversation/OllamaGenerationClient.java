@@ -57,4 +57,23 @@ public class OllamaGenerationClient implements GenerationClient {
                 response.promptEvalCount() == null ? 0 : response.promptEvalCount(),
                 response.evalCount() == null ? 0 : response.evalCount());
     }
+
+    /**
+     * A chat request with no messages only loads the model (Ollama's documented preload). It carries the same context
+     * window as every answer: a different one would make Ollama reload the model on the first real question.
+     */
+    @Override
+    public void warmUp() {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", settings.model());
+        body.put("messages", List.of());
+        body.put("stream", false);
+        body.put("keep_alive", settings.keepAlive());
+        body.put("options", Map.of("num_ctx", settings.contextWindow()));
+        try {
+            http.post().uri("/api/chat").body(body).retrieve().toBodilessEntity();
+        } catch (RestClientException e) {
+            throw new ModelUnavailableException("the language model " + settings.model() + " could not be loaded", e);
+        }
+    }
 }

@@ -40,4 +40,8 @@ public interface GenerationClient {
 
     /** Throws {@link com.careerguidance.backend.knowledge.ModelUnavailableException} if no usable answer comes back. */
     Generation generate(List<ChatMessage> messages);
+
+    /** Loads the model into memory without answering anything, so no student pays for the cold load. */
+    default void warmUp() {
+    }
 }

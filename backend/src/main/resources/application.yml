@@ -70,11 +70,16 @@ app:
     max-tokens: 180
     # Decision 48(d): explicit, because a prompt that does not fit is truncated silently.
     context-window: 8192
-    keep-alive: 30m
+    # Never unload the model (a negative duration, per Ollama's documentation), and load it as the backend starts:
+    # a cold load took about 100 s on the deployed instance (Stage 4 measurement, 2026-09-29).
+    keep-alive: "-1m"
+    warm-up-on-startup: true
     connect-timeout: 5s
-    # Provisional: G-e point 6 sets it after NFR-02's harness measures real generation times (Stage 4).
+    # G-e point 6, set from NFR-02's measurement (2026-09-29): p95 54 s, longest 111 s, a cold load plus an answer
+    # about 135 s.
     timeout: 180s
     history-exchanges: 3
-    # NFR-11 (Decision 38): provisional until Stage 4 measures; one answer at a time, two waiting.
+    # NFR-11 (Decision 38), set from the same measurement and approved by Muiyuro 2026-09-29: one answer at a time,
+    # one waiting; a waiting student's worst case is about 1.6 min for typical answers, 2.7 min for slow ones.
     max-concurrent: 1
-    queue-depth: 2
+    queue-depth: 1
