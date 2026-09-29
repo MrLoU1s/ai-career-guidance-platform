@@ -1,6 +1,7 @@
 package com.careerguidance.backend.profile;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -16,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -44,7 +46,7 @@ class ProfileIntegrationTest {
              "interests": ["Public health"],
              "courseHistory": {"programme": "BSc Informatics and Computer Science",
                                "courses": ["Database Systems", "Statistics"]},
-             "personalConstraints": ["Prefer to stay in Nairobi"]}""";
+             "personalConstraints": ["avoid-internship"]}""";
 
     @Autowired
     private MockMvc mvc;
@@ -84,7 +86,7 @@ class ProfileIntegrationTest {
     void anySubsetOfGroupsSaves() throws Exception {
         save(amara, "{\"declaredSkills\": [\"Python\"]}").andExpect(status().isOk());
         save(amara, "{\"courseHistory\": {\"programme\": \"BCom\"}}").andExpect(status().isOk());
-        save(amara, "{\"personalConstraints\": [\"Evening study only\"]}").andExpect(status().isOk());
+        save(amara, "{\"personalConstraints\": [\"avoid-exam\"]}").andExpect(status().isOk());
     }
 
     @Test
@@ -97,7 +99,7 @@ class ProfileIntegrationTest {
                 .andExpect(jsonPath("$.interests[0]").value("Public health"))
                 .andExpect(jsonPath("$.courseHistory.programme").value("BSc Informatics and Computer Science"))
                 .andExpect(jsonPath("$.courseHistory.courses.length()").value(2))
-                .andExpect(jsonPath("$.personalConstraints[0]").value("Prefer to stay in Nairobi"));
+                .andExpect(jsonPath("$.personalConstraints[0]").value("avoid-internship"));
 
         save(amara, "{\"declaredSkills\": [\"Excel\"]}").andExpect(status().isOk());
         view(amara)
@@ -120,8 +122,6 @@ class ProfileIntegrationTest {
     void eachListEnforcesItsCount() throws Exception {
         assertRejected(list("declaredSkills", ProfileLimits.MAX_SKILLS + 1, "Skill"), "declaredSkills");
         assertRejected(list("interests", ProfileLimits.MAX_INTERESTS + 1, "Interest"), "interests");
-        assertRejected(list("personalConstraints", ProfileLimits.MAX_CONSTRAINTS + 1, "Constraint"),
-                "personalConstraints");
         assertRejected("{\"courseHistory\": {\"courses\": " + json(names(ProfileLimits.MAX_COURSES + 1, "Course"))
                 + "}}", "courseHistory.courses");
     }
@@ -130,16 +130,12 @@ class ProfileIntegrationTest {
     void eachListAcceptsExactlyItsCount() throws Exception {
         save(amara, list("declaredSkills", ProfileLimits.MAX_SKILLS, "Skill")).andExpect(status().isOk());
         save(amara, list("interests", ProfileLimits.MAX_INTERESTS, "Interest")).andExpect(status().isOk());
-        save(amara, list("personalConstraints", ProfileLimits.MAX_CONSTRAINTS, "Constraint"))
-                .andExpect(status().isOk());
     }
 
     @Test
     void eachEntryEnforcesItsLength() throws Exception {
         assertRejected(one("declaredSkills", "x".repeat(ProfileLimits.MAX_SKILL_LENGTH + 1)), "declaredSkills[0]");
         assertRejected(one("interests", "x".repeat(ProfileLimits.MAX_INTEREST_LENGTH + 1)), "interests[0]");
-        assertRejected(one("personalConstraints", "x".repeat(ProfileLimits.MAX_CONSTRAINT_LENGTH + 1)),
-                "personalConstraints[0]");
         assertRejected("{\"courseHistory\": {\"programme\": \"" + "x".repeat(ProfileLimits.MAX_PROGRAMME_LENGTH + 1)
                 + "\"}}", "courseHistory.programme");
         assertRejected("{\"courseHistory\": {\"courses\": [\"" + "x".repeat(ProfileLimits.MAX_COURSE_LENGTH + 1)
@@ -169,6 +165,80 @@ class ProfileIntegrationTest {
                 .andExpect(jsonPath("$.errors[?(@.field == 'declaredSkills[0]')].message").value("must not be empty"))
                 .andExpect(jsonPath("$.errors[?(@.field == 'interests[0]')].message").value("at most 40 characters"));
         view(amara).andExpect(jsonPath("$.declaredSkills[0]").value("SQL"));
+    }
+
+    // --- personal constraints are the two route preferences, never text (Decision 46; V5) ------------------------
+
+    @Test
+    void personalConstraintsAreTheRuleFilesRoutePreferencesInItsOrderEachOnce() throws Exception {
+        assertThat(ruleFilePreferenceIds()).containsExactly("avoid-internship", "avoid-exam");
+
+        save(amara, "{\"personalConstraints\": [\"avoid-exam\", \"avoid-internship\", \"avoid-exam\"]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.personalConstraints.length()").value(2))
+                .andExpect(jsonPath("$.personalConstraints[0]").value("avoid-internship"))
+                .andExpect(jsonPath("$.personalConstraints[1]").value("avoid-exam"));
+        view(amara).andExpect(jsonPath("$.personalConstraints.length()").value(2));
+    }
+
+    @Test
+    void untickingBothSavesAnEmptySetAndOtherGroupsStillSave() throws Exception {
+        save(amara, FULL_PROFILE).andExpect(status().isOk());
+        save(amara, "{\"declaredSkills\": [\"Excel\"], \"personalConstraints\": []}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.personalConstraints").isEmpty());
+    }
+
+    @Test
+    void freeTextIsRefusedByEntryAndNothingIsSaved() throws Exception {
+        save(amara, FULL_PROFILE).andExpect(status().isOk());
+        assertRejected("{\"personalConstraints\": [\"Prefer to stay in Nairobi\"]}", "personalConstraints[0]");
+        assertRejected("{\"personalConstraints\": [\"avoid-internship\", \"Evening study only\"]}",
+                "personalConstraints[1]");
+        // A different case is still not an id: the ids are exact.
+        assertRejected("{\"personalConstraints\": [\"Avoid-Exam\"]}", "personalConstraints[0]");
+        view(amara).andExpect(jsonPath("$.personalConstraints[0]").value("avoid-internship"));
+    }
+
+    @Test
+    void theRefusalNamesTheAllowedIdsButNeverEchoesTheRejectedText() throws Exception {
+        String rejected = "secret-looking free text 12345";
+        String response = save(amara, "{\"personalConstraints\": [\"" + rejected + "\"]}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].message").value("must be one of: avoid-internship, avoid-exam"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(response).doesNotContain(rejected);
+    }
+
+    @Test
+    void anEmptyEntryIsRefusedByEntry() throws Exception {
+        assertRejected("{\"personalConstraints\": [\"\"]}", "personalConstraints[0]");
+        assertRejected("{\"personalConstraints\": [null]}", "personalConstraints[0]");
+    }
+
+    @Test
+    void theDatabaseItselfRefusesFreeTextAndTheIdsItAllowsAreTheRuleFilesIds() throws Exception {
+        Long userId = users.findByEmail("amara@strathmore.edu").orElseThrow().getId();
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO student_profiles (user_id, personal_constraints) VALUES (?, ?::jsonb)",
+                userId, "[\"Prefer to stay in Nairobi\"]"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO student_profiles (user_id, personal_constraints) VALUES (?, ?::jsonb)",
+                userId, "{\"avoid-exam\": true}"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        jdbc.update("INSERT INTO student_profiles (user_id, personal_constraints) VALUES (?, ?::jsonb)",
+                userId, "[\"avoid-exam\"]");
+
+        String definition = jdbc.queryForObject("SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                + "WHERE conname = 'ck_student_profiles_route_preferences'", String.class);
+        List<String> inTheCheck = new java.util.ArrayList<>();
+        java.util.regex.Matcher quoted = java.util.regex.Pattern.compile("\"([a-z-]+)\"").matcher(definition);
+        while (quoted.find()) {
+            inTheCheck.add(quoted.group(1));
+        }
+        assertThat(inTheCheck).as("the ids in the V5 check constraint")
+                .containsExactlyInAnyOrderElementsOf(ruleFilePreferenceIds());
     }
 
     // --- no grade field anywhere ------------------------------------------------------------------------
@@ -219,7 +289,8 @@ class ProfileIntegrationTest {
 
     @Test
     void theCapsWorstCaseStaysInsideTheSharedBudget() {
-        assertThat(ProfileLimits.WORST_CASE_CHARACTERS).isEqualTo(940).isLessThan(80 + 400 + 300 + 200);
+        // Personal constraints are ids and are never encoded (Decision 46), so they add nothing to the budget.
+        assertThat(ProfileLimits.WORST_CASE_CHARACTERS).isEqualTo(760).isLessThan(80 + 400 + 300 + 200);
     }
 
     // --- helpers ------------------------------------------------------------------------------------------
@@ -258,6 +329,16 @@ class ProfileIntegrationTest {
                 .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.accessToken");
+    }
+
+    /** The ids in the rule file, read independently of the code under test (the backend runs from backend/). */
+    private static List<String> ruleFilePreferenceIds() throws java.io.IOException {
+        tools.jackson.databind.JsonNode preferences = new tools.jackson.databind.json.JsonMapper()
+                .readTree(java.nio.file.Files.readString(java.nio.file.Path.of("../datasets/curation-rules.json")))
+                .required("recommender").required("route_preferences").required("preferences");
+        List<String> ids = new java.util.ArrayList<>();
+        preferences.forEach(preference -> ids.add(preference.required("id").asString()));
+        return ids;
     }
 
     private static List<String> names(int count, String prefix) {

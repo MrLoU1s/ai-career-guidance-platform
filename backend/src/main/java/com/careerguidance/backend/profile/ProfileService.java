@@ -1,7 +1,11 @@
 package com.careerguidance.backend.profile;
 
+import java.util.List;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.careerguidance.backend.account.FieldRejectedException;
 
 /**
  * FR-02. A student who has never saved a profile sees an empty one: the row is created on the first
@@ -11,9 +15,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProfileService {
 
     private final StudentProfileRepository profiles;
+    private final RoutePreferences routePreferences;
 
-    public ProfileService(StudentProfileRepository profiles) {
+    public ProfileService(StudentProfileRepository profiles, RoutePreferences routePreferences) {
         this.profiles = profiles;
+        this.routePreferences = routePreferences;
     }
 
     @Transactional(readOnly = true)
@@ -30,9 +36,17 @@ public class ProfileService {
      */
     @Transactional
     public ProfileView save(Long userId, ProfileRequest request) {
+        List<String> ticked = request.personalConstraints();
+        for (int i = 0; i < ticked.size(); i++) {
+            if (!routePreferences.isKnown(ticked.get(i))) {
+                // The entry is named, never echoed: a rejected value could be anything the client typed.
+                throw new FieldRejectedException("personalConstraints[" + i + "]",
+                        "must be one of: " + String.join(", ", routePreferences.ids()));
+            }
+        }
         StudentProfile profile = profiles.findByUserId(userId).orElseGet(() -> new StudentProfile(userId));
         profile.replaceWith(request.declaredSkills(), request.interests(),
-                request.courseHistory().toCourseHistory(), request.personalConstraints());
+                request.courseHistory().toCourseHistory(), routePreferences.normalise(ticked));
         return ProfileView.of(profiles.save(profile));
     }
 }

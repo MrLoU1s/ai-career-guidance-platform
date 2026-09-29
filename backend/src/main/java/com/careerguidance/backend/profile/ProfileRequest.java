@@ -1,7 +1,5 @@
 package com.careerguidance.backend.profile;
 
-import static com.careerguidance.backend.profile.ProfileLimits.MAX_CONSTRAINTS;
-import static com.careerguidance.backend.profile.ProfileLimits.MAX_CONSTRAINT_LENGTH;
 import static com.careerguidance.backend.profile.ProfileLimits.MAX_COURSES;
 import static com.careerguidance.backend.profile.ProfileLimits.MAX_COURSE_LENGTH;
 import static com.careerguidance.backend.profile.ProfileLimits.MAX_INTERESTS;
@@ -28,7 +26,7 @@ public record ProfileRequest(
         @Size(max = MAX_SKILLS, message = ENTRIES) List<@NotBlank(message = EMPTY) @Size(max = MAX_SKILL_LENGTH, message = CHARACTERS) String> declaredSkills,
         @Size(max = MAX_INTERESTS, message = ENTRIES) List<@NotBlank(message = EMPTY) @Size(max = MAX_INTEREST_LENGTH, message = CHARACTERS) String> interests,
         @Valid CourseHistoryRequest courseHistory,
-        @Size(max = MAX_CONSTRAINTS, message = ENTRIES) List<@NotBlank(message = EMPTY) @Size(max = MAX_CONSTRAINT_LENGTH, message = CHARACTERS) String> personalConstraints) {
+        List<@NotBlank(message = EMPTY) String> personalConstraints) {
 
     /** Messages the Profile screen can show as they are: each names the rule, never the rejected text. */
     static final String ENTRIES = "at most {max} entries";

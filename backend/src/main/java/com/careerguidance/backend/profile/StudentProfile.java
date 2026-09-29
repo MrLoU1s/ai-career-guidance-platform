@@ -15,7 +15,8 @@ import jakarta.persistence.Table;
 
 /**
  * The four attribute groups of FR-02, each held as a jsonb list (Figure 4.8 {@code student_profiles}).
- * The profile is created on the student's first save, not at registration (G-f point 5).
+ * The profile is created on the student's first save, not at registration (G-f point 5). The fourth group,
+ * {@code personal_constraints}, holds route-preference ids, not text (Decision 46; V5 migration).
  */
 @Entity
 @Table(name = "student_profiles")
