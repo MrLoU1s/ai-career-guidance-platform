@@ -78,10 +78,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check curation-rules.json is valid JSON if present
-        run: |
-          if [ -f Resources/Datasets/curation-rules.json ]; then
-            python -c "import json,sys; json.load(open('Resources/Datasets/curation-rules.json')); print('rule file parses')"
-          else
-            echo "rule file not in this repository yet - it moves here at Sprint 1"
-          fi
+      # The rule file moved into this repository in Sprint 1b and the backend reads it at start-up,
+      # so it must exist: a missing file fails the job instead of passing silently.
+      - name: Check curation-rules.json exists and is valid JSON
+        run: python -c "import json; json.load(open('datasets/curation-rules.json', encoding='utf-8')); print('rule file parses')"
