@@ -62,6 +62,16 @@ probe_http() {
   [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$url" 2>/dev/null)" = "$expect" ]
 }
 
+# Caddy answers 200 in development. On the deployed server SITE_ADDRESS is the domain, so the plain-HTTP port answers with a
+# redirect to HTTPS (308): the proxy is up and serving, which is what this check asks. Accepting only 200 made the server
+# read 6 of 7 for a defect in this script, not in any service.
+probe_edge() {
+  case "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$1" 2>/dev/null)" in
+    200|301|302|307|308) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 # --- retry wrapper -----------------------------------------------------------
 
 await() {
@@ -102,7 +112,7 @@ await "recommender (FastAPI, /health)"          probe_http "http://localhost:${R
 await "frontend (React/Vite, /)"                probe_http "http://localhost:${FRONTEND_PORT:-5173}/"
 await "ollama (model server, ollama list)"      probe_ollama
 await "mail (Mailpit, web inbox)"               probe_http "http://localhost:${MAILPIT_UI_PORT:-8025}/"
-await "caddy (reverse proxy, serves frontend)"  probe_http "http://localhost:${HTTP_PORT:-80}/"
+await "caddy (reverse proxy, serves frontend)"  probe_edge "http://localhost:${HTTP_PORT:-80}/"
 
 echo
 echo "Passed: $pass / 7   (total $(( $(date +%s) - started ))s)"
