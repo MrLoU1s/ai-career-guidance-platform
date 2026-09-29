@@ -19,6 +19,24 @@ spring:
     # Set explicitly: no lazy loading from inside a controller, and a session
     # never outlives the service-layer transaction.
     open-in-view: false
+  mail:
+    # JavaMail speaks plain SMTP unless told otherwise, and it has no timeouts. Pointed at a relay that expects TLS from
+    # the first byte (Resend's port 465), it connects, waits for a greeting that never comes, and hangs forever: no
+    # exception, no log line, no message (found on the first real registration, 2026-09-30; gotcha T32).
+    # - STARTTLS is used whenever the server offers it: Resend does on port 587, and Mailpit, which does not, stays plain.
+    # - The certificate must belong to the host (Jakarta Mail does not check this unless asked).
+    # - Every wait has a limit, so a relay that stalls fails loudly ("An account message could not be sent") within
+    #   seconds instead of holding a thread and a connection for ever.
+    properties:
+      mail:
+        smtp:
+          starttls:
+            enable: true
+          ssl:
+            checkserveridentity: true
+          connectiontimeout: 10000
+          timeout: 20000
+          writetimeout: 20000
 
 management:
   health:

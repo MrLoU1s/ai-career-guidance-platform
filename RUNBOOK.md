@@ -144,16 +144,21 @@ echo "REGISTRATION_EMAIL_DOMAINS=strathmore.edu" >> .env
 - At most 3 messages per account per hour and 80 a day in total, below Resend's
   100-a-day free tier. Hitting the daily cap is logged, without any address.
 
-**Not yet done - the deployment pass (task 5.11).** Resend requires SMTP
-authentication over TLS, and Compose currently passes only host, port, username and
-password. JavaMail does not authenticate unless told to, so a send to Resend is
-expected to fail until the backend also receives, for example,
-`SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true` and
-`SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true` (port 587). Add them to
-`docker-compose.yml` **in the repository**, commit, pull on the server - never edit
-the server in place (K10) - and prove it with a message arriving at a real
-`strathmore.edu` inbox (Decision 41(h)). A failed send is logged as *"An account
-message could not be sent"* with only the exception type.
+**Sending through Resend (task 5.11).** Set `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=587`, `SMTP_USERNAME=resend`,
+`SMTP_PASSWORD` to a sending-only API key, and `MAIL_FROM` to an address at the verified sending domain
+(`no-reply@send.stream.sarl`). The backend negotiates STARTTLS by itself and checks the certificate; the settings
+are in `application.yml`, so no per-server property is needed.
+
+- **Use port 587, never 465.** Port 465 expects TLS from the first byte and this mailer does not speak that. Before
+  2026-09-30 a send to 465 held its connection open for ever without a word in the log (gotcha T32); every wait now
+  has a limit, so the same mistake fails within seconds and logs *"An account message could not be sent"* with only the
+  exception type.
+- **Prove it by its effect, not by the absence of an error.** A message must appear in Resend's **Emails** page.
+  From the server, this shows whether the backend is holding a connection open to the relay
+  (`docker exec careerguidance-backend-1 sh -c 'cat /proc/net/tcp'`, remote port `01D1` for 465 or `024B` for 587,
+  state `01`); an idle one that outlives a send is a hung send.
+- **Resend accepting a message is not the same as a mailbox receiving it.** Its Emails page shows *Delivered*,
+  *Delayed*, *Bounced* or *Suppressed* for each message; a brand-new sending domain may be filed as spam at first.
 
 ## The knowledge base (Sprint 1b)
 
