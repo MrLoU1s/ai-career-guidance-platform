@@ -12,7 +12,9 @@ record AccountMessage(Kind kind, String to, String link) {
         /** FR-12 rule 3: someone registered an address that already has an account. */
         ALREADY_REGISTERED,
         /** FR-11: a reset request. */
-        RESET
+        RESET,
+        /** FR-09 (Decision 55): an administrator created the account; the student chooses the password. */
+        ADMIN_CREATED
     }
 
     @Override

@@ -126,7 +126,8 @@ public class AccountService {
         issueAndQueue(user, kind, now);
     }
 
-    private boolean dailyLimitReached(Instant now) {
+    /** Also used by the administrator's create (FR-09 rule 2), so one daily limit governs every message. */
+    boolean dailyLimitReached(Instant now) {
         boolean reached = tokens.countByCreatedAtAfter(now.minus(DAY)) >= properties.messagesPerDay();
         if (reached) {
             log.warn("The daily limit on account messages has been reached; a message was not sent.");
@@ -135,7 +136,7 @@ public class AccountService {
     }
 
     /** Only the latest link works (rule 5); the new one is queued to send after commit. */
-    private void issueAndQueue(User user, AccountMessage.Kind kind, Instant now) {
+    void issueAndQueue(User user, AccountMessage.Kind kind, Instant now) {
         tokens.markAllUnusedAsUsed(user.getId(), now);
         String raw = SetPasswordTokens.newToken();
         tokens.save(new PasswordToken(user.getId(), SetPasswordTokens.hash(raw), now,

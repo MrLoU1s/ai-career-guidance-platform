@@ -83,6 +83,16 @@ public class User {
         this.tokenVersion++;
     }
 
+    /** FR-09: withdraws access and keeps every record. Sign-in and any token already issued stop working at once. */
+    public void deactivate() {
+        this.active = false;
+    }
+
+    /** FR-09 (Decision 54): restores access. The old password works again; nothing is sent. */
+    public void reactivate() {
+        this.active = true;
+    }
+
     public Long getId() {
         return id;
     }

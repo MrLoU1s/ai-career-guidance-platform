@@ -55,6 +55,7 @@ class AccountMailer {
             case FINISH_REGISTRATION -> "Finish creating your account — Career Guidance Platform";
             case ALREADY_REGISTERED -> "You already have an account — Career Guidance Platform";
             case RESET -> "Reset your password — Career Guidance Platform";
+            case ADMIN_CREATED -> "Your account has been created — Career Guidance Platform";
         };
     }
 
@@ -79,6 +80,13 @@ class AccountMailer {
                     expiry,
                     "If you did not ask to reset your password, you can ignore this email; "
                             + "your password has not changed.");
+            case ADMIN_CREATED -> String.join("\n\n",
+                    "An administrator has created an account for this address on the Career Guidance Platform.",
+                    "To choose your password, use this link:",
+                    link,
+                    expiry,
+                    "If you were not expecting this, you can ignore this email; "
+                            + "no one can sign in to the account without this link.");
         };
     }
 }

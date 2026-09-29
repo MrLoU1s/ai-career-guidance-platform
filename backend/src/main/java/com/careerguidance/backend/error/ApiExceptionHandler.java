@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import com.careerguidance.backend.account.AdminRefusedException;
 import com.careerguidance.backend.account.FieldRejectedException;
 import com.careerguidance.backend.account.InvalidLinkException;
 import com.careerguidance.backend.auth.InvalidCredentialsException;
@@ -74,6 +75,19 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail handleFieldRejected(FieldRejectedException ex) {
         ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "One or more fields are invalid.");
         body.setProperty("errors", List.of(new FieldProblem(ex.getField(), ex.getMessage())));
+        return body;
+    }
+
+    /**
+     * FR-09 exceptions: an administrator's request the platform refuses. The administrator is authenticated, so
+     * unlike the public endpoints these say why (an address already in use, a non-student id, the daily limit).
+     */
+    @ExceptionHandler(AdminRefusedException.class)
+    ProblemDetail handleAdminRefused(AdminRefusedException ex) {
+        ProblemDetail body = ProblemDetail.forStatusAndDetail(ex.getStatus(), ex.getMessage());
+        if (ex.getField() != null) {
+            body.setProperty("errors", List.of(new FieldProblem(ex.getField(), ex.getMessage())));
+        }
         return body;
     }
 
