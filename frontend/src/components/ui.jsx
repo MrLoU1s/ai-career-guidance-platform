@@ -66,7 +66,7 @@ export function ErrorMessage({ children }) {
   return (
     <div
       role="alert"
-      className="flex items-start gap-2 rounded-lg border border-destructive bg-destructive/5 px-4 py-2 text-destructive"
+      className="flex items-start gap-2 rounded-lg border border-destructive bg-surface px-4 py-2 text-destructive"
     >
       <CircleAlert aria-hidden="true" className="mt-1 size-4 shrink-0" />
       <span>{children}</span>

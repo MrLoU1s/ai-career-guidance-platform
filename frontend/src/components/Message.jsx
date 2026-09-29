@@ -23,7 +23,7 @@ export function Message({ sender, content, retrievedFrom = [], pending = false }
       <div
         className={`flex max-w-full flex-col gap-4 rounded-2xl px-6 py-4 lg:max-w-3xl ${
           student ? 'bg-muted-bg' : 'border border-border-tint bg-surface shadow-soft'
-        } ${pending ? 'opacity-70' : ''}`}
+        } ${pending ? 'text-muted-ink' : ''}`}
       >
         {paragraphs(content).map((paragraph, index) => (
           <p key={index} className="whitespace-pre-line break-words">

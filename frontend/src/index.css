@@ -48,6 +48,12 @@
     font-weight: 600;
   }
 
+  /* Placeholder text is text: Tailwind's default is the ink colour at half strength (2.6:1 on white). */
+  ::placeholder {
+    color: var(--color-muted-ink);
+    opacity: 1;
+  }
+
   /* One visible focus style for every interactive element (keyboard use). */
   :focus-visible {
     outline: 2px solid var(--color-primary);
