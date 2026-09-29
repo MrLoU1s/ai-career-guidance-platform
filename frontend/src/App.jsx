@@ -7,7 +7,8 @@ import { AdminHome } from './pages/AdminHome.jsx'
 import { CreateAccount } from './pages/CreateAccount.jsx'
 import { Dashboard } from './pages/Dashboard.jsx'
 import { ForgotPassword } from './pages/ForgotPassword.jsx'
-import { GuidancePending, ProfilePending } from './pages/Pending.jsx'
+import { GuidancePending } from './pages/Pending.jsx'
+import { Profile } from './pages/Profile.jsx'
 import { SetPassword } from './pages/SetPassword.jsx'
 import { SignIn } from './pages/SignIn.jsx'
 
@@ -62,7 +63,7 @@ export function App() {
         >
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/guidance" element={<GuidancePending />} />
-          <Route path="/profile" element={<ProfilePending />} />
+          <Route path="/profile" element={<Profile />} />
         </Route>
         <Route path="*" element={<HomeRedirect />} />
       </Routes>
