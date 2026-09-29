@@ -62,3 +62,19 @@ app:
     connect-timeout: 5s
     # One batch of 16 passages, including loading the encoder cold.
     embed-timeout: 120s
+  generation:
+    # Decision 48. The model is the locked stack's Gemma 4 E4B (Decision 4).
+    model: gemma4:e4b
+    temperature: 0.3
+    # Decision 35(c): a starting cap, tuned from Stage 4's measurements.
+    max-tokens: 180
+    # Decision 48(d): explicit, because a prompt that does not fit is truncated silently.
+    context-window: 8192
+    keep-alive: 30m
+    connect-timeout: 5s
+    # Provisional: G-e point 6 sets it after NFR-02's harness measures real generation times (Stage 4).
+    timeout: 180s
+    history-exchanges: 3
+    # NFR-11 (Decision 38): provisional until Stage 4 measures; one answer at a time, two waiting.
+    max-concurrent: 1
+    queue-depth: 2

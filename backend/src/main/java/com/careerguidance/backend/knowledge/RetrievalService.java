@@ -1,6 +1,10 @@
 package com.careerguidance.backend.knowledge;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -53,6 +57,50 @@ public class RetrievalService {
 
     public Retrieval retrieve(String question) {
         return new Retrieval(clearingThreshold(rank(question), rules.similarityThreshold()), rules.kbVersion());
+    }
+
+    /**
+     * A follow-up in a conversation (G-e point 5; Decision 48(e)): two searches, one on the question alone and one
+     * on the previous student question joined with it. Each passage keeps its higher similarity, the top k are
+     * taken by that score, and the threshold applies to it. A short follow-up ("What should I study to become
+     * one?") is found through the joined search; a change of topic is found at full strength through its own.
+     */
+    public Retrieval retrieve(String question, String previousQuestion) {
+        if (previousQuestion == null || previousQuestion.isBlank()) {
+            return retrieve(question);
+        }
+        List<float[]> vectors = embeddings.embed(List.of(question, joined(previousQuestion, question)));
+        List<RetrievedPassage> merged = merge(rank(vectors.get(0)), rank(vectors.get(1)), rules.k());
+        return new Retrieval(clearingThreshold(merged, rules.similarityThreshold()), rules.kbVersion());
+    }
+
+    public static String joined(String previousQuestion, String question) {
+        return previousQuestion.strip() + " " + question.strip();
+    }
+
+    /**
+     * The union of two top-k lists, each passage at its higher similarity, re-ranked 1..k. Taking the union of the
+     * two top-k lists loses nothing: a passage outside both cannot outscore k passages that are inside one of them.
+     */
+    static List<RetrievedPassage> merge(List<RetrievedPassage> first, List<RetrievedPassage> second, int k) {
+        Map<String, RetrievedPassage> best = new LinkedHashMap<>();
+        for (List<RetrievedPassage> list : List.of(first, second)) {
+            for (RetrievedPassage p : list) {
+                best.merge(p.passageKey(), p, (kept, other) -> other.similarity() > kept.similarity() ? other : kept);
+            }
+        }
+        List<RetrievedPassage> sorted = best.values().stream()
+                .sorted(Comparator.comparingDouble(RetrievedPassage::similarity).reversed()
+                        .thenComparing(RetrievedPassage::passageKey))
+                .limit(k)
+                .toList();
+        List<RetrievedPassage> ranked = new ArrayList<>(sorted.size());
+        for (int i = 0; i < sorted.size(); i++) {
+            RetrievedPassage p = sorted.get(i);
+            ranked.add(new RetrievedPassage(p.passageKey(), p.documentId(), p.documentTitle(), p.text(), i + 1,
+                    p.similarity()));
+        }
+        return ranked;
     }
 
     /**

@@ -161,7 +161,7 @@ public class KnowledgeBaseImporter {
     }
 
     /** pgvector's text form, {@code [x1,x2,...]}; {@link Float#toString} round-trips each float4 exactly. */
-    static String vectorLiteral(float[] vector) {
+    public static String vectorLiteral(float[] vector) {
         StringBuilder s = new StringBuilder(vector.length * 12).append('[');
         for (int i = 0; i < vector.length; i++) {
             if (i > 0) {

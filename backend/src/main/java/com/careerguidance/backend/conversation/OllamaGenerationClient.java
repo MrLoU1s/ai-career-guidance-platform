@@ -1,0 +1,60 @@
+package com.careerguidance.backend.conversation;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+import com.careerguidance.backend.knowledge.ModelUnavailableException;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+/**
+ * Gemma 4 E4B through Ollama's {@code POST /api/chat}, non-streaming (NFR-10). The settings are Decision 48's:
+ * thinking off, the temperature, the output cap and an explicit context window.
+ */
+public class OllamaGenerationClient implements GenerationClient {
+
+    private final RestClient http;
+    private final GenerationProperties settings;
+
+    public OllamaGenerationClient(RestClient http, GenerationProperties settings) {
+        this.http = http;
+        this.settings = settings;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record ChatResponse(ChatMessage message, @JsonProperty("done_reason") String doneReason,
+            @JsonProperty("prompt_eval_count") Integer promptEvalCount, @JsonProperty("eval_count") Integer evalCount) {
+    }
+
+    @Override
+    public Generation generate(List<ChatMessage> messages) {
+        Map<String, Object> options = new LinkedHashMap<>();
+        options.put("temperature", settings.temperature());
+        options.put("num_predict", settings.maxTokens());
+        options.put("num_ctx", settings.contextWindow());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", settings.model());
+        body.put("messages", messages);
+        body.put("stream", false);
+        body.put("think", false);
+        body.put("keep_alive", settings.keepAlive());
+        body.put("options", options);
+
+        ChatResponse response;
+        try {
+            response = http.post().uri("/api/chat").body(body).retrieve().body(ChatResponse.class);
+        } catch (RestClientException e) {
+            throw new ModelUnavailableException("the language model " + settings.model() + " did not answer", e);
+        }
+        if (response == null || response.message() == null) {
+            throw new ModelUnavailableException("the language model " + settings.model() + " returned no message");
+        }
+        return new Generation(response.message().content(), response.doneReason(),
+                response.promptEvalCount() == null ? 0 : response.promptEvalCount(),
+                response.evalCount() == null ? 0 : response.evalCount());
+    }
+}

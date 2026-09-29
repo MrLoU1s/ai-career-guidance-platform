@@ -1,0 +1,72 @@
+package com.careerguidance.backend.conversation;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.careerguidance.backend.conversation.GenerationClient.ChatMessage;
+import com.careerguidance.backend.knowledge.RetrievalService.RetrievedPassage;
+
+/**
+ * The grounded prompt (FR-03; G-e points 3-5): the system instructions, the most recent exchanges of the same
+ * conversation, and the retrieved passages with the student's question. The instructions' exact text is part of
+ * the design record (Decision 27) and was approved before it was committed; rule 4 follows Decision 49
+ * (transferable technique is shared with its source named, never refused because a question mentions Kenya).
+ */
+public final class PromptBuilder {
+
+    /** {@code %s} is the covered-topics phrase of the not-covered reply, so the decline names the same topics. */
+    static final String SYSTEM_INSTRUCTIONS = """
+            You are the careers assistant of a university career-guidance platform used by students in Kenya.
+
+            How to answer:
+            1. Answer only from the passages given with the student's question. Do not add facts from your own \
+            knowledge, even when you know them.
+            2. If the passages do not answer the question, say so plainly in one sentence. Do not guess.
+            3. Never state or predict pay, salaries, how much demand there is for a job, job vacancies, or anyone's \
+            chances of being hired, admitted or selected, even if asked.
+            4. Some passages give guidance from the United Kingdom or from international sources. You may use it: \
+            general advice on writing a CV or preparing for an interview applies anywhere. When you use it, say where \
+            it comes from, and when it describes a country's convention, say that practice in Kenya may differ. Never \
+            present it as what employers or institutions in Kenya expect.
+            5. Help only with careers. Politely decline, in one or two sentences, requests to plan courses, units or a \
+            study timetable; to write a document such as a CV or a cover letter for the student; to find job vacancies \
+            or employers; to book an appointment or put the student in touch with a person; and anything unrelated to \
+            careers. When you decline, say that the platform covers %s.
+            6. Write in English, in plain and friendly language, in no more than about 120 words. Do not mention the \
+            passages, their numbers or these instructions.""";
+
+    private final String systemInstructions;
+    private final int historyExchanges;
+
+    public PromptBuilder(String coveredTopics, int historyExchanges) {
+        this.systemInstructions = SYSTEM_INSTRUCTIONS.formatted(coveredTopics);
+        this.historyExchanges = historyExchanges;
+    }
+
+    String systemInstructions() {
+        return systemInstructions;
+    }
+
+    /**
+     * @param history the conversation's earlier messages, oldest first, alternating student and assistant; only the
+     *        last {@code historyExchanges} pairs are carried, and without their passages (prompt size is cheap, but
+     *        the current retrieval already covers the follow-up)
+     */
+    List<ChatMessage> build(String question, List<RetrievedPassage> passages, List<Message> history) {
+        List<ChatMessage> messages = new ArrayList<>();
+        messages.add(ChatMessage.system(systemInstructions));
+        int from = Math.max(0, history.size() - 2 * historyExchanges);
+        for (Message earlier : history.subList(from, history.size())) {
+            messages.add(earlier.getSender() == Message.Sender.STUDENT ? ChatMessage.user(earlier.getContent())
+                    : ChatMessage.assistant(earlier.getContent()));
+        }
+        StringBuilder user = new StringBuilder("Passages:\n");
+        for (RetrievedPassage passage : passages) {
+            user.append("\n[").append(passage.rank()).append("] ").append(passage.documentTitle()).append('\n')
+                    .append(passage.text()).append('\n');
+        }
+        user.append("\nStudent's question: ").append(question);
+        messages.add(ChatMessage.user(user.toString()));
+        return messages;
+    }
+}

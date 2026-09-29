@@ -50,6 +50,17 @@ class KnowledgeBaseConfig {
         return new RetrievalService(rules, embeddings, jdbc);
     }
 
+    @Bean
+    DocumentRegister documentRegister(KnowledgeBaseProperties properties) {
+        return DocumentRegister.load(properties.datasetsDir());
+    }
+
+    /** Built once at startup; a required credit that is missing or unfinished stops the backend here. */
+    @Bean
+    SourceCredits sourceCredits(KnowledgeBaseProperties properties) {
+        return SourceCredits.load(properties.datasetsDir());
+    }
+
     /** Built once at startup; an unlabelled knowledge-base category stops the backend here. */
     @Bean
     NotCoveredReply notCoveredReply(KnowledgeBaseProperties properties, JsonMapper json) {

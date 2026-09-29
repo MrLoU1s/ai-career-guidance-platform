@@ -1,0 +1,90 @@
+package com.careerguidance.backend.conversation;
+
+import java.time.Instant;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+/** One message of a conversation (Figure 4.8). Assistant messages carry their grounding record (G-e point 7). */
+@Entity
+@Table(name = "messages")
+public class Message {
+
+    public enum Sender {
+        STUDENT, ASSISTANT
+    }
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "message_id")
+    private Long id;
+
+    @Column(name = "conversation_id", nullable = false)
+    private Long conversationId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Sender sender;
+
+    @Column(nullable = false, columnDefinition = "text")
+    private String content;
+
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    private Grounding grounding;
+
+    protected Message() {
+        // for JPA
+    }
+
+    private Message(Long conversationId, Sender sender, String content, Instant createdAt, Grounding grounding) {
+        this.conversationId = conversationId;
+        this.sender = sender;
+        this.content = content;
+        this.createdAt = createdAt;
+        this.grounding = grounding;
+    }
+
+    static Message fromStudent(Long conversationId, String question, Instant at) {
+        return new Message(conversationId, Sender.STUDENT, question, at, null);
+    }
+
+    static Message fromAssistant(Long conversationId, String answer, Grounding grounding, Instant at) {
+        return new Message(conversationId, Sender.ASSISTANT, answer, at, grounding);
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Long getConversationId() {
+        return conversationId;
+    }
+
+    public Sender getSender() {
+        return sender;
+    }
+
+    public String getContent() {
+        return content;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Grounding getGrounding() {
+        return grounding;
+    }
+}

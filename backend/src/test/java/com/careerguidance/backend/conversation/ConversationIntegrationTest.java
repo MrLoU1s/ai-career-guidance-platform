@@ -1,0 +1,448 @@
+package com.careerguidance.backend.conversation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import com.careerguidance.backend.PostgresTestcontainersConfiguration;
+import com.careerguidance.backend.auth.AdministratorBootstrap;
+import com.careerguidance.backend.conversation.GenerationClient.ChatMessage;
+import com.careerguidance.backend.conversation.GenerationClient.Generation;
+import com.careerguidance.backend.knowledge.EmbeddingClient;
+import com.careerguidance.backend.knowledge.KnowledgeBaseImporter;
+import com.careerguidance.backend.knowledge.ModelUnavailableException;
+import com.careerguidance.backend.knowledge.NotCoveredReply;
+import com.careerguidance.backend.knowledge.RetrievalRules;
+import com.careerguidance.backend.user.User;
+import com.careerguidance.backend.user.UserRepository;
+import com.jayway.jsonpath.JsonPath;
+
+/**
+ * FR-03's acceptance tests (Chapter 4 §4.2.1; G-e point 10) through the real security filter chain and real
+ * pgvector, with the encoder and the model stubbed: no test depends on a running Ollama. The model stub counts
+ * its calls, which is how "an uncovered question triggers no model call" is shown rather than asserted.
+ *
+ * <p>Passages are planted with known similarities: questions embed onto axis x, and the passages sit at cosine
+ * 0.9, 0.7 and 0.3 to it, so a covered question clears the 0.60 threshold with the first two and an uncovered
+ * one (axis z) clears nothing.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import({PostgresTestcontainersConfiguration.class, ConversationIntegrationTest.Stubs.class})
+class ConversationIntegrationTest {
+
+    static final String COVERED = "What goes in a CV?";
+    static final String UNCOVERED = "What is the capital of France?";
+    static final String FIRST = "What does an actuary do?";
+    static final String FOLLOW_UP = "What should I study to become one?";
+
+    /** Records what it was asked to embed; maps known texts to fixed axes, anything else to axis z (uncovered). */
+    static class StubEmbeddings implements EmbeddingClient {
+        final List<String> seen = Collections.synchronizedList(new ArrayList<>());
+        final Map<String, float[]> vectors = new HashMap<>();
+        int dimensions;
+
+        @Override
+        public List<float[]> embed(List<String> texts) {
+            seen.addAll(texts);
+            return texts.stream().map(t -> vectors.getOrDefault(t, axis(2))).toList();
+        }
+
+        float[] axis(int i) {
+            float[] v = new float[dimensions];
+            v[i] = 1f;
+            return v;
+        }
+    }
+
+    /** Counts calls and records prompts; its behaviour is set per test. */
+    static class StubGeneration implements GenerationClient {
+        final AtomicInteger calls = new AtomicInteger();
+        final List<List<ChatMessage>> prompts = Collections.synchronizedList(new ArrayList<>());
+        volatile Function<List<ChatMessage>, Generation> behaviour;
+
+        @Override
+        public Generation generate(List<ChatMessage> messages) {
+            calls.incrementAndGet();
+            prompts.add(messages);
+            return behaviour.apply(messages);
+        }
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Stubs {
+
+        @Bean
+        @Primary
+        StubEmbeddings stubEmbeddings() {
+            return new StubEmbeddings();
+        }
+
+        @Bean
+        @Primary
+        StubGeneration stubGeneration() {
+            return new StubGeneration();
+        }
+    }
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private UserRepository users;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private AdministratorBootstrap bootstrap;
+
+    @Autowired
+    private RetrievalRules rules;
+
+    @Autowired
+    private NotCoveredReply notCovered;
+
+    @Autowired
+    private StubEmbeddings embeddings;
+
+    @Autowired
+    private StubGeneration generation;
+
+    private final ExecutorService threads = Executors.newCachedThreadPool();
+
+    private String amara;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        jdbc.execute("TRUNCATE users RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE kb_passages RESTART IDENTITY");
+        bootstrap.run(null);
+        amara = studentToken("amara@strathmore.edu");
+
+        embeddings.dimensions = rules.dimensions();
+        embeddings.seen.clear();
+        embeddings.vectors.clear();
+        embeddings.vectors.put(COVERED, embeddings.axis(0));
+        embeddings.vectors.put(com.careerguidance.backend.knowledge.RetrievalService.joined(FIRST, FOLLOW_UP), embeddings.axis(0));
+        embeddings.vectors.put(FIRST, embeddings.axis(0));
+        generation.calls.set(0);
+        generation.prompts.clear();
+        generation.behaviour = messages -> new Generation("Start with your contact details.", "stop", 900, 12);
+
+        plant("cv-content#what-a-cv-is-for#0", "cv-content", 0.9);
+        plant("star-method#the-star-method#0", "star-method", 0.7);
+        plant("cv-structure#cv-formats#0", "cv-structure", 0.3);
+    }
+
+    @AfterEach
+    void stopThreads() {
+        threads.shutdownNow();
+    }
+
+    // --- FR-03 acceptance: an uncovered question triggers no model call --------------------------------
+
+    @Test
+    void anUncoveredQuestionGetsTheFixedReplyWithNoModelCallAndAnEmptyGroundingRecord() throws Exception {
+        long conversation = start(amara);
+
+        ask(amara, conversation, UNCOVERED)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sender").value("ASSISTANT"))
+                .andExpect(jsonPath("$.content").value(notCovered.text()))
+                .andExpect(jsonPath("$.retrievedFrom").isEmpty());
+
+        assertThat(generation.calls.get()).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM messages", Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT grounding->>'kb_version' FROM messages WHERE sender = 'ASSISTANT'",
+                String.class)).isEqualTo(rules.kbVersion());
+        assertThat(jdbc.queryForObject("SELECT jsonb_array_length(grounding->'passages') FROM messages "
+                + "WHERE sender = 'ASSISTANT'", Integer.class)).isZero();
+    }
+
+    // --- FR-03 acceptance: every generated output stores its grounding record ---------------------------
+
+    @Test
+    void aCoveredAnswerStoresItsGroundingRecordAndShowsRetrievedFrom() throws Exception {
+        long conversation = start(amara);
+
+        ask(amara, conversation, COVERED)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("Start with your contact details."))
+                .andExpect(jsonPath("$.retrievedFrom.length()").value(2))
+                .andExpect(jsonPath("$.retrievedFrom[0].documentId").value("cv-content"))
+                .andExpect(jsonPath("$.retrievedFrom[0].title").value("CV content: what to include and how to show your skills"))
+                .andExpect(jsonPath("$.retrievedFrom[1].title").value("The STAR method"))
+                // Ranks, similarities and passage identifiers are for the audit, not the student.
+                .andExpect(jsonPath("$.retrievedFrom[0].similarity").doesNotExist());
+
+        assertThat(generation.calls.get()).isEqualTo(1);
+        Map<String, Object> grounding = jdbc.queryForMap("SELECT grounding->>'kb_version' AS kb_version, "
+                + "grounding->'passages'->0->>'passage_id' AS first_passage, "
+                + "grounding->'passages'->0->>'document_id' AS first_document, "
+                + "(grounding->'passages'->0->>'rank')::int AS first_rank, "
+                + "(grounding->'passages'->0->>'similarity')::float AS first_similarity, "
+                + "jsonb_array_length(grounding->'passages') AS passages FROM messages WHERE sender = 'ASSISTANT'");
+        assertThat(grounding.get("kb_version")).isEqualTo(rules.kbVersion());
+        assertThat(grounding.get("first_passage")).isEqualTo("cv-content#what-a-cv-is-for#0");
+        assertThat(grounding.get("first_document")).isEqualTo("cv-content");
+        assertThat(grounding.get("first_rank")).isEqualTo(1);
+        assertThat((Double) grounding.get("first_similarity")).isBetween(0.899, 0.901);
+        assertThat(grounding.get("passages")).isEqualTo(2); // the 0.3 passage did not clear the threshold
+    }
+
+    @Test
+    void thePromptCarriesTheInstructionsThePassagesAndTheQuestion() throws Exception {
+        ask(amara, start(amara), COVERED).andExpect(status().isOk());
+
+        List<ChatMessage> prompt = generation.prompts.getFirst();
+        assertThat(prompt.getFirst().role()).isEqualTo("system");
+        assertThat(prompt.getFirst().content()).contains("say that the platform covers " + notCovered.coveredTopics());
+        assertThat(prompt.getLast().content()).contains("text of cv-content#what-a-cv-is-for#0")
+                .doesNotContain("text of cv-structure#cv-formats#0").endsWith("Student's question: " + COVERED);
+    }
+
+    // --- FR-03 acceptance: removing a document leaves grounding records intact --------------------------
+
+    @Test
+    void removingAPassageFromTheIndexLeavesTheStoredGroundingAndItsTitles() throws Exception {
+        long conversation = start(amara);
+        ask(amara, conversation, COVERED).andExpect(status().isOk());
+
+        jdbc.update("DELETE FROM kb_passages WHERE document_id = 'cv-content'");
+
+        messages(amara, conversation)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[1].retrievedFrom[0].title").value("CV content: what to include and how to show your skills"));
+        assertThat(jdbc.queryForObject("SELECT grounding->'passages'->0->>'passage_id' FROM messages "
+                + "WHERE sender = 'ASSISTANT'", String.class)).isEqualTo("cv-content#what-a-cv-is-for#0");
+    }
+
+    // --- FR-03 exceptions: retry message, nothing stored, no automatic retry ------------------------------
+
+    @Test
+    void anUnavailableModelGivesTheRetryMessageAndStoresNothing() throws Exception {
+        generation.behaviour = messages -> {
+            throw new ModelUnavailableException("connection refused");
+        };
+
+        ask(amara, start(amara), COVERED)
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.detail").value("An answer could not be produced right now. Please try again."));
+
+        assertThat(generation.calls.get()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM messages", Integer.class)).isZero();
+    }
+
+    @Test
+    void anAnswerFailingTheSanityCheckGivesTheRetryMessageAndStoresNothing() throws Exception {
+        generation.behaviour = messages -> new Generation("   ", "stop", 900, 0);
+
+        ask(amara, start(amara), COVERED).andExpect(status().isServiceUnavailable());
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM messages", Integer.class)).isZero();
+    }
+
+    @Test
+    void anAnswerTheCapCutOffIsStoredUpToItsLastCompleteSentence() throws Exception {
+        generation.behaviour = messages -> new Generation("Keep it short. Use headings. Put your most", "length", 900, 180);
+
+        ask(amara, start(amara), COVERED)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("Keep it short. Use headings."));
+    }
+
+    // --- FR-03 acceptance: a follow-up's retrieval uses the previous question as well ---------------------
+
+    @Test
+    void aFollowUpIsRetrievedWithThePreviousQuestionAndCarriesTheEarlierExchange() throws Exception {
+        long conversation = start(amara);
+        ask(amara, conversation, FIRST).andExpect(status().isOk());
+        embeddings.seen.clear();
+
+        // On its own the follow-up embeds onto axis z and would not be covered; joined with the first, it is.
+        ask(amara, conversation, FOLLOW_UP)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.retrievedFrom.length()").value(2));
+
+        assertThat(embeddings.seen).containsExactly(FOLLOW_UP, com.careerguidance.backend.knowledge.RetrievalService.joined(FIRST, FOLLOW_UP));
+        List<ChatMessage> prompt = generation.prompts.getLast();
+        assertThat(prompt).extracting(ChatMessage::role).containsExactly("system", "user", "assistant", "user");
+        assertThat(prompt.get(1).content()).isEqualTo(FIRST);
+    }
+
+    @Test
+    void aNewConversationCarriesNothingFromAnEarlierOne() throws Exception {
+        ask(amara, start(amara), FIRST).andExpect(status().isOk());
+        embeddings.seen.clear();
+
+        ask(amara, start(amara), COVERED).andExpect(status().isOk());
+
+        assertThat(embeddings.seen).containsExactly(COVERED);
+        assertThat(generation.prompts.getLast()).extracting(ChatMessage::role).containsExactly("system", "user");
+    }
+
+    // --- NFR-11: one question in flight per student -------------------------------------------------------
+
+    @Test
+    void aSecondQuestionWhileTheFirstIsBeingAnsweredIsRefused() throws Exception {
+        CountDownLatch inside = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        generation.behaviour = messages -> {
+            inside.countDown();
+            try {
+                release.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return new Generation("First answer.", "stop", 900, 3);
+        };
+        long conversation = start(amara);
+        Future<Integer> first = threads.submit(() -> ask(amara, conversation, COVERED).andReturn().getResponse().getStatus());
+        assertThat(inside.await(10, TimeUnit.SECONDS)).isTrue();
+
+        ask(amara, conversation, COVERED)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.detail").value("You already have a question being answered. Wait for its answer, then ask again."));
+
+        release.countDown();
+        assertThat(first.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+        assertThat(generation.calls.get()).isEqualTo(1);
+    }
+
+    // --- access (NFR-05) and input ---------------------------------------------------------------------------
+
+    @Test
+    void anotherStudentsConversationDoesNotExistForYou() throws Exception {
+        long conversation = start(amara);
+        String baraka = studentToken("baraka@strathmore.edu");
+
+        ask(baraka, conversation, COVERED).andExpect(status().isNotFound());
+        messages(baraka, conversation).andExpect(status().isNotFound());
+        mvc.perform(get("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + baraka))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void administratorsAndAnonymousCallersCannotConverse() throws Exception {
+        String admin = token("admin@test.local", "test-admin-password");
+        mvc.perform(post("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/conversations")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aBlankQuestionIsRefusedByFieldAndTriggersNothing() throws Exception {
+        ask(amara, start(amara), "   ").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("question"));
+        assertThat(embeddings.seen).isEmpty();
+    }
+
+    @Test
+    void conversationsListNewestFirstAndReopenWithTheirMessages() throws Exception {
+        long older = start(amara);
+        ask(amara, older, COVERED).andExpect(status().isOk());
+        long newer = start(amara);
+
+        mvc.perform(get("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
+                .andExpect(jsonPath("$[0].conversationId").value(newer))
+                .andExpect(jsonPath("$[1].conversationId").value(older));
+        messages(amara, older)
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].sender").value("STUDENT"))
+                .andExpect(jsonPath("$[0].content").value(COVERED))
+                .andExpect(jsonPath("$[0].retrievedFrom").isEmpty())
+                .andExpect(jsonPath("$[1].sender").value("ASSISTANT"));
+    }
+
+    // --- Decision 48(f): the source credits every "Retrieved from:" line links to ---------------------------
+
+    @Test
+    void anySignedInUserCanReadTheSourceCredits() throws Exception {
+        mvc.perform(get("/api/knowledge-base/credits").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(9))
+                .andExpect(jsonPath("$[?(@.sourceId == 'ONET31')].attribution").value(
+                        org.hamcrest.Matchers.hasItem(org.hamcrest.Matchers.containsString("Louis Muiyuro Karanja"))));
+        mvc.perform(get("/api/knowledge-base/credits")).andExpect(status().isUnauthorized());
+    }
+
+    // --- helpers -------------------------------------------------------------------------------------------------
+
+    /** A passage at the given cosine to axis x, in the x-y plane. */
+    private void plant(String key, String documentId, double cosine) {
+        float[] v = new float[rules.dimensions()];
+        v[0] = (float) cosine;
+        v[1] = (float) Math.sqrt(1 - cosine * cosine);
+        jdbc.update("INSERT INTO kb_passages (passage_key, document_id, source_text, provenance, embedding) "
+                + "VALUES (?, ?, ?, CAST(? AS jsonb), CAST(? AS vector))", key, documentId, "text of " + key,
+                "{\"document_title\": \"" + documentId + "\"}", KnowledgeBaseImporter.vectorLiteral(v));
+    }
+
+    private long start(String token) throws Exception {
+        String body = mvc.perform(post("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(body, "$.conversationId")).longValue();
+    }
+
+    private ResultActions ask(String token, long conversation, String question) throws Exception {
+        return mvc.perform(post("/api/conversations/" + conversation + "/messages")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"question\": \"" + question + "\"}"));
+    }
+
+    private ResultActions messages(String token, long conversation) throws Exception {
+        return mvc.perform(get("/api/conversations/" + conversation + "/messages")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
+    }
+
+    private String studentToken(String email) throws Exception {
+        User student = User.newStudent(email, Instant.now());
+        student.changePassword(passwordEncoder.encode("student-password"));
+        users.save(student);
+        return token(email, "student-password");
+    }
+
+    private String token(String email, String password) throws Exception {
+        String body = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.accessToken");
+    }
+}

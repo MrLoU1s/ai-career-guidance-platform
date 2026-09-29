@@ -19,6 +19,12 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import com.careerguidance.backend.account.FieldRejectedException;
 import com.careerguidance.backend.account.InvalidLinkException;
 import com.careerguidance.backend.auth.InvalidCredentialsException;
+import com.careerguidance.backend.conversation.AnswerUnavailableException;
+import com.careerguidance.backend.conversation.ConversationNotFoundException;
+import com.careerguidance.backend.conversation.ServiceBusyException;
+import com.careerguidance.backend.conversation.StudentBusyException;
+import com.careerguidance.backend.knowledge.KnowledgeBaseUnavailableException;
+import com.careerguidance.backend.knowledge.ModelUnavailableException;
 
 /**
  * The one place error responses are shaped. Every error is an RFC 9457 Problem Details body
@@ -79,6 +85,39 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     ProblemDetail handleAccessDenied(AccessDeniedException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "You do not have access to this resource.");
+    }
+
+    /** UC-03: no such conversation for this student; another student's looks exactly the same (NFR-05). */
+    @ExceptionHandler(ConversationNotFoundException.class)
+    ProblemDetail handleConversationNotFound(ConversationNotFoundException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Conversation not found.");
+    }
+
+    /** NFR-11: one question in flight per student. */
+    @ExceptionHandler(StudentBusyException.class)
+    ProblemDetail handleStudentBusy(StudentBusyException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS,
+                "You already have a question being answered. Wait for its answer, then ask again.");
+    }
+
+    /** NFR-11: the generation queue is full, so the request is refused at once rather than left waiting. */
+    @ExceptionHandler(ServiceBusyException.class)
+    ProblemDetail handleServiceBusy(ServiceBusyException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "The careers assistant is busy. Please try again in a moment.");
+    }
+
+    /**
+     * FR-03 exceptions: an unavailable model, a timeout, an unloaded knowledge base or a failed sanity check. One
+     * retry message; nothing was stored and nothing is retried automatically. Only the cause's type and message are
+     * logged, never the student's question.
+     */
+    @ExceptionHandler({ModelUnavailableException.class, KnowledgeBaseUnavailableException.class,
+            AnswerUnavailableException.class})
+    ProblemDetail handleAnswerUnavailable(RuntimeException ex) {
+        log.warn("No answer produced: {}: {}", ex.getClass().getSimpleName(), ex.getMessage());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "An answer could not be produced right now. Please try again.");
     }
 
     /** Anything unanticipated: a generic 500 that says nothing about the internals. */

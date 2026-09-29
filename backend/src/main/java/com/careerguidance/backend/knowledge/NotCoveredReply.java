@@ -30,14 +30,19 @@ public final class NotCoveredReply {
             "career-planning", "career planning",
             "career-profile", "profiles of %d careers");
 
-    private final String text;
+    private final String topics;
 
-    private NotCoveredReply(String text) {
-        this.text = text;
+    private NotCoveredReply(String topics) {
+        this.topics = topics;
     }
 
     public String text() {
-        return text;
+        return "The knowledge base doesn't cover that question yet. It covers: " + topics + ".";
+    }
+
+    /** The covered topics as one phrase, so the model's scope decline names exactly what this reply names. */
+    public String coveredTopics() {
+        return topics;
     }
 
     public static NotCoveredReply load(Path datasetsDir, JsonMapper json) {
@@ -77,6 +82,6 @@ public final class NotCoveredReply {
         }
         String list = topics.size() == 1 ? topics.get(0)
                 : String.join(", ", topics.subList(0, topics.size() - 1)) + ", and " + topics.get(topics.size() - 1);
-        return new NotCoveredReply("The knowledge base doesn't cover that question yet. It covers: " + list + ".");
+        return new NotCoveredReply(list);
     }
 }
