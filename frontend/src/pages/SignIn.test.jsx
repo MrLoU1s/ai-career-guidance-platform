@@ -60,6 +60,21 @@ describe('sign-in (FR-01; Figure 4.9)', () => {
     expect(window.localStorage.length + window.sessionStorage.length).toBe(0)
   })
 
+  it('offers "Forgot password?" and "Create account", the two links Figure 4.9 gains (FR-11, FR-12)', async () => {
+    render(
+      <MemoryRouter initialEntries={['/sign-in']}>
+        <App />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('link', { name: 'Forgot password?' })).toHaveAttribute('href', '/forgot-password')
+    expect(screen.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/create-account')
+    await userEvent.click(screen.getByRole('link', { name: 'Create account' }))
+    expect(await screen.findByRole('heading', { name: 'Create an account' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: 'Back to sign in' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Forgot password?' }))
+    expect(await screen.findByRole('heading', { name: 'Reset your password' })).toBeInTheDocument()
+  })
+
   it('shows a field message under the field it names', async () => {
     stubFetch(400, {
       status: 400,

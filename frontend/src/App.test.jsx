@@ -47,6 +47,24 @@ describe('role routing (NFR-05, client half; the specification rule R5)', () => 
     expect(screen.queryByText(/Signed in as an administrator/)).not.toBeInTheDocument()
   })
 
+  it('lists the planned administrator functions as not available yet, with nothing to click but sign-out (Decision 54)', () => {
+    signedInAs('ADMINISTRATOR')
+    renderAt('/admin')
+    const main = screen.getByRole('main')
+    expect(within(main).getByText('Administrator functions are being built in stages. These are the ones planned.')).toBeInTheDocument()
+    for (const title of ['Accounts', 'Personal data', 'Careers data and knowledge base']) {
+      expect(within(main).getByText(title).closest('[aria-disabled="true"]')).toHaveTextContent('Not available yet')
+    }
+    expect(within(main).queryAllByRole('link')).toHaveLength(0)
+    expect(within(main).getAllByRole('button').map((button) => button.textContent)).toEqual(['Sign out'])
+  })
+
+  it.each(['/create-account', '/forgot-password'])('sends a signed-in user away from %s to their home', (path) => {
+    signedInAs('STUDENT')
+    renderAt(path)
+    expect(screen.getByRole('heading', { name: 'Welcome' })).toBeInTheDocument()
+  })
+
   it('keeps an administrator out of the student screens', () => {
     signedInAs('ADMINISTRATOR')
     renderAt('/dashboard')

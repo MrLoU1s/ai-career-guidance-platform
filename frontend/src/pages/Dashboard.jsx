@@ -3,7 +3,7 @@ import { ChevronRight, ClipboardList, Compass, FileText, MessageSquare } from 'l
 import { Link } from 'react-router'
 
 import { getProfile } from '../api.js'
-import { NOT_AVAILABLE_YET } from '../components/StudentLayout.jsx'
+import { NOT_AVAILABLE_YET } from '../components/ui.jsx'
 
 // The student dashboard (Figure 4.10; screen S7): the four modules as four equal entry points. No name is
 // shown, because none is stored (Decision 53, D11). The only personal detail is the saved programme (the

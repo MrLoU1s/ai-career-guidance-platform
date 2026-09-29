@@ -34,10 +34,12 @@ export function AuthProvider({ children }) {
     return next
   }, [])
 
-  // FR-01 rule 8: signing out is the client discarding its token; there is no server call.
-  const signOut = useCallback(() => {
+  // FR-01 rule 8: signing out is the client discarding its token; there is no server call. An optional
+  // { notice } is shown on the sign-in page (for example after a password is set, FR-11 rule 11). It is read
+  // defensively because a button's onClick hands its event object as the first argument.
+  const signOut = useCallback((options) => {
     clearSession()
-    setNotice(null)
+    setNotice(typeof options?.notice === 'string' ? options.notice : null)
     setSession(null)
     navigate('/sign-in', { replace: true })
   }, [navigate])

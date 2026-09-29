@@ -1,6 +1,37 @@
 import { CircleAlert, Compass } from 'lucide-react'
+import { Link } from 'react-router'
 
 // Shared pieces, styled only with the design tokens in index.css.
+
+/** Shown beside a module whose sprint has not landed (Decision 53, D1; Decision 52(a), (b)). */
+export const NOT_AVAILABLE_YET = 'Not available yet'
+
+/** The page around every signed-out screen: the brand line, then the screen's own card. */
+export function PublicPage({ children, wide = false }) {
+  return (
+    <main className="flex min-h-screen flex-col items-center px-4 py-16">
+      <div className={`flex w-full flex-col gap-8 ${wide ? 'max-w-xl' : 'max-w-md'}`}>
+        <Brand />
+        {children}
+      </div>
+    </main>
+  )
+}
+
+/** The card the signed-out forms sit in. */
+export const cardClass = 'flex flex-col gap-6 rounded-2xl border border-border-tint bg-surface p-8 shadow-soft'
+
+/** A link that reads as text: ink and underlined, never teal text (teal is 3.7:1 on white). */
+export function TextLink({ to, children }) {
+  return (
+    <Link
+      to={to}
+      className="rounded font-semibold text-ink underline underline-offset-4 transition duration-150 hover:bg-muted-bg"
+    >
+      {children}
+    </Link>
+  )
+}
 
 /** Brand line (Figures 4.9, 4.10, 4.11, 4.15). */
 export function Brand() {

@@ -4,12 +4,16 @@ import { AuthProvider } from './auth/AuthContext.jsx'
 import { HomeRedirect, RequireRole, SignedOutOnly } from './auth/guards.jsx'
 import { StudentLayout } from './components/StudentLayout.jsx'
 import { AdminHome } from './pages/AdminHome.jsx'
+import { CreateAccount } from './pages/CreateAccount.jsx'
 import { Dashboard } from './pages/Dashboard.jsx'
+import { ForgotPassword } from './pages/ForgotPassword.jsx'
 import { GuidancePending, ProfilePending } from './pages/Pending.jsx'
+import { SetPassword } from './pages/SetPassword.jsx'
 import { SignIn } from './pages/SignIn.jsx'
 
-// The routes of the frontend screen specification (rule R5). There is deliberately no route for
-// Recommendations, CV Review, Interview Practice or any administrator function (Decision 53, D1 and D8).
+// The routes of the frontend screen specification (rule R5). There is deliberately no route yet for
+// Recommendations, CV Review, Interview Practice or any administrator function beyond the landing page
+// (Decisions 53 and 54: the administrator screens arrive with task 5.12 and Sprint 2).
 // The router itself (BrowserRouter, or MemoryRouter in tests) wraps this component.
 export function App() {
   return (
@@ -23,6 +27,24 @@ export function App() {
             </SignedOutOnly>
           }
         />
+        <Route
+          path="/create-account"
+          element={
+            <SignedOutOnly>
+              <CreateAccount />
+            </SignedOutOnly>
+          }
+        />
+        <Route
+          path="/forgot-password"
+          element={
+            <SignedOutOnly>
+              <ForgotPassword />
+            </SignedOutOnly>
+          }
+        />
+        {/* Open to anyone: the emailed link's token decides what happens (FR-11, FR-12). */}
+        <Route path="/set-password" element={<SetPassword />} />
         <Route
           path="/admin"
           element={

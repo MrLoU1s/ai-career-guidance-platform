@@ -3,10 +3,7 @@ import { LogOut, Menu, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 
 import { useAuth } from '../auth/AuthContext.jsx'
-import { Brand } from './ui.jsx'
-
-/** Shown beside a module whose sprint has not landed (Decision 53, D1; Decision 52(a), (b)). */
-export const NOT_AVAILABLE_YET = 'Not available yet'
+import { Brand, NOT_AVAILABLE_YET } from './ui.jsx'
 
 // Every student screen, in the order Figures 4.10, 4.11 and 4.15 draw them (G-f point 4).
 // A module without a path is not built yet: it is plain text, never a link, and has no page behind it.
