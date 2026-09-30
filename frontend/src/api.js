@@ -129,3 +129,17 @@ export const ask = (conversationId, question) =>
 // Decision 53, D5: the caller's own question, NONE, WAITING or ANSWERING. Polled only while a question is in flight.
 export const getAnswerStatus = () => request('/conversations/answer-status')
 export const getCredits = () => request('/knowledge-base/credits')
+
+// FR-09 (UC-09) and FR-10 (UC-10), for the administrator (Decision 55). An address travels in a request body and
+// a student is then named by id, never by an address in the path: the proxy's access log records URLs.
+export const listAccounts = () => request('/admin/accounts')
+export const createAccount = (email, consentConfirmed) =>
+  request('/admin/accounts', { method: 'POST', body: { email, consentConfirmed } })
+export const deactivateAccount = (id) =>
+  request(`/admin/accounts/${encodeURIComponent(id)}/deactivate`, { method: 'POST' })
+export const reactivateAccount = (id) =>
+  request(`/admin/accounts/${encodeURIComponent(id)}/reactivate`, { method: 'POST' })
+export const lookUpPerson = (email) => request('/admin/personal-data/lookup', { method: 'POST', body: { email } })
+export const deleteStudent = (id) => request(`/admin/students/${encodeURIComponent(id)}`, { method: 'DELETE' })
+export const purgeStudents = (expectedCount) =>
+  request('/admin/students/purge', { method: 'POST', body: { expectedCount } })

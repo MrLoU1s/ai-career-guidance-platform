@@ -37,7 +37,11 @@ public class AdminAccountService {
         }
     }
 
-    public record AccountList(List<AccountView> accounts, long total, int shown) {
+    /**
+     * {@code total} is every account and {@code students} the student accounts among them: the purge screen
+     * shows the second and sends it back, so a purge deletes what the administrator was shown (FR-10 rule 3).
+     */
+    public record AccountList(List<AccountView> accounts, long total, long students, int shown) {
     }
 
     private final UserRepository users;
@@ -57,7 +61,7 @@ public class AdminAccountService {
     public AccountList list() {
         List<AccountView> shown = users.findAll(PageRequest.of(0, LIST_LIMIT, Sort.by(Sort.Direction.DESC, "id")))
                 .stream().map(AccountView::of).toList();
-        return new AccountList(shown, users.count(), shown.size());
+        return new AccountList(shown, users.count(), users.countByRole(Role.STUDENT), shown.size());
     }
 
     /**

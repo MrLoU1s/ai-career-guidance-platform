@@ -3,8 +3,11 @@ import { Route, Routes } from 'react-router'
 import { AuthProvider } from './auth/AuthContext.jsx'
 import { ChatProvider } from './chat/ChatContext.jsx'
 import { HomeRedirect, RequireRole, SignedOutOnly } from './auth/guards.jsx'
+import { AdminLayout } from './components/AdminLayout.jsx'
 import { StudentLayout } from './components/StudentLayout.jsx'
+import { AdminAccounts } from './pages/AdminAccounts.jsx'
 import { AdminHome } from './pages/AdminHome.jsx'
+import { AdminPersonalData } from './pages/AdminPersonalData.jsx'
 import { CreateAccount } from './pages/CreateAccount.jsx'
 import { Dashboard } from './pages/Dashboard.jsx'
 import { ForgotPassword } from './pages/ForgotPassword.jsx'
@@ -15,8 +18,8 @@ import { SignIn } from './pages/SignIn.jsx'
 import { Sources } from './pages/Sources.jsx'
 
 // The routes of the frontend screen specification (rule R5). There is deliberately no route yet for
-// Recommendations, CV Review, Interview Practice or any administrator function beyond the landing page
-// (Decisions 53 and 54: the administrator screens arrive with task 5.12 and Sprint 2).
+// Recommendations, CV Review, Interview Practice or the administrator's careers screen (Decisions 53 and 54:
+// that one arrives with Sprint 2). Accounts and Personal data are task 5.12 (Decision 55).
 // The router itself (BrowserRouter, or MemoryRouter in tests) wraps this component.
 export function App() {
   return (
@@ -57,6 +60,16 @@ export function App() {
               </RequireRole>
             }
           />
+          <Route
+            element={
+              <RequireRole role="ADMINISTRATOR">
+                <AdminLayout />
+              </RequireRole>
+            }
+          >
+            <Route path="/admin/accounts" element={<AdminAccounts />} />
+            <Route path="/admin/personal-data" element={<AdminPersonalData />} />
+          </Route>
           <Route
             element={
               <RequireRole role="STUDENT">

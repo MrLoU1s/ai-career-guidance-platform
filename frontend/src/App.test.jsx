@@ -47,16 +47,30 @@ describe('role routing (NFR-05, client half; the specification rule R5)', () => 
     expect(screen.queryByText(/Signed in as an administrator/)).not.toBeInTheDocument()
   })
 
-  it('lists the planned administrator functions as not available yet, with nothing to click but sign-out (Decision 54)', () => {
+  it('links the two built administrator screens and lists the careers screen as not available yet (Decisions 54, 55)', () => {
     signedInAs('ADMINISTRATOR')
     renderAt('/admin')
     const main = screen.getByRole('main')
     expect(within(main).getByText('Administrator functions are being built in stages. These are the ones planned.')).toBeInTheDocument()
-    for (const title of ['Accounts', 'Personal data', 'Careers data and knowledge base']) {
-      expect(within(main).getByText(title).closest('[aria-disabled="true"]')).toHaveTextContent('Not available yet')
-    }
-    expect(within(main).queryAllByRole('link')).toHaveLength(0)
+    expect(within(main).getByRole('link', { name: 'Accounts' })).toHaveAttribute('href', '/admin/accounts')
+    expect(within(main).getByRole('link', { name: 'Personal data' })).toHaveAttribute('href', '/admin/personal-data')
+    expect(
+      within(main).getByText('Careers data and knowledge base').closest('[aria-disabled="true"]'),
+    ).toHaveTextContent('Not available yet')
+    expect(within(main).getAllByRole('link')).toHaveLength(2)
     expect(within(main).getAllByRole('button').map((button) => button.textContent)).toEqual(['Sign out'])
+  })
+
+  it.each(['/admin/accounts', '/admin/personal-data'])('sends a signed-out visitor from %s to sign-in', (path) => {
+    renderAt(path)
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+  })
+
+  it.each(['/admin/accounts', '/admin/personal-data'])('keeps a student out of %s', (path) => {
+    signedInAs('STUDENT')
+    renderAt(path)
+    expect(screen.getByRole('heading', { name: 'Welcome' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Administrator' })).not.toBeInTheDocument()
   })
 
   it.each(['/create-account', '/forgot-password'])('sends a signed-in user away from %s to their home', (path) => {

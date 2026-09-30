@@ -293,6 +293,7 @@ class AdminAccountIntegrationTest {
 
         MvcResult result = asAdmin(get("/api/admin/accounts")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(206))
+                .andExpect(jsonPath("$.students").value(205))
                 .andExpect(jsonPath("$.shown").value(200))
                 .andReturn();
         String body = result.getResponse().getContentAsString();
@@ -315,6 +316,8 @@ class AdminAccountIntegrationTest {
                 .content(createBody(NEW_ADDRESS, true))).andExpect(status().isCreated());
 
         asAdmin(get("/api/admin/accounts")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.students").value(2))
                 .andExpect(jsonPath("$.accounts[0].email").value(NEW_ADDRESS))
                 .andExpect(jsonPath("$.accounts[0].passwordSet").value(false))
                 .andExpect(jsonPath("$.accounts[1].email").value(STUDENT_EMAIL))

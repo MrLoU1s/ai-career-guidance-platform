@@ -102,3 +102,11 @@ export function FieldError({ id, children }) {
 /** Inputs have a teal edge: 3.7:1 against white, above the 3:1 WCAG asks of a control's boundary. */
 export const inputClass =
   'w-full rounded-lg border border-primary bg-surface px-4 py-2 text-ink transition duration-150 aria-[invalid=true]:border-destructive'
+
+/** A quiet action beside a row or a form (teal edge, ink label): never amber, which is the screen's one main action. */
+export const secondaryButtonClass =
+  'rounded-lg border border-primary px-4 py-2 text-ink transition duration-200 hover:bg-muted-bg disabled:cursor-not-allowed disabled:opacity-60'
+
+/** A deletion: the destructive red on white is 4.8:1, so the label is ordinary text. Permanent actions are never amber. */
+export const destructiveButtonClass =
+  'rounded-lg border border-destructive px-4 py-2 font-semibold text-destructive transition duration-200 hover:bg-muted-bg disabled:cursor-not-allowed disabled:opacity-60'

@@ -14,6 +14,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByRole(Role role);
 
+    long countByRole(Role role);
+
     /**
      * FR-10: one statement removes every account of the role, and the database's own {@code ON DELETE CASCADE}
      * removes everything that belongs to them (profile, links, conversations, messages, and any table added later
