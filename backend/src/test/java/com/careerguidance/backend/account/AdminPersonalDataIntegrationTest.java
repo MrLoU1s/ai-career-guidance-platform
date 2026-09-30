@@ -1,0 +1,306 @@
+package com.careerguidance.backend.account;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import com.careerguidance.backend.PostgresTestcontainersConfiguration;
+import com.careerguidance.backend.auth.AdministratorBootstrap;
+import com.careerguidance.backend.knowledge.KnowledgeBaseImporter;
+import com.careerguidance.backend.knowledge.RetrievalRules;
+import com.careerguidance.backend.user.User;
+import com.careerguidance.backend.user.UserRepository;
+import com.jayway.jsonpath.JsonPath;
+
+/**
+ * The acceptance tests of FR-10 (Part 3 of {@code administrator-screens-specification.md}), end to end: real HTTP
+ * through the security chain and a real PostgreSQL. The tables checked are the ones that exist today; the schema
+ * test ({@code PersonalDataSchemaTest}) is what keeps this true as later sprints add tables.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(PostgresTestcontainersConfiguration.class)
+class AdminPersonalDataIntegrationTest {
+
+    private static final String ADMIN_EMAIL = "admin@test.local";
+    private static final String ADMIN_PASSWORD = "test-admin-password";
+    private static final String PASSWORD = "a student password";
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private UserRepository users;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private AdministratorBootstrap bootstrap;
+
+    @Autowired
+    private RetrievalRules rules;
+
+    @BeforeEach
+    void freshState() throws Exception {
+        jdbc.execute("TRUNCATE users RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE kb_passages RESTART IDENTITY");
+        bootstrap.run(null);
+        for (int i = 1; i <= 3; i++) {
+            float[] vector = new float[rules.dimensions()];
+            vector[0] = 1f;
+            jdbc.update("INSERT INTO kb_passages (passage_key, document_id, source_text, provenance, embedding) "
+                    + "VALUES (?, ?, ?, CAST(? AS jsonb), CAST(? AS vector))", "doc-" + i + "#s#0", "doc-" + i,
+                    "text of passage " + i, "{\"document_title\": \"Document " + i + "\"}",
+                    KnowledgeBaseImporter.vectorLiteral(vector));
+        }
+    }
+
+    // ===== access (test 10) ===================================================================================
+
+    @Test
+    void everyEndpointRefusesAStudentAndAnAnonymousCaller() throws Exception {
+        User student = student("existing.student@strathmore.edu");
+        String studentToken = signIn(student.getEmail(), PASSWORD);
+        String lookup = "{\"email\":\"" + student.getEmail() + "\"}";
+        String purge = "{\"expectedCount\":1}";
+
+        for (String token : new String[] { null, studentToken }) {
+            for (MockHttpServletRequestBuilder request : List.of(
+                    post("/api/admin/personal-data/lookup").contentType(MediaType.APPLICATION_JSON).content(lookup),
+                    delete("/api/admin/students/" + student.getId()),
+                    post("/api/admin/students/purge").contentType(MediaType.APPLICATION_JSON).content(purge))) {
+                if (token != null) {
+                    request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+                }
+                mvc.perform(request).andExpect(token == null ? status().isUnauthorized() : status().isForbidden());
+            }
+        }
+        assertThat(users.findByEmail(student.getEmail())).isPresent();
+    }
+
+    // ===== look up (test 4) ===================================================================================
+
+    @Test
+    void lookUpFindsAnAddressWhateverItsCaseAndReportsOnlyAccountFacts() throws Exception {
+        User student = student("wanjiru.kamau@strathmore.edu");
+        giveData(student);
+
+        MvcResult result = asAdmin(post("/api/admin/personal-data/lookup").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"  Wanjiru.Kamau@Strathmore.edu \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(student.getId()))
+                .andExpect(jsonPath("$.role").value("STUDENT"))
+                .andExpect(jsonPath("$.active").value(true))
+                .andExpect(jsonPath("$.passwordSet").value(true))
+                .andReturn();
+        Map<String, Object> keys = JsonPath.read(result.getResponse().getContentAsString(), "$");
+        assertThat(keys.keySet()).isEqualTo(Set.of("id", "email", "role", "active", "passwordSet"));
+
+        asAdmin(post("/api/admin/personal-data/lookup").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + ADMIN_EMAIL + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("ADMINISTRATOR"));
+        asAdmin(post("/api/admin/personal-data/lookup").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"nobody@strathmore.edu\"}"))
+                .andExpect(status().isNotFound());
+        asAdmin(post("/api/admin/personal-data/lookup").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"not-an-address\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("email"));
+    }
+
+    // ===== delete one (tests 1, 3, 5, 7) ======================================================================
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void deleteOneRemovesTheAccountAndEverythingHeldForItAndNothingOfAnyoneElse(CapturedOutput output)
+            throws Exception {
+        User leaving = student("leaving.student@strathmore.edu");
+        User staying = student("staying.student@strathmore.edu");
+        giveData(leaving);
+        giveData(staying);
+        String tokenIssuedBefore = signIn(leaving.getEmail(), PASSWORD);
+        int stayingRows = rowsHeldFor(staying.getId());
+        assertThat(rowsHeldFor(leaving.getId())).isGreaterThan(5);
+        String curatedBefore = curatedFingerprint();
+
+        asAdmin(delete("/api/admin/students/" + leaving.getId())).andExpect(status().isNoContent());
+
+        assertThat(users.findById(leaving.getId())).isEmpty();
+        assertThat(rowsHeldFor(leaving.getId())).isZero();
+        assertThat(everyRowInEveryTableThatMentionsAUser()).doesNotContain(leaving.getId());
+        assertThat(rowsHeldFor(staying.getId())).isEqualTo(stayingRows);
+        assertThat(curatedFingerprint()).isEqualTo(curatedBefore);
+
+        // The deleted student's earlier token is refused at its next use (test 7).
+        mvc.perform(get("/api/profile").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokenIssuedBefore))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(login(leaving.getEmail(), PASSWORD)).andExpect(status().isUnauthorized());
+
+        // Logged as an event, with nothing that names the student.
+        assertThat(output.getAll()).contains("Personal data for one student was deleted.")
+                .doesNotContain(leaving.getEmail());
+    }
+
+    @Test
+    void anUnknownIdIsNotFoundAndAnAdministratorCannotBeDeleted() throws Exception {
+        User student = student("existing.student@strathmore.edu");
+        giveData(student);
+        Long adminId = users.findByEmail(ADMIN_EMAIL).orElseThrow().getId();
+        int before = rowsHeldFor(student.getId());
+
+        asAdmin(delete("/api/admin/students/99999")).andExpect(status().isNotFound());
+        asAdmin(delete("/api/admin/students/" + adminId)).andExpect(status().isConflict());
+
+        assertThat(users.findByEmail(ADMIN_EMAIL)).isPresent();
+        mvc.perform(login(ADMIN_EMAIL, ADMIN_PASSWORD)).andExpect(status().isOk());
+        assertThat(rowsHeldFor(student.getId())).isEqualTo(before);
+    }
+
+    // ===== purge (tests 2, 3, 6) ==============================================================================
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void purgeRemovesEveryStudentAndEverythingHeldForThemAndLeavesTheAdministrator(CapturedOutput output)
+            throws Exception {
+        List<User> students = List.of(student("one@strathmore.edu"), student("two@strathmore.edu"),
+                student("three@strathmore.edu"));
+        students.forEach(this::giveData);
+        String curatedBefore = curatedFingerprint();
+
+        asAdmin(post("/api/admin/students/purge").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedCount\":3}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.deleted").value(3));
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE role = 'STUDENT'", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users", Integer.class)).isEqualTo(1);
+        for (String table : List.of("student_profiles", "password_tokens", "conversations", "messages")) {
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class)).as(table).isZero();
+        }
+        mvc.perform(login(ADMIN_EMAIL, ADMIN_PASSWORD)).andExpect(status().isOk());
+        assertThat(curatedFingerprint()).isEqualTo(curatedBefore);
+        assertThat(output.getAll()).contains("Personal data for 3 students was deleted.")
+                .doesNotContain("one@strathmore.edu");
+    }
+
+    @Test
+    void aPurgeWhoseCountIsStaleRefusesAndDeletesNothing() throws Exception {
+        List<User> students = List.of(student("one@strathmore.edu"), student("two@strathmore.edu"));
+        students.forEach(this::giveData);
+        int before = students.stream().mapToInt(s -> rowsHeldFor(s.getId())).sum();
+
+        asAdmin(post("/api/admin/students/purge").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedCount\":1}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("The number of student accounts changed. Look again before deleting."));
+        asAdmin(post("/api/admin/students/purge").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedCount\":3}"))
+                .andExpect(status().isConflict());
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE role = 'STUDENT'", Integer.class))
+                .isEqualTo(2);
+        assertThat(students.stream().mapToInt(s -> rowsHeldFor(s.getId())).sum()).isEqualTo(before);
+    }
+
+    @Test
+    void aPurgeWithNoStudentsDeletesNothingAndAMalformedCountIsRefused() throws Exception {
+        asAdmin(post("/api/admin/students/purge").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedCount\":0}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.deleted").value(0));
+        asAdmin(post("/api/admin/students/purge").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("expectedCount"));
+        asAdmin(post("/api/admin/students/purge").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedCount\":-1}"))
+                .andExpect(status().isBadRequest());
+
+        assertThat(users.findByEmail(ADMIN_EMAIL)).isPresent();
+    }
+
+    // ===== helpers ============================================================================================
+
+    private User student(String email) {
+        User student = User.newStudent(email, Instant.now());
+        student.changePassword(passwordEncoder.encode(PASSWORD));
+        return users.save(student);
+    }
+
+    /** A profile, a set-password token, two conversations and the messages of each: every table there is today. */
+    private void giveData(User student) {
+        Long id = student.getId();
+        jdbc.update("INSERT INTO student_profiles (user_id) VALUES (?)", id);
+        jdbc.update("INSERT INTO password_tokens (user_id, token_hash, created_at, expires_at, used_at) "
+                + "VALUES (?, md5(random()::text) || md5(random()::text), now(), now() + interval '30 minutes', now())", id);
+        for (int i = 0; i < 2; i++) {
+            Long conversation = jdbc.queryForObject(
+                    "INSERT INTO conversations (user_id, started_at) VALUES (?, now()) RETURNING conversation_id",
+                    Long.class, id);
+            jdbc.update("INSERT INTO messages (conversation_id, sender, content, created_at, grounding) "
+                    + "VALUES (?, 'STUDENT', 'a question', now(), NULL)", conversation);
+            jdbc.update("INSERT INTO messages (conversation_id, sender, content, created_at, grounding) "
+                    + "VALUES (?, 'ASSISTANT', 'an answer', now(), CAST(? AS jsonb))", conversation,
+                    "{\"kb_version\":\"x\",\"passages\":[]}");
+        }
+    }
+
+    /** Every row that belongs to the student, across all four tables that hold one student's data today. */
+    private int rowsHeldFor(Long userId) {
+        return jdbc.queryForObject("SELECT (SELECT count(*) FROM student_profiles WHERE user_id = ?) "
+                + "+ (SELECT count(*) FROM password_tokens WHERE user_id = ?) "
+                + "+ (SELECT count(*) FROM conversations WHERE user_id = ?) "
+                + "+ (SELECT count(*) FROM messages m JOIN conversations c ON c.conversation_id = m.conversation_id "
+                + "WHERE c.user_id = ?)", Integer.class, userId, userId, userId, userId);
+    }
+
+    private List<Long> everyRowInEveryTableThatMentionsAUser() {
+        return jdbc.queryForList("SELECT user_id FROM student_profiles UNION ALL SELECT user_id FROM password_tokens "
+                + "UNION ALL SELECT user_id FROM conversations", Long.class);
+    }
+
+    /** The count and a hash of the knowledge base's content, so "unchanged" is a comparison and not an assumption. */
+    private String curatedFingerprint() {
+        return jdbc.queryForObject("SELECT count(*) || ':' || coalesce(md5(string_agg(passage_key || document_id "
+                + "|| source_text || provenance::text, ',' ORDER BY passage_key)), '') FROM kb_passages", String.class);
+    }
+
+    private ResultActions asAdmin(MockHttpServletRequestBuilder request) throws Exception {
+        return mvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + signIn(ADMIN_EMAIL, ADMIN_PASSWORD)));
+    }
+
+    private static MockHttpServletRequestBuilder login(String email, String password) {
+        return post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}");
+    }
+
+    private String signIn(String email, String password) throws Exception {
+        MvcResult result = mvc.perform(login(email, password)).andExpect(status().isOk()).andReturn();
+        return JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
+    }
+}

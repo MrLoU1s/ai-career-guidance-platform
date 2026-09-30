@@ -23,9 +23,12 @@ import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -144,6 +147,9 @@ class ConversationIntegrationTest {
 
     @Autowired
     private StubGeneration generation;
+
+    @Autowired
+    private GenerationGuard guard;
 
     private final ExecutorService threads = Executors.newCachedThreadPool();
 
@@ -344,6 +350,38 @@ class ConversationIntegrationTest {
         release.countDown();
         assertThat(first.get(10, TimeUnit.SECONDS)).isEqualTo(200);
         assertThat(generation.calls.get()).isEqualTo(1);
+    }
+
+    // --- FR-10 rule 7: an answer in flight for a student who is then deleted is discarded ----------------------
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void anAnswerBeingGeneratedForAStudentWhoIsThenDeletedIsDiscardedAndStoresNothing(CapturedOutput output)
+            throws Exception {
+        CountDownLatch inside = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        generation.behaviour = messages -> {
+            inside.countDown();
+            awaitQuietly(release);
+            return new Generation("An answer nobody will read.", "stop", 900, 3);
+        };
+        long conversation = start(amara);
+        long amaraId = users.findByEmail("amara@strathmore.edu").orElseThrow().getId();
+        Future<Integer> answering = threads.submit(() -> ask(amara, conversation, COVERED).andReturn().getResponse().getStatus());
+        assertThat(inside.await(10, TimeUnit.SECONDS)).isTrue();
+
+        String admin = token("admin@test.local", "test-admin-password");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .delete("/api/admin/students/" + amaraId).header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
+                .andExpect(status().isNoContent());
+        release.countDown();
+
+        assertThat(answering.get(10, TimeUnit.SECONDS)).isNotEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM messages", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM conversations", Integer.class)).isZero();
+        assertThat(users.findById(amaraId)).isEmpty();
+        assertThat(guard.stateOf(amaraId)).isEqualTo(GenerationGuard.AnswerState.NONE);
+        assertThat(output.getAll()).doesNotContain(COVERED);
     }
 
     // --- Decision 53, D2: a conversation is labelled by its first question ---------------------------------------

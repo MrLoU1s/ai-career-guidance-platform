@@ -1,0 +1,141 @@
+package com.careerguidance.backend;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/**
+ * FR-10 rule 8 (Decision 55(g)): deleting a student's {@code users} row must remove every record held for them,
+ * now and after Sprints 2 to 4 add recommendations, interview sessions and CV reviews. The deletion relies on
+ * {@code ON DELETE CASCADE} and on nothing else, so this test reads the schema Flyway built and fails the build
+ * when a table is neither the {@code users} table, nor reachable from it by a chain of cascading foreign keys, nor
+ * named below as holding no student's data. A future table cannot silently outlive a deletion.
+ *
+ * <p>The graph check is a plain method over plain values, so its own behaviour is shown on invented schemas as
+ * well as on the real one.
+ */
+@SpringBootTest
+@Import(PostgresTestcontainersConfiguration.class)
+class PersonalDataSchemaTest {
+
+    /**
+     * Tables that hold no student's data, each with the reason. Adding a table here is a decision, not a
+     * convenience: a table that carries a student's data belongs under {@code users} instead.
+     */
+    static final Set<String> HOLDS_NO_STUDENT_DATA = Set.of(
+            "flyway_schema_history", // Flyway's own record of applied migrations
+            "kb_passages");          // the curated knowledge base (DR-05): FR-10 must leave it untouched
+
+    /** One foreign key: {@code child} refers to {@code parent}, and deleting the parent does or does not cascade. */
+    record Edge(String child, String parent, boolean cascades) {
+    }
+
+    /** Every table reachable from {@code users} through cascading keys, {@code users} included. */
+    static Set<String> covered(List<Edge> edges) {
+        Set<String> covered = new HashSet<>(Set.of("users"));
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            for (Edge edge : edges) {
+                if (edge.cascades() && covered.contains(edge.parent()) && covered.add(edge.child())) {
+                    grew = true;
+                }
+            }
+        }
+        return covered;
+    }
+
+    /** What is wrong with the schema for FR-10, in words; empty when every table is accounted for. */
+    static List<String> problems(Set<String> tables, List<Edge> edges, Set<String> notPersonal) {
+        Set<String> covered = covered(edges);
+        List<String> problems = new ArrayList<>();
+        for (String table : tables) {
+            if (!covered.contains(table) && !notPersonal.contains(table)) {
+                problems.add(table + " is not reached from users by cascading foreign keys and is not listed as "
+                        + "holding no student's data: deleting a student would leave its rows behind");
+            }
+        }
+        for (Edge edge : edges) {
+            if (!edge.cascades() && covered.contains(edge.parent())) {
+                problems.add(edge.child() + " refers to " + edge.parent() + " without ON DELETE CASCADE: "
+                        + "deleting a student would be refused, or would leave rows behind");
+            }
+        }
+        return problems;
+    }
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    // ===== the real schema ====================================================================================
+
+    @Test
+    void everyTableInTheRealSchemaIsAccountedForByTheDeletion() {
+        Set<String> tables = new HashSet<>(jdbc.queryForList("SELECT table_name FROM information_schema.tables "
+                + "WHERE table_schema = 'public' AND table_type = 'BASE TABLE'", String.class));
+        List<Edge> edges = jdbc.query("SELECT conrelid::regclass::text AS child, confrelid::regclass::text AS parent, "
+                + "confdeltype = 'c' AS cascades FROM pg_constraint "
+                + "WHERE contype = 'f' AND connamespace = 'public'::regnamespace",
+                (row, i) -> new Edge(row.getString("child"), row.getString("parent"), row.getBoolean("cascades")));
+
+        // The check is not vacuous: today's four student tables are found by walking the keys.
+        assertThat(covered(edges)).contains("users", "student_profiles", "password_tokens", "conversations", "messages");
+        assertThat(tables).contains("users", "kb_passages", "messages");
+
+        assertThat(problems(tables, edges, HOLDS_NO_STUDENT_DATA)).isEmpty();
+    }
+
+    // ===== the check itself, on invented schemas ==============================================================
+
+    @Test
+    void aChainOfCascadingKeysCoversEveryTableOnIt() {
+        List<Edge> edges = List.of(new Edge("recommendations", "users", true),
+                new Edge("recommendation_items", "recommendations", true),
+                new Edge("recommendation_items", "career_records", false));
+
+        assertThat(covered(edges)).containsExactlyInAnyOrder("users", "recommendations", "recommendation_items");
+        assertThat(problems(Set.of("users", "recommendations", "recommendation_items", "career_records"), edges,
+                Set.of("career_records"))).isEmpty();
+    }
+
+    @Test
+    void aTableWithNoKeyBackToUsersIsReported() {
+        List<Edge> edges = List.of(new Edge("conversations", "users", true));
+
+        assertThat(problems(Set.of("users", "conversations", "cv_reviews"), edges, Set.of()))
+                .singleElement().asString().startsWith("cv_reviews is not reached");
+    }
+
+    @Test
+    void aKeyToUsersWithoutCascadeIsReportedTwice() {
+        List<Edge> edges = List.of(new Edge("interview_sessions", "users", false));
+
+        assertThat(problems(Set.of("users", "interview_sessions"), edges, Set.of()))
+                .hasSize(2)
+                .anyMatch(p -> p.startsWith("interview_sessions is not reached"))
+                .anyMatch(p -> p.startsWith("interview_sessions refers to users without ON DELETE CASCADE"));
+    }
+
+    @Test
+    void aBrokenLinkInTheMiddleOfAChainIsReported() {
+        List<Edge> edges = List.of(new Edge("interview_sessions", "users", true),
+                new Edge("interview_turns", "interview_sessions", false));
+
+        assertThat(problems(Set.of("users", "interview_sessions", "interview_turns"), edges, Set.of()))
+                .anyMatch(p -> p.startsWith("interview_turns refers to interview_sessions without ON DELETE CASCADE"));
+    }
+
+    @Test
+    void aTableListedAsHoldingNoStudentDataIsNotReported() {
+        assertThat(problems(Set.of("users", "kb_passages"), List.of(), Set.of("kb_passages"))).isEmpty();
+    }
+}

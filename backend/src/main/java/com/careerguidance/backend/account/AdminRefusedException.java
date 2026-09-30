@@ -41,6 +41,12 @@ public class AdminRefusedException extends RuntimeException {
                 "The daily limit on account messages has been reached. Nothing was created.");
     }
 
+    /** FR-10 rule 3: the purge deletes what the administrator was shown, not whoever registered since. */
+    public static AdminRefusedException studentCountChanged() {
+        return new AdminRefusedException(HttpStatus.CONFLICT, null,
+                "The number of student accounts changed. Look again before deleting.");
+    }
+
     public HttpStatus getStatus() {
         return status;
     }

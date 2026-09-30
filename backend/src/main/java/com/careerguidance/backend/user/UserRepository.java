@@ -3,6 +3,9 @@ package com.careerguidance.backend.user;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface UserRepository extends JpaRepository<User, Long> {
 
@@ -10,4 +13,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
 
     boolean existsByRole(Role role);
+
+    /**
+     * FR-10: one statement removes every account of the role, and the database's own {@code ON DELETE CASCADE}
+     * removes everything that belongs to them (profile, links, conversations, messages, and any table added later
+     * for a student's data). Returns how many accounts went, so the caller can refuse and roll back if it was not
+     * the number the administrator was shown.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from User u where u.role = :role")
+    int deleteAllByRole(@Param("role") Role role);
 }

@@ -1,0 +1,72 @@
+package com.careerguidance.backend.account;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.careerguidance.backend.user.Role;
+import com.careerguidance.backend.user.User;
+import com.careerguidance.backend.user.UserRepository;
+
+/**
+ * FR-10 for the administrator (Decision 54, Decision 55): find a named person, delete one student's account and
+ * everything held for it, or delete every student's.
+ *
+ * <p>The deletion is the {@code users} row alone. Every table that holds a student's data reaches it through a
+ * foreign key with {@code ON DELETE CASCADE}, so the database removes the rest in the same transaction and a
+ * failure part-way removes nothing. A schema test fails the build if a table is added that does not (FR-10 rule 8).
+ * Nothing here touches the knowledge base or the careers data, and an administrator's account is never a target.
+ */
+@Service
+public class AdminPersonalDataService {
+
+    private static final Logger log = LoggerFactory.getLogger(AdminPersonalDataService.class);
+
+    /** What the administrator may see of the account they are about to delete: account facts, no content. */
+    public record LookupView(Long id, String email, Role role, boolean active, boolean passwordSet) {
+    }
+
+    public record PurgeResult(int deleted) {
+    }
+
+    private final UserRepository users;
+
+    public AdminPersonalDataService(UserRepository users) {
+        this.users = users;
+    }
+
+    /** FR-10 rule 1. The address arrives in a request body, never a URL, so no access log records it (A8). */
+    @Transactional(readOnly = true)
+    public LookupView lookup(String email) {
+        User user = users.findByEmail(User.normaliseEmail(email)).orElseThrow(AdminRefusedException::accountNotFound);
+        return new LookupView(user.getId(), user.getEmail(), user.getRole(), user.isActive(), user.hasPassword());
+    }
+
+    /** FR-10 rule 2. Nothing identifying the student is logged. */
+    @Transactional
+    public void deleteStudent(long id) {
+        User user = users.findById(id).orElseThrow(AdminRefusedException::accountNotFound);
+        if (user.getRole() != Role.STUDENT) {
+            throw AdminRefusedException.notAStudent();
+        }
+        users.delete(user);
+        users.flush();
+        log.info("Personal data for one student was deleted.");
+    }
+
+    /**
+     * FR-10 rule 3. The statement runs first and the count is checked after it, inside the same transaction: if it
+     * is not the number the administrator was shown, the exception rolls the deletion back and nothing is lost.
+     * That closes the gap a check-then-delete would leave for someone who registered in between.
+     */
+    @Transactional
+    public PurgeResult purgeStudents(long expectedCount) {
+        int deleted = users.deleteAllByRole(Role.STUDENT);
+        if (deleted != expectedCount) {
+            throw AdminRefusedException.studentCountChanged();
+        }
+        log.info("Personal data for {} students was deleted.", deleted);
+        return new PurgeResult(deleted);
+    }
+}
