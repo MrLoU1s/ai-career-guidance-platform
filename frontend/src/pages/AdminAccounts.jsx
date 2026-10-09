@@ -12,6 +12,10 @@ import {
 } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 
+/** A cell that, below the `md` breakpoint, becomes a "label ... value" line; its label is its `data-label`. */
+const STACKED_CELL =
+  'max-md:flex max-md:justify-between max-md:gap-4 max-md:py-1 max-md:before:content-[attr(data-label)] max-md:before:text-muted-ink'
+
 const consentDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
 /** The date consent was recorded, or a dash for an administrator, who never gave it. */
@@ -154,40 +158,52 @@ export function AdminAccounts() {
         {!loadError && data === null && <p className="text-muted-ink">Loading accounts…</p>}
         {data && data.accounts.length === 0 && <p className="text-muted-ink">There are no accounts yet.</p>}
         {data && data.accounts.length > 0 && (
-          // `relative` keeps the visually hidden "Action" heading (absolutely positioned) inside this scroller, so a
-          // phone scrolls the table instead of widening the page.
+          // From the `md` breakpoint up this is a table. Below it each row stacks as a labelled block (the email, then
+          // Role, State and Consent recorded as "label ... value" lines, then the button), so a phone reads every
+          // column without scrolling sideways. The headings stay for screen readers, and the roles are explicit
+          // because some browsers drop table semantics once a table is displayed as blocks. `relative` keeps the
+          // visually hidden "Action" heading (absolutely positioned) inside this scroller, so a window narrower than
+          // the table scrolls the table instead of widening the page.
           <div className="relative overflow-x-auto">
-            <table className="w-full min-w-[36rem] border-collapse text-left">
-              <caption className="pb-3 text-left text-muted-ink">
+            <table role="table" className="w-full border-collapse text-left md:min-w-[36rem] max-md:block">
+              <caption className="pb-3 text-left text-muted-ink max-md:block">
                 Showing {data.shown} of {data.total} accounts.
               </caption>
-              <thead>
-                <tr className="border-b border-border-tint">
-                  <th scope="col" className="py-2 pr-4 font-semibold">
+              <thead role="rowgroup" className="max-md:sr-only">
+                <tr role="row" className="border-b border-border-tint">
+                  <th role="columnheader" scope="col" className="py-2 pr-4 font-semibold">
                     Email
                   </th>
-                  <th scope="col" className="py-2 pr-4 font-semibold">
+                  <th role="columnheader" scope="col" className="py-2 pr-4 font-semibold">
                     Role
                   </th>
-                  <th scope="col" className="py-2 pr-4 font-semibold">
+                  <th role="columnheader" scope="col" className="py-2 pr-4 font-semibold">
                     State
                   </th>
-                  <th scope="col" className="py-2 pr-4 font-semibold">
+                  <th role="columnheader" scope="col" className="py-2 pr-4 font-semibold">
                     Consent recorded
                   </th>
-                  <th scope="col" className="py-2 font-semibold">
+                  <th role="columnheader" scope="col" className="py-2 font-semibold">
                     <span className="sr-only">Action</span>
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup" className="max-md:block">
                 {data.accounts.map((account) => (
-                  <tr key={account.id} className="border-b border-border-tint">
-                    <td className="py-3 pr-4 break-all">{account.email}</td>
-                    <td className="py-3 pr-4">{roleLabel(account.role)}</td>
-                    <td className="py-3 pr-4">{stateOf(account)}</td>
-                    <td className="py-3 pr-4">{consentedOn(account)}</td>
-                    <td className="py-3">
+                  <tr key={account.id} role="row" className="border-b border-border-tint max-md:block max-md:py-3">
+                    <td role="cell" className="py-3 pr-4 break-all max-md:block max-md:py-1 max-md:font-semibold">
+                      {account.email}
+                    </td>
+                    <td role="cell" data-label="Role" className={`py-3 pr-4 ${STACKED_CELL}`}>
+                      {roleLabel(account.role)}
+                    </td>
+                    <td role="cell" data-label="State" className={`py-3 pr-4 ${STACKED_CELL}`}>
+                      {stateOf(account)}
+                    </td>
+                    <td role="cell" data-label="Consent recorded" className={`py-3 pr-4 ${STACKED_CELL}`}>
+                      {consentedOn(account)}
+                    </td>
+                    <td role="cell" className="py-3 max-md:block max-md:pt-2 max-md:pb-0">
                       {account.role === 'STUDENT' && (
                         <button
                           type="button"

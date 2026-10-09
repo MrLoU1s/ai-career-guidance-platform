@@ -115,6 +115,25 @@ describe('administrator accounts (FR-09, UC-09; screen AS2)', () => {
     expect(scroller).toContainElement(table.querySelector('.sr-only'))
   })
 
+  it('labels each cell the narrow layout stacks with the same words as its column heading', async () => {
+    stubApi({ [LIST]: list(WANJIRU, ADMIN) })
+    open()
+    const table = await screen.findByRole('table')
+    const headings = within(table)
+      .getAllByRole('columnheader')
+      .map((heading) => heading.textContent)
+    const [student] = rows()
+    // Below the `md` breakpoint a row becomes "Role ... Student" lines, drawn from these attributes: the email leads
+    // the block and the button closes it, so neither has a label.
+    expect(within(student).getAllByRole('cell').map((cell) => cell.getAttribute('data-label'))).toEqual([
+      null,
+      headings[1],
+      headings[2],
+      headings[3],
+      null,
+    ])
+  })
+
   it('enables Create account only when there is an address and the consent tick is set', async () => {
     stubApi({ [LIST]: list(ADMIN) })
     open()
