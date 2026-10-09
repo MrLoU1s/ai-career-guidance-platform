@@ -19,8 +19,11 @@ import java.util.TreeSet;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
@@ -82,8 +85,11 @@ class RecommendationEndpointIntegrationTest {
         RuntimeException refreshFailure;
         RuntimeException rankFailure;
         boolean alwaysStale;
+        /** Runs while a ranking is being produced: what happens to the student meanwhile. */
+        Runnable whileRanking;
 
         void reset() {
+            whileRanking = null;
             heldVersion = null;
             heldIds = new ArrayList<>();
             refreshes.clear();
@@ -107,6 +113,9 @@ class RecommendationEndpointIntegrationTest {
         @Override
         public List<Ranked> rank(RankRequest request) {
             ranks.add(request);
+            if (whileRanking != null) {
+                whileRanking.run();
+            }
             if (rankFailure != null) {
                 throw rankFailure;
             }
@@ -573,6 +582,27 @@ class RecommendationEndpointIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(DISTINCT p.user_id) FROM recommendations r JOIN student_profiles p "
                 + "USING (student_profile_id)", Integer.class)).isEqualTo(1);
         assertThat(careersFingerprint()).isEqualTo(careersBefore);
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void aRankingFinishedAfterTheStudentWasDeletedStoresNothing(CapturedOutput output) throws Exception {
+        saveProfile(amara, SUFFICIENT);
+        recommend(amara).andExpect(status().isOk()); // the recommender is loaded; the next one is a single call
+        Long amaraId = users.findByEmail("amara@strathmore.edu").orElseThrow().getId();
+        int before = recommendationCount();
+        // The administrator deletes the student while their ranking is being computed (FR-10; specification A9).
+        recommender.whileRanking = () -> jdbc.update("DELETE FROM users WHERE user_id = ?", amaraId);
+
+        int status = recommend(amara).andReturn().getResponse().getStatus();
+
+        assertThat(status).isGreaterThanOrEqualTo(400);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE user_id = ?", Integer.class, amaraId)).isZero();
+        // The earlier recommendation went with the student, and the late one did not come back.
+        assertThat(recommendationCount()).isZero().isLessThan(before);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM recommendation_items", Integer.class)).isZero();
+        assertThat(output.getAll()).doesNotContain("amara@strathmore.edu").doesNotContain("Bachelor of Laws")
+                .doesNotContain("Critical Thinking");
     }
 
     // ===== helpers ============================================================================================
