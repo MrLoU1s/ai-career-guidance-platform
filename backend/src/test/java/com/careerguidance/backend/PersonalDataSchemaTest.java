@@ -33,7 +33,8 @@ class PersonalDataSchemaTest {
      */
     static final Set<String> HOLDS_NO_STUDENT_DATA = Set.of(
             "flyway_schema_history", // Flyway's own record of applied migrations
-            "kb_passages");          // the curated knowledge base (DR-05): FR-10 must leave it untouched
+            "kb_passages",           // the curated knowledge base (DR-05): FR-10 must leave it untouched
+            "career_records");       // the curated careers dataset (DR-05; Decision 56): FR-10 must leave it untouched
 
     /** One foreign key: {@code child} refers to {@code parent}, and deleting the parent does or does not cascade. */
     record Edge(String child, String parent, boolean cascades) {
@@ -87,9 +88,12 @@ class PersonalDataSchemaTest {
                 + "WHERE contype = 'f' AND connamespace = 'public'::regnamespace",
                 (row, i) -> new Edge(row.getString("child"), row.getString("parent"), row.getBoolean("cascades")));
 
-        // The check is not vacuous: today's four student tables are found by walking the keys.
-        assertThat(covered(edges)).contains("users", "student_profiles", "password_tokens", "conversations", "messages");
-        assertThat(tables).contains("users", "kb_passages", "messages");
+        // The check is not vacuous: today's student tables are found by walking the keys, including the two
+        // recommendation tables Sprint 2 adds (task 5.3), which hang from the profile, not from users directly.
+        assertThat(covered(edges)).contains("users", "student_profiles", "password_tokens", "conversations", "messages",
+                "recommendations", "recommendation_items");
+        assertThat(tables).contains("users", "kb_passages", "messages", "career_records", "recommendations",
+                "recommendation_items");
 
         assertThat(problems(tables, edges, HOLDS_NO_STUDENT_DATA)).isEmpty();
     }

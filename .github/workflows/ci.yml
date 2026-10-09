@@ -43,18 +43,8 @@ jobs:
           pip install pytest httpx
       - name: Test
         working-directory: recommender
-        # pytest exits 5 when it collects nothing. Until tests exist that is the
-        # expected state, and it must not fail the build.
-        run: |
-          set +e
-          pytest -q
-          code=$?
-          set -e
-          if [ "$code" -eq 5 ]; then
-            echo "no tests collected yet"
-            exit 0
-          fi
-          exit "$code"
+        # Tests exist since task 5.3 (Decision 56), so collecting none is a failure like any other.
+        run: pytest -q
 
   frontend:
     name: Frontend (React, Node 24)

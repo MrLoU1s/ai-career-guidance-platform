@@ -41,6 +41,8 @@ services:
       # FR-03 / IR-02 / IR-04: the curated datasets (read-only) and the model server, by service name.
       APP_DATASETS_DIR: /app/datasets
       APP_OLLAMA_BASE_URL: http://ollama:11434
+      # IR-03: the recommender, by service name (Decision 56).
+      APP_RECOMMENDER_BASE_URL: http://recommender:8000
     volumes:
       - ./datasets:/app/datasets:ro
     ports:
@@ -49,6 +51,8 @@ services:
       db:
         condition: service_healthy
       ollama:
+        condition: service_healthy
+      recommender:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
@@ -61,8 +65,15 @@ services:
     restart: unless-stopped
     build:
       context: ./recommender
+    environment:
+      # The frozen encoder is served by the model server (Decision 56, R1): the same model and endpoint the
+      # sealed recommender evaluation was measured with. A recorded deviation from Figure 4.16's edges.
+      OLLAMA_BASE_URL: http://ollama:11434
     ports:
       - "127.0.0.1:${RECOMMENDER_PORT}:8000"
+    depends_on:
+      ollama:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s

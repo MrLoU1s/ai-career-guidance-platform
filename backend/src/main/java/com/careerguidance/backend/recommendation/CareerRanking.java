@@ -1,0 +1,123 @@
+package com.careerguidance.backend.recommendation;
+
+import java.util.List;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.careerguidance.backend.recommendation.RecommenderClient.CareerText;
+import com.careerguidance.backend.recommendation.RecommenderClient.ProfileAttributes;
+import com.careerguidance.backend.recommendation.RecommenderClient.Ranked;
+import com.careerguidance.backend.recommendation.RecommenderClient.RankRequest;
+import com.careerguidance.backend.recommendation.RecommenderClient.RefreshRequest;
+import com.careerguidance.backend.recommendation.RecommenderClient.StaleException;
+import com.careerguidance.backend.recommendation.RecommenderClient.UnavailableException;
+
+/**
+ * Keeps the recommender holding the careers that are loaded, and asks it for rankings (FR-04; G-a E1; Decision 56,
+ * R3). The database is the single run-time copy: the version the recommender must hold is the one
+ * {@code career_records} carries, and only active careers are ever sent, so a retired career is never ranked.
+ *
+ * <p>The recommender keeps its vectors in memory, and Compose may restart it on its own. So besides the refreshes
+ * at start-up and after an import, a ranking it refuses as stale triggers one refresh and one retry. Concurrent
+ * requests that meet the same stale recommender share one refresh. Nothing here logs a profile or a result.
+ */
+public class CareerRanking {
+
+    private static final Logger log = LoggerFactory.getLogger(CareerRanking.class);
+
+    /** What a ranking produced, and against which dataset version. */
+    public record Ranking(String datasetVersion, List<Ranked> results) {
+    }
+
+    /** No ranking can be produced now; nothing is stored (G-a point 4). */
+    public static class UnavailableNowException extends RuntimeException {
+
+        public UnavailableNowException(String reason) {
+            super(reason);
+        }
+    }
+
+    private final RecommenderClient client;
+    private final JdbcTemplate jdbc;
+    private final RecommenderRules rules;
+    private final Object refreshLock = new Object();
+    private long refreshes;
+
+    public CareerRanking(RecommenderClient client, JdbcTemplate jdbc, RecommenderRules rules) {
+        this.client = client;
+        this.jdbc = jdbc;
+        this.rules = rules;
+    }
+
+    public RecommenderRules rules() {
+        return rules;
+    }
+
+    /** Sends the active careers to the recommender under the loaded version. Returns that version. */
+    public String refresh() {
+        synchronized (refreshLock) {
+            String version = loadedVersion();
+            List<CareerText> careers = jdbc.query("SELECT career_id, title, description, required_skills, "
+                    + "related_fields FROM career_records WHERE status = 'active' ORDER BY career_id",
+                    (rs, i) -> new CareerText(rs.getString("career_id"), rs.getString("title"),
+                            rs.getString("description"), rs.getString("required_skills"),
+                            rs.getString("related_fields")));
+            if (version == null || careers.isEmpty()) {
+                throw new UnavailableNowException("there are no active careers to rank");
+            }
+            client.refresh(new RefreshRequest(version, rules.encoder(), rules.dimensions(), rules.encodedFields(),
+                    rules.profileFields(), careers));
+            refreshes++;
+            log.info("Recommender refreshed: {} careers, dataset {}", careers.size(), version);
+            return version;
+        }
+    }
+
+    /** Ranks the active careers against a profile; route preferences are not an input (Decision 46(a)). */
+    public Ranking rank(ProfileAttributes profile) {
+        String version = loadedVersion();
+        if (version == null || activeCount() == 0) {
+            throw new UnavailableNowException("there are no active careers to rank");
+        }
+        RankRequest request = new RankRequest(version, rules.topN(), profile);
+        // Read before asking: a refresh another request makes after this point is the one this request waits for.
+        long seen = refreshCount();
+        try {
+            try {
+                return new Ranking(version, client.rank(request));
+            } catch (StaleException stale) {
+                refreshUnlessSomeoneJustDid(seen);
+                return new Ranking(version, client.rank(request));
+            }
+        } catch (StaleException | UnavailableException e) {
+            log.warn("Recommendations unavailable: {}", e.getMessage());
+            throw new UnavailableNowException(e.getMessage());
+        }
+    }
+
+    private void refreshUnlessSomeoneJustDid(long seen) {
+        synchronized (refreshLock) {
+            if (refreshes == seen) {
+                refresh();
+            }
+        }
+    }
+
+    private long refreshCount() {
+        synchronized (refreshLock) {
+            return refreshes;
+        }
+    }
+
+    private String loadedVersion() {
+        List<String> versions = jdbc.queryForList("SELECT DISTINCT dataset_version FROM career_records", String.class);
+        return versions.size() == 1 ? versions.get(0) : null;
+    }
+
+    private int activeCount() {
+        Integer n = jdbc.queryForObject("SELECT count(*) FROM career_records WHERE status = 'active'", Integer.class);
+        return n == null ? 0 : n;
+    }
+}

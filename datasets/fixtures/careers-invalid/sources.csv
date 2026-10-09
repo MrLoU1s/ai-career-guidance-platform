@@ -1,0 +1,2 @@
+source_id,name,publisher,url,accessed_on,licence,licence_terms_quoted,attribution_required,attribution_text,permits_academic_reuse,notes
+FIXTURE-1,Fixture Source One,Fixture Publisher,https://example.invalid/fixture,2026-09-19,Fixture Licence,,true,,true,fixture row with no quoted terms and no attribution text

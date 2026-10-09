@@ -1,0 +1,305 @@
+package com.careerguidance.backend.careers;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.locks.ReentrantLock;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.careerguidance.backend.careers.CareersValidator.Problem;
+import com.careerguidance.backend.knowledge.Csv;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Loads the careers dataset into {@code career_records} from the version-controlled copy (FR-07; Decision 28;
+ * Decision 56, R2; {@code recommender-sprint-specification.md} Part 2).
+ *
+ * <p>The whole copy is validated first, with every rule the curation validator applies ({@link CareersValidator}),
+ * and then against three rules only the running platform can check:
+ * <ol>
+ * <li>a career already loaded must still be in the copy: retiring is a status, and a row is never deleted, because
+ * {@code recommendation_items} refers to it;</li>
+ * <li>a copy whose content differs from what is loaded must carry a new {@code dataset_version}, so a stored
+ * ranking's version always names one dataset (P15);</li>
+ * <li>every active career has its career-profile document in the copy's knowledge base, naming this dataset
+ * version, and no retired or unknown career has one (FR-07 output; curation renders them, this checks them).</li>
+ * </ol>
+ * Only then is anything written, in one transaction, so the result is all or nothing (UC-07's alternate flow). Logs
+ * carry counts and versions only.
+ */
+public class CareersImporter {
+
+    private static final Logger log = LoggerFactory.getLogger(CareersImporter.class);
+
+    /** The columns compared to decide what changed; also the order they are written in. */
+    static final List<String> CONTENT_FIELDS = List.of("kesco_code", "title", "description", "required_skills",
+            "related_fields", "industry", "entry_routes", "route_internship", "route_exam", "status");
+
+    public enum Outcome { APPLIED, NO_CHANGE, REFUSED }
+
+    /**
+     * What an import did, for the administrator's report (FR-07 output): identifiers and field names only, never
+     * field values, which live in the repository.
+     */
+    public record Result(Outcome outcome, String versionBefore, String versionAfter, int active, int retired,
+            List<String> added, Map<String, List<String>> updated, List<String> retiredNow, List<Problem> errors,
+            List<Problem> warnings) {
+    }
+
+    /** Another import is already running; nothing was changed (Part 2 rule 8). */
+    public static class ImportRunningException extends RuntimeException {
+
+        public ImportRunningException() {
+            super("An import is already running. Nothing was changed.");
+        }
+    }
+
+    private final Path datasetsDir;
+    private final JsonMapper json;
+    private final JdbcTemplate jdbc;
+    private final TransactionTemplate tx;
+    private final ReentrantLock running = new ReentrantLock();
+
+    public CareersImporter(Path datasetsDir, JsonMapper json, JdbcTemplate jdbc, TransactionTemplate tx) {
+        this.datasetsDir = datasetsDir;
+        this.json = json;
+        this.jdbc = jdbc;
+        this.tx = tx;
+    }
+
+    /** Imports the deployed copy, {@code datasets/}. */
+    public Result importCopy() {
+        return importFrom(datasetsDir);
+    }
+
+    /** Imports the copy in {@code copyDir}; the tests point it at planted faults. */
+    public Result importFrom(Path copyDir) {
+        if (!running.tryLock()) {
+            throw new ImportRunningException();
+        }
+        try {
+            Result result = run(copyDir);
+            log.info("Careers import {}: dataset {} -> {}, {} active, {} retired, {} error(s), {} warning(s)",
+                    result.outcome(), result.versionBefore(), result.versionAfter(), result.active(),
+                    result.retired(), result.errors().size(), result.warnings().size());
+            return result;
+        } finally {
+            running.unlock();
+        }
+    }
+
+    private Result run(Path copyDir) {
+        CareerRules rules = CareerRules.load(copyDir, json);
+        CareersValidator.Copy copy = CareersValidator.Copy.read(copyDir);
+        CareersValidator.Report report = CareersValidator.validate(rules, copy);
+
+        Map<String, Map<String, String>> loaded = loadedRows();
+        String versionBefore = loadedVersion();
+        if (!report.passed()) {
+            return refused(versionBefore, report.errors(), report.warnings());
+        }
+
+        Map<String, Map<String, String>> incoming = CareersValidator.byId(copy.careers());
+        List<Problem> errors = new ArrayList<>();
+
+        // Rule 1: retire, never delete.
+        for (String id : loaded.keySet()) {
+            if (!incoming.containsKey(id)) {
+                errors.add(new Problem(id, "career_id", "is loaded but missing from the copy; a career is retired "
+                        + "(status retired), never removed, because stored recommendations refer to it"));
+            }
+        }
+
+        List<String> added = new ArrayList<>();
+        Map<String, List<String>> updated = new LinkedHashMap<>();
+        List<String> retiredNow = new ArrayList<>();
+        for (Map.Entry<String, Map<String, String>> entry : incoming.entrySet()) {
+            Map<String, String> before = loaded.get(entry.getKey());
+            Map<String, String> after = normalised(entry.getValue());
+            if (before == null) {
+                added.add(entry.getKey());
+                continue;
+            }
+            List<String> changed = CONTENT_FIELDS.stream().filter(f -> !before.get(f).equals(after.get(f))).toList();
+            if (!changed.isEmpty()) {
+                updated.put(entry.getKey(), changed);
+                if (!"retired".equals(before.get("status")) && "retired".equals(after.get("status"))) {
+                    retiredNow.add(entry.getKey());
+                }
+            }
+        }
+        boolean contentChanged = !added.isEmpty() || !updated.isEmpty();
+
+        // Rule 2: a change of content needs a change of version.
+        if (contentChanged && rules.datasetVersion().equals(versionBefore)) {
+            errors.add(new Problem("curation-rules.json", "dataset_version", "the content changed but the version "
+                    + "did not: give the copy a new dataset_version, so a stored ranking names one dataset"));
+        }
+
+        // Rule 3: career profiles follow the careers.
+        errors.addAll(profileProblems(copyDir, rules.datasetVersion(), incoming));
+
+        if (!errors.isEmpty()) {
+            return refused(versionBefore, errors, report.warnings());
+        }
+        if (!contentChanged && rules.datasetVersion().equals(versionBefore)) {
+            return result(Outcome.NO_CHANGE, versionBefore, versionBefore, List.of(), Map.of(), List.of(), List.of(),
+                    report.warnings());
+        }
+
+        tx.executeWithoutResult(status -> {
+            List<Object[]> rows = new ArrayList<>();
+            for (Map<String, String> row : incoming.values()) {
+                Map<String, String> r = normalised(row);
+                rows.add(new Object[] {r.get("career_id"), r.get("kesco_code"), r.get("title"), r.get("description"),
+                        r.get("required_skills"), r.get("related_fields"), r.get("industry"), r.get("entry_routes"),
+                        Boolean.parseBoolean(r.get("route_internship")), Boolean.parseBoolean(r.get("route_exam")),
+                        r.get("status"), rules.datasetVersion()});
+            }
+            jdbc.batchUpdate("INSERT INTO career_records (career_id, kesco_code, title, description, required_skills, "
+                    + "related_fields, industry, entry_routes, route_internship, route_exam, status, dataset_version) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (career_id) DO UPDATE SET "
+                    + "kesco_code = EXCLUDED.kesco_code, title = EXCLUDED.title, description = EXCLUDED.description, "
+                    + "required_skills = EXCLUDED.required_skills, related_fields = EXCLUDED.related_fields, "
+                    + "industry = EXCLUDED.industry, entry_routes = EXCLUDED.entry_routes, "
+                    + "route_internship = EXCLUDED.route_internship, route_exam = EXCLUDED.route_exam, "
+                    + "status = EXCLUDED.status, dataset_version = EXCLUDED.dataset_version", rows);
+        });
+        return result(Outcome.APPLIED, versionBefore, rules.datasetVersion(), added, updated, retiredNow, List.of(),
+                report.warnings());
+    }
+
+    /**
+     * Rule 3. Read from the copy's own rule file ({@code knowledge_base.generated.career_profile}); a copy whose rule
+     * file names no career-profile documents is not checked.
+     */
+    private List<Problem> profileProblems(Path copyDir, String datasetVersion,
+            Map<String, Map<String, String>> incoming) {
+        JsonNode spec;
+        try {
+            spec = json.readTree(Files.readString(copyDir.resolve(CareerRules.RULES_FILE)))
+                    .path("knowledge_base").path("generated").path("career_profile");
+        } catch (IOException e) {
+            throw new UncheckedIOException("cannot read the rule file in " + copyDir, e);
+        }
+        if (spec.isMissingNode()) {
+            return List.of();
+        }
+        String prefix = spec.required("id_prefix").asString();
+        String category = spec.required("category").asString();
+        Path kb = copyDir.resolve("knowledge-base");
+        List<Problem> problems = new ArrayList<>();
+        Set<String> registered = new HashSet<>();
+        Path register = kb.resolve("documents.csv");
+        if (!Files.exists(register)) {
+            return List.of(new Problem("knowledge-base/documents.csv", "", "missing file: the career profiles cannot "
+                    + "be checked against the careers"));
+        }
+        for (Map<String, String> doc : Csv.read(read(register))) {
+            String id = CareersValidator.get(doc, "document_id");
+            if (id.startsWith(prefix) || category.equals(CareersValidator.get(doc, "category"))) {
+                registered.add(id);
+            }
+        }
+        Set<String> expected = new HashSet<>();
+        for (Map<String, String> row : incoming.values()) {
+            String id = CareersValidator.get(row, "career_id").strip();
+            if (!"active".equals(CareersValidator.get(row, "status").strip())) {
+                continue;
+            }
+            String docId = prefix + id.toLowerCase(Locale.ROOT);
+            expected.add(docId);
+            Path file = kb.resolve("documents").resolve(docId + ".md");
+            if (!registered.contains(docId) || !Files.exists(file)) {
+                problems.add(new Problem(id, "career profile", "the active career has no career-profile document ("
+                        + docId + ") in the knowledge base"));
+            } else if (!read(file).contains("dataset version " + datasetVersion)) {
+                problems.add(new Problem(id, "career profile", docId + " was not generated from dataset version "
+                        + datasetVersion + "; regenerate the career profiles"));
+            }
+        }
+        for (String docId : registered) {
+            if (!expected.contains(docId)) {
+                problems.add(new Problem(docId, "career profile", "a career-profile document for a career that is "
+                        + "retired or not in the copy"));
+            }
+        }
+        return problems;
+    }
+
+    /** The values as stored: text exactly as in the file, the identifier, flags and status stripped. */
+    private static Map<String, String> normalised(Map<String, String> row) {
+        Map<String, String> r = new HashMap<>();
+        for (String f : CONTENT_FIELDS) {
+            r.put(f, CareersValidator.get(row, f));
+        }
+        r.put("career_id", CareersValidator.get(row, "career_id").strip());
+        r.put("route_internship", CareersValidator.get(row, "route_internship").strip());
+        r.put("route_exam", CareersValidator.get(row, "route_exam").strip());
+        r.put("status", CareersValidator.get(row, "status").strip());
+        return r;
+    }
+
+    private Map<String, Map<String, String>> loadedRows() {
+        Map<String, Map<String, String>> rows = new LinkedHashMap<>();
+        jdbc.query("SELECT career_id, kesco_code, title, description, required_skills, related_fields, industry, "
+                + "entry_routes, route_internship, route_exam, status FROM career_records ORDER BY career_id", rs -> {
+                    Map<String, String> row = new HashMap<>();
+                    for (String f : CONTENT_FIELDS) {
+                        row.put(f, rs.getString(f));
+                    }
+                    row.put("route_internship", Boolean.toString(rs.getBoolean("route_internship")));
+                    row.put("route_exam", Boolean.toString(rs.getBoolean("route_exam")));
+                    rows.put(rs.getString("career_id"), row);
+                });
+        return rows;
+    }
+
+    /** The version every loaded row carries (an import writes all rows), or null when nothing is loaded. */
+    private String loadedVersion() {
+        List<String> versions = jdbc.queryForList("SELECT DISTINCT dataset_version FROM career_records", String.class);
+        if (versions.size() > 1) {
+            throw new IllegalStateException("career_records holds more than one dataset_version: " + versions);
+        }
+        return versions.isEmpty() ? null : versions.get(0);
+    }
+
+    private Result refused(String versionBefore, List<Problem> errors, List<Problem> warnings) {
+        return result(Outcome.REFUSED, versionBefore, versionBefore, List.of(), Map.of(), List.of(), errors, warnings);
+    }
+
+    private Result result(Outcome outcome, String before, String after, List<String> added,
+            Map<String, List<String>> updated, List<String> retiredNow, List<Problem> errors, List<Problem> warnings) {
+        Integer active = jdbc.queryForObject("SELECT count(*) FROM career_records WHERE status = 'active'", Integer.class);
+        Integer retired = jdbc.queryForObject("SELECT count(*) FROM career_records WHERE status = 'retired'",
+                Integer.class);
+        return new Result(outcome, before, after, active == null ? 0 : active, retired == null ? 0 : retired,
+                List.copyOf(added), Collections.unmodifiableMap(new LinkedHashMap<>(updated)), List.copyOf(retiredNow), List.copyOf(errors),
+                List.copyOf(warnings));
+    }
+
+    private static String read(Path file) {
+        try {
+            return Files.readString(file, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException("cannot read " + file, e);
+        }
+    }
+}

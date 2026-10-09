@@ -1,0 +1,19 @@
+career_id,field,source_id,locator,method,ai_assisted,verified_by,verified_on
+C901,kesco_code,FIXTURE-1,table 2,quoted,false,Fixture Curator,2026-09-19
+C901,title,FIXTURE-1,table 2,quoted,false,Fixture Curator,2026-09-19
+C901,description,FIXTURE-1,table 2,paraphrased,false,Fixture Curator,2026-09-19
+C901,required_skills,FIXTURE-1,,paraphrased,false,Fixture Curator,2026-09-19
+C901,related_fields,FIXTURE-1,table 3,derived,false,Fixture Curator,2026-09-19
+C901,industry,FIXTURE-1,table 1,derived,false,Fixture Curator,2026-09-19
+C901,entry_routes,FIXTURE-1,,quoted,false,Fixture Curator,2026-09-19
+C904,title,FIXTURE-MISSING,page 4,invented,maybe,,
+C905,kesco_code,FIXTURE-1,table 9,quoted,false,Fixture Curator,2026-09-24
+C905,title,FIXTURE-1,table 9,quoted,false,Fixture Curator,2026-09-24
+C905,description,FIXTURE-1,table 9,quoted,false,Fixture Curator,2026-09-24
+C905,required_skills,FIXTURE-1,table 9,quoted,false,Fixture Curator,2026-09-24
+C905,related_fields,FIXTURE-1,table 9,quoted,false,Fixture Curator,2026-09-24
+C905,industry,FIXTURE-1,table 9,quoted,false,Fixture Curator,2026-09-24
+C905,entry_routes,FIXTURE-1,table 9,quoted,false,Fixture Curator,2026-09-24
+C905,route_internship,FIXTURE-1,table 9,derived,false,Fixture Curator,2026-09-27
+C905,route_exam,FIXTURE-1,table 9,derived,false,Fixture Curator,2026-09-27
+C904,route_exam,FIXTURE-1,table 9,derived,false,Fixture Curator,2026-09-27

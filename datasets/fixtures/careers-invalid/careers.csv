@@ -1,0 +1,7 @@
+career_id,kesco_code,title,description,required_skills,related_fields,industry,entry_routes,route_internship,route_exam,status
+C901,9101,Fixture Career Alpha,Short fixture description.,fixture skill one; fixture skill two,FixtureDisciplineOne,FIXTURE-INDUSTRY-A,fixture route one,false,false,active
+BADID,9101,Fixture Career Bravo,Short fixture description.,fixture skill one,FixtureDisciplineOne,FIXTURE-INDUSTRY-A,fixture route one; an internship,true,false,active
+C901,9102,Fixture Career Charlie,Short fixture description.,fixture skill one,FixtureDisciplineOne,FIXTURE-INDUSTRY-B,fixture route one,false,false,active
+C903,9102,Fixture Career Delta,This fixture description is deliberately far longer than the sixty character cap set in the fixture rules.,fixture skill one,FixtureDisciplineOne,FIXTURE-INDUSTRY-B,fixture route one; a licensing exam,false,false,active
+C904,9101,Fixture Career Echo,Short fixture description.,fixture skill one,NotInTheVocabulary,FIXTURE-INDUSTRY-B,fixture route one,maybe,false,pending
+C905,9101,Fixture Career Foxtrot,High salary. See https://example.invalid/x,fixture skill one,FixtureDisciplineOne,FIXTURE-INDUSTRY-A,KCSE mean grade C+ needed; an internship,true,true,active

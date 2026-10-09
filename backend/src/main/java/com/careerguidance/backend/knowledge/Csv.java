@@ -10,12 +10,12 @@ import java.util.Map;
  * inside a quoted field doubled) into one map per row, keyed by the header, as Python's
  * {@code csv.DictReader} does for the curation tools. Small enough not to justify a dependency.
  */
-final class Csv {
+public final class Csv {
 
     private Csv() {
     }
 
-    static List<Map<String, String>> read(String content) {
+    public static List<Map<String, String>> read(String content) {
         List<List<String>> records = parse(content.startsWith("﻿") ? content.substring(1) : content);
         if (records.isEmpty()) {
             throw new IllegalArgumentException("a CSV register has no header row");
@@ -41,7 +41,7 @@ final class Csv {
     }
 
     /** Raw records, header included, with no field-count check: for a file whose trailing free-text column has stray commas. */
-    static List<List<String>> records(String content) {
+    public static List<List<String>> records(String content) {
         return parse(content.startsWith("﻿") ? content.substring(1) : content);
     }
 

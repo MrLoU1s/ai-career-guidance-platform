@@ -724,6 +724,14 @@
     ],
     "frozen_on": "2026-09-27",
     "encode_personal_constraints": false,
+    "top_n": 5,
+    "encoded_fields": ["title", "description", "required_skills", "related_fields"],
+    "profile_fields": ["programme", "courses", "declared_skills", "interests"],
+    "_ranking_note": [
+      "Added 2026-10-09 (Decision 56, R1(c)): top_n, encoded_fields and profile_fields are COPIED from tools/eval_recommender.py as sealed at task-5.1.b-eval-v1.0 (TOP_N = 5; career_text(); profile_text() without constraints). No value was chosen or changed; they are written here so the run-time recommender reads them from this file instead of repeating them.",
+      "Career text: the encoded_fields joined by one space. Profile text: the programme, then the courses, the declared skills and the interests each joined by '; ', the four parts joined by one space, empty parts skipped. Cosine similarity; ties broken by career_id ascending.",
+      "Changing any of these three values is a change to the measured configuration: it needs a new decision and a repeated sealed evaluation with both results reported (C7 point 9)."
+    ],
     "why": [
       "G-f point 2 left this an open, tested question. Only 3 of the 6 sealed test profiles carried constraints (P21, P24, P33; P22, P25 and P26 had none, so their with/without rankings were identical by construction). Of those 3: P33's ranking was unchanged, P21's reshuffled with the same precision@5, and P24 got worse (0.8 without, 0.6 with - 'needs a part-time work schedule while studying' pushed Procurement Officer, a relevant career, out of the top five in favour of Software Engineer). Corrected 2026-09-27: an earlier version of this text said 'measured on the 6 sealed test profiles', which overstated the evidence.",
       "A follow-up probe (2026-09-27, not part of the sealed test) showed why: adding 'I do not want to work in healthcare or with patients' to a Commerce profile moved Medical Practitioner and Nurse to second and third place. The encoder represents topic, not negation, so a negative constraint pulls in the careers it excludes.",

@@ -1,0 +1,181 @@
+{
+  "_about": [
+    "FIXTURE ONLY. Values here are deliberately fake test data, never dataset records,",
+    "and must never be copied into ../../careers.csv. DR-07's no-synthetic-records rule",
+    "governs the dataset and the knowledge base; test fixtures are neither.",
+    "This copy has populated vocabularies so the vocabulary and derivation checks fire."
+  ],
+  "schema_version": "0.1.0",
+  "careers": {
+    "columns": [
+      "career_id",
+      "kesco_code",
+      "title",
+      "description",
+      "required_skills",
+      "related_fields",
+      "industry",
+      "entry_routes",
+      "route_internship",
+      "route_exam",
+      "status"
+    ],
+    "route_flags": {
+      "values": ["true", "false"],
+      "route_internship": {"evidence": "(?i)\\b(internship|pupillage)\\b", "means": "fixture internship"},
+      "route_exam": {"evidence": "(?i)\\bexam(s|ination|inations)?\\b", "means": "fixture exam"}
+    },
+    "career_id_pattern": "^C[0-9]{3,4}$",
+    "required_non_empty": [
+      "career_id",
+      "kesco_code",
+      "title",
+      "description",
+      "required_skills",
+      "related_fields",
+      "industry",
+      "entry_routes",
+      "route_internship",
+      "route_exam",
+      "status"
+    ],
+    "multi_value_separator": "; ",
+    "status_values": [
+      "active",
+      "retired"
+    ],
+    "length_caps": {
+      "title": 80,
+      "description": 60,
+      "required_skills": 300,
+      "related_fields": 200,
+      "entry_routes": 300
+    },
+    "banned_content": {
+      "_about": [
+        "Decision 28: content bans, checked mechanically where possible. Each pattern is a regular expression run over every field named below.",
+        "Employer names (rule E1) cannot be listed in advance and are checked by review, not here. A grade or cut-off must sit beside a year, because Decision 28 allows one only with a dated source."
+      ],
+      "fields": [
+        "title",
+        "description",
+        "required_skills",
+        "related_fields",
+        "entry_routes"
+      ],
+      "patterns": {
+        "url": "(?i)(https?://|www\\.)",
+        "pay": "(?i)\\b(salary|salaries|wages?|pay(s|ing)?|pay ?scale|remuneration|earnings?|income)\\b",
+        "demand or outlook": "(?i)\\b(in demand|demand for|high demand|job (market|outlook|growth|prospects)|outlook|growth|vacanc(y|ies)|shortages?|hiring|employment prospects)\\b"
+      },
+      "dated_claims": {
+        "trigger": "(?i)\\b(mean grade|grade|cut-?offs?)\\b",
+        "year": "\\b20[0-9]{2}\\b"
+      }
+    }
+  },
+  "vocabularies": {
+    "industry": {
+      "_source": "fixture",
+      "values": [
+        "FIXTURE-INDUSTRY-A",
+        "FIXTURE-INDUSTRY-B"
+      ]
+    },
+    "related_fields": {
+      "_source": "fixture",
+      "values": [
+        "FixtureDisciplineOne",
+        "FixtureDisciplineTwo"
+      ]
+    }
+  },
+  "kesco_code_to_industry": {
+    "_about": [
+      "fixture"
+    ],
+    "map": {
+      "9101": "FIXTURE-INDUSTRY-A",
+      "9102": "FIXTURE-INDUSTRY-B"
+    }
+  },
+  "coverage": {
+    "min_careers_per_family": 3,
+    "_about": [
+      "fixture"
+    ],
+    "strathmore_programme_areas_mapped": [
+      {
+        "programme": "Fixture Programme One",
+        "families": [
+          {
+            "family": "77",
+            "basis": "stated",
+            "evidence": "fixture"
+          }
+        ]
+      },
+      {
+        "programme": "Fixture Programme Two",
+        "families": []
+      },
+      {
+        "programme": "Fixture Programme Three",
+        "families": [
+          {
+            "family": "91",
+            "basis": "guess",
+            "evidence": "fixture"
+          }
+        ]
+      }
+    ],
+    "basis_values": [
+      "stated",
+      "contained",
+      "judgement"
+    ]
+  },
+  "provenance": {
+    "required_columns": [
+      "career_id",
+      "field",
+      "source_id",
+      "locator",
+      "method",
+      "ai_assisted",
+      "verified_by",
+      "verified_on"
+    ],
+    "method_values": [
+      "quoted",
+      "paraphrased",
+      "derived",
+      "compiled"
+    ],
+    "every_field_needs_a_row": true,
+    "locator_required_for": [
+      "entry_routes",
+      "industry",
+      "required_skills",
+      "route_internship",
+      "route_exam"
+    ]
+  },
+  "sources": {
+    "required_columns": [
+      "source_id",
+      "name",
+      "publisher",
+      "url",
+      "accessed_on",
+      "licence",
+      "licence_terms_quoted",
+      "attribution_required",
+      "attribution_text",
+      "permits_academic_reuse",
+      "notes"
+    ]
+  },
+  "dataset_version": "fixture"
+}

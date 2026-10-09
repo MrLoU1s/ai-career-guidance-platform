@@ -75,6 +75,18 @@ app:
     # never repeated here.
     datasets-dir: ${APP_DATASETS_DIR:../datasets}
     import-on-startup: true
+  careers:
+    # FR-07 (Decision 56, R2): bring career_records up to the repository copy at startup, all or nothing, then
+    # refresh the recommender. Off in tests, which import explicitly.
+    import-on-startup: true
+  recommender:
+    # IR-03: the recommender service by its Compose name. What it ranks, and how, comes from curation-rules.json.
+    base-url: ${APP_RECOMMENDER_BASE_URL:http://localhost:8000}
+    connect-timeout: 5s
+    # One profile embedded and compared with the held careers (about 50 ms warm, measured for retrieval).
+    rank-timeout: 30s
+    # Every active career embedded, 16 at a time, possibly with the encoder loading cold.
+    refresh-timeout: 120s
   ollama:
     base-url: ${APP_OLLAMA_BASE_URL:http://localhost:11434}
     connect-timeout: 5s
