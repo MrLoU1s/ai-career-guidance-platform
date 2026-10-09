@@ -63,6 +63,12 @@ public class CareersImporter {
             List<Problem> warnings) {
     }
 
+    /** What an import would do ({@link #plan}); {@code rows} is only filled for an applied import. */
+    public record Plan(Outcome outcome, String versionBefore, String versionAfter, List<String> added,
+            Map<String, List<String>> updated, List<String> retiredNow, List<Problem> errors, List<Problem> warnings,
+            List<Object[]> rows) {
+    }
+
     /** Another import is already running; nothing was changed (Part 2 rule 8). */
     public static class ImportRunningException extends RuntimeException {
 
@@ -95,7 +101,11 @@ public class CareersImporter {
             throw new ImportRunningException();
         }
         try {
-            Result result = run(copyDir);
+            Plan plan = plan(copyDir);
+            if (plan.outcome() == Outcome.APPLIED) {
+                tx.executeWithoutResult(status -> apply(plan));
+            }
+            Result result = resultOf(plan);
             log.info("Careers import {}: dataset {} -> {}, {} active, {} retired, {} error(s), {} warning(s)",
                     result.outcome(), result.versionBefore(), result.versionAfter(), result.active(),
                     result.retired(), result.errors().size(), result.warnings().size());
@@ -105,7 +115,12 @@ public class CareersImporter {
         }
     }
 
-    private Result run(Path copyDir) {
+    /**
+     * What an import of the copy in {@code copyDir} would do, and nothing done: every rule applied, the changes found,
+     * and for an applied import the rows to write. {@link #apply} writes them inside a transaction of the caller's
+     * choosing, so the careers can be written together with the knowledge base (FR-07 and FR-08 as one unit).
+     */
+    public Plan plan(Path copyDir) {
         CareerRules rules = CareerRules.load(copyDir, json);
         CareersValidator.Copy copy = CareersValidator.Copy.read(copyDir);
         CareersValidator.Report report = CareersValidator.validate(rules, copy);
@@ -113,7 +128,7 @@ public class CareersImporter {
         Map<String, Map<String, String>> loaded = loadedRows();
         String versionBefore = loadedVersion();
         if (!report.passed()) {
-            return refused(versionBefore, report.errors(), report.warnings());
+            return refusal(versionBefore, report.errors(), report.warnings());
         }
 
         Map<String, Map<String, String>> incoming = CareersValidator.byId(copy.careers());
@@ -157,33 +172,49 @@ public class CareersImporter {
         errors.addAll(profileProblems(copyDir, rules.datasetVersion(), incoming));
 
         if (!errors.isEmpty()) {
-            return refused(versionBefore, errors, report.warnings());
+            return refusal(versionBefore, errors, report.warnings());
         }
         if (!contentChanged && rules.datasetVersion().equals(versionBefore)) {
-            return result(Outcome.NO_CHANGE, versionBefore, versionBefore, List.of(), Map.of(), List.of(), List.of(),
-                    report.warnings());
+            return new Plan(Outcome.NO_CHANGE, versionBefore, versionBefore, List.of(), Map.of(), List.of(), List.of(),
+                    report.warnings(), List.of());
         }
 
-        tx.executeWithoutResult(status -> {
-            List<Object[]> rows = new ArrayList<>();
-            for (Map<String, String> row : incoming.values()) {
-                Map<String, String> r = normalised(row);
-                rows.add(new Object[] {r.get("career_id"), r.get("kesco_code"), r.get("title"), r.get("description"),
-                        r.get("required_skills"), r.get("related_fields"), r.get("industry"), r.get("entry_routes"),
-                        Boolean.parseBoolean(r.get("route_internship")), Boolean.parseBoolean(r.get("route_exam")),
-                        r.get("status"), rules.datasetVersion()});
-            }
-            jdbc.batchUpdate("INSERT INTO career_records (career_id, kesco_code, title, description, required_skills, "
-                    + "related_fields, industry, entry_routes, route_internship, route_exam, status, dataset_version) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (career_id) DO UPDATE SET "
-                    + "kesco_code = EXCLUDED.kesco_code, title = EXCLUDED.title, description = EXCLUDED.description, "
-                    + "required_skills = EXCLUDED.required_skills, related_fields = EXCLUDED.related_fields, "
-                    + "industry = EXCLUDED.industry, entry_routes = EXCLUDED.entry_routes, "
-                    + "route_internship = EXCLUDED.route_internship, route_exam = EXCLUDED.route_exam, "
-                    + "status = EXCLUDED.status, dataset_version = EXCLUDED.dataset_version", rows);
-        });
-        return result(Outcome.APPLIED, versionBefore, rules.datasetVersion(), added, updated, retiredNow, List.of(),
-                report.warnings());
+        List<Object[]> rows = new ArrayList<>();
+        for (Map<String, String> row : incoming.values()) {
+            Map<String, String> r = normalised(row);
+            rows.add(new Object[] {r.get("career_id"), r.get("kesco_code"), r.get("title"), r.get("description"),
+                    r.get("required_skills"), r.get("related_fields"), r.get("industry"), r.get("entry_routes"),
+                    Boolean.parseBoolean(r.get("route_internship")), Boolean.parseBoolean(r.get("route_exam")),
+                    r.get("status"), rules.datasetVersion()});
+        }
+        return new Plan(Outcome.APPLIED, versionBefore, rules.datasetVersion(), added, updated, retiredNow, List.of(),
+                report.warnings(), rows);
+    }
+
+    /** Writes an applied plan's rows. The caller owns the transaction, so this is all or nothing with whatever else it writes. */
+    public void apply(Plan plan) {
+        if (plan.outcome() != Outcome.APPLIED) {
+            return;
+        }
+        jdbc.batchUpdate("INSERT INTO career_records (career_id, kesco_code, title, description, required_skills, "
+                + "related_fields, industry, entry_routes, route_internship, route_exam, status, dataset_version) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (career_id) DO UPDATE SET "
+                + "kesco_code = EXCLUDED.kesco_code, title = EXCLUDED.title, description = EXCLUDED.description, "
+                + "required_skills = EXCLUDED.required_skills, related_fields = EXCLUDED.related_fields, "
+                + "industry = EXCLUDED.industry, entry_routes = EXCLUDED.entry_routes, "
+                + "route_internship = EXCLUDED.route_internship, route_exam = EXCLUDED.route_exam, "
+                + "status = EXCLUDED.status, dataset_version = EXCLUDED.dataset_version", plan.rows());
+    }
+
+    /** The report for a plan, with the counts as they now are in the table (so after {@link #apply}, if it ran). */
+    public Result resultOf(Plan plan) {
+        Integer active = jdbc.queryForObject("SELECT count(*) FROM career_records WHERE status = 'active'", Integer.class);
+        Integer retired = jdbc.queryForObject("SELECT count(*) FROM career_records WHERE status = 'retired'",
+                Integer.class);
+        return new Result(plan.outcome(), plan.versionBefore(), plan.versionAfter(), active == null ? 0 : active,
+                retired == null ? 0 : retired, List.copyOf(plan.added()),
+                Collections.unmodifiableMap(new LinkedHashMap<>(plan.updated())), List.copyOf(plan.retiredNow()),
+                List.copyOf(plan.errors()), List.copyOf(plan.warnings()));
     }
 
     /**
@@ -281,18 +312,9 @@ public class CareersImporter {
         return versions.isEmpty() ? null : versions.get(0);
     }
 
-    private Result refused(String versionBefore, List<Problem> errors, List<Problem> warnings) {
-        return result(Outcome.REFUSED, versionBefore, versionBefore, List.of(), Map.of(), List.of(), errors, warnings);
-    }
-
-    private Result result(Outcome outcome, String before, String after, List<String> added,
-            Map<String, List<String>> updated, List<String> retiredNow, List<Problem> errors, List<Problem> warnings) {
-        Integer active = jdbc.queryForObject("SELECT count(*) FROM career_records WHERE status = 'active'", Integer.class);
-        Integer retired = jdbc.queryForObject("SELECT count(*) FROM career_records WHERE status = 'retired'",
-                Integer.class);
-        return new Result(outcome, before, after, active == null ? 0 : active, retired == null ? 0 : retired,
-                List.copyOf(added), Collections.unmodifiableMap(new LinkedHashMap<>(updated)), List.copyOf(retiredNow), List.copyOf(errors),
-                List.copyOf(warnings));
+    private Plan refusal(String versionBefore, List<Problem> errors, List<Problem> warnings) {
+        return new Plan(Outcome.REFUSED, versionBefore, versionBefore, List.of(), Map.of(), List.of(), errors, warnings,
+                List.of());
     }
 
     private static String read(Path file) {

@@ -47,26 +47,28 @@ describe('role routing (NFR-05, client half; the specification rule R5)', () => 
     expect(screen.queryByText(/Signed in as an administrator/)).not.toBeInTheDocument()
   })
 
-  it('links the two built administrator screens and lists the careers screen as not available yet (Decisions 54, 55)', () => {
+  it('links the three administrator screens (Decisions 54, 55, 56)', () => {
     signedInAs('ADMINISTRATOR')
     renderAt('/admin')
     const main = screen.getByRole('main')
-    expect(within(main).getByText('Administrator functions are being built in stages. These are the ones planned.')).toBeInTheDocument()
+    expect(within(main).getByText('Choose an administrator function.')).toBeInTheDocument()
     expect(within(main).getByRole('link', { name: 'Accounts' })).toHaveAttribute('href', '/admin/accounts')
     expect(within(main).getByRole('link', { name: 'Personal data' })).toHaveAttribute('href', '/admin/personal-data')
-    expect(
-      within(main).getByText('Careers data and knowledge base').closest('[aria-disabled="true"]'),
-    ).toHaveTextContent('Not available yet')
-    expect(within(main).getAllByRole('link')).toHaveLength(2)
+    expect(within(main).getByRole('link', { name: 'Careers data and knowledge base' })).toHaveAttribute(
+      'href',
+      '/admin/careers',
+    )
+    expect(within(main).getAllByRole('link')).toHaveLength(3)
+    expect(within(main).queryByText('Not available yet')).not.toBeInTheDocument()
     expect(within(main).getAllByRole('button').map((button) => button.textContent)).toEqual(['Sign out'])
   })
 
-  it.each(['/admin/accounts', '/admin/personal-data'])('sends a signed-out visitor from %s to sign-in', (path) => {
+  it.each(['/admin/accounts', '/admin/personal-data', '/admin/careers'])('sends a signed-out visitor from %s to sign-in', (path) => {
     renderAt(path)
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
   })
 
-  it.each(['/admin/accounts', '/admin/personal-data'])('keeps a student out of %s', (path) => {
+  it.each(['/admin/accounts', '/admin/personal-data', '/admin/careers'])('keeps a student out of %s', (path) => {
     signedInAs('STUDENT')
     renderAt(path)
     expect(screen.getByRole('heading', { name: 'Welcome' })).toBeInTheDocument()

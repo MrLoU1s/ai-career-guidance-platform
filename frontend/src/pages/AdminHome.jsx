@@ -1,13 +1,12 @@
 import { LogOut, ShieldCheck } from 'lucide-react'
 
 import { useAuth } from '../auth/AuthContext.jsx'
-import { NOT_AVAILABLE_YET, PublicPage, TextLink, cardClass } from '../components/ui.jsx'
+import { PublicPage, TextLink, cardClass } from '../components/ui.jsx'
 
 // The administrator's landing page (screen S5 as changed by Decision 55). Decision 54 gives the administrator
-// screens for the existing use cases UC-07 to UC-10. Accounts and Personal data are built (task 5.12) and link
-// to their screens; the careers screen belongs to Sprint 2, so it stays "Not available yet", the same pattern
-// as the student modules (Decision 52(b)). Nothing here shows any data.
-export const ADMIN_INTRO = 'Administrator functions are being built in stages. These are the ones planned.'
+// screens for the existing use cases UC-07 to UC-10. Accounts and Personal data (task 5.12) and the careers and
+// knowledge-base screen (task 5.3, Stage 4) all link to their screens. Nothing here shows any data.
+export const ADMIN_INTRO = 'Choose an administrator function.'
 
 export const ADMIN_SECTIONS = [
   {
@@ -23,6 +22,7 @@ export const ADMIN_SECTIONS = [
   {
     title: 'Careers data and knowledge base',
     description: 'See the current versions and re-import them from the repository copy.',
+    path: '/admin/careers',
   },
 ]
 
@@ -37,22 +37,14 @@ export function AdminHome() {
         </h1>
         <p className="text-muted-ink">{ADMIN_INTRO}</p>
         <ul className="flex flex-col divide-y divide-border-tint border-y border-border-tint">
-          {ADMIN_SECTIONS.map((section) =>
-            section.path ? (
-              <li key={section.title} className="flex flex-col gap-2 py-4">
-                <span className="font-heading text-xl">
-                  <TextLink to={section.path}>{section.title}</TextLink>
-                </span>
-                <span className="text-muted-ink">{section.description}</span>
-              </li>
-            ) : (
-              <li key={section.title} aria-disabled="true" className="flex flex-col gap-2 py-4">
-                <span className="font-heading text-xl font-semibold text-muted-ink">{section.title}</span>
-                <span className="text-muted-ink">{section.description}</span>
-                <span className="text-sm font-semibold text-muted-ink">{NOT_AVAILABLE_YET}</span>
-              </li>
-            ),
-          )}
+          {ADMIN_SECTIONS.map((section) => (
+            <li key={section.title} className="flex flex-col gap-2 py-4">
+              <span className="font-heading text-xl">
+                <TextLink to={section.path}>{section.title}</TextLink>
+              </span>
+              <span className="text-muted-ink">{section.description}</span>
+            </li>
+          ))}
         </ul>
         <button
           type="button"

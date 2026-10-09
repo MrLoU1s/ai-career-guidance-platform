@@ -137,6 +137,14 @@ export const getCredits = () => request('/knowledge-base/credits')
 export const RECOMMEND_TIMEOUT_MS = 60_000
 export const recommend = () => request('/recommendations', { method: 'POST', timeoutMs: RECOMMEND_TIMEOUT_MS })
 
+// FR-07 and FR-08 (UC-07, UC-08), for the administrator (Decision 54; specification AS4): what is loaded and what the
+// repository copy holds, and one operation that loads the copy. There is no call to edit a record or a document, to
+// upload a file or to choose a version: data changes only by importing the version-controlled files. An import embeds
+// the whole knowledge base, which takes minutes on the server, so it waits as long as an answer does.
+export const IMPORT_TIMEOUT_MS = 200_000
+export const getDatasets = () => request('/admin/datasets')
+export const importDatasets = () => request('/admin/datasets/import', { method: 'POST', timeoutMs: IMPORT_TIMEOUT_MS })
+
 // FR-09 (UC-09) and FR-10 (UC-10), for the administrator (Decision 55). An address travels in a request body and
 // a student is then named by id, never by an address in the path: the proxy's access log records URLs.
 export const listAccounts = () => request('/admin/accounts')

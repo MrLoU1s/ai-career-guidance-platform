@@ -20,10 +20,12 @@ import com.careerguidance.backend.account.AdminRefusedException;
 import com.careerguidance.backend.account.FieldRejectedException;
 import com.careerguidance.backend.account.InvalidLinkException;
 import com.careerguidance.backend.auth.InvalidCredentialsException;
+import com.careerguidance.backend.careers.CareersImporter;
 import com.careerguidance.backend.conversation.AnswerUnavailableException;
 import com.careerguidance.backend.conversation.ConversationNotFoundException;
 import com.careerguidance.backend.conversation.ServiceBusyException;
 import com.careerguidance.backend.conversation.StudentBusyException;
+import com.careerguidance.backend.datasets.DatasetImportUnavailableException;
 import com.careerguidance.backend.knowledge.KnowledgeBaseUnavailableException;
 import com.careerguidance.backend.knowledge.ModelUnavailableException;
 import com.careerguidance.backend.recommendation.CareerRanking;
@@ -134,6 +136,19 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         log.warn("No answer produced: {}: {}", ex.getClass().getSimpleName(), ex.getMessage());
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                 "An answer could not be produced right now. Please try again.");
+    }
+
+    /** UC-07 and UC-08: a second import while one runs is refused at once; nothing was changed (specification Part 2). */
+    @ExceptionHandler(CareersImporter.ImportRunningException.class)
+    ProblemDetail handleImportRunning(CareersImporter.ImportRunningException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /** UC-08: the model server could not embed the passages, so the import could not be prepared; nothing was changed. */
+    @ExceptionHandler(DatasetImportUnavailableException.class)
+    ProblemDetail handleImportUnavailable(DatasetImportUnavailableException ex) {
+        log.warn("Dataset import not prepared: {}", ex.getCause() == null ? ex.getMessage() : ex.getCause().getMessage());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, DatasetImportUnavailableException.MESSAGE);
     }
 
     /** UC-04's alternate flow: a profile without a programme and a skill is directed to the profile (G-f point 3). */

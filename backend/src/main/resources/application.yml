@@ -74,10 +74,10 @@ app:
     # The retrieval configuration (encoder, chunking, k, threshold) is read from its curation-rules.json,
     # never repeated here.
     datasets-dir: ${APP_DATASETS_DIR:../datasets}
-    import-on-startup: true
-  careers:
-    # FR-07 (Decision 56, R2): bring career_records up to the repository copy at startup, all or nothing, then
-    # refresh the recommender. Off in tests, which import explicitly.
+  datasets:
+    # FR-07 and FR-08 (Decision 56, R5): bring the careers and the knowledge base up to the repository copy at
+    # startup, as one unit that is applied completely or not at all, then make sure the recommender holds the
+    # careers. The same import the administrator runs. Off in tests, which import explicitly.
     import-on-startup: true
   recommender:
     # IR-03: the recommender service by its Compose name. What it ranks, and how, comes from curation-rules.json.

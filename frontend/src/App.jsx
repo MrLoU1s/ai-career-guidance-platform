@@ -6,6 +6,7 @@ import { HomeRedirect, RequireRole, SignedOutOnly } from './auth/guards.jsx'
 import { AdminLayout } from './components/AdminLayout.jsx'
 import { StudentLayout } from './components/StudentLayout.jsx'
 import { AdminAccounts } from './pages/AdminAccounts.jsx'
+import { AdminDatasets } from './pages/AdminDatasets.jsx'
 import { AdminHome } from './pages/AdminHome.jsx'
 import { AdminPersonalData } from './pages/AdminPersonalData.jsx'
 import { CreateAccount } from './pages/CreateAccount.jsx'
@@ -18,9 +19,9 @@ import { SetPassword } from './pages/SetPassword.jsx'
 import { SignIn } from './pages/SignIn.jsx'
 import { Sources } from './pages/Sources.jsx'
 
-// The routes of the frontend screen specification (rule R5). There is deliberately no route yet for CV Review,
-// Interview Practice (Sprints 3 and 4) or the administrator's careers screen (Decision 54, task 5.3 Stage 4).
-// Accounts and Personal data are task 5.12 (Decision 55); Recommendations is task 5.3 Stage 3 (Decision 56).
+// The routes of the frontend screen specification (rule R5). There is deliberately no route yet for CV Review or
+// Interview Practice (Sprints 3 and 4). Accounts and Personal data are task 5.12 (Decision 55); Recommendations and
+// the administrator's careers and knowledge-base screen are task 5.3, Stages 3 and 4 (Decisions 54 and 56).
 // The router itself (BrowserRouter, or MemoryRouter in tests) wraps this component.
 export function App() {
   return (
@@ -70,6 +71,7 @@ export function App() {
           >
             <Route path="/admin/accounts" element={<AdminAccounts />} />
             <Route path="/admin/personal-data" element={<AdminPersonalData />} />
+            <Route path="/admin/careers" element={<AdminDatasets />} />
           </Route>
           <Route
             element={

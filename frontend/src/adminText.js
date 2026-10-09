@@ -34,3 +34,31 @@ export const ADMINISTRATOR_NOT_DELETABLE = 'This is an administrator account and
 export const deletedOne = (address) => `The account for ${address} and all personal data held for it were deleted.`
 export const deletedMany = (count) =>
   `${studentAccounts(count)} and all personal data held for ${count === 1 ? 'it' : 'them'} were deleted.`
+
+// ===== Careers data and knowledge base (FR-07, FR-08; screen AS4; task 5.3 Stage 4) ================================
+// The words this screen adds. The report's own records, fields and messages, and the server's refusals (an import
+// already running, the model server unavailable), are shown as sent. Nothing here offers to edit anything.
+
+export const DATASETS_INTRO =
+  'Career records and knowledge-base documents are changed only in the repository, with their sources. This page loads the repository copy into the platform.'
+export const IMPORT_BUTTON = 'Re-import from the repository copy'
+export const IMPORTING = 'Importing… this can take a few minutes while passages are embedded.'
+export const NOTHING_LOADED = 'Nothing loaded'
+
+export const APPLIED_TEXT = 'The import was applied.'
+export const NO_CHANGE_TEXT = 'The repository copy matches what is loaded. Nothing was changed.'
+export const REFUSED_TEXT = 'The import was refused. Nothing was changed.'
+export const RECOMMENDER_REFRESHED = 'The recommender was given the new careers.'
+export const RECOMMENDER_NOT_REFRESHED =
+  'The recommender could not be refreshed. Recommendations stay unavailable until it is; the next recommendation request retries.'
+
+const PARTS = { careers: 'Careers dataset', knowledgeBase: 'Knowledge base', copy: 'The copy' }
+
+/** Which half a finding is about, in the administrator's words. */
+export const partLabel = (part) => PARTS[part] ?? part
+
+/** "0.2.0 → 0.2.1", or "none → 0.2.0" for a first load. */
+export const versionChange = (before, after) => `${before ?? 'none'} → ${after ?? 'none'}`
+
+/** "C017 (description, entry_routes)": a record and the names of the fields that changed, never their values. */
+export const updatedLine = (id, fields) => `${id} (${fields.join(', ')})`
