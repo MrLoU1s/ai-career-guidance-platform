@@ -103,6 +103,18 @@ describe('administrator accounts (FR-09, UC-09; screen AS2)', () => {
     expect(screen.queryByText(/conversation|question|profile|CV review|interview/i)).not.toBeInTheDocument()
   })
 
+  it('keeps the table and its hidden heading inside one scrolling, positioned box, so a phone scrolls the table and not the page', async () => {
+    stubApi({ [LIST]: list(WANJIRU, ADMIN) })
+    open()
+    const table = await screen.findByRole('table')
+    const scroller = table.parentElement
+    expect(scroller).toHaveClass('overflow-x-auto')
+    // The "Action" heading is absolutely positioned; without a positioned scroller it escapes the clipping and
+    // stretches the page (measured at 375 px in headless Chrome: 521 px wide against a 360 px viewport).
+    expect(scroller).toHaveClass('relative')
+    expect(scroller).toContainElement(table.querySelector('.sr-only'))
+  })
+
   it('enables Create account only when there is an address and the consent tick is set', async () => {
     stubApi({ [LIST]: list(ADMIN) })
     open()

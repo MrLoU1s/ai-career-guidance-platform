@@ -154,7 +154,9 @@ export function AdminAccounts() {
         {!loadError && data === null && <p className="text-muted-ink">Loading accounts…</p>}
         {data && data.accounts.length === 0 && <p className="text-muted-ink">There are no accounts yet.</p>}
         {data && data.accounts.length > 0 && (
-          <div className="overflow-x-auto">
+          // `relative` keeps the visually hidden "Action" heading (absolutely positioned) inside this scroller, so a
+          // phone scrolls the table instead of widening the page.
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[36rem] border-collapse text-left">
               <caption className="pb-3 text-left text-muted-ink">
                 Showing {data.shown} of {data.total} accounts.
