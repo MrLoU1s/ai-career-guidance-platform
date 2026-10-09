@@ -26,6 +26,8 @@ import com.careerguidance.backend.conversation.ServiceBusyException;
 import com.careerguidance.backend.conversation.StudentBusyException;
 import com.careerguidance.backend.knowledge.KnowledgeBaseUnavailableException;
 import com.careerguidance.backend.knowledge.ModelUnavailableException;
+import com.careerguidance.backend.recommendation.CareerRanking;
+import com.careerguidance.backend.recommendation.ProfileInsufficientException;
 
 /**
  * The one place error responses are shaped. Every error is an RFC 9457 Problem Details body
@@ -132,6 +134,23 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         log.warn("No answer produced: {}: {}", ex.getClass().getSimpleName(), ex.getMessage());
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                 "An answer could not be produced right now. Please try again.");
+    }
+
+    /** UC-04's alternate flow: a profile without a programme and a skill is directed to the profile (G-f point 3). */
+    @ExceptionHandler(ProfileInsufficientException.class)
+    ProblemDetail handleProfileInsufficient(ProfileInsufficientException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ProfileInsufficientException.MESSAGE);
+    }
+
+    /**
+     * FR-04 exceptions: the recommender cannot rank (unreachable, still stale after its one refresh, or an unusable
+     * ranking). One message for every cause; nothing was stored, and the TF-IDF baseline is never a fallback (G-a
+     * point 4). The cause was logged where it arose, with no profile or ranking in it.
+     */
+    @ExceptionHandler(CareerRanking.UnavailableNowException.class)
+    ProblemDetail handleRecommendationsUnavailable(CareerRanking.UnavailableNowException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "Recommendations are temporarily unavailable. Nothing was saved. Please try again in a few minutes.");
     }
 
     /** Anything unanticipated: a generic 500 that says nothing about the internals. */

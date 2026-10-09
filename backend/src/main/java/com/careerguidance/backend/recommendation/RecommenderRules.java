@@ -24,17 +24,21 @@ import tools.jackson.databind.json.JsonMapper;
  * @param encodedFields {@code recommender.encoded_fields}, in the order they are joined
  * @param profileFields {@code recommender.profile_fields}, in the order they are joined
  * @param rankingConfig what is stored with each recommendation ({@code recommendations.ranking_config}, G-a point 3)
+ * @param skillSeparator {@code careers.multi_value_separator}: how a career's skill list is split for display
  */
 public record RecommenderRules(String encoder, int dimensions, int topN, List<String> encodedFields,
-        List<String> profileFields, String rankingConfig) {
+        List<String> profileFields, String rankingConfig, String skillSeparator) {
 
     static final String RULES_FILE = "curation-rules.json";
 
     public static RecommenderRules load(Path datasetsDir, RetrievalRules retrieval, JsonMapper json) {
         Path file = datasetsDir.resolve(RULES_FILE);
         JsonNode recommender;
+        String separator;
         try {
-            recommender = json.readTree(Files.readString(file)).required("recommender");
+            JsonNode root = json.readTree(Files.readString(file));
+            recommender = root.required("recommender");
+            separator = root.required("careers").required("multi_value_separator").asString();
         } catch (IOException e) {
             throw new UncheckedIOException("cannot read " + file + ": check app.datasets.dir (APP_DATASETS_DIR)", e);
         }
@@ -59,7 +63,7 @@ public record RecommenderRules(String encoder, int dimensions, int topN, List<St
         config.put("similarity", "cosine");
         config.put("ties", "career_id ascending");
         return new RecommenderRules(retrieval.encoder(), retrieval.dimensions(), topN, encoded, profile,
-                json.writeValueAsString(config));
+                json.writeValueAsString(config), separator);
     }
 
     private static List<String> strings(JsonNode array) {

@@ -1,6 +1,7 @@
 package com.careerguidance.backend.recommendation;
 
 import java.net.http.HttpClient;
+import java.time.Clock;
 import java.time.Duration;
 
 import org.slf4j.Logger;
@@ -19,6 +20,7 @@ import org.springframework.web.client.RestClient;
 import com.careerguidance.backend.careers.CareersImporter;
 import com.careerguidance.backend.knowledge.KnowledgeBaseProperties;
 import com.careerguidance.backend.knowledge.RetrievalRules;
+import com.careerguidance.backend.profile.StudentProfileRepository;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -61,6 +63,19 @@ class RecommendationConfig {
     @Bean
     CareerRanking careerRanking(RecommenderClient client, JdbcTemplate jdbc, RecommenderRules rules) {
         return new CareerRanking(client, jdbc, rules);
+    }
+
+    /** Read once at startup; a preference with no matching flag, or a template without its slots, stops the backend. */
+    @Bean
+    RouteNotes routeNotes(KnowledgeBaseProperties datasets, JsonMapper json) {
+        return RouteNotes.load(datasets.datasetsDir(), json);
+    }
+
+    @Bean
+    RecommendationService recommendationService(StudentProfileRepository profiles, CareerRanking ranking,
+            RouteNotes routeNotes, JdbcTemplate jdbc, PlatformTransactionManager transactions, Clock clock) {
+        return new RecommendationService(profiles, ranking, routeNotes, jdbc, new TransactionTemplate(transactions),
+                clock);
     }
 
     /**

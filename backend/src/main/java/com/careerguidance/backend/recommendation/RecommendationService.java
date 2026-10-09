@@ -1,0 +1,143 @@
+package com.careerguidance.backend.recommendation;
+
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.careerguidance.backend.profile.CourseHistory;
+import com.careerguidance.backend.profile.StudentProfile;
+import com.careerguidance.backend.profile.StudentProfileRepository;
+import com.careerguidance.backend.recommendation.CareerRanking.Ranking;
+import com.careerguidance.backend.recommendation.CareerRanking.UnavailableNowException;
+import com.careerguidance.backend.recommendation.RecommenderClient.ProfileAttributes;
+import com.careerguidance.backend.recommendation.RecommenderClient.Ranked;
+
+/**
+ * FR-04 / UC-04 (specification Part 4): rank the active careers against the caller's own profile, attach route notes
+ * to the ranking that comes back, store the result, and return the careers without their scores.
+ *
+ * <p>The order of work matters. The profile is read, and found sufficient or not, before anything is sent anywhere.
+ * The ranking is asked for with no database transaction open, because it is an HTTP call to another service. Route
+ * preferences are used only after the ranking exists, and only to build notes: they are never sent to the recommender
+ * and never change its order (Decision 46). The result is stored in one transaction, only once every career in it has
+ * been found among the active careers, so a ranking that cannot be shown whole is never stored.
+ *
+ * <p>Nothing here logs a profile, a ranking or a preference (DR-04, DR-08).
+ */
+public class RecommendationService {
+
+    private final StudentProfileRepository profiles;
+    private final CareerRanking ranking;
+    private final RouteNotes routeNotes;
+    private final JdbcTemplate jdbc;
+    private final TransactionTemplate tx;
+    private final Clock clock;
+
+    public RecommendationService(StudentProfileRepository profiles, CareerRanking ranking, RouteNotes routeNotes,
+            JdbcTemplate jdbc, TransactionTemplate tx, Clock clock) {
+        this.profiles = profiles;
+        this.ranking = ranking;
+        this.routeNotes = routeNotes;
+        this.jdbc = jdbc;
+        this.tx = tx;
+        this.clock = clock;
+    }
+
+    /** What the card needs from a career record, plus the two flags the notes are checked against. */
+    private record Career(String careerId, String title, String industry, String description, String requiredSkills,
+            String entryRoutes, boolean routeInternship, boolean routeExam) {
+    }
+
+    /**
+     * @throws ProfileInsufficientException the profile has no programme or no declared skill
+     * @throws UnavailableNowException no ranking can be produced, or it cannot be shown whole; nothing was stored
+     */
+    public RecommendationView recommend(Long userId) {
+        StudentProfile profile = profiles.findByUserId(userId).orElseThrow(ProfileInsufficientException::new);
+        CourseHistory history = profile.getCourseHistory();
+        if (history.programme() == null || history.programme().isBlank() || profile.getDeclaredSkills().isEmpty()) {
+            throw new ProfileInsufficientException();
+        }
+
+        // Three of the four attribute groups, and no route preference: the request has no field for one.
+        Ranking ranked = ranking.rank(new ProfileAttributes(history.programme(), history.courses(),
+                profile.getDeclaredSkills(), profile.getInterests()));
+
+        Map<String, Career> careers = activeCareers(ranked.results());
+        for (Ranked r : ranked.results()) {
+            if (!careers.containsKey(r.careerId())) {
+                // Not a career that is loaded and active: a ranking that cannot be shown whole is not shown or stored.
+                throw new UnavailableNowException("the ranking named a career that is not active");
+            }
+        }
+        if (ranked.results().isEmpty()) {
+            throw new UnavailableNowException("the ranking was empty");
+        }
+
+        store(profile.getId(), ranked);
+
+        List<String> ticked = profile.getPersonalConstraints();
+        List<RecommendationView.Result> results = new ArrayList<>();
+        for (int i = 0; i < ranked.results().size(); i++) {
+            Career career = careers.get(ranked.results().get(i).careerId());
+            Map<String, Boolean> flags = Map.of("route_internship", career.routeInternship(),
+                    "route_exam", career.routeExam());
+            results.add(new RecommendationView.Result(i + 1, career.careerId(), career.title(), career.industry(),
+                    career.description(), skillsOf(career.requiredSkills()), career.entryRoutes(),
+                    routeNotes.notesFor(ticked, flags, career.entryRoutes())));
+        }
+        return new RecommendationView(List.copyOf(results));
+    }
+
+    private List<String> skillsOf(String requiredSkills) {
+        List<String> skills = new ArrayList<>();
+        for (String skill : requiredSkills.split(Pattern.quote(ranking.rules().skillSeparator()), -1)) {
+            if (!skill.strip().isEmpty()) {
+                skills.add(skill.strip());
+            }
+        }
+        return List.copyOf(skills);
+    }
+
+    private Map<String, Career> activeCareers(List<Ranked> ranked) {
+        Map<String, Career> careers = new HashMap<>();
+        if (ranked.isEmpty()) {
+            return careers;
+        }
+        String placeholders = String.join(", ", ranked.stream().map(r -> "?").toList());
+        jdbc.query("SELECT career_id, title, industry, description, required_skills, entry_routes, route_internship, "
+                + "route_exam FROM career_records WHERE status = 'active' AND career_id IN (" + placeholders + ")",
+                rs -> {
+                    careers.put(rs.getString("career_id"), new Career(rs.getString("career_id"),
+                            rs.getString("title"), rs.getString("industry"), rs.getString("description"),
+                            rs.getString("required_skills"), rs.getString("entry_routes"),
+                            rs.getBoolean("route_internship"), rs.getBoolean("route_exam")));
+                }, ranked.stream().map(Ranked::careerId).toArray());
+        return careers;
+    }
+
+    /** One recommendation and its items, in rank order, with the version and configuration that produced them. */
+    private void store(Long profileId, Ranking ranked) {
+        Instant now = clock.instant();
+        tx.executeWithoutResult(status -> {
+            Long id = jdbc.queryForObject("INSERT INTO recommendations (student_profile_id, created_at, "
+                    + "dataset_version, ranking_config) VALUES (?, ?, ?, ?) RETURNING recommendation_id", Long.class,
+                    profileId, Timestamp.from(now), ranked.datasetVersion(), ranking.rules().rankingConfig());
+            List<Object[]> items = new ArrayList<>();
+            for (int i = 0; i < ranked.results().size(); i++) {
+                Ranked r = ranked.results().get(i);
+                items.add(new Object[] {id, r.careerId(), i + 1, r.similarity()});
+            }
+            jdbc.batchUpdate("INSERT INTO recommendation_items (recommendation_id, career_id, rank, similarity_score) "
+                    + "VALUES (?, ?, ?, ?)", items);
+        });
+    }
+}

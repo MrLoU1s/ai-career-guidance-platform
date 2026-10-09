@@ -74,6 +74,14 @@ class AdminPersonalDataIntegrationTest {
     void freshState() throws Exception {
         jdbc.execute("TRUNCATE users RESTART IDENTITY CASCADE");
         jdbc.execute("TRUNCATE kb_passages RESTART IDENTITY");
+        // The curated careers, which a deletion must leave alone, and which a student's recommendations name.
+        jdbc.execute("TRUNCATE recommendation_items, recommendations, career_records CASCADE");
+        for (int i = 1; i <= 3; i++) {
+            jdbc.update("INSERT INTO career_records (career_id, kesco_code, title, description, required_skills, "
+                    + "related_fields, industry, entry_routes, route_internship, route_exam, status, dataset_version) "
+                    + "VALUES (?, '2512-12', ?, 'd', 's', 'f', 'i', 'r', false, false, 'active', 'test')",
+                    "C00" + i, "Career " + i);
+        }
         bootstrap.run(null);
         for (int i = 1; i <= 3; i++) {
             float[] vector = new float[rules.dimensions()];
@@ -202,7 +210,8 @@ class AdminPersonalDataIntegrationTest {
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE role = 'STUDENT'", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users", Integer.class)).isEqualTo(1);
-        for (String table : List.of("student_profiles", "password_tokens", "conversations", "messages")) {
+        for (String table : List.of("student_profiles", "password_tokens", "conversations", "messages",
+                "recommendations", "recommendation_items")) {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class)).as(table).isZero();
         }
         mvc.perform(login(ADMIN_EMAIL, ADMIN_PASSWORD)).andExpect(status().isOk());
@@ -252,10 +261,21 @@ class AdminPersonalDataIntegrationTest {
         return users.save(student);
     }
 
-    /** A profile, a set-password token, two conversations and the messages of each: every table there is today. */
+    /**
+     * A profile, a set-password token, two conversations and the messages of each, and a recommendation with its
+     * items: every table that holds a student's data today.
+     */
     private void giveData(User student) {
         Long id = student.getId();
-        jdbc.update("INSERT INTO student_profiles (user_id) VALUES (?)", id);
+        Long profile = jdbc.queryForObject(
+                "INSERT INTO student_profiles (user_id) VALUES (?) RETURNING student_profile_id", Long.class, id);
+        Long recommendation = jdbc.queryForObject("INSERT INTO recommendations (student_profile_id, created_at, "
+                + "dataset_version, ranking_config) VALUES (?, now(), 'test', '{}') RETURNING recommendation_id",
+                Long.class, profile);
+        for (int rank = 1; rank <= 3; rank++) {
+            jdbc.update("INSERT INTO recommendation_items (recommendation_id, career_id, rank, similarity_score) "
+                    + "VALUES (?, ?, ?, ?)", recommendation, "C00" + rank, rank, 0.9 - rank / 10.0);
+        }
         jdbc.update("INSERT INTO password_tokens (user_id, token_hash, created_at, expires_at, used_at) "
                 + "VALUES (?, md5(random()::text) || md5(random()::text), now(), now() + interval '30 minutes', now())", id);
         for (int i = 0; i < 2; i++) {
@@ -270,13 +290,18 @@ class AdminPersonalDataIntegrationTest {
         }
     }
 
-    /** Every row that belongs to the student, across all four tables that hold one student's data today. */
+    /** Every row that belongs to the student, across all six tables that hold one student's data today. */
     private int rowsHeldFor(Long userId) {
         return jdbc.queryForObject("SELECT (SELECT count(*) FROM student_profiles WHERE user_id = ?) "
                 + "+ (SELECT count(*) FROM password_tokens WHERE user_id = ?) "
                 + "+ (SELECT count(*) FROM conversations WHERE user_id = ?) "
                 + "+ (SELECT count(*) FROM messages m JOIN conversations c ON c.conversation_id = m.conversation_id "
-                + "WHERE c.user_id = ?)", Integer.class, userId, userId, userId, userId);
+                + "WHERE c.user_id = ?) "
+                + "+ (SELECT count(*) FROM recommendations r JOIN student_profiles p USING (student_profile_id) "
+                + "WHERE p.user_id = ?) "
+                + "+ (SELECT count(*) FROM recommendation_items i JOIN recommendations r USING (recommendation_id) "
+                + "JOIN student_profiles p USING (student_profile_id) WHERE p.user_id = ?)",
+                Integer.class, userId, userId, userId, userId, userId, userId);
     }
 
     private List<Long> everyRowInEveryTableThatMentionsAUser() {
@@ -284,10 +309,15 @@ class AdminPersonalDataIntegrationTest {
                 + "UNION ALL SELECT user_id FROM conversations", Long.class);
     }
 
-    /** The count and a hash of the knowledge base's content, so "unchanged" is a comparison and not an assumption. */
+    /**
+     * The count and a hash of both curated artifacts' content (the knowledge base and the careers dataset), so
+     * "unchanged" is a comparison and not an assumption.
+     */
     private String curatedFingerprint() {
-        return jdbc.queryForObject("SELECT count(*) || ':' || coalesce(md5(string_agg(passage_key || document_id "
-                + "|| source_text || provenance::text, ',' ORDER BY passage_key)), '') FROM kb_passages", String.class);
+        return jdbc.queryForObject("SELECT (SELECT count(*) || ':' || coalesce(md5(string_agg(passage_key || "
+                + "document_id || source_text || provenance::text, ',' ORDER BY passage_key)), '') FROM kb_passages) "
+                + "|| ' ' || (SELECT count(*) || ':' || coalesce(md5(string_agg(t::text, '|' ORDER BY career_id)), '') "
+                + "FROM career_records t)", String.class);
     }
 
     private ResultActions asAdmin(MockHttpServletRequestBuilder request) throws Exception {
