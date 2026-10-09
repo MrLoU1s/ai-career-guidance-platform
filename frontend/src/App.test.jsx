@@ -92,7 +92,7 @@ describe('role routing (NFR-05, client half; the specification rule R5)', () => 
     expect(screen.getByRole('heading', { name: 'Welcome' })).toBeInTheDocument()
   })
 
-  it.each(['/recommendations', '/cv-review', '/interview-practice', '/nowhere'])(
+  it.each(['/cv-review', '/interview-practice', '/nowhere'])(
     'has no page at %s: it redirects home',
     (path) => {
       signedInAs('STUDENT')
@@ -103,27 +103,31 @@ describe('role routing (NFR-05, client half; the specification rule R5)', () => 
 })
 
 describe('the navigation (Figures 4.10, 4.11, 4.15; Decision 53, D1)', () => {
-  it('lists every student screen in the drawn order, with the unbuilt modules as text, not links', () => {
+  it('lists every student screen in the drawn order, with the modules not built yet as text, not links', () => {
     signedInAs('STUDENT')
     renderAt('/dashboard')
     const nav = screen.getByRole('navigation', { name: 'Main' })
     const links = within(nav)
       .getAllByRole('link')
       .map((link) => link.textContent)
-    expect(links).toEqual(['Dashboard', 'Guidance', 'Profile'])
-    for (const label of ['Recommendations', 'CV Review', 'Interview Practice']) {
+    expect(links).toEqual(['Dashboard', 'Guidance', 'Recommendations', 'Profile'])
+    expect(within(nav).getByRole('link', { name: 'Recommendations' })).toHaveAttribute('href', '/recommendations')
+    for (const label of ['CV Review', 'Interview Practice']) {
       const item = within(nav).getByText(label)
       expect(item.closest('a')).toBeNull()
       expect(item.closest('[aria-disabled="true"]')).toHaveTextContent('Not available yet')
     }
   })
 
-  it('shows four dashboard tiles, of which only Career Guidance is a link', () => {
+  it('shows four dashboard tiles, of which Career Guidance and Career Recommendations are links', () => {
     signedInAs('STUDENT')
     renderAt('/dashboard')
     const main = screen.getByRole('main')
-    expect(within(main).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/guidance'])
-    for (const title of ['Career Recommendations', 'CV Review', 'Interview Practice']) {
+    expect(within(main).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/guidance',
+      '/recommendations',
+    ])
+    for (const title of ['CV Review', 'Interview Practice']) {
       expect(within(main).getByText(title).closest('[aria-disabled="true"]')).toHaveTextContent('Not available yet')
     }
   })

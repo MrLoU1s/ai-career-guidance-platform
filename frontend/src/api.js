@@ -130,6 +130,13 @@ export const ask = (conversationId, question) =>
 export const getAnswerStatus = () => request('/conversations/answer-status')
 export const getCredits = () => request('/knowledge-base/credits')
 
+// FR-04 (UC-04). Opening the Recommendations screen is the request: the server ranks the caller's stored profile and
+// stores the result (recommender-sprint-specification.md, Part 4). It takes no body, so nothing the client sends can
+// add a score or a route preference to it. The wait is longer than the default because the first request after the
+// recommender has restarted also has it encode the careers again.
+export const RECOMMEND_TIMEOUT_MS = 60_000
+export const recommend = () => request('/recommendations', { method: 'POST', timeoutMs: RECOMMEND_TIMEOUT_MS })
+
 // FR-09 (UC-09) and FR-10 (UC-10), for the administrator (Decision 55). An address travels in a request body and
 // a student is then named by id, never by an address in the path: the proxy's access log records URLs.
 export const listAccounts = () => request('/admin/accounts')

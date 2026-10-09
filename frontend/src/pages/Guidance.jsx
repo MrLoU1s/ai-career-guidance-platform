@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, SendHorizontal } from 'lucide-react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
 import { getAnswerStatus, getMessages, listConversations } from '../api.js'
 import { AnswerProgress } from '../components/AnswerProgress.jsx'
@@ -42,16 +42,27 @@ export function Guidance() {
   const { conversationId: param } = useParams()
   const conversationId = param ?? null
   const { pending, failure, version, send, clearFailure } = useChat()
+  const location = useLocation()
+  const navigate = useNavigate()
 
   const [list, setList] = useState({ state: 'loading', items: [], error: null })
   const [thread, setThread] = useState({ state: conversationId ? 'loading' : 'ready', messages: [], error: null })
-  const [text, setText] = useState('')
+  // "Ask in chat" on the Recommendations screen arrives with an editable question for the box. It is only a draft:
+  // nothing is sent until the student presses Send, and it is not kept, so the history entry that carried it is
+  // cleared at once and a reload or a later visit starts with an empty box (G-c acceptance test 8).
+  const [text, setText] = useState(() => location.state?.draft ?? '')
   const [alert, setAlert] = useState(null)
   const [waiting, setWaiting] = useState(false)
   const loadedFor = useRef(conversationId)
   const bottom = useRef(null)
 
   const showingPending = pending !== null && same(pending.conversationId, conversationId)
+
+  useEffect(() => {
+    if (location.state?.draft !== undefined) {
+      navigate(location.pathname, { replace: true, state: null })
+    }
+  }, [location.state, location.pathname, navigate])
 
   // The student's conversations, again whenever a question has been asked or has failed.
   useEffect(() => {

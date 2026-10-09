@@ -10,7 +10,7 @@ import { Brand, NOT_AVAILABLE_YET } from './ui.jsx'
 export const STUDENT_NAV = [
   { label: 'Dashboard', path: '/dashboard' },
   { label: 'Guidance', path: '/guidance' },
-  { label: 'Recommendations', path: null },
+  { label: 'Recommendations', path: '/recommendations' },
   { label: 'CV Review', path: null },
   { label: 'Interview Practice', path: null },
   { label: 'Profile', path: '/profile' },

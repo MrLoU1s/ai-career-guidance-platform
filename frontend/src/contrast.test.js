@@ -30,7 +30,8 @@ describe('text contrast (design-system.md checklist: at least 4.5:1)', () => {
   it.each([
     ['ink', 'surface', 'body text in a card'],
     ['ink', 'tint', 'body text on the page'],
-    ['ink', 'muted-bg', "a student's message"],
+    ['ink', 'muted-bg', "a student's message, and a career's skill chip"],
+    ['ink', 'secondary', "the open card's rank badge on the Recommendations screen"],
     ['muted-ink', 'surface', 'hints, placeholders and the pending message on a card'],
     ['muted-ink', 'tint', 'hints on the page'],
     ['muted-ink', 'muted-bg', 'the pending question'],

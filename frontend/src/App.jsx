@@ -13,13 +13,14 @@ import { Dashboard } from './pages/Dashboard.jsx'
 import { ForgotPassword } from './pages/ForgotPassword.jsx'
 import { Guidance } from './pages/Guidance.jsx'
 import { Profile } from './pages/Profile.jsx'
+import { Recommendations } from './pages/Recommendations.jsx'
 import { SetPassword } from './pages/SetPassword.jsx'
 import { SignIn } from './pages/SignIn.jsx'
 import { Sources } from './pages/Sources.jsx'
 
-// The routes of the frontend screen specification (rule R5). There is deliberately no route yet for
-// Recommendations, CV Review, Interview Practice or the administrator's careers screen (Decisions 53 and 54:
-// that one arrives with Sprint 2). Accounts and Personal data are task 5.12 (Decision 55).
+// The routes of the frontend screen specification (rule R5). There is deliberately no route yet for CV Review,
+// Interview Practice (Sprints 3 and 4) or the administrator's careers screen (Decision 54, task 5.3 Stage 4).
+// Accounts and Personal data are task 5.12 (Decision 55); Recommendations is task 5.3 Stage 3 (Decision 56).
 // The router itself (BrowserRouter, or MemoryRouter in tests) wraps this component.
 export function App() {
   return (
@@ -81,6 +82,7 @@ export function App() {
             {/* One route with an optional conversation, so opening a conversation keeps the same screen mounted. */}
             <Route path="/guidance/:conversationId?" element={<Guidance />} />
             <Route path="/sources" element={<Sources />} />
+            <Route path="/recommendations" element={<Recommendations />} />
             <Route path="/profile" element={<Profile />} />
           </Route>
           <Route path="*" element={<HomeRedirect />} />

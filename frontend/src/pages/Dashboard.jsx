@@ -20,7 +20,7 @@ const MODULES = [
     title: 'Career Recommendations',
     description: 'See five careers ranked from the profile you have written.',
     icon: Compass,
-    path: null,
+    path: '/recommendations',
   },
   {
     title: 'CV Review',

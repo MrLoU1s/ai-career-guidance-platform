@@ -22,10 +22,11 @@ export function PublicPage({ children, wide = false }) {
 export const cardClass = 'flex flex-col gap-6 rounded-2xl border border-border-tint bg-surface p-8 shadow-soft'
 
 /** A link that reads as text: ink and underlined, never teal text (teal is 3.7:1 on white). */
-export function TextLink({ to, children }) {
+export function TextLink({ to, children, ...rest }) {
   return (
     <Link
       to={to}
+      {...rest}
       className="rounded font-semibold text-ink underline underline-offset-4 transition duration-150 hover:bg-muted-bg"
     >
       {children}
@@ -44,15 +45,15 @@ export function Brand() {
 }
 
 /**
- * The screen's one amber call to action (Decision 18). Its label is large and bold on purpose: white on
- * amber is 3.2:1, which WCAG accepts for large bold text only.
+ * The screen's one amber call to action (Decision 18), as a style so that a link can wear it too. Its label is large
+ * and bold on purpose: white on amber is 3.2:1, which WCAG accepts for large bold text only.
  */
+export const primaryActionClass =
+  'rounded-lg bg-accent px-6 py-2 font-heading text-xl font-semibold text-on-accent shadow-soft transition duration-200 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60'
+
 export function PrimaryButton({ children, className = '', ...props }) {
   return (
-    <button
-      className={`rounded-lg bg-accent px-6 py-2 font-heading text-xl font-semibold text-on-accent shadow-soft transition duration-200 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
-      {...props}
-    >
+    <button className={`${primaryActionClass} ${className}`} {...props}>
       {children}
     </button>
   )

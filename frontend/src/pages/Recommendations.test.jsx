@@ -1,0 +1,357 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { StrictMode } from 'react'
+import { MemoryRouter, useLocation } from 'react-router'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { App } from '../App.jsx'
+import { saveSession } from '../auth/session.js'
+import { NETWORK_MESSAGE } from '../errors.js'
+import {
+  ASK_IN_CHAT,
+  EDIT_PROFILE,
+  LOADING,
+  PRACTISE_AN_INTERVIEW,
+  REVIEW_MY_CV,
+  SUBTITLE,
+  chatQuestion,
+} from '../recommendationsText.js'
+import { deferred, reply, stubApi } from '../test/helpers.js'
+
+const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+
+// The server's own words, as sent (the specification, Part 4).
+const INSUFFICIENT =
+  'Recommendations need your programme and at least one skill. Add them to your profile, then come back.'
+const UNAVAILABLE =
+  'Recommendations are temporarily unavailable. Nothing was saved. Please try again in a few minutes.'
+
+const EXAM_NOTE =
+  "You said: Avoid extra professional or licensure exams after my degree. This career's recorded route: “CPA(K): KASNEB sets the curriculum and examinations, and completing the course is required for ICPAK registration.”"
+const INTERNSHIP_NOTE =
+  "You said: Avoid a compulsory internship or pupillage after my degree. This career's recorded route: “Medical Practitioners and Dentists Act: full registration needs a recognised degree and internship.”"
+
+/** A result as the server sends it: the eight fields and no others. */
+function career(rank, title, extra = {}) {
+  return {
+    rank,
+    careerId: `C0${rank}0`,
+    title,
+    industry: `Industry of ${title}`,
+    description: `What a ${title} does, in the dataset's words.`,
+    requiredSkills: [`Skill A of ${title}`, `Skill B of ${title}`],
+    entryRoutes: `How to become a ${title}, as recorded.`,
+    routeNotes: [],
+    ...extra,
+  }
+}
+
+const FIVE = [
+  career(1, 'Accountant', { routeNotes: [EXAM_NOTE] }),
+  career(2, 'Actuary'),
+  career(3, 'Medical Practitioner', { routeNotes: [INTERNSHIP_NOTE] }),
+  career(4, 'Statistical Assistant'),
+  career(5, 'Software Engineer'),
+]
+
+let api
+
+function open(routes, { path = '/recommendations', strict = false } = {}) {
+  saveSession({ accessToken: 't', expiresAt: future, role: 'STUDENT' }, false)
+  api = stubApi({ 'GET /api/profile': reply(200, { declaredSkills: [], interests: [], courseHistory: { programme: null, courses: [] }, personalConstraints: [] }), ...routes })
+  const tree = (
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+      <LocationState />
+    </MemoryRouter>
+  )
+  return render(strict ? <StrictMode>{tree}</StrictMode> : tree)
+}
+
+/** What the router carries with the current entry, so a test can see that a draft is not left behind. */
+function LocationState() {
+  const location = useLocation()
+  // Not <output>: its implicit role is "status", which the loading message also has.
+  return <span data-testid="location-state">{JSON.stringify(location.state)}</span>
+}
+
+const ranked = (results = FIVE) => ({ 'POST /api/recommendations': reply(200, { results }) })
+const card = (name) => screen.getByRole('button', { name: new RegExp(name) })
+
+afterEach(() => {
+  expect(api.unexpected, 'the screen asked for nothing it should not').toEqual([])
+})
+
+describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
+  it('asks for the ranking once, when it is opened, and shows five careers in rank order', async () => {
+    open(ranked())
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })).toBeInTheDocument()
+    expect(screen.getByText(SUBTITLE)).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      '1AccountantIndustry of Accountant',
+      '2ActuaryIndustry of ActuarySkill A of ActuarySkill B of Actuary',
+      '3Medical PractitionerIndustry of Medical PractitionerSkill A of Medical PractitionerSkill B of Medical Practitioner',
+      '4Statistical AssistantIndustry of Statistical AssistantSkill A of Statistical AssistantSkill B of Statistical Assistant',
+      '5Software EngineerIndustry of Software EngineerSkill A of Software EngineerSkill B of Software Engineer',
+    ])
+    expect(api.count('POST /api/recommendations')).toBe(1)
+  })
+
+  it('has the amber Edit profile link to the profile, the way back for UC-04', async () => {
+    open(ranked())
+    const link = await screen.findByRole('link', { name: EDIT_PROFILE })
+    expect(link).toHaveAttribute('href', '/profile')
+    expect(link.className).toContain('bg-accent')
+  })
+
+  it('opens the first card and closes the others', async () => {
+    open(ranked())
+    await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
+
+    expect(card('Accountant')).toHaveAttribute('aria-expanded', 'true')
+    for (const title of ['Actuary', 'Medical Practitioner', 'Statistical Assistant', 'Software Engineer']) {
+      expect(card(title)).toHaveAttribute('aria-expanded', 'false')
+    }
+    expect(screen.getAllByRole('region')).toHaveLength(1)
+  })
+
+  it('shows on an open card exactly the listed fields, and on a closed one the title, industry and skills', async () => {
+    open(ranked())
+    await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
+
+    const details = screen.getByRole('region', { name: /Accountant/ })
+    expect(within(details).getByText("What a Accountant does, in the dataset's words.")).toBeInTheDocument()
+    expect(within(details).getByRole('heading', { level: 3, name: 'Required skills' })).toBeInTheDocument()
+    expect(within(details).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Skill A of Accountant',
+      'Skill B of Accountant',
+    ])
+    expect(within(details).getByRole('heading', { level: 3, name: 'Kenyan routes' })).toBeInTheDocument()
+    expect(within(details).getByText('How to become a Accountant, as recorded.')).toBeInTheDocument()
+
+    // A closed card has no description or route: only what is on its header.
+    expect(screen.queryByText("What a Actuary does, in the dataset's words.")).not.toBeInTheDocument()
+    expect(screen.queryByText('How to become a Actuary, as recorded.')).not.toBeInTheDocument()
+    expect(card('Actuary')).toHaveTextContent('Industry of Actuary')
+    expect(card('Actuary')).toHaveTextContent('Skill A of Actuary')
+  })
+
+  it('opens and closes a card with the keyboard alone', async () => {
+    const user = userEvent.setup()
+    open(ranked())
+    await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
+
+    card('Actuary').focus()
+    await user.keyboard('{Enter}')
+    expect(card('Actuary')).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText("What a Actuary does, in the dataset's words.")).toBeInTheDocument()
+    await user.keyboard(' ')
+    expect(card('Actuary')).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText("What a Actuary does, in the dataset's words.")).not.toBeInTheDocument()
+  })
+
+  it('lets each card open and close on its own', async () => {
+    const user = userEvent.setup()
+    open(ranked())
+    await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
+
+    await user.click(card('Software Engineer'))
+    await user.click(card('Accountant'))
+
+    expect(card('Software Engineer')).toHaveAttribute('aria-expanded', 'true')
+    expect(card('Accountant')).toHaveAttribute('aria-expanded', 'false')
+    expect(card('Actuary')).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('shows no score, percentage, label, explanation, save, history, sort or refresh control', async () => {
+    const user = userEvent.setup()
+    open(ranked())
+    await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
+    for (const title of ['Actuary', 'Medical Practitioner', 'Statistical Assistant', 'Software Engineer']) {
+      await user.click(card(title))
+    }
+
+    const main = screen.getByRole('main')
+    expect(main.textContent).not.toMatch(/score|similar|percent|%|match|\bfit\b|why|explain|save|bookmark|past recommendations|previous|sort|filter|refresh|competitive/i)
+    // The only buttons are the five card headers: nothing to save, sort or refresh.
+    expect(within(main).getAllByRole('button').map((button) => button.getAttribute('aria-expanded'))).toEqual(
+      Array(5).fill('true'),
+    )
+    // The only links are the way back to the profile and one "Ask in chat" per open card.
+    expect(within(main).getAllByRole('link').map((link) => link.textContent)).toEqual([
+      EDIT_PROFILE,
+      ...Array(5).fill(ASK_IN_CHAT),
+    ])
+  })
+
+  it('shows a route note exactly as the server sent it, and none on a career without one', async () => {
+    const user = userEvent.setup()
+    open(ranked())
+    await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
+    await user.click(card('Actuary'))
+    await user.click(card('Medical Practitioner'))
+
+    expect(within(screen.getByRole('region', { name: /Accountant/ })).getByText(EXAM_NOTE)).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: /Medical Practitioner/ })).getByText(INTERNSHIP_NOTE)).toBeInTheDocument()
+    const actuary = screen.getByRole('region', { name: /Actuary/ })
+    expect(actuary.textContent).not.toContain('You said')
+  })
+
+  it('shows two notes, one per preference, when the server sends two', async () => {
+    const both = [EXAM_NOTE.replace('CPA(K): KASNEB sets', 'Practising requires'), INTERNSHIP_NOTE]
+    open(ranked([career(1, 'Nurse', { routeNotes: both }), ...FIVE.slice(1)]))
+
+    const details = await screen.findByRole('region', { name: /Nurse/ })
+    expect(within(details).getAllByText(/^You said:/)).toHaveLength(2)
+  })
+
+  it('shows the interview and CV links as plain text marked Not available yet, and Ask in chat as a link', async () => {
+    open(ranked())
+    const details = await screen.findByRole('region', { name: /Accountant/ })
+
+    for (const label of [PRACTISE_AN_INTERVIEW, REVIEW_MY_CV]) {
+      const item = within(details).getByText(label)
+      expect(item.closest('a')).toBeNull()
+      expect(item.closest('button')).toBeNull()
+      expect(item.closest('[aria-disabled="true"]')).toHaveTextContent('Not available yet')
+    }
+    expect(within(details).getByRole('link', { name: ASK_IN_CHAT })).toHaveAttribute('href', '/guidance')
+  })
+
+  it('writes "Top 3 careers" when only three are active', async () => {
+    open(ranked(FIVE.slice(0, 3)))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Top 3 careers in rank order' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(3)
+  })
+
+  it('makes one request even where React runs the effect twice (development)', async () => {
+    open(ranked(), { strict: true })
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })).toBeInTheDocument()
+    expect(api.count('POST /api/recommendations')).toBe(1)
+  })
+
+  it('makes a new request on each visit, since there is no history', async () => {
+    const user = userEvent.setup()
+    open({ ...ranked(), 'GET /api/conversations': reply(200, []) })
+    await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
+
+    await user.click(screen.getByRole('link', { name: 'Dashboard' }))
+    await user.click(await screen.findByRole('link', { name: /Career Recommendations/ }))
+    await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
+
+    expect(api.count('POST /api/recommendations')).toBe(2)
+  })
+})
+
+describe('the Recommendations screen while waiting and when it cannot show careers', () => {
+  it('says it is ranking while the request is out, with the way back to the profile already there', async () => {
+    const held = deferred()
+    open({ 'POST /api/recommendations': () => held.promise })
+
+    expect(await screen.findByRole('status')).toHaveTextContent(LOADING)
+    expect(screen.getByRole('heading', { level: 1, name: 'Recommendations' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: EDIT_PROFILE })).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Careers in rank order' })).not.toBeInTheDocument()
+
+    held.resolve(reply(200, { results: FIVE }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })).toBeInTheDocument()
+  })
+
+  it('directs a student whose profile is not enough to the profile, in the server\'s words', async () => {
+    open({ 'POST /api/recommendations': reply(409, { detail: INSUFFICIENT }) })
+
+    expect(await screen.findByText(INSUFFICIENT)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: EDIT_PROFILE })).toHaveAttribute('href', '/profile')
+    expect(screen.queryAllByRole('heading', { level: 2 })).toHaveLength(0)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(api.count('POST /api/recommendations')).toBe(1)
+  })
+
+  it('shows the server\'s unavailable message and no careers, and does not try again by itself', async () => {
+    open({ 'POST /api/recommendations': reply(503, { detail: UNAVAILABLE }) })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(UNAVAILABLE)
+    expect(screen.queryAllByRole('heading', { level: 2 })).toHaveLength(0)
+    expect(screen.getByRole('link', { name: EDIT_PROFILE })).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(api.count('POST /api/recommendations')).toBe(1)
+  })
+
+  it('says so when the platform cannot be reached', async () => {
+    open({ 'POST /api/recommendations': () => Promise.reject(new Error('offline')) })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(NETWORK_MESSAGE)
+    expect(screen.queryAllByRole('heading', { level: 2 })).toHaveLength(0)
+  })
+
+  it('does not disturb the screen the student went to when an answer arrives late', async () => {
+    const user = userEvent.setup()
+    const held = deferred()
+    open({ 'POST /api/recommendations': () => held.promise, 'GET /api/conversations': reply(200, []) })
+    await screen.findByRole('status')
+
+    await user.click(screen.getByRole('link', { name: 'Guidance' }))
+    held.resolve(reply(200, { results: FIVE }))
+    await waitFor(() => expect(screen.getByRole('link', { name: 'New conversation' })).toBeInTheDocument())
+
+    expect(screen.queryByRole('heading', { name: 'Top five careers in rank order' })).not.toBeInTheDocument()
+  })
+})
+
+describe('"Ask in chat" (UC-04 link; G-c point 7 and acceptance test 8)', () => {
+  const guidance = { 'GET /api/conversations': reply(200, []) }
+
+  it('opens a new conversation with an editable question in the box, and sends nothing', async () => {
+    const user = userEvent.setup()
+    open({ ...ranked(), ...guidance })
+    const details = await screen.findByRole('region', { name: /Accountant/ })
+
+    await user.click(within(details).getByRole('link', { name: ASK_IN_CHAT }))
+
+    const box = await screen.findByRole('textbox', { name: 'Your question' })
+    expect(box).toHaveValue(chatQuestion('Accountant'))
+    expect(box).toHaveValue('Tell me about the Accountant career: what the work involves and how to enter it.')
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
+    // Nothing was created and nothing was asked: only the list of conversations was read.
+    expect(api.count('POST /api/conversations')).toBe(0)
+    expect(api.calls.filter((call) => call.startsWith('POST') && call !== 'POST /api/recommendations')).toEqual([])
+    expect(screen.queryByRole('list', { name: 'Messages' })?.children ?? []).toHaveLength(0)
+
+    // It is a draft: the student can change it.
+    await user.type(box, ' Also: what about pay?')
+    expect(box).toHaveValue(`${chatQuestion('Accountant')} Also: what about pay?`)
+  })
+
+  it('does not leave the draft behind in the history entry, so a reload starts with an empty box', async () => {
+    const user = userEvent.setup()
+    open({ ...ranked(), ...guidance })
+    const details = await screen.findByRole('region', { name: /Accountant/ })
+    expect(screen.getByTestId('location-state')).toHaveTextContent('null')
+
+    await user.click(within(details).getByRole('link', { name: ASK_IN_CHAT }))
+    await screen.findByRole('textbox', { name: 'Your question' })
+
+    await waitFor(() => expect(screen.getByTestId('location-state')).toHaveTextContent('null'))
+    expect(screen.getByRole('textbox', { name: 'Your question' })).toHaveValue(chatQuestion('Accountant'))
+  })
+
+  it('leaves an empty box when the chat is opened any other way', async () => {
+    open(guidance, { path: '/guidance' })
+
+    expect(await screen.findByRole('textbox', { name: 'Your question' })).toHaveValue('')
+  })
+
+  it('names the career it was opened from, whichever card it was', async () => {
+    const user = userEvent.setup()
+    open({ ...ranked(), ...guidance })
+    await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
+    await user.click(card('Software Engineer'))
+
+    const details = screen.getByRole('region', { name: /Software Engineer/ })
+    await user.click(within(details).getByRole('link', { name: ASK_IN_CHAT }))
+
+    expect(await screen.findByRole('textbox', { name: 'Your question' })).toHaveValue(chatQuestion('Software Engineer'))
+  })
+})
