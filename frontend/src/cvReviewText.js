@@ -1,0 +1,75 @@
+// The words the CV Review screen adds of its own (derived copy, Decision 52(a); cv-review-sprint-specification.md,
+// Part 6, CR1). Everything else it shows is the server's, as sent: the suggestions, the career's skills, the document
+// titles, and every refusal message. FR-05 forbids showing a grade of any kind, a verdict or a rewrite, so nothing here
+// names one: a test reads every string below and the screen's source.
+
+export const HEADING = 'CV review'
+
+export const FILE_LABEL = 'Your CV'
+export const FILE_HELP =
+  'A text-based PDF or Word (.docx) file, up to 5 MB and 4 pages. Scanned CVs cannot be read. Your file is read and not kept.'
+export const CHOOSE_FILE = 'Choose a file'
+export const NO_FILE = 'No file chosen'
+
+export const CAREER_LABEL = 'Target career (optional)'
+export const NO_TARGET_CAREER = 'No target career'
+export const CAREER_HELP = "With a career, the review adds a section on that career's required skills."
+export const LOADING_CAREERS = 'Loading careers…'
+
+export const SUBMIT = 'Review this CV'
+
+// While the review runs: a plain request and response (NFR-10), so one honest sentence and no percentage or countdown.
+// A review took about 160 s on the development machine and an estimated 160 to 210 s on the server (R2).
+export const PROGRESS = 'Reading your CV and writing feedback. This usually takes two to three minutes.'
+export const SLOW = 'This is taking longer than usual. It can take up to five minutes.'
+export const NEXT_IN_LINE = 'Your review is next in line.'
+
+export const PANELS = [
+  { key: 'content', title: 'Content' },
+  { key: 'structure', title: 'Structure' },
+  { key: 'presentation', title: 'Presentation' },
+]
+export const NO_SUGGESTIONS = 'No suggestions for this section.'
+
+export const RETRIEVED_FROM = 'Retrieved from:'
+export const SOURCES_AND_CREDITS = 'Sources and credits'
+// True of every review, because every review is grounded in the same CV-preparation passages and none of them is
+// Kenyan (Decision 49: a country's convention is never passed off as Kenyan practice; the Decision 58 amendment).
+export const OUTSIDE_KENYA =
+  'Some of this guidance comes from the UK National Careers Service and other sources outside Kenya. Practice in Kenya may differ.'
+
+/** The largest file the server reads (cv-review.max-bytes, 5 MB). A larger one is never sent. */
+export const MAX_FILE_BYTES = 5 * 1024 * 1024
+/** The server's own refusal (CvUnreadableException.Reason.TOO_LARGE), word for word: a test holds the two together. */
+export const TOO_LARGE =
+  'This file is larger than 5 MB, so it cannot be read. Upload a smaller copy of your CV as a PDF or Word (.docx) file.'
+
+export const requiredSkillsHeading = (career) => `Required skills for ${career}`
+export const skillShown = (skill, quote) => `${skill}: shown, in the line "${quote}"`
+export const skillNotShown = (skill) => `${skill}: not clearly shown in the CV`
+
+/** "{section}: the line "{quote}". {change}", or "{section}: {change}" when the suggestion is about something missing. */
+export function suggestionText({ section, quote, change }) {
+  return quote ? `${section}: the line "${quote}". ${change}` : `${section}: ${change}`
+}
+
+export const reviewHeading = (when) => `Review of ${when}`
+export const targetCareerLine = (career) => (career ? `Target career: ${career.title}` : NO_TARGET_CAREER)
+
+const when = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+/** "10 Oct 2026, 09:41", in the reader's own time zone. */
+export const formatWhen = (instant) => when.format(new Date(instant))
+
+/** The chosen file's size as the student reads it: "812 KB", "1.2 MB". */
+export function formatSize(bytes) {
+  if (bytes < 1024 * 1024) {
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}

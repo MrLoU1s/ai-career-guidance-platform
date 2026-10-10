@@ -103,7 +103,80 @@ describe('the api module (AGENTS.md section 8; the specification rule R1)', () =
     await expect(api.requestPasswordReset('a@strathmore.edu')).rejects.toMatchObject({ kind: 'network', detail: null })
   })
 
-  it('waits longer for an answer than the server does (200 s against its 180 s)', () => {
-    expect(api.ANSWER_TIMEOUT_MS).toBeGreaterThan(180_000)
+  it('waits for a chat answer as long as the worst case on the server: a question queued behind a review (500 s)', () => {
+    // A review's 300 s, a chat answer's 180 s and a margin (Decision 58, R2(f)); it was 200 s before CV review.
+    expect(api.ANSWER_TIMEOUT_MS).toBe(500_000)
+    expect(api.ANSWER_TIMEOUT_MS).toBeGreaterThan(300_000 + 180_000)
+  })
+
+  it('waits longer for a CV review than the server does (330 s against its 300 s)', () => {
+    expect(api.REVIEW_TIMEOUT_MS).toBe(330_000)
+    expect(api.REVIEW_TIMEOUT_MS).toBeGreaterThan(300_000)
+  })
+})
+
+describe('the raw-body upload path (Decision 58, R1 and R5)', () => {
+  const cv = new File([new Uint8Array([37, 80, 68, 70, 45])], 'my-private-cv.pdf', { type: 'application/pdf' })
+
+  beforeEach(() => {
+    saveSession({ accessToken: 'abc', expiresAt: future, role: 'STUDENT' }, false)
+    fetchMock.mockReturnValue(reply(201, { cvReviewId: 1 }))
+  })
+
+  it('sends the file itself as the body: no JSON, no form, no field around it', async () => {
+    await api.reviewCv(cv, null)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/cv-reviews')
+    expect(init.method).toBe('POST')
+    expect(init.body).toBe(cv)
+    expect(init.body).not.toBeInstanceOf(FormData)
+    expect(init.headers['Content-Type']).toBe('application/octet-stream')
+    expect(init.headers.Authorization).toBe('Bearer abc')
+  })
+
+  it('never puts the file name in the request: not in the address, not in a header', async () => {
+    await api.reviewCv(cv, 'C001')
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(`${url} ${JSON.stringify(init.headers)}`).not.toMatch(/my-private-cv|\.pdf/i)
+  })
+
+  it('names the career, when there is one, as the query parameter and nothing else', async () => {
+    await api.reviewCv(cv, 'C001')
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/cv-reviews?careerId=C001')
+  })
+
+  it('leaves the JSON calls as they were: a JSON body and a JSON content type', async () => {
+    fetchMock.mockReturnValue(reply(200, {}))
+    await api.saveProfile({ declaredSkills: [] })
+    const [, init] = fetchMock.mock.calls[0]
+    expect(init.headers['Content-Type']).toBe('application/json')
+    expect(JSON.parse(init.body)).toEqual({ declaredSkills: [] })
+  })
+
+  it('gives a CV review its own wait of 330 s, and the default wait to nothing it did not ask for', async () => {
+    const timers = vi.spyOn(globalThis, 'setTimeout')
+    await api.reviewCv(cv, null)
+    expect(timers.mock.calls.map((call) => call[1])).toContain(330_000)
+  })
+
+  it('gives a chat question the 500 s wait', async () => {
+    const timers = vi.spyOn(globalThis, 'setTimeout')
+    fetchMock.mockReturnValue(reply(201, {}))
+    await api.ask(3, 'What does an accountant do?')
+    expect(timers.mock.calls.map((call) => call[1])).toContain(500_000)
+  })
+
+  it('reads the careers list from /api/careers', async () => {
+    fetchMock.mockReturnValue(reply(200, [{ careerId: 'C001', title: 'Software Engineer' }]))
+    await expect(api.listCareers()).resolves.toEqual([{ careerId: 'C001', title: 'Software Engineer' }])
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/careers')
+  })
+
+  it('shows the server text of a refused upload as sent, with the status', async () => {
+    fetchMock.mockReturnValue(reply(413, { status: 413, detail: 'This file is larger than 5 MB, so it cannot be read.' }))
+    await expect(api.reviewCv(cv, null)).rejects.toMatchObject({
+      status: 413,
+      detail: 'This file is larger than 5 MB, so it cannot be read.',
+    })
   })
 })

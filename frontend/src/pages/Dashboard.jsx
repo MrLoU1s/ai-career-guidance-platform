@@ -26,7 +26,7 @@ const MODULES = [
     title: 'CV Review',
     description: 'Upload a CV and read section-by-section suggestions.',
     icon: FileText,
-    path: null,
+    path: '/cv-review',
   },
   {
     title: 'Interview Practice',

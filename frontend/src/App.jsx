@@ -5,11 +5,13 @@ import { ChatProvider } from './chat/ChatContext.jsx'
 import { HomeRedirect, RequireRole, SignedOutOnly } from './auth/guards.jsx'
 import { AdminLayout } from './components/AdminLayout.jsx'
 import { StudentLayout } from './components/StudentLayout.jsx'
+import { ReviewProvider } from './review/ReviewContext.jsx'
 import { AdminAccounts } from './pages/AdminAccounts.jsx'
 import { AdminDatasets } from './pages/AdminDatasets.jsx'
 import { AdminHome } from './pages/AdminHome.jsx'
 import { AdminPersonalData } from './pages/AdminPersonalData.jsx'
 import { CreateAccount } from './pages/CreateAccount.jsx'
+import { CvReview } from './pages/CvReview.jsx'
 import { Dashboard } from './pages/Dashboard.jsx'
 import { ForgotPassword } from './pages/ForgotPassword.jsx'
 import { Guidance } from './pages/Guidance.jsx'
@@ -19,76 +21,79 @@ import { SetPassword } from './pages/SetPassword.jsx'
 import { SignIn } from './pages/SignIn.jsx'
 import { Sources } from './pages/Sources.jsx'
 
-// The routes of the frontend screen specification (rule R5). There is deliberately no route yet for CV Review or
-// Interview Practice (Sprints 3 and 4). Accounts and Personal data are task 5.12 (Decision 55); Recommendations and
-// the administrator's careers and knowledge-base screen are task 5.3, Stages 3 and 4 (Decisions 54 and 56).
+// The routes of the frontend screen specification (rule R5). There is deliberately no route yet for Interview Practice
+// (Sprint 4). Accounts and Personal data are task 5.12 (Decision 55); Recommendations and the administrator's careers
+// and knowledge-base screen are task 5.3, Stages 3 and 4 (Decisions 54 and 56); CV Review is task 5.4 (Decision 58).
 // The router itself (BrowserRouter, or MemoryRouter in tests) wraps this component.
 export function App() {
   return (
     <AuthProvider>
       <ChatProvider>
-        <Routes>
-          <Route
-            path="/sign-in"
-            element={
-              <SignedOutOnly>
-                <SignIn />
-              </SignedOutOnly>
-            }
-          />
-          <Route
-            path="/create-account"
-            element={
-              <SignedOutOnly>
-                <CreateAccount />
-              </SignedOutOnly>
-            }
-          />
-          <Route
-            path="/forgot-password"
-            element={
-              <SignedOutOnly>
-                <ForgotPassword />
-              </SignedOutOnly>
-            }
-          />
-          {/* Open to anyone: the emailed link's token decides what happens (FR-11, FR-12). */}
-          <Route path="/set-password" element={<SetPassword />} />
-          <Route
-            path="/admin"
-            element={
-              <RequireRole role="ADMINISTRATOR">
-                <AdminHome />
-              </RequireRole>
-            }
-          />
-          <Route
-            element={
-              <RequireRole role="ADMINISTRATOR">
-                <AdminLayout />
-              </RequireRole>
-            }
-          >
-            <Route path="/admin/accounts" element={<AdminAccounts />} />
-            <Route path="/admin/personal-data" element={<AdminPersonalData />} />
-            <Route path="/admin/careers" element={<AdminDatasets />} />
-          </Route>
-          <Route
-            element={
-              <RequireRole role="STUDENT">
-                <StudentLayout />
-              </RequireRole>
-            }
-          >
-            <Route path="/dashboard" element={<Dashboard />} />
-            {/* One route with an optional conversation, so opening a conversation keeps the same screen mounted. */}
-            <Route path="/guidance/:conversationId?" element={<Guidance />} />
-            <Route path="/sources" element={<Sources />} />
-            <Route path="/recommendations" element={<Recommendations />} />
-            <Route path="/profile" element={<Profile />} />
-          </Route>
-          <Route path="*" element={<HomeRedirect />} />
-        </Routes>
+        <ReviewProvider>
+          <Routes>
+            <Route
+              path="/sign-in"
+              element={
+                <SignedOutOnly>
+                  <SignIn />
+                </SignedOutOnly>
+              }
+            />
+            <Route
+              path="/create-account"
+              element={
+                <SignedOutOnly>
+                  <CreateAccount />
+                </SignedOutOnly>
+              }
+            />
+            <Route
+              path="/forgot-password"
+              element={
+                <SignedOutOnly>
+                  <ForgotPassword />
+                </SignedOutOnly>
+              }
+            />
+            {/* Open to anyone: the emailed link's token decides what happens (FR-11, FR-12). */}
+            <Route path="/set-password" element={<SetPassword />} />
+            <Route
+              path="/admin"
+              element={
+                <RequireRole role="ADMINISTRATOR">
+                  <AdminHome />
+                </RequireRole>
+              }
+            />
+            <Route
+              element={
+                <RequireRole role="ADMINISTRATOR">
+                  <AdminLayout />
+                </RequireRole>
+              }
+            >
+              <Route path="/admin/accounts" element={<AdminAccounts />} />
+              <Route path="/admin/personal-data" element={<AdminPersonalData />} />
+              <Route path="/admin/careers" element={<AdminDatasets />} />
+            </Route>
+            <Route
+              element={
+                <RequireRole role="STUDENT">
+                  <StudentLayout />
+                </RequireRole>
+              }
+            >
+              <Route path="/dashboard" element={<Dashboard />} />
+              {/* One route with an optional conversation, so opening a conversation keeps the same screen mounted. */}
+              <Route path="/guidance/:conversationId?" element={<Guidance />} />
+              <Route path="/sources" element={<Sources />} />
+              <Route path="/recommendations" element={<Recommendations />} />
+              <Route path="/cv-review" element={<CvReview />} />
+              <Route path="/profile" element={<Profile />} />
+            </Route>
+            <Route path="*" element={<HomeRedirect />} />
+          </Routes>
+        </ReviewProvider>
       </ChatProvider>
     </AuthProvider>
   )

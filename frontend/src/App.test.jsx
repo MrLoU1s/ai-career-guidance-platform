@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import * as api from './api.js'
 import { App } from './App.jsx'
 import { loadSession, saveSession } from './auth/session.js'
+import { reply, stubApi } from './test/helpers.js'
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
 
@@ -94,7 +95,8 @@ describe('role routing (NFR-05, client half; the specification rule R5)', () => 
     expect(screen.getByRole('heading', { name: 'Welcome' })).toBeInTheDocument()
   })
 
-  it.each(['/cv-review', '/interview-practice', '/nowhere'])(
+  // Interview Practice (Sprint 4) has no page yet; CV Review does since task 5.4 (see its own test file).
+  it.each(['/interview-practice', '/nowhere'])(
     'has no page at %s: it redirects home',
     (path) => {
       signedInAs('STUDENT')
@@ -105,33 +107,45 @@ describe('role routing (NFR-05, client half; the specification rule R5)', () => 
 })
 
 describe('the navigation (Figures 4.10, 4.11, 4.15; Decision 53, D1)', () => {
-  it('lists every student screen in the drawn order, with the modules not built yet as text, not links', () => {
+  it('lists every student screen in the drawn order, with the module not built yet as text, not a link', () => {
     signedInAs('STUDENT')
     renderAt('/dashboard')
     const nav = screen.getByRole('navigation', { name: 'Main' })
     const links = within(nav)
       .getAllByRole('link')
       .map((link) => link.textContent)
-    expect(links).toEqual(['Dashboard', 'Guidance', 'Recommendations', 'Profile'])
+    expect(links).toEqual(['Dashboard', 'Guidance', 'Recommendations', 'CV Review', 'Profile'])
     expect(within(nav).getByRole('link', { name: 'Recommendations' })).toHaveAttribute('href', '/recommendations')
-    for (const label of ['CV Review', 'Interview Practice']) {
-      const item = within(nav).getByText(label)
-      expect(item.closest('a')).toBeNull()
-      expect(item.closest('[aria-disabled="true"]')).toHaveTextContent('Not available yet')
-    }
+    expect(within(nav).getByRole('link', { name: 'CV Review' })).toHaveAttribute('href', '/cv-review')
+    // Interview Practice is Sprint 4: shown, disabled and labelled, never a link.
+    const item = within(nav).getByText('Interview Practice')
+    expect(item.closest('a')).toBeNull()
+    expect(item.closest('[aria-disabled="true"]')).toHaveTextContent('Not available yet')
+    // CV Review is built, so it carries no such label.
+    expect(within(nav).getByText('CV Review').closest('[aria-disabled="true"]')).toBeNull()
   })
 
-  it('shows four dashboard tiles, of which Career Guidance and Career Recommendations are links', () => {
+  it('shows four dashboard tiles, of which Career Guidance, Career Recommendations and CV Review are links', () => {
     signedInAs('STUDENT')
     renderAt('/dashboard')
     const main = screen.getByRole('main')
     expect(within(main).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/guidance',
       '/recommendations',
+      '/cv-review',
     ])
-    for (const title of ['CV Review', 'Interview Practice']) {
-      expect(within(main).getByText(title).closest('[aria-disabled="true"]')).toHaveTextContent('Not available yet')
-    }
+    expect(within(main).getByText('CV Review').closest('[aria-disabled="true"]')).toBeNull()
+    expect(within(main).getByText('Interview Practice').closest('[aria-disabled="true"]')).toHaveTextContent(
+      'Not available yet',
+    )
+  })
+
+  it('opens the CV Review screen from its navigation entry', async () => {
+    stubApi({ 'GET /api/careers': reply(200, []), 'GET /api/profile': reply(200, {}) })
+    signedInAs('STUDENT')
+    renderAt('/dashboard')
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'CV Review' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'CV review' })).toBeInTheDocument()
   })
 
   it('shows the saved programme, loaded from the profile (UC-01; the Figure 4.10 interpretation)', async () => {

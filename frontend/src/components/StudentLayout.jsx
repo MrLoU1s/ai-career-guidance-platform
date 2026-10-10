@@ -11,7 +11,7 @@ export const STUDENT_NAV = [
   { label: 'Dashboard', path: '/dashboard' },
   { label: 'Guidance', path: '/guidance' },
   { label: 'Recommendations', path: '/recommendations' },
-  { label: 'CV Review', path: null },
+  { label: 'CV Review', path: '/cv-review' },
   { label: 'Interview Practice', path: null },
   { label: 'Profile', path: '/profile' },
 ]

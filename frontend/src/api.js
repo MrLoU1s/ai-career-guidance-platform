@@ -11,8 +11,12 @@
 import { clearSession, loadSession } from './auth/session.js'
 
 const DEFAULT_TIMEOUT_MS = 30_000
-// The server abandons an answer after 180 s (NFR-11); the client must wait longer than that.
-export const ANSWER_TIMEOUT_MS = 200_000
+// The server abandons a chat answer after 180 s (NFR-11), but a question queued behind another request of the guard's
+// can wait for a whole CV review as well: a review's 300 s, a chat answer's 180 s and a margin (Decision 58, R2(f);
+// it supersedes Decision 53 D4's 200 s).
+export const ANSWER_TIMEOUT_MS = 500_000
+// A CV review has its own 300 s limit on the server (R2(c)); the client waits a little longer than that.
+export const REVIEW_TIMEOUT_MS = 330_000
 
 export class ApiError extends Error {
   /**
@@ -42,7 +46,9 @@ function sessionEnded() {
   unauthorizedHandler()
 }
 
-async function request(path, { method = 'GET', body, auth = true, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+// `body` is JSON. `file` is the one other kind: a File or Blob sent as the raw request body, unchanged, with no name and
+// no field around it (the CV upload, Decision 58 R1). It is the one place this module sends bytes that are not JSON.
+async function request(path, { method = 'GET', body, file, auth = true, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
   const headers = { Accept: 'application/json, application/problem+json' }
   if (auth) {
     const session = loadSession()
@@ -52,7 +58,9 @@ async function request(path, { method = 'GET', body, auth = true, timeoutMs = DE
     }
     headers.Authorization = `Bearer ${session.accessToken}`
   }
-  if (body !== undefined) {
+  if (file !== undefined) {
+    headers['Content-Type'] = 'application/octet-stream'
+  } else if (body !== undefined) {
     headers['Content-Type'] = 'application/json'
   }
 
@@ -63,7 +71,7 @@ async function request(path, { method = 'GET', body, auth = true, timeoutMs = DE
     response = await fetch(`/api${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: file !== undefined ? file : body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     })
   } catch (error) {
@@ -126,9 +134,22 @@ export const ask = (conversationId, question) =>
     body: { question },
     timeoutMs: ANSWER_TIMEOUT_MS,
   })
-// Decision 53, D5: the caller's own question, NONE, WAITING or ANSWERING. Polled only while a question is in flight.
+// Decision 53, D5: the caller's own request, NONE, WAITING or ANSWERING. Polled only while a question or a CV review is
+// in flight (a review runs inside the same one-at-a-time guard, so the status describes it too: Decision 58, R2).
 export const getAnswerStatus = () => request('/conversations/answer-status')
 export const getCredits = () => request('/knowledge-base/credits')
+
+// FR-05 (UC-05). The active careers the optional target is chosen from: identifiers and titles only (Decision 58, R6).
+export const listCareers = () => request('/careers')
+// The CV travels as the raw request body: no multipart, no file name, nothing but the bytes (R1, R5). The server reads
+// it in memory and keeps only the extracted text and the feedback. The career, if any, is a dataset identifier in the
+// query. The reply is the whole review.
+export const reviewCv = (file, careerId) =>
+  request(`/cv-reviews${careerId ? `?careerId=${encodeURIComponent(careerId)}` : ''}`, {
+    method: 'POST',
+    file,
+    timeoutMs: REVIEW_TIMEOUT_MS,
+  })
 
 // FR-04 (UC-04). Opening the Recommendations screen is the request: the server ranks the caller's stored profile and
 // stores the result (recommender-sprint-specification.md, Part 4). It takes no body, so nothing the client sends can
