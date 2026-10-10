@@ -143,8 +143,11 @@ reproducibility claim (known issue K10). Fix it here, commit, pull there.
   on a running Ollama.
 - **Generation is bounded** (NFR-11, Decision 38): one in flight per
   authenticated student, a small bounded queue, and a fast explicit failure when
-  full. Output length is capped (Decision 35) — the deployment serves roughly
-  four answers a minute, and prompt size is nearly free while output is not.
+  full. Output length is capped (Decision 35). Neither side is free (Decision 50,
+  superseding 35(d) and 38's estimate): the deployment reads about 28 prompt
+  tokens a second and writes about 7, so a typical answer spends more time
+  reading the prompt than writing, and the server serves roughly two answers a
+  minute.
 - **Retrieval refuses rather than guesses** (FR-03): when no passage clears the
   similarity threshold, **no model call is made** and the student is told what
   the knowledge base does cover.
