@@ -1,0 +1,82 @@
+Brian Kiprotich Cheruiyot
+Eldoret, Kenya
+Phone: 07xx xxx xxx
+Email: brian.cheruiyot@example.com
+GitHub: github.com/example
+
+Career Objective
+To obtain a challenging position as a software developer in a reputable organisation where I can apply my knowledge and skills for the growth of the organisation while also developing myself professionally.
+
+Personal Details
+Date of birth: 1 January 2003
+Gender: Male
+Marital status: Single
+Nationality: Kenyan
+ID number: 00000000
+Languages: English, Kiswahili, Kalenjin
+
+Education
+2022 - 2026: Bachelor of Science in Software Engineering, Moi University. Expected Second Class Honours (Upper Division).
+Course units: Object Oriented Programming, Web Development, Mobile Application Development, Database Systems, Operating Systems, Software Project Management, Human Computer Interaction, Machine Learning, Computer Security.
+2018 - 2021: Kenya Certificate of Secondary Education, Kapsabet Boys High School, Mean Grade A-.
+2010 - 2017: Kenya Certificate of Primary Education, Example Primary School.
+
+Work Experience
+January 2025 - April 2025: Software Development Attachment, Example County Government ICT Department, Eldoret
+- Developed a leave management module in Laravel that the HR office now uses for 300 staff
+- Fixed bugs in the county revenue collection portal
+- Wrote documentation for the systems I worked on
+- Participated in daily stand-up meetings
+- Assisted users with ICT problems
+
+May 2024 - August 2024: ICT Support Assistant (part-time), Example Cyber Solutions, Eldoret
+- Installed and configured software on client computers
+- Set up a small office network for a local school with 25 computers
+- Responsible for customer service
+- Handled printing, typing and photocopying for customers
+
+2022 - 2024: Freelance web developer
+- Designed websites for three small businesses in Eldoret using WordPress
+- Managed hosting and domain names for the clients
+
+Projects
+Farm Produce Marketplace (final year project, 2025 - 2026)
+An Android and web platform connecting smallholder farmers in Uasin Gishu with buyers. Built with Kotlin, React and a Node.js API with MongoDB. Tested with 40 farmers during a two-week pilot, who listed 150 products.
+
+Library Management System (2024)
+A desktop application in Java with MySQL for managing books, members and loans.
+
+Weather app (2023)
+A mobile app that shows weather forecasts using a public API.
+
+Technical Skills
+Programming languages: Java, Kotlin, Python, JavaScript, PHP, C++
+Frameworks: Laravel, React, Node.js, Django, Spring Boot
+Databases: MySQL, MongoDB, PostgreSQL
+Tools: Git, Docker, Linux, Figma, Postman
+Other: Microsoft Office, networking, computer repair
+
+Soft Skills
+Communication, teamwork, leadership, problem solving, critical thinking, time management, adaptability, creativity, attention to detail, ability to work under pressure
+
+Leadership and Activities
+- Chairperson, Moi University Computing Society, 2024 - 2025: organised four coding workshops attended by about 200 students
+- Member, university football team
+- Volunteer, Eldoret tree planting drive, 2023
+
+Certifications
+- Google IT Support Certificate, Coursera, 2023
+- Cisco CCNA Introduction to Networks, 2024
+- Example Online Course in Machine Learning, 2025
+
+Achievements
+- Winner, Moi University innovation challenge 2025
+- Best student in Mobile Application Development, 2024
+
+Hobbies and Interests
+Football, watching movies, travelling, reading technology news, playing chess, listening to music
+
+Referees
+1. Dr. Example One, Senior Lecturer, School of Computing, Moi University. Email: referee.one@example.com. Phone: 07xx xxx xxx
+2. Mr. Example Two, Head of ICT, Example County Government. Email: referee.two@example.com. Phone: 07xx xxx xxx
+3. Ms. Example Three, Director, Example Cyber Solutions. Email: referee.three@example.com. Phone: 07xx xxx xxx

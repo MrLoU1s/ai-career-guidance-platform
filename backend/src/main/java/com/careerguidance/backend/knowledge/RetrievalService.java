@@ -33,6 +33,10 @@ public class RetrievalService {
     private final EmbeddingClient embeddings;
     private final JdbcTemplate jdbc;
 
+    public String kbVersion() {
+        return rules.kbVersion();
+    }
+
     public RetrievalService(RetrievalRules rules, EmbeddingClient embeddings, JdbcTemplate jdbc) {
         this.rules = rules;
         this.embeddings = embeddings;
@@ -123,6 +127,27 @@ public class RetrievalService {
             throw new KnowledgeBaseUnavailableException("kb_passages is empty; the knowledge base has not been loaded");
         }
         return ranked;
+    }
+
+    /**
+     * CV review's grounding (FR-05; G-b point 5; Decision 58, R4): every passage of one knowledge-base category and,
+     * when a document is named, every passage of that document, in the order they were loaded, each with its similarity
+     * to the given vector. There is no top k and no threshold: G-b names the material, and a whole CV is a poor
+     * similarity query (measured 2026-10-10). The similarities are recorded for the audit, not used to choose.
+     */
+    static final String GROUNDING_SQL = """
+            SELECT passage_key, document_id, provenance->>'document_title' AS document_title, source_text,
+                   1 - cosine_distance(embedding, CAST(? AS vector)) AS similarity
+            FROM kb_passages
+            WHERE provenance->>'category' = ? OR document_id = ?
+            ORDER BY (document_id = ?), passage_id""";
+
+    public List<RetrievedPassage> everyPassageOf(String category, String documentId, float[] vector) {
+        String literal = KnowledgeBaseImporter.vectorLiteral(vector);
+        int[] rank = {0};
+        return jdbc.query(GROUNDING_SQL, (rs, row) -> new RetrievedPassage(rs.getString("passage_key"),
+                rs.getString("document_id"), rs.getString("document_title"), rs.getString("source_text"), ++rank[0],
+                rs.getDouble("similarity")), literal, category, documentId, documentId);
     }
 
     /**

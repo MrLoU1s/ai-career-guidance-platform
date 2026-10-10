@@ -25,6 +25,8 @@ import com.careerguidance.backend.conversation.AnswerUnavailableException;
 import com.careerguidance.backend.conversation.ConversationNotFoundException;
 import com.careerguidance.backend.conversation.ServiceBusyException;
 import com.careerguidance.backend.conversation.StudentBusyException;
+import com.careerguidance.backend.cvreview.CvReviewExceptions;
+import com.careerguidance.backend.cvreview.CvUnreadableException;
 import com.careerguidance.backend.datasets.DatasetImportUnavailableException;
 import com.careerguidance.backend.knowledge.KnowledgeBaseUnavailableException;
 import com.careerguidance.backend.knowledge.ModelUnavailableException;
@@ -111,11 +113,42 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Conversation not found.");
     }
 
-    /** NFR-11: one question in flight per student. */
+    /**
+     * NFR-11: one request in flight per student, a chat question or a CV review (Decision 58, R2(d)). One message for
+     * both screens, since either can be refused because of the other.
+     */
     @ExceptionHandler(StudentBusyException.class)
     ProblemDetail handleStudentBusy(StudentBusyException ex) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS,
-                "You already have a question being answered. Wait for its answer, then ask again.");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, StudentBusyException.MESSAGE);
+    }
+
+    /** UC-05's alternate flow: the file cannot be read; the problem is named and nothing was stored (G-b point 6). */
+    @ExceptionHandler(CvUnreadableException.class)
+    ProblemDetail handleCvUnreadable(CvUnreadableException ex) {
+        return ProblemDetail.forStatusAndDetail(ex.reason().status(), ex.reason().message());
+    }
+
+    /** G-b exceptions: a retired or unknown career cannot be reviewed against; nothing was stored. */
+    @ExceptionHandler(CvReviewExceptions.CareerNotSelectable.class)
+    ProblemDetail handleCareerNotSelectable(CvReviewExceptions.CareerNotSelectable ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT,
+                CvReviewExceptions.CareerNotSelectable.MESSAGE);
+    }
+
+    /** G-h acceptance test 2: no such review for this student; another student's looks exactly the same (NFR-05). */
+    @ExceptionHandler(CvReviewExceptions.NotFound.class)
+    ProblemDetail handleCvReviewNotFound(CvReviewExceptions.NotFound ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, CvReviewExceptions.NotFound.MESSAGE);
+    }
+
+    /**
+     * FR-05 exceptions: no review could be produced now. One message for every cause; nothing was stored and nothing is
+     * retried. Only the cause is logged, never the CV.
+     */
+    @ExceptionHandler(CvReviewExceptions.Unavailable.class)
+    ProblemDetail handleCvReviewUnavailable(CvReviewExceptions.Unavailable ex) {
+        log.warn("No CV review produced: {}", ex.getMessage());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, CvReviewExceptions.Unavailable.MESSAGE);
     }
 
     /** NFR-11: the generation queue is full, so the request is refused at once rather than left waiting. */

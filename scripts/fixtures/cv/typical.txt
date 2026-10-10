@@ -1,0 +1,45 @@
+WANJIRU KAMAU
+wanjiru.kamau@example.com / 07xx xxx xxx / Nairobi, Kenya | linkedin.com/in/example
+
+PERSONAL STATEMENT
+I am a third-year computer science student who is passionate about technology and wants to grow in a dynamic organisation where I can use my skills and gain experience.
+
+EDUCATION
+Bachelor of Science in Computer Science, University of Nairobi
+2023 - 2027 (expected)
+Relevant units: Data Structures, Databases, Software Engineering, Computer Networks
+
+Kenya Certificate of Secondary Education, Alliance Girls High School, 2022
+
+WORK EXPERIENCE
+IT Intern, Example Logistics Ltd, Nairobi | May 2025 - August 2025
+- Helped with data entry duties
+- Responsible for fixing computers
+- Worked on the company website
+- Attended team meetings
+
+Volunteer Tutor, Kibera Community Library | January 2024 - December 2024
+- Taught basic computer skills to secondary school students on Saturdays
+- Prepared lesson materials
+
+PROJECTS
+Student Attendance System (class project, 2025)
+- Built a web app in Django with a PostgreSQL database that records attendance for 120 students using QR codes
+- Reduced the time the lecturer spent on the roll call
+
+Personal budget tracker
+- android app
+
+SKILLS
+Skills: MS Office, teamwork, SQL, communication, Python, Java, leadership, Django, time management, Git
+
+ACHIEVEMENTS
+Second place, university hackathon 2024
+Dean's list 2024
+
+INTERESTS
+Chess, hiking, technology blogs
+
+REFEREES
+Dr. Example Lecturer, Department of Computing, University of Nairobi, lecturer@example.com
+Mr. Example Supervisor, IT Manager, Example Logistics Ltd, supervisor@example.com

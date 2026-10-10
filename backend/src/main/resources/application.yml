@@ -1,6 +1,12 @@
 spring:
   application:
     name: careerguidance-backend
+  # Off, deliberately (Decision 58, R1). Spring Boot 4.1.1 writes every multipart file to disk before the code sees it
+  # (file-size-threshold defaults to 0B), and FR-05 promises that an uploaded CV is never stored. The platform has no
+  # multipart upload: a CV arrives as the raw request body. With this off, no request to any endpoint can spool a part.
+  servlet:
+    multipart:
+      enabled: false
   flyway:
     enabled: true
   datasource:
@@ -37,6 +43,19 @@ spring:
           connectiontimeout: 10000
           timeout: 20000
           writetimeout: 20000
+
+# A CV larger than the limit is refused with 413 before it is read; Tomcat then reads and discards the rest of the body
+# so the browser receives that answer instead of a reset connection. Its default (2MB) is below the 5 MB limit.
+server:
+  tomcat:
+    max-swallow-size: 16MB
+
+# PDFBox and FontBox warn about a file's fonts and objects, which can carry its content; their warnings are not
+# events of the platform (DR-04: nothing of a CV is logged). Errors still show.
+logging:
+  level:
+    org.apache.pdfbox: ERROR
+    org.apache.fontbox: ERROR
 
 management:
   health:
@@ -113,3 +132,17 @@ app:
     # one waiting; a waiting student's worst case is about 1.6 min for typical answers, 2.7 min for slow ones.
     max-concurrent: 1
     queue-depth: 1
+  cv-review:
+    # FR-05 (Decision 58, specification R1). The limits a student is told on the screen.
+    max-bytes: 5MB
+    max-pages: 4
+    # Fewer words than this is what a scan's empty text layer looks like; more would crowd the 8,192-token window
+    # and the time limit (about 1.7 tokens a word, measured 2026-10-10).
+    min-words: 20
+    max-words: 1000
+    # R2: one model call, its own cap and limit. The approved prompt wrote 383 and 434 tokens for CVs of 229 and 539
+    # words and took 147 s and 176 s on this laptop with the prompt cache cold (measured 2026-10-10); the cap fails a
+    # runaway reply rather than trimming it, because cut-off JSON is not a review.
+    max-suggestions-per-panel: 2
+    max-tokens: 1000
+    timeout: 300s

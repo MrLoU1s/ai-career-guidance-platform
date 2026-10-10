@@ -89,11 +89,12 @@ class PersonalDataSchemaTest {
                 (row, i) -> new Edge(row.getString("child"), row.getString("parent"), row.getBoolean("cascades")));
 
         // The check is not vacuous: today's student tables are found by walking the keys, including the two
-        // recommendation tables Sprint 2 adds (task 5.3), which hang from the profile, not from users directly.
+        // recommendation tables Sprint 2 adds (task 5.3), which hang from the profile, not from users directly, and
+        // the CV reviews of Sprint 3 (task 5.4), whose key to career_records does not cascade and is allowed to.
         assertThat(covered(edges)).contains("users", "student_profiles", "password_tokens", "conversations", "messages",
-                "recommendations", "recommendation_items");
+                "recommendations", "recommendation_items", "cv_reviews");
         assertThat(tables).contains("users", "kb_passages", "messages", "career_records", "recommendations",
-                "recommendation_items");
+                "recommendation_items", "cv_reviews");
 
         assertThat(problems(tables, edges, HOLDS_NO_STUDENT_DATA)).isEmpty();
     }

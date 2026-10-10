@@ -345,7 +345,8 @@ class ConversationIntegrationTest {
 
         ask(amara, conversation, COVERED)
                 .andExpect(status().isTooManyRequests())
-                .andExpect(jsonPath("$.detail").value("You already have a question being answered. Wait for its answer, then ask again."));
+                .andExpect(jsonPath("$.detail").value(
+                        "You already have a question or a CV review in progress. Wait for it to finish, then try again."));
 
         release.countDown();
         assertThat(first.get(10, TimeUnit.SECONDS)).isEqualTo(200);

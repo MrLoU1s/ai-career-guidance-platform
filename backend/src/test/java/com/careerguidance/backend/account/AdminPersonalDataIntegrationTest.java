@@ -211,7 +211,7 @@ class AdminPersonalDataIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE role = 'STUDENT'", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users", Integer.class)).isEqualTo(1);
         for (String table : List.of("student_profiles", "password_tokens", "conversations", "messages",
-                "recommendations", "recommendation_items")) {
+                "recommendations", "recommendation_items", "cv_reviews")) {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class)).as(table).isZero();
         }
         mvc.perform(login(ADMIN_EMAIL, ADMIN_PASSWORD)).andExpect(status().isOk());
@@ -276,6 +276,10 @@ class AdminPersonalDataIntegrationTest {
             jdbc.update("INSERT INTO recommendation_items (recommendation_id, career_id, rank, similarity_score) "
                     + "VALUES (?, ?, ?, ?)", recommendation, "C00" + rank, rank, 0.9 - rank / 10.0);
         }
+        // A CV review against a curated career (FR-05): the review goes with the student, the career stays.
+        jdbc.update("INSERT INTO cv_reviews (user_id, career_id, submitted_cv, structured_feedback, grounding, "
+                + "created_at) VALUES (?, 'C001', 'extracted text', CAST(? AS jsonb), CAST(? AS jsonb), now())", id,
+                "{\"content\": []}", "{\"kb_version\":\"x\",\"passages\":[]}");
         jdbc.update("INSERT INTO password_tokens (user_id, token_hash, created_at, expires_at, used_at) "
                 + "VALUES (?, md5(random()::text) || md5(random()::text), now(), now() + interval '30 minutes', now())", id);
         for (int i = 0; i < 2; i++) {
@@ -300,13 +304,14 @@ class AdminPersonalDataIntegrationTest {
                 + "+ (SELECT count(*) FROM recommendations r JOIN student_profiles p USING (student_profile_id) "
                 + "WHERE p.user_id = ?) "
                 + "+ (SELECT count(*) FROM recommendation_items i JOIN recommendations r USING (recommendation_id) "
-                + "JOIN student_profiles p USING (student_profile_id) WHERE p.user_id = ?)",
-                Integer.class, userId, userId, userId, userId, userId, userId);
+                + "JOIN student_profiles p USING (student_profile_id) WHERE p.user_id = ?) "
+                + "+ (SELECT count(*) FROM cv_reviews WHERE user_id = ?)",
+                Integer.class, userId, userId, userId, userId, userId, userId, userId);
     }
 
     private List<Long> everyRowInEveryTableThatMentionsAUser() {
         return jdbc.queryForList("SELECT user_id FROM student_profiles UNION ALL SELECT user_id FROM password_tokens "
-                + "UNION ALL SELECT user_id FROM conversations", Long.class);
+                + "UNION ALL SELECT user_id FROM conversations UNION ALL SELECT user_id FROM cv_reviews", Long.class);
     }
 
     /**

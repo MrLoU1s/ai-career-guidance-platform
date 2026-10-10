@@ -65,6 +65,14 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
     </dependency>
+    <!-- FR-05: the text of an uploaded PDF CV, read in memory (Decision 58, R1). Apache License 2.0. 3.0.8 has no open
+         advisory (pdfbox.apache.org/security.html, read 2026-10-10: its 2026 CVEs are in the examples module only).
+         It runs no JavaScript, so a PDF's embedded scripts are inert. A DOCX needs no library: the JDK reads it. -->
+    <dependency>
+      <groupId>org.apache.pdfbox</groupId>
+      <artifactId>pdfbox</artifactId>
+      <version>3.0.8</version>
+    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
