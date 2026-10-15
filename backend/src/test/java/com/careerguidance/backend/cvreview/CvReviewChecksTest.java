@@ -146,6 +146,149 @@ class CvReviewChecksTest {
         assertThatThrownBy(() -> apply(panels(onlyBad, "", "") + "}", null)).isInstanceOf(CvReviewChecks.Rejected.class);
     }
 
+    // ===== Decision 59(a): a section is a short label, or the suggestion is dropped (never tidied) ===============
+
+    @Test
+    void aSectionThatIsNotAShortLabelIsDroppedCountedAndNeverTidied() {
+        List<String> notLabels = List.of(
+                "The introduction should summarise who you are and what you hope to do",
+                "Personal statement and profile summary", // five words
+                "Skills: tools and languages", // a colon
+                "Add your dates.", "Is this clear?", "Education; skills",
+                "GENERAL_PRESENTATION_AND_LAYOUT_ISSUES", // five words, joined by underscores
+                "X".repeat(CvReviewChecks.MAX_LABEL_CHARS + 1));
+        for (String section : notLabels) {
+            Stored kept = apply(panels(GOOD + "," + suggestion(section, "", "Say more."), "", "") + "}", null);
+            assertThat(kept.content()).as(section).extracting(Suggestion::section).containsExactly("Work experience");
+            assertThat(kept.checks().labelsDropped()).as(section).isEqualTo(1);
+            assertThat(kept.checks().produced()).as(section).isEqualTo(2);
+        }
+    }
+
+    @Test
+    void aShortLabelIsKeptExactlyAsTheModelWroteIt() {
+        // One to four words, at most 40 characters. Capitals are the prompt's business: the check neither judges nor
+        // changes them, so a label in capitals or with an underscore comes through unchanged.
+        List<String> labels = List.of("Education", "Personal statement", "CV summary", "Work experience (internship)",
+                "Skills & interests", "Impact/Achievement", "PERSONAL STATEMENT", "GENERAL_STRUCTURE",
+                "X".repeat(CvReviewChecks.MAX_LABEL_CHARS));
+        for (String section : labels) {
+            Stored kept = apply(panels(suggestion(section, "", "Say more."), "", "") + "}", null);
+            assertThat(kept.content()).as(section).extracting(Suggestion::section).containsExactly(section);
+            assertThat(kept.checks().labelsDropped()).as(section).isZero();
+        }
+    }
+
+    @Test
+    void aReplyWhoseEverySectionIsASentenceIsRejectedAsNoReview() {
+        String sentence = suggestion("Write a short introduction that says who you are and what you want", "", "Add it.");
+        assertThatThrownBy(() -> apply(panels(sentence, sentence, sentence) + "}", null))
+                .isInstanceOf(CvReviewChecks.Rejected.class);
+    }
+
+    @Test
+    void theLabelCounterCountsOnlyWhatTheEarlierChecksLetThrough() {
+        // A bad label that also has a quote not in the CV is counted as a missing quote, as it always was.
+        String both = suggestion("This label is far too long to be one", "Not a line of this CV", "Change it.");
+        Stored kept = apply(panels(GOOD + "," + both, "", "") + "}", null);
+
+        assertThat(kept.checks().quotesNotFound()).isEqualTo(1);
+        assertThat(kept.checks().labelsDropped()).isZero();
+    }
+
+    @Test
+    void aReviewStoredBeforeTheLabelCounterExistedReadsItAsZero() throws Exception {
+        String old = "{\"produced\":4,\"kept\":3,\"quotesNotFound\":1,\"rewritesDropped\":0,\"wordingDropped\":0,"
+                + "\"skillsDowngraded\":2}";
+        assertThat(JsonMapper.builder().build().readValue(old, CvFeedback.Checks.class))
+                .isEqualTo(new CvFeedback.Checks(4, 3, 1, 0, 0, 2, 0));
+    }
+
+    // ===== Decision 59(b): a list is three or more short pieces; a sentence with commas is not ================
+
+    private static final String LIST_CV = String.join("\n",
+            "- We built the app, tested it with users, and fixed the bugs they found.",
+            "Backend: Java 21, Spring Boot, PostgreSQL, Docker",
+            "- Raised 200,000 and 150,000 shillings",
+            "• Led the team, ran the tests",
+            "Skills: MS Office, teamwork, SQL, communication, Python");
+
+    @Test
+    void aPlainSentenceWithThreeCommasIsNotAList() {
+        assertThat(CvReviewChecks.isListOrListItem(
+                "We built the app, tested it with users, and fixed the bugs they found.", LIST_CV)).isFalse();
+        // The sentence from conformance row 53, in made-up words: four pieces, and the first is eight words long.
+        String sentence = "Designed a secured booking system with login checks, staff permissions, card payments, "
+                + "and order tracking.";
+        assertThat(CvReviewChecks.isListOrListItem(sentence, sentence)).isFalse();
+        assertThat(CvReviewChecks.isListOrListItem("staff permissions", sentence)).isFalse();
+    }
+
+    @Test
+    void aToolsLineIsAListAndEachOfItsItemsIsAListItem() {
+        assertThat(CvReviewChecks.isListOrListItem("Backend: Java 21, Spring Boot, PostgreSQL, Docker", LIST_CV)).isTrue();
+        assertThat(CvReviewChecks.isListOrListItem("Spring Boot", LIST_CV)).isTrue();
+        assertThat(CvReviewChecks.isListOrListItem("Java 21", LIST_CV)).isTrue();
+        assertThat(CvReviewChecks.isListOrListItem("Backend: Java 21", LIST_CV)).isTrue();
+        assertThat(CvReviewChecks.isListOrListItem("Python", LIST_CV)).isTrue();
+        // A heading that is longer than a label is still a heading of the list, not an item of it.
+        assertThat(CvReviewChecks.isList("Programming languages and frameworks: Java, Python, Go")).isTrue();
+    }
+
+    @Test
+    void aThousandsCommaIsNotASeparator() {
+        // Split on every comma, "200,000 and 150,000" would be three short pieces and a list.
+        assertThat(CvReviewChecks.isList("Raised 200,000 and 150,000 shillings")).isFalse();
+        assertThat(CvReviewChecks.isListOrListItem("Raised 200,000 and 150,000 shillings", LIST_CV)).isFalse();
+        assertThat(CvReviewChecks.isListOrListItem("Raised 200,000 shillings", "- Raised 200,000 shillings")).isFalse();
+        // Digits that do not form a group of three are still separated.
+        assertThat(CvReviewChecks.isList("Years 2020,2021,2022")).isTrue();
+    }
+
+    @Test
+    void aLeadingBulletIsNotASeparator() {
+        // With the bullet counted, "• Led the team, ran the tests" would be three short pieces and a list.
+        assertThat(CvReviewChecks.isList("• Led the team, ran the tests")).isFalse();
+        assertThat(CvReviewChecks.isListOrListItem("• Led the team, ran the tests", LIST_CV)).isFalse();
+        assertThat(CvReviewChecks.isListOrListItem("Led the team, ran the tests", LIST_CV)).isFalse();
+        for (String bullet : List.of("-", "–", "*", "·", "•")) {
+            assertThat(CvReviewChecks.isList(bullet + " Led the team, ran the tests")).as(bullet).isFalse();
+        }
+        // A dash bullet is not a separator but is not part of the first item either: "Java" is an item of this line.
+        assertThat(CvReviewChecks.isList("- Java, Python, Go, SQL")).isTrue();
+        assertThat(CvReviewChecks.isListOrListItem("Java", "- Java, Python, Go, SQL")).isTrue();
+        // A bullet mark between items still separates them.
+        assertThat(CvReviewChecks.isList("Java • Python • Go")).isTrue();
+    }
+
+    @Test
+    void aPieceOfSixWordsIsLongAndAPieceOfFiveIsShort() {
+        assertThat(CvReviewChecks.isList("one two three four five, six seven eight nine ten, "
+                + "eleven twelve thirteen fourteen fifteen")).isTrue();
+        assertThat(CvReviewChecks.isList("one two three four five, six seven eight nine ten, "
+                + "eleven twelve thirteen fourteen fifteen sixteen")).isFalse();
+        assertThat(CvReviewChecks.MAX_PIECE_WORDS).isEqualTo(5);
+        // Two pieces are never a list.
+        assertThat(CvReviewChecks.isList("Java, Python")).isFalse();
+    }
+
+    @Test
+    void aSkillQuotedFromASentenceStandsAndOneQuotedFromAToolsLineDoesNot() {
+        String cvLines = "- Designed a secured booking system with login checks, staff permissions, card payments, "
+                + "and order tracking.\nTools: Git, Docker, Linux, Figma, Postman";
+        String relevance = ", \"relevance\": {"
+                + "\"Programming\": {\"shown\": true, \"quote\": \"Tools: Git, Docker, Linux, Figma, Postman\"},"
+                + "\"Critical Thinking\": {\"shown\": false, \"quote\": \"\"},"
+                + "\"Systems Analysis\": {\"shown\": true, \"quote\": \"- Designed a secured booking system with login "
+                + "checks, staff permissions, card payments, and order tracking.\"}}}";
+        String anySuggestion = suggestion("Skills", "", "Say what each tool was used for.");
+        Stored kept = checks.apply(new Reply(panels("", "", anySuggestion) + relevance, "stop", 2000, 400), cvLines,
+                CAREER);
+
+        assertThat(kept.relevance()).extracting(SkillEvidence::shown).containsExactly(false, false, true);
+        assertThat(kept.checks().skillsDowngraded()).isEqualTo(1);
+    }
+
     @Test
     void aSuggestionWithoutASectionOrAChangeIsDropped() {
         Stored kept = apply(panels(GOOD + "," + suggestion("", "", "Something.") + "," + suggestion("Profile", "", ""),

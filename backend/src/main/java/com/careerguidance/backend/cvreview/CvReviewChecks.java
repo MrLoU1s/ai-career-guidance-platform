@@ -41,7 +41,33 @@ public final class CvReviewChecks {
             "\\bguarantee", "\\bsalar(y|ies)\\b", "\\bpay\\b(?!\\s+(close\\s+)?attention)", "\\bdemand for\\b"),
             Pattern.CASE_INSENSITIVE);
 
-    private static final Pattern LIST_SEPARATOR = Pattern.compile("[,;|•·]");
+    /**
+     * What separates the items of a list: a comma, semicolon, bar or bullet mark. A comma between digits that open a
+     * group of exactly three ("200,000") is a thousands mark, not a separator; "2020,2021" and "1,2" still split.
+     */
+    private static final Pattern SEPARATOR = Pattern.compile("(?<!\\d),|,(?!\\d{3}(?!\\d))|[;|•·]");
+
+    /** A bullet mark (or dash) at the start of a line is not a separator, whatever character it is. */
+    private static final Pattern LEADING_BULLET = Pattern.compile("^[\\s•·\\-–—*▪●○◦]+");
+
+    /** "Backend:" in "Backend: Java 21, Spring Boot": a heading of the list, not one of its items. */
+    private static final Pattern LEADING_LABEL = Pattern.compile("^[^:,;|•·]{1,40}:\\s+");
+
+    /**
+     * A list has three or more pieces and every piece is at most this many words (Decision 59(b)). Set from the four
+     * made-up CVs in {@code scripts/fixtures/cv} on 2026-10-15: of their 43 lines with three or more pieces under the
+     * old rule, every skills, tools, languages, units, interests, contact and education line has pieces of at most five
+     * words (the longest, "ability to work under pressure", has five), and every line with a clause or sentence in it
+     * has a piece of eight words or more (8 to 17). Four would have let that five-word piece through. Six or seven
+     * would fit the data too, but each step up refuses more sentences made of short clauses, so the smallest value
+     * the data allows is used. A sentence of three or more clauses of five words or fewer is still called a list.
+     */
+    static final int MAX_PIECE_WORDS = 5;
+
+    /** A section label is one to four words and at most 40 characters, never a sentence (Decision 59(a)). */
+    static final int MAX_LABEL_WORDS = 4;
+    static final int MAX_LABEL_CHARS = 40;
+    private static final Pattern SENTENCE_PUNCTUATION = Pattern.compile("[:;!?]|\\.(\\s|$)");
 
     private final JsonMapper json;
     private final int maxSuggestions;
@@ -87,7 +113,7 @@ public final class CvReviewChecks {
         List<SkillEvidence> relevance = career == null ? null : relevance(root.get("relevance"), career, cvText, cv, count);
         return new Stored(panels.get(0), panels.get(1), panels.get(2), relevance,
                 new Checks(count.produced, count.kept, count.quotesNotFound, count.rewrites, count.wording,
-                        count.downgraded));
+                        count.downgraded, count.labels));
     }
 
     private List<Suggestion> panel(JsonNode items, String cv, Counter count) {
@@ -110,6 +136,11 @@ public final class CvReviewChecks {
             }
             if (BANNED.matcher(section).find() || BANNED.matcher(change).find()) {
                 count.wording++;
+                continue;
+            }
+            // Last, so the counters above keep counting what they always counted. Dropped, never tidied (Decision 59).
+            if (!isShortLabel(section)) {
+                count.labels++;
                 continue;
             }
             if (kept.size() < maxSuggestions) {
@@ -152,18 +183,24 @@ public final class CvReviewChecks {
         return false;
     }
 
+    /**
+     * A quote that is a list of skills or tools, or one item of such a line of the CV, is a claim and not evidence of
+     * a skill in use (G-b point 4). A list is three or more pieces that are each short (Decision 59(b)); a sentence
+     * with commas in it has a long piece and is not one (conformance row 53).
+     */
     static boolean isListOrListItem(String quote, String cvText) {
-        if (items(quote) >= 3) {
+        if (isList(quote)) {
             return true;
         }
         String flatQuote = flat(quote);
+        String bareQuote = flat(LEADING_BULLET.matcher(quote).replaceFirst(""));
         for (String line : cvText.split("\n")) {
-            String flatLine = flat(line);
-            if (flatLine.contains(flatQuote) && items(line) >= 3) {
-                for (String item : LIST_SEPARATOR.split(line)) {
-                    String flatItem = flat(item.replaceFirst("^[^:]*:\\s*", ""));
-                    if (flatItem.equals(flatQuote) || flat(item).equals(flatQuote)) {
-                        return true;
+            if (flat(line).contains(flatQuote) && isList(line)) {
+                for (boolean withoutLabel : new boolean[] {true, false}) {
+                    for (String item : pieces(line, withoutLabel)) {
+                        if (item.equals(flatQuote) || item.equals(bareQuote)) {
+                            return true;
+                        }
                     }
                 }
             }
@@ -171,8 +208,47 @@ public final class CvReviewChecks {
         return false;
     }
 
-    private static int items(String text) {
-        return LIST_SEPARATOR.split(text).length;
+    static boolean isList(String text) {
+        List<String> pieces = pieces(text, true);
+        return pieces.size() >= 3 && pieces.stream().allMatch(p -> words(p) <= MAX_PIECE_WORDS);
+    }
+
+    /** The non-empty pieces of a line, split at the separators, after a leading bullet (and, optionally, label). */
+    private static List<String> pieces(String line, boolean withoutLabel) {
+        String body = LEADING_BULLET.matcher(flat(line)).replaceFirst("");
+        if (withoutLabel) {
+            body = LEADING_LABEL.matcher(body).replaceFirst("");
+        }
+        List<String> out = new ArrayList<>();
+        for (String piece : SEPARATOR.split(body)) {
+            String flatPiece = flat(piece);
+            if (!flatPiece.isEmpty()) {
+                out.add(flatPiece);
+            }
+        }
+        return out;
+    }
+
+    /** Words are the pieces of text with a letter or digit in them: a dash standing alone is not one. */
+    private static int words(String piece) {
+        int words = 0;
+        for (String token : piece.split(" ")) {
+            if (token.chars().anyMatch(Character::isLetterOrDigit)) {
+                words++;
+            }
+        }
+        return words;
+    }
+
+    /**
+     * A section label: one to four words (an underscore separates words, as the model once wrote "GENERAL_STRUCTURE"),
+     * at most 40 characters, and no sentence punctuation (a colon, semicolon, "!", "?", or a full stop ending a word).
+     * Capitals are the prompt's business, not this check's: it does not judge them and does not change them.
+     */
+    static boolean isShortLabel(String section) {
+        String label = section.strip();
+        return !label.isEmpty() && label.length() <= MAX_LABEL_CHARS && !SENTENCE_PUNCTUATION.matcher(label).find()
+                && label.split("[\\s_]+").length <= MAX_LABEL_WORDS;
     }
 
     /** All whitespace, line breaks included, reduced to single spaces: how a quote is compared with the CV. */
@@ -192,6 +268,7 @@ public final class CvReviewChecks {
         int rewrites;
         int wording;
         int downgraded;
+        int labels;
     }
 
     /** For tests: the patterns' case-insensitive reach, so a test can show what is and is not banned. */

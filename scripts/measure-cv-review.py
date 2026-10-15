@@ -3,7 +3,9 @@
 Each made-up CV under scripts/fixtures/cv/ is turned into a Word file in memory (standard library only), with a marker
 in its metadata that is never part of its text, and sent to POST /api/cv-reviews as the raw body, exactly as the
 browser sends it. For each review the script prints one JSON line: the time, the status, how many suggestions each
-panel kept, and whether every quote occurs in the CV's text. It ends with the median and the slowest time.
+panel kept, whether every quote occurs in the CV's text, and the section labels with how many are not short labels
+(`labels_not_short`) and how many are not in normal capitals (`labels_odd_form`; Decision 59). It ends with the
+median and the slowest time.
 
 The prompt is not copied here: the platform's own code builds it, so this measures what students get.
 
@@ -56,6 +58,25 @@ def flat(text):
     return re.sub(r'\s+', ' ', text).strip()
 
 
+PANELS = ('content', 'structure', 'presentation')
+
+
+def short_label(label):
+    """The server's own test for a section label (CvReviewChecks.isShortLabel, Decision 59): one to four words
+    (an underscore separates words), at most 40 characters, no colon, semicolon, "!" or "?", and no full stop that
+    ends a word. The server drops a suggestion that fails it, so against a current server this is always true; a
+    False here means the server is older than Decision 59."""
+    label = label.strip()
+    return (bool(label) and len(label) <= 40 and not re.search(r'[:;!?]|\.(\s|$)', label)
+            and len(re.split(r'[\s_]+', label)) <= 4)
+
+
+def odd_form(label):
+    """Not in normal capitals and with spaces (rule 3 of the prompt): all capitals, or an underscore. Counted, never
+    corrected: the server does not judge this and the screen shows what the server sends."""
+    return '_' in label or (label.isupper() and len(label) > 3)
+
+
 def review(base, token, file, career):
     url = f'{base.rstrip("/")}/api/cv-reviews' + (f'?careerId={career}' if career else '')
     request = urllib.request.Request(url, data=file, method='POST', headers={
@@ -92,11 +113,14 @@ def main():
             if status == 201:
                 times.append(seconds)
                 cv = flat(text)
-                quotes = [s['quote'] for p in ('content', 'structure', 'presentation') for s in body[p] if s['quote']]
+                quotes = [s['quote'] for p in PANELS for s in body[p] if s['quote']]
                 quotes += [e['quote'] for e in (body.get('relevance') or []) if e['shown']]
-                row.update({'kept': {p: len(body[p]) for p in ('content', 'structure', 'presentation')},
+                labels = [s['section'] for p in PANELS for s in body[p]]
+                row.update({'kept': {p: len(body[p]) for p in PANELS},
                             'shown_skills': sum(e['shown'] for e in (body.get('relevance') or [])),
-                            'quotes': len(quotes), 'quotes_in_cv': sum(flat(q) in cv for q in quotes)})
+                            'quotes': len(quotes), 'quotes_in_cv': sum(flat(q) in cv for q in quotes),
+                            'labels': labels, 'labels_not_short': sum(not short_label(l) for l in labels),
+                            'labels_odd_form': sum(odd_form(l) for l in labels)})
             else:
                 row['detail'] = body.get('detail')
             print(json.dumps(row), flush=True)

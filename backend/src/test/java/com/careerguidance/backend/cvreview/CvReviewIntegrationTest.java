@@ -149,6 +149,8 @@ class CvReviewIntegrationTest {
     private GenerationGuard guard;
     @Autowired
     private ApplicationContext context;
+    @Autowired
+    private CvReviewProperties limits;
 
     private final ExecutorService threads = Executors.newCachedThreadPool();
     private String amara;
@@ -301,6 +303,69 @@ class CvReviewIntegrationTest {
         Map<String, Object> checks = jdbc.queryForMap("SELECT (structured_feedback->'checks'->>'produced')::int AS "
                 + "produced, (structured_feedback->'checks'->>'kept')::int AS kept FROM cv_reviews");
         assertThat(checks).containsEntry("produced", 4).containsEntry("kept", 1);
+    }
+
+    // ===== Decision 61: quality over speed; the limits a good review is allowed ===============================
+
+    @Test
+    void theReviewLimitsAreTheOnesDecision61Set() {
+        // Read from the real application.yml, so a change there is a change to this test, in the open.
+        assertThat(limits.maxTokens()).isEqualTo(2000);
+        assertThat(limits.timeout()).isEqualTo(java.time.Duration.ofSeconds(600));
+        assertThat(limits.maxSuggestionsPerPanel()).isEqualTo(3);
+        // The file limits are not Decision 61's and did not move.
+        assertThat(limits.maxPages()).isEqualTo(4);
+        assertThat(limits.maxWords()).isEqualTo(1000);
+        // The worst case still fits the window: a 1,000-word CV reads about 3,650 tokens (specification Part 8).
+        assertThat(3650 + limits.maxTokens()).isLessThan(8192);
+    }
+
+    @Test
+    void theSchemaAllowsAsManySuggestionsAPanelAsTheLimitSaysAndThePromptAsksForThatMany() throws Exception {
+        review(amara, CvFixtures.textPdf(CvFixtures.CV_LINES), null).andExpect(status().isCreated());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> content = (Map<String, Object>) ((Map<String, Object>) model.schemas.getLast()
+                .get("properties")).get("content");
+        assertThat(content.get("maxItems")).isEqualTo(3);
+        assertThat(model.prompts.getLast().get(0).content()).contains("Give at most 3 suggestions per section")
+                .contains("one or two sentences of at most 40 words");
+    }
+
+    // ===== Decision 59: a section that is not a short label is dropped and counted, never tidied ==============
+
+    @Test
+    void aSuggestionWhoseSectionIsASentenceIsDroppedCountedAndNeverShown() throws Exception {
+        model.behaviour = messages -> new CvReviewModel.Reply("{\"content\": ["
+                + "{\"section\": \"The introduction should summarise who you are and what you hope to do\", "
+                + "\"quote\": \"\", \"change\": \"Add one line about your goal.\"},"
+                + "{\"section\": \"Work experience\", \"quote\": \"- Helped with data entry duties\", \"change\": "
+                + "\"Say what the data was for.\"}],\"structure\": [],\"presentation\": []}", "stop", 2000, 300);
+
+        String body = review(amara, CvFixtures.textPdf(CvFixtures.CV_LINES), null)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].section").value("Work experience"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain("summarise").doesNotContain("introduction should");
+        assertThat(jdbc.queryForMap("SELECT (structured_feedback->'checks'->>'produced')::int AS produced, "
+                + "(structured_feedback->'checks'->>'kept')::int AS kept, "
+                + "(structured_feedback->'checks'->>'labelsDropped')::int AS labels FROM cv_reviews"))
+                .containsEntry("produced", 2).containsEntry("kept", 1).containsEntry("labels", 1);
+    }
+
+    @Test
+    void aReviewStoredBeforeTheLabelCounterExistedStillOpens() throws Exception {
+        long id = idOf(review(amara, CvFixtures.textPdf(CvFixtures.CV_LINES), null).andExpect(status().isCreated()));
+        assertThat(jdbc.queryForObject("SELECT structured_feedback->'checks'->>'labelsDropped' FROM cv_reviews",
+                String.class)).isEqualTo("0");
+
+        jdbc.update("UPDATE cv_reviews SET structured_feedback = structured_feedback #- '{checks,labelsDropped}'");
+        assertThat(jdbc.queryForObject("SELECT structured_feedback->'checks'->>'labelsDropped' FROM cv_reviews",
+                String.class)).isNull();
+
+        open(amara, id).andExpect(status().isOk()).andExpect(jsonPath("$.content[0].section").value("Work experience"));
     }
 
     // ===== G-b 6: the file exists nowhere ======================================================================

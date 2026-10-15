@@ -12,11 +12,13 @@ import { clearSession, loadSession } from './auth/session.js'
 
 const DEFAULT_TIMEOUT_MS = 30_000
 // The server abandons a chat answer after 180 s (NFR-11), but a question queued behind another request of the guard's
-// can wait for a whole CV review as well: a review's 300 s, a chat answer's 180 s and a margin (Decision 58, R2(f);
-// it supersedes Decision 53 D4's 200 s).
-export const ANSWER_TIMEOUT_MS = 500_000
-// A CV review has its own 300 s limit on the server (R2(c)); the client waits a little longer than that.
-export const REVIEW_TIMEOUT_MS = 330_000
+// can wait for a whole CV review as well: a review's 600 s, a chat answer's 180 s and a 20 s margin (Decision 58,
+// R2(f), with the review limit raised by Decision 61(e); it supersedes Decision 53 D4's 200 s).
+export const ANSWER_TIMEOUT_MS = 800_000
+// A CV review has its own 600 s limit on the server (Decision 61(b)). The guard's queue holds one, so a review can
+// wait for a whole review ahead of it and then run its own: two limits and a 30 s margin (Decision 61(e)). The
+// earlier 330 s covered only the review's own limit.
+export const REVIEW_TIMEOUT_MS = 1_230_000
 
 export class ApiError extends Error {
   /**

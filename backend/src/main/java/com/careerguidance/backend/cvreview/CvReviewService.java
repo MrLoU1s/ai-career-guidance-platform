@@ -105,9 +105,10 @@ public class CvReviewService {
                 throw new Unavailable("the reply was rejected: " + e.getMessage());
             }
             log.info("CV review generated in {} ms: {} prompt tokens, {} generated, {} of {} suggestions kept, "
-                    + "{} skills downgraded, {} passages", (System.nanoTime() - started) / 1_000_000,
-                    reply.promptTokens(), reply.generatedTokens(), feedback.checks().kept(),
-                    feedback.checks().produced(), feedback.checks().skillsDowngraded(), passages.size());
+                    + "{} dropped for their label, {} skills downgraded, {} passages",
+                    (System.nanoTime() - started) / 1_000_000, reply.promptTokens(), reply.generatedTokens(),
+                    feedback.checks().kept(), feedback.checks().produced(), feedback.checks().labelsDropped(),
+                    feedback.checks().skillsDowngraded(), passages.size());
             return store(userId, career, text, feedback, passages);
         });
     }

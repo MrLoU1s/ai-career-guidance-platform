@@ -29,9 +29,16 @@ public final class CvFeedback {
      * @param rewritesDropped suggestions dropped because their change carries a quoted rewrite
      * @param wordingDropped suggestions dropped for a score, rating or hiring-chance phrase
      * @param skillsDowngraded skills the model marked shown that are reported as not clearly shown
+     * @param labelsDropped suggestions dropped because their section is not a short label (Decision 59); counted among
+     *        the suggestions that passed every other check. Boxed, because Jackson 3 refuses to read a missing field
+     *        into an {@code int}, and a review stored before this field existed has none: it reads as 0
      */
     public record Checks(int produced, int kept, int quotesNotFound, int rewritesDropped, int wordingDropped,
-            int skillsDowngraded) {
+            int skillsDowngraded, Integer labelsDropped) {
+
+        public Checks {
+            labelsDropped = labelsDropped == null ? 0 : labelsDropped;
+        }
     }
 
     /** The stored review: the three fixed panels, Relevance with a career (null without), and the check counts. */

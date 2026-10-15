@@ -140,9 +140,11 @@ app:
     # and the time limit (about 1.7 tokens a word, measured 2026-10-10).
     min-words: 20
     max-words: 1000
-    # R2: one model call, its own cap and limit. The approved prompt wrote 383 and 434 tokens for CVs of 229 and 539
-    # words and took 147 s and 176 s on this laptop with the prompt cache cold (measured 2026-10-10); the cap fails a
-    # runaway reply rather than trimming it, because cut-off JSON is not a review.
-    max-suggestions-per-panel: 2
-    max-tokens: 1000
-    timeout: 300s
+    # R2: one model call, its own cap and limit. Decision 61 (2026-10-15, quality over speed) raised all three: the cap
+    # from 1,000 to 2,000 tokens, the limit from 300 s to 600 s, the suggestions a panel from 2 to 3. A reply that still
+    # reaches the cap fails rather than being trimmed, because cut-off JSON is not a review. Worst case, a 1,000-word CV
+    # reads about 3,650 tokens, so 3,650 + 2,000 fits the 8,192-token window; at Decision 50's server rates that is
+    # about 130 s reading and 286 s writing (416 s), inside the limit; the laptop cold is about 470 s.
+    max-suggestions-per-panel: 3
+    max-tokens: 2000
+    timeout: 600s
