@@ -402,8 +402,10 @@
     ],
     "_about": [
       "Decision 28 requires each source's terms to be read from the source itself and",
-      "quoted, not assumed. permits_academic_reuse must be true for knowledge-base",
-      "material. Kenyan sources only for qualifications, registration and entry routes."
+      "quoted, not assumed. Decision 60 (2026-10-15): permits_academic_reuse no longer decides whether a source may be",
+      "used. true means the source's terms let its text be adapted or quoted as they state; false means it grants no",
+      "text reuse, so only its facts are used, cited and dated, and its text is reworded or briefly quoted. Kenyan",
+      "sources only for qualifications, registration and entry routes."
     ]
   },
 
@@ -411,7 +413,7 @@
     "_about": [
       "Decision 28 (C6): the rules for the document knowledge base. Read by tools/validate_kb.py now and by the run-time import at Sprint 1, like the rest of this file.",
       "Documents are Markdown files under knowledge-base/documents/, registered in knowledge-base/documents.csv, with one provenance row per section in knowledge-base/kb-provenance.csv.",
-      "A source may be used only if sources.csv says it permits academic reuse and it has a licence identifier below, so admission is a rule and not a habit."
+      "Decision 60: a source may be used if sources.csv records its terms as read and it has a terms identifier below. A source that grants no text reuse (permits_academic_reuse false) is used for facts and reworded text; tools/validate_kb.py refuses a quotation from it longer than fidelity.max_paraphrase_run_words."
     ],
     "kb_version": "0.3.3",
     "document_id_pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
