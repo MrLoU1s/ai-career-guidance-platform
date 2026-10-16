@@ -56,6 +56,15 @@ export function suggestionText({ section, quote, change }) {
 export const reviewHeading = (when) => `Review of ${when}`
 export const targetCareerLine = (career) => (career ? `Target career: ${career.title}` : NO_TARGET_CAREER)
 
+// Past reviews and the opened review (Stage 3; specification Part 6, G-h point 1). A past review is read-only: the
+// only control on its screen is the link back to a new one. A review that is not the student's is the server's 404
+// message, shown as sent.
+export const PAST_REVIEWS = 'Past reviews'
+export const NO_PAST_REVIEWS = 'No past reviews yet.'
+export const LOADING_PAST_REVIEWS = 'Loading past reviews…'
+export const LOADING_REVIEW = 'Loading the review…'
+export const START_NEW_REVIEW = 'Start a new review'
+
 const when = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
@@ -65,6 +74,9 @@ const when = new Intl.DateTimeFormat('en-GB', {
 })
 /** "10 Oct 2026, 09:41", in the reader's own time zone. */
 export const formatWhen = (instant) => when.format(new Date(instant))
+
+/** "10 Oct 2026, 09:41 · Software Engineer", or "· No target career": one line of the Past reviews list. */
+export const pastReviewLabel = (instant, career) => `${formatWhen(instant)} · ${career ? career.title : NO_TARGET_CAREER}`
 
 /** The chosen file's size as the student reads it: "812 KB", "1.2 MB". */
 export function formatSize(bytes) {

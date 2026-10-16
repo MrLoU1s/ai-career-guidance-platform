@@ -36,10 +36,12 @@ describe('the words the Recommendations screen adds (FR-04 Not output)', () => {
     )
   })
 
-  it('labels the three links as Figure 4.12 does', () => {
+  it('labels the three links: the CV link as G-b words it, the other two as Figure 4.12 does', () => {
+    // Decision 57: a drawing is not a build source, so the CV link is G-b's "Review my CV for this career", not the
+    // figure's "Review my CV" (a recorded deviation, redrawn in task 5.9).
     expect([text.PRACTISE_AN_INTERVIEW, text.REVIEW_MY_CV, text.ASK_IN_CHAT]).toEqual([
       'Practise an interview',
-      'Review my CV',
+      'Review my CV for this career',
       'Ask in chat',
     ])
   })

@@ -165,13 +165,16 @@ function CareerCard({ career, isOpen, onToggle }) {
           ))}
           <div className="flex flex-wrap items-start justify-between gap-4 border-t border-border-tint pt-4">
             <div className="flex flex-wrap items-start gap-6">
-              {/* Sprints 3 and 4 build these two modules; until then they are text, not links (Decision 52). */}
-              {[PRACTISE_AN_INTERVIEW, REVIEW_MY_CV].map((label) => (
-                <span key={label} aria-disabled="true" className="text-muted-ink">
-                  {label}
-                  <span className="block text-sm">{NOT_AVAILABLE_YET}</span>
-                </span>
-              ))}
+              {/* Sprint 4 builds the interview module; until then it is text, not a link (Decision 52). */}
+              <span aria-disabled="true" className="text-muted-ink">
+                {PRACTISE_AN_INTERVIEW}
+                <span className="block text-sm">{NOT_AVAILABLE_YET}</span>
+              </span>
+              {/* The CV review opens with this career chosen. The career travels in router state, not in the address, and
+                  the CV Review screen checks it against the active careers when it loads (RS1; G-b point 3). */}
+              <TextLink to="/cv-review" state={{ careerId: career.careerId }}>
+                {REVIEW_MY_CV}
+              </TextLink>
             </div>
             {/* A new conversation holding an editable question; nothing is sent until the student presses Send. */}
             <TextLink to="/guidance" state={{ draft: chatQuestion(career.title) }}>

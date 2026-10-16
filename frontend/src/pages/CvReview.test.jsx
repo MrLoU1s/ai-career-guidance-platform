@@ -11,13 +11,17 @@ import {
   MAX_FILE_BYTES,
   NEXT_IN_LINE,
   NO_FILE,
+  NO_PAST_REVIEWS,
   NO_SUGGESTIONS,
   OUTSIDE_KENYA,
+  PAST_REVIEWS,
   PROGRESS,
   SLOW,
+  START_NEW_REVIEW,
   TOO_LARGE,
   formatSize,
   formatWhen,
+  pastReviewLabel,
 } from '../cvReviewText.js'
 import { NETWORK_MESSAGE } from '../errors.js'
 import { deferred, reply, stubApi } from '../test/helpers.js'
@@ -83,6 +87,7 @@ function open(routes = {}, { path = '/cv-review' } = {}) {
   api = stubApi({
     'GET /api/profile': reply(200, { declaredSkills: [], interests: [], courseHistory: { programme: null, courses: [] }, personalConstraints: [] }),
     'GET /api/careers': reply(200, CAREERS),
+    'GET /api/cv-reviews': reply(200, []),
     ...routes,
   })
   return render(
@@ -341,11 +346,18 @@ describe('no grade, rewrite or extra control (FR-05 Not output; G-b point 7; G-h
     expect(main().textContent).not.toMatch(/delete|export|download|share|rename|review again|re-run/i)
   })
 
-  it('asks for nothing but the careers and the one review: no list of past reviews yet (Stage 3)', async () => {
+  it('asks for nothing but the careers, the list of past reviews and the one review (Stage 3)', async () => {
     open({ 'POST /api/cv-reviews': reply(201, REVIEW) })
     await chooseAndSend()
     await screen.findByText(/^Review of /)
-    expect(api.calls.filter((call) => call.startsWith('GET /api/cv-reviews'))).toEqual([])
+    // The list is read when the screen opens and again once the review exists; no opened review, nothing else.
+    expect(api.calls.filter((call) => call.startsWith('GET /api/cv-reviews'))).toEqual([
+      'GET /api/cv-reviews',
+      'GET /api/cv-reviews',
+    ])
+    expect(api.calls.filter((call) => call.startsWith('POST ') || call.startsWith('PUT ') || call.startsWith('DELETE '))).toEqual([
+      'POST /api/cv-reviews',
+    ])
     expect(api.unexpected).toEqual([])
   })
 })
@@ -581,5 +593,183 @@ describe('by keyboard (design-system.md: visible focus, every control reachable)
     const review = await screen.findByRole('region', { name: /^Review of / })
     expect(within(review).getAllByRole('heading').map((heading) => heading.tagName)).toEqual(['H2', 'H3', 'H3', 'H3', 'H3'])
     expect(within(review).getAllByRole('region')).toHaveLength(4)
+  })
+})
+
+// ===== Stage 3: past reviews, the opened review, and the career chosen from a recommendation ======================
+
+/** What the server lists for a past review (G-h point 1): identifier, time and career. Nothing of the CV or the feedback. */
+const PAST = [
+  { cvReviewId: 8, createdAt: '2026-10-11T08:00:00Z', career: CAREERS[1] },
+  { cvReviewId: 7, createdAt: '2026-10-10T09:41:00Z', career: null },
+]
+const pastSection = () => screen.getByRole('region', { name: PAST_REVIEWS })
+
+describe('past reviews (G-h point 1; specification Part 6, R7)', () => {
+  it('says so when there are none, and shows no list', async () => {
+    open()
+    expect(await screen.findByText(NO_PAST_REVIEWS)).toBeInTheDocument()
+    expect(within(pastSection()).queryByRole('list')).not.toBeInTheDocument()
+  })
+
+  it('lists them newest first as the server sends them, each a link to its own read-only screen', async () => {
+    open({ 'GET /api/cv-reviews': reply(200, PAST) })
+    const links = await within(await screen.findByRole('region', { name: PAST_REVIEWS })).findAllByRole('link')
+
+    expect(links.map((link) => link.textContent)).toEqual([
+      `${formatWhen('2026-10-11T08:00:00Z')} · Software Engineer`,
+      `${formatWhen('2026-10-10T09:41:00Z')} · No target career`,
+    ])
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/cv-review/8', '/cv-review/7'])
+    expect(pastReviewLabel(PAST[1].createdAt, PAST[1].career)).toBe(links[1].textContent)
+  })
+
+  it('offers nothing to do to a past review but to open it: no delete, export, rename, share or re-run', async () => {
+    open({ 'GET /api/cv-reviews': reply(200, PAST) })
+    await within(await screen.findByRole('region', { name: PAST_REVIEWS })).findAllByRole('link')
+    expect(within(pastSection()).queryAllByRole('button')).toHaveLength(0)
+    expect(pastSection().textContent).not.toMatch(/delete|remove|export|download|rename|share|again|re-?run/i)
+    // And no file name, extracted text or feedback: the list is an identifier, a time and a career.
+    expect(pastSection().textContent).not.toMatch(/\.pdf|\.docx|Helped with data entry/)
+  })
+
+  it('adds a review to the list as soon as it has been made, by reading the list again', async () => {
+    open({
+      'GET /api/cv-reviews': [reply(200, []), reply(200, [{ cvReviewId: 7, createdAt: REVIEW.createdAt, career: null }])],
+      'POST /api/cv-reviews': reply(201, REVIEW),
+    })
+    expect(await screen.findByText(NO_PAST_REVIEWS)).toBeInTheDocument()
+
+    await chooseAndSend()
+    const link = await within(pastSection()).findByRole('link')
+
+    expect(link).toHaveAttribute('href', '/cv-review/7')
+    expect(screen.queryByText(NO_PAST_REVIEWS)).not.toBeInTheDocument()
+    expect(api.count('GET /api/cv-reviews')).toBe(2)
+  })
+
+  it('shows the server\'s message when the list cannot be read, and the form still works', async () => {
+    open({
+      'GET /api/cv-reviews': reply(500, { status: 500, detail: 'Something went wrong. Please try again.' }),
+      'POST /api/cv-reviews': reply(201, REVIEW),
+    })
+    expect(await within(await screen.findByRole('region', { name: PAST_REVIEWS })).findByText('Something went wrong. Please try again.')).toBeInTheDocument()
+    await chooseAndSend()
+    expect(await screen.findByText(/^Review of /)).toBeInTheDocument()
+  })
+})
+
+describe('an opened review (G-h point 1: read-only; G-h acceptance test 2)', () => {
+  it('shows the stored review as the server sent it, its documents and the outside-Kenya line', async () => {
+    open({ 'GET /api/cv-reviews/8': reply(200, WITH_CAREER) }, { path: '/cv-review/8' })
+
+    expect(await screen.findByRole('heading', { level: 2, name: `Review of ${formatWhen(WITH_CAREER.createdAt)}` })).toBeInTheDocument()
+    expect(screen.getByText('Target career: Software Engineer')).toBeInTheDocument()
+    expect(screen.getByText('Work experience: the line "Helped with data entry duties". Say what you did and what came of it.')).toBeInTheDocument()
+    expect(screen.getByText('Programming: shown, in the line "Built a web app in Django for the campus library"')).toBeInTheDocument()
+    expect(screen.getByText('Critical Thinking: not clearly shown in the CV')).toBeInTheDocument()
+    expect(screen.getByText(OUTSIDE_KENYA)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Sources and credits' })).toBeInTheDocument()
+  })
+
+  it('is only a read: one GET, no write of any kind, so opening a review stores nothing', async () => {
+    open({ 'GET /api/cv-reviews/7': reply(200, REVIEW) }, { path: '/cv-review/7' })
+    await screen.findByText(/^Review of /)
+
+    expect(api.calls.filter((call) => !call.startsWith('GET '))).toEqual([])
+    expect(api.count('GET /api/cv-reviews/7')).toBe(1)
+    expect(api.unexpected).toEqual([])
+  })
+
+  it('has no control but the link to a new review: no button, no file input, nothing to delete or re-run', async () => {
+    open({ 'GET /api/cv-reviews/7': reply(200, REVIEW) }, { path: '/cv-review/7' })
+    await screen.findByText(/^Review of /)
+
+    expect(within(main()).queryAllByRole('button')).toHaveLength(0)
+    expect(screen.queryByLabelText('Your CV')).not.toBeInTheDocument()
+    expect(within(main()).getAllByRole('link').map((link) => link.textContent)).toEqual([START_NEW_REVIEW, 'Sources and credits'])
+    expect(main().textContent).not.toMatch(/delete|export|download|rename|share|again|re-?run/i)
+  })
+
+  it('takes the student back to the form with "Start a new review"', async () => {
+    open({ 'GET /api/cv-reviews/7': reply(200, REVIEW) }, { path: '/cv-review/7' })
+    await screen.findByText(/^Review of /)
+
+    await userEvent.click(screen.getByRole('link', { name: START_NEW_REVIEW }))
+
+    expect(await screen.findByLabelText('Your CV')).toBeInTheDocument()
+    expect(screen.queryByText(/^Review of /)).not.toBeInTheDocument()
+  })
+
+  it('shows the server\'s own message, as sent, for a review that is not the student\'s, and offers a new one', async () => {
+    open({ 'GET /api/cv-reviews/99': reply(404, { status: 404, detail: 'CV review not found.' }) }, { path: '/cv-review/99' })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('CV review not found.')
+    expect(screen.getByRole('link', { name: START_NEW_REVIEW })).toBeInTheDocument()
+    expect(screen.queryByText(/^Review of /)).not.toBeInTheDocument()
+  })
+
+  it('never shows the extracted text, a score or any percentage', async () => {
+    open({ 'GET /api/cv-reviews/8': reply(200, WITH_CAREER) }, { path: '/cv-review/8' })
+    await screen.findByText(/^Review of /)
+
+    expect(main().textContent).not.toMatch(/%|\bscore|rating|rated|percent|\bmatch|\bfit\b|\bATS\b|chance|\d+\s*\/\s*\d+|\d+ of \d+/i)
+    expect(main().textContent).not.toContain('Wanjiru')
+  })
+
+  it('keeps the CV Review entry current in the navigation, and the heading a level-one heading', async () => {
+    open({ 'GET /api/cv-reviews/7': reply(200, REVIEW) }, { path: '/cv-review/7' })
+    await screen.findByText(/^Review of /)
+
+    expect(screen.getByRole('heading', { level: 1, name: 'CV review' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'CV Review' })).toHaveAttribute('aria-current', 'page')
+  })
+})
+
+describe('a career chosen from a recommendation (G-b point 3 and acceptance test 8; RS1)', () => {
+  const from = (careerId) => ({ path: { pathname: '/cv-review', state: { careerId } } })
+
+  it('opens with that career chosen, and sends nothing', async () => {
+    open({}, from('C002'))
+
+    await waitFor(() => expect(select()).toHaveValue('C002'))
+    expect(screen.getByRole('option', { name: 'Software Engineer' }).selected).toBe(true)
+    expect(uploads()).toHaveLength(0)
+    expect(submit()).toBeDisabled()
+  })
+
+  it('leaves "No target career" when the career is not on the active list (unknown, or retired since)', async () => {
+    open({}, from('C999'))
+
+    await screen.findByRole('option', { name: 'Accountant' })
+    expect(select()).toHaveValue('')
+  })
+
+  it('sends no career at all when the requested one is not on the list: a stale id is never sent', async () => {
+    open({ 'POST /api/cv-reviews': reply(201, REVIEW) }, from('C999'))
+    await screen.findByRole('option', { name: 'Accountant' })
+
+    await userEvent.upload(input(), pdf())
+    await userEvent.click(submit())
+
+    expect(await screen.findByText(/^Review of /)).toBeInTheDocument()
+    expect(uploads()[0][0]).toBe('/api/cv-reviews')
+  })
+
+  it('leaves "No target career" when it is opened any other way', async () => {
+    open()
+    await screen.findByRole('option', { name: 'Accountant' })
+    expect(select()).toHaveValue('')
+  })
+
+  it('asks for that career in the review it sends, as the query parameter and nothing else', async () => {
+    open({ 'POST /api/cv-reviews?careerId=C002': reply(201, WITH_CAREER) }, from('C002'))
+    await waitFor(() => expect(select()).toHaveValue('C002'))
+
+    await userEvent.upload(input(), pdf())
+    await userEvent.click(submit())
+
+    expect(await screen.findByText('Target career: Software Engineer')).toBeInTheDocument()
+    expect(uploads()[0][0]).toBe('/api/cv-reviews?careerId=C002')
   })
 })

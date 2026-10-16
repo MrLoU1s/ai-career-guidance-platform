@@ -168,6 +168,24 @@ describe('the raw-body upload path (Decision 58, R1 and R5)', () => {
     expect(timers.mock.calls.map((call) => call[1])).toContain(800_000)
   })
 
+  it('lists past reviews and opens one with plain GETs: no body, so nothing is stored by looking', async () => {
+    fetchMock.mockImplementation(() => reply(200, []))
+    await api.listCvReviews()
+    await api.getCvReview(7)
+    await api.getCvReview('../conversations')
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/cv-reviews',
+      '/api/cv-reviews/7',
+      // An identifier is encoded, so it can never reach a different route.
+      '/api/cv-reviews/..%2Fconversations',
+    ])
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init.method ?? 'GET').toBe('GET')
+      expect(init.body).toBeUndefined()
+    }
+  })
+
   it('reads the careers list from /api/careers', async () => {
     fetchMock.mockReturnValue(reply(200, [{ careerId: 'C001', title: 'Software Engineer' }]))
     await expect(api.listCareers()).resolves.toEqual([{ careerId: 'C001', title: 'Software Engineer' }])

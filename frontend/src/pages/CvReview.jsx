@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileText } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router'
 
-import { getAnswerStatus, listCareers } from '../api.js'
+import { getAnswerStatus, listCareers, listCvReviews } from '../api.js'
 import { STATUS_POLL_MS } from '../chat/timing.js'
 import { ProgressIndicator } from '../components/AnswerProgress.jsx'
 import { CvReviewResult } from '../components/CvReviewResult.jsx'
-import { ErrorMessage, PrimaryButton, inputClass, secondaryButtonClass } from '../components/ui.jsx'
+import { ErrorMessage, PrimaryButton, TextLink, inputClass, secondaryButtonClass } from '../components/ui.jsx'
 import {
   CAREER_HELP,
   CAREER_LABEL,
@@ -14,15 +15,19 @@ import {
   FILE_LABEL,
   HEADING,
   LOADING_CAREERS,
+  LOADING_PAST_REVIEWS,
   MAX_FILE_BYTES,
   NEXT_IN_LINE,
   NO_FILE,
+  NO_PAST_REVIEWS,
   NO_TARGET_CAREER,
+  PAST_REVIEWS,
   PROGRESS,
   SLOW,
   SUBMIT,
   TOO_LARGE,
   formatSize,
+  pastReviewLabel,
 } from '../cvReviewText.js'
 import { describe } from '../errors.js'
 import { useReview } from '../review/ReviewContext.jsx'
@@ -34,27 +39,61 @@ const WORDS = { progress: PROGRESS, slow: SLOW, nextInLine: NEXT_IN_LINE }
 // the one button. The file goes to the server as the raw request body and is read there in memory and not kept; this
 // screen holds it only to send it. What comes back is shown as sent: the suggestions in three fixed panels, and with a
 // career a panel about its required skills. There is no grade, verdict, rewrite, progress figure, or control to
-// delete, export, share or run a review again (G-b point 7; G-h point 6). Past reviews and the link from a
-// recommendation are Stage 3.
+// delete, export, share or run a review again (G-b point 7; G-h point 6). Below the result are the student's past
+// reviews, each a link to the read-only screen of that review (Stage 3).
 export function CvReview() {
   const { pending, result, failure, submit } = useReview()
+  const location = useLocation()
+  const navigate = useNavigate()
   const [file, setFile] = useState(null)
+  // "Review my CV for this career" on a recommendation arrives with that career in router state, as "Ask in chat"
+  // arrives with its draft: not in the address, and dropped below so that a reload does not choose it again. It is
+  // only a request to choose that career: it is checked against the active careers once they are loaded.
+  const [requestedCareer] = useState(() => location.state?.careerId ?? null)
   const [careerId, setCareerId] = useState('')
   const [careers, setCareers] = useState({ state: 'loading', items: [], error: null })
+  const [past, setPast] = useState({ state: 'loading', items: [], error: null })
   const [tooLarge, setTooLarge] = useState(false)
   const [waiting, setWaiting] = useState(false)
   const fileInput = useRef(null)
 
+  useEffect(() => {
+    if (location.state?.careerId !== undefined) {
+      navigate(location.pathname, { replace: true, state: null })
+    }
+  }, [location.state, location.pathname, navigate])
+
   // The active careers the target is chosen from. A list that cannot be read leaves "No target career", which still works.
+  // A career asked for by a recommendation that is not on the list (unknown, or retired since) leaves it chosen.
   useEffect(() => {
     let current = true
     listCareers()
-      .then((items) => current && setCareers({ state: 'ready', items, error: null }))
+      .then((items) => {
+        if (!current) {
+          return
+        }
+        setCareers({ state: 'ready', items, error: null })
+        if (requestedCareer !== null && items.some((career) => career.careerId === requestedCareer)) {
+          setCareerId(requestedCareer)
+        }
+      })
       .catch((error) => current && setCareers({ state: 'failed', items: [], error: describe(error) }))
     return () => {
       current = false
     }
-  }, [])
+  }, [requestedCareer])
+
+  // The student's own past reviews, newest first; read again when a review has just been added (a read: it stores nothing).
+  const latestReviewId = result?.cvReviewId ?? null
+  useEffect(() => {
+    let current = true
+    listCvReviews()
+      .then((items) => current && setPast({ state: 'ready', items, error: null }))
+      .catch((error) => current && setPast((previous) => ({ ...previous, state: 'failed', error: describe(error) })))
+    return () => {
+      current = false
+    }
+  }, [latestReviewId])
 
   // While this review is in flight, ask now and then whether it is queued behind another student's (R2(g)). Never otherwise.
   useEffect(() => {
@@ -192,6 +231,28 @@ export function CvReview() {
       )}
 
       {result !== null && <CvReviewResult review={result} />}
+
+      <section aria-labelledby="past-reviews-heading" className="flex max-w-2xl flex-col gap-3">
+        <h2 id="past-reviews-heading" className="text-xl">
+          {PAST_REVIEWS}
+        </h2>
+        {past.state === 'loading' && (
+          <p role="status" className="text-muted-ink">
+            {LOADING_PAST_REVIEWS}
+          </p>
+        )}
+        {past.state === 'failed' && <ErrorMessage>{past.error}</ErrorMessage>}
+        {past.state === 'ready' && past.items.length === 0 && <p className="text-muted-ink">{NO_PAST_REVIEWS}</p>}
+        {past.items.length > 0 && (
+          <ul className="flex flex-col gap-2">
+            {past.items.map((review) => (
+              <li key={review.cvReviewId}>
+                <TextLink to={`/cv-review/${review.cvReviewId}`}>{pastReviewLabel(review.createdAt, review.career)}</TextLink>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   )
 }

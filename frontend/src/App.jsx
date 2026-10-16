@@ -12,6 +12,7 @@ import { AdminHome } from './pages/AdminHome.jsx'
 import { AdminPersonalData } from './pages/AdminPersonalData.jsx'
 import { CreateAccount } from './pages/CreateAccount.jsx'
 import { CvReview } from './pages/CvReview.jsx'
+import { CvReviewOpened } from './pages/CvReviewOpened.jsx'
 import { Dashboard } from './pages/Dashboard.jsx'
 import { ForgotPassword } from './pages/ForgotPassword.jsx'
 import { Guidance } from './pages/Guidance.jsx'
@@ -89,6 +90,7 @@ export function App() {
               <Route path="/sources" element={<Sources />} />
               <Route path="/recommendations" element={<Recommendations />} />
               <Route path="/cv-review" element={<CvReview />} />
+              <Route path="/cv-review/:cvReviewId" element={<CvReviewOpened />} />
               <Route path="/profile" element={<Profile />} />
             </Route>
             <Route path="*" element={<HomeRedirect />} />

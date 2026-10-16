@@ -152,6 +152,10 @@ export const reviewCv = (file, careerId) =>
     file,
     timeoutMs: REVIEW_TIMEOUT_MS,
   })
+// G-h point 1 (Stage 3). The caller's own past reviews, newest first: identifier, time and career only. Opening one is
+// a read: it stores nothing, and another student's identifier is a 404 with the server's own words.
+export const listCvReviews = () => request('/cv-reviews')
+export const getCvReview = (cvReviewId) => request(`/cv-reviews/${encodeURIComponent(cvReviewId)}`)
 
 // FR-04 (UC-04). Opening the Recommendations screen is the request: the server ranks the caller's stored profile and
 // stores the result (recommender-sprint-specification.md, Part 4). It takes no body, so nothing the client sends can

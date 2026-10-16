@@ -20,9 +20,11 @@ export const EDIT_PROFILE = 'Edit profile'
 export const SKILLS_LABEL = 'Required skills'
 export const ROUTES_LABEL = 'Kenyan routes'
 
-// The three links at the foot of an open card (Figure 4.12; G-c point 7). The first two belong to Sprints 3 and 4.
+// The three links at the foot of an open card (G-c point 7). "Practise an interview" belongs to Sprint 4 and stays text.
+// The CV link takes G-b's wording, not Figure 4.12's "Review my CV": a drawing is not a build source (Decision 57;
+// cv-review-sprint-specification.md, RS1).
 export const PRACTISE_AN_INTERVIEW = 'Practise an interview'
-export const REVIEW_MY_CV = 'Review my CV'
+export const REVIEW_MY_CV = 'Review my CV for this career'
 export const ASK_IN_CHAT = 'Ask in chat'
 
 /** The editable question "Ask in chat" puts in the box. It is not sent: the student presses Send (G-c test 8). */
