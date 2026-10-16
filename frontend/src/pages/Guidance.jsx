@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, SendHorizontal } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
-import { getAnswerStatus, getMessages, listConversations } from '../api.js'
+import { getAnswerStatus, getMessages, getStarters, listConversations } from '../api.js'
 import { AnswerProgress } from '../components/AnswerProgress.jsx'
 import { Message } from '../components/Message.jsx'
 import { ErrorMessage, PrimaryButton, inputClass } from '../components/ui.jsx'
@@ -14,6 +14,7 @@ import {
   OTHER_CONVERSATION,
   PLACEHOLDER_FIRST,
   PLACEHOLDER_FOLLOW_UP,
+  STARTERS_HEADING,
   STEP_COPY,
 } from '../chat/copy.js'
 import { STATUS_POLL_MS } from '../chat/timing.js'
@@ -55,6 +56,9 @@ export function Guidance() {
   const [text, setText] = useState(() => location.state?.draft ?? '')
   const [alert, setAlert] = useState(null)
   const [waiting, setWaiting] = useState(false)
+  // Three questions for a new conversation (item P3), from the student's own profile and recommendations. A failure
+  // shows none: they are a convenience and nothing depends on them.
+  const [starters, setStarters] = useState([])
   const loadedFor = useRef(conversationId)
   const bottom = useRef(null)
 
@@ -101,6 +105,20 @@ export function Guidance() {
       current = false
     }
   }, [conversationId, version])
+
+  useEffect(() => {
+    if (conversationId !== null) {
+      setStarters([])
+      return undefined
+    }
+    let current = true
+    getStarters()
+      .then((found) => current && setStarters(Array.isArray(found?.questions) ? found.questions : []))
+      .catch(() => current && setStarters([]))
+    return () => {
+      current = false
+    }
+  }, [conversationId])
 
   // A question that got no answer comes back into the box, with the reason above it (G-e point 6).
   useEffect(() => {
@@ -208,6 +226,28 @@ export function Guidance() {
         {view === 'ready' && (
           <>
             {!hasMessages && <p className="text-muted-ink">{EMPTY_THREAD}</p>}
+            {!hasMessages && starters.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{STARTERS_HEADING}</h2>
+                <ul aria-label={STARTERS_HEADING} className="flex flex-wrap gap-2">
+                  {starters.map((question) => (
+                    <li key={question}>
+                      {/* Only fills the box: nothing is sent until the student presses Send, as with "Ask in chat". */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setText(question)
+                          document.getElementById('question')?.focus()
+                        }}
+                        className="rounded-full border border-primary bg-surface px-4 py-1 text-left text-ink transition duration-150 hover:bg-muted-bg"
+                      >
+                        {question}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <ul aria-label="Messages" className="flex flex-col gap-4">
               {thread.messages.map((message, index) => (
                 <Message

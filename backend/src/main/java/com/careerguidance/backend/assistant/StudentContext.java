@@ -67,6 +67,11 @@ public class StudentContext {
         this.settings = settings.studentBlock();
     }
 
+    /** The titles of the top three of the caller's latest recommendation, best first; empty if they have none. */
+    public List<String> lastRecommendedCareers(long userId) {
+        return jdbc.queryForList(LAST_RECOMMENDATIONS, String.class, userId);
+    }
+
     public boolean enabled() {
         return settings.enabled();
     }

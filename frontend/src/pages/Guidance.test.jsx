@@ -15,6 +15,7 @@ import {
   PLACEHOLDER_FOLLOW_UP,
   PROGRESS,
   SLOW,
+  STARTERS_HEADING,
   STEP_COPY,
 } from '../chat/copy.js'
 import { NETWORK_MESSAGE } from '../errors.js'
@@ -512,5 +513,44 @@ describe('the next steps under the latest answer (item A2)', () => {
     await screen.findByText('Start with your contact details.')
 
     expect(screen.queryByRole('list', { name: 'Next steps' })).not.toBeInTheDocument()
+  })
+})
+
+describe('the starter questions of an empty conversation (item P3)', () => {
+  const starters = ['What does an Actuary do?', 'How do I show Python on my CV?', 'What skills does a Nurse need?']
+
+  it('offers them, and picking one only fills the box: nothing is sent', async () => {
+    open('/guidance', {
+      'GET /api/conversations': reply(200, []),
+      'GET /api/conversations/starters': reply(200, { questions: starters }),
+    })
+    const user = userEvent.setup()
+    const list = await screen.findByRole('list', { name: STARTERS_HEADING })
+    expect(within(list).getAllByRole('button').map((button) => button.textContent)).toEqual(starters)
+
+    await user.click(within(list).getByRole('button', { name: 'How do I show Python on my CV?' }))
+
+    expect(box()).toHaveValue('How do I show Python on my CV?')
+    expect(api.count('POST /api/conversations')).toBe(0)
+  })
+
+  it('offers none in a conversation that already has messages, and none when they cannot be fetched', async () => {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
+      'GET /api/conversations/2/messages': reply(200, [ask, answer]),
+    })
+    await screen.findByText('Start with your contact details.')
+    expect(screen.queryByRole('list', { name: STARTERS_HEADING })).not.toBeInTheDocument()
+    expect(api.count('GET /api/conversations/starters')).toBe(0)
+  })
+
+  it('shows the empty-conversation wording alone when the starters fail', async () => {
+    open('/guidance', {
+      'GET /api/conversations': reply(200, []),
+      'GET /api/conversations/starters': reply(500, { detail: 'Something went wrong. Please try again.' }),
+    })
+    expect(await screen.findByText(EMPTY_THREAD)).toBeInTheDocument()
+    await waitFor(() => expect(api.count('GET /api/conversations/starters')).toBe(1))
+    expect(screen.queryByRole('list', { name: STARTERS_HEADING })).not.toBeInTheDocument()
   })
 })

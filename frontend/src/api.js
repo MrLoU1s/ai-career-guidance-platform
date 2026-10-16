@@ -241,6 +241,8 @@ async function readEvents(body, { onStatus, onDelta }) {
   return done
 }
 
+// Item P3: three questions for an empty conversation, from the caller's own profile and latest recommendations.
+export const getStarters = () => request('/conversations/starters')
 // Decision 53, D5: the caller's own request, NONE, WAITING or ANSWERING. Polled only while a question or a CV review is
 // in flight (a review runs inside the same one-at-a-time guard, so the status describes it too: Decision 58, R2).
 export const getAnswerStatus = () => request('/conversations/answer-status')

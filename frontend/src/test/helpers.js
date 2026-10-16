@@ -65,7 +65,9 @@ export function deferred() {
  * pass unnoticed.
  * The returned object counts the calls made to each route.
  */
-export function stubApi(routes) {
+export function stubApi(given) {
+  // Every empty conversation asks for its starter questions (item P3); a test that is not about them gets none.
+  const routes = { 'GET /api/conversations/starters': reply(200, { questions: [] }), ...given }
   const used = {}
   const calls = []
   const unexpected = []

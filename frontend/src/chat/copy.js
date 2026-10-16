@@ -5,6 +5,8 @@ export const EMPTY_THREAD = 'Ask a career question. Each answer names the docume
 export const PLACEHOLDER_FIRST = 'Ask a career question…'
 export const PLACEHOLDER_FOLLOW_UP = 'Ask a follow-up question…'
 export const NO_CONVERSATIONS = 'No conversations yet.'
+// Item P3: the heading over the questions an empty conversation offers. Picking one only fills the box.
+export const STARTERS_HEADING = 'Questions to start with'
 
 // While an answer is on its way. The median is 33.9 s end to end (TC-010), hence "about half a minute".
 export const PROGRESS = 'Finding the relevant passages and writing an answer. This usually takes about half a minute.'

@@ -24,6 +24,8 @@ class StudentContextIntegrationTest {
     private JdbcTemplate jdbc;
     @Autowired
     private StudentContext context;
+    @Autowired
+    private StarterQuestions starters;
 
     private long amara;
     private long brian;
@@ -74,6 +76,15 @@ class StudentContextIntegrationTest {
     @Test
     void aStudentWhoHasSharedNothingHasNoBlockEvenWhenOthersHaveData() {
         assertThat(context.blockFor(carol)).isNull();
+    }
+
+    @Test
+    void theStarterQuestionsAreBuiltFromTheCallersOwnDataOnly() {
+        assertThat(starters.forUser(amara)).containsExactly("What does a Career 1 do?",
+                "How do I show Python on my CV?", "What skills does a Career 2 need?");
+        assertThat(starters.forUser(brian)).containsExactly("How do I show Welding on my CV?",
+                "What should I put at the top of my CV?", "How do I prepare for a job interview?");
+        assertThat(starters.forUser(carol)).containsExactlyElementsOf(StarterQuestions.GENERAL);
     }
 
     // ----- fixtures -----------------------------------------------------------------------------------------

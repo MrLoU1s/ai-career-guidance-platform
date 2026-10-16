@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.careerguidance.backend.assistant.AssistantProperties;
+import com.careerguidance.backend.assistant.StarterQuestions;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -37,12 +38,23 @@ public class ConversationController {
     private final ConversationService conversations;
     private final AnswerStreamer streamer;
     private final AssistantProperties assistant;
+    private final StarterQuestions starters;
 
     public ConversationController(ConversationService conversations, AnswerStreamer streamer,
-            AssistantProperties assistant) {
+            AssistantProperties assistant, StarterQuestions starters) {
         this.conversations = conversations;
         this.streamer = streamer;
         this.assistant = assistant;
+        this.starters = starters;
+    }
+
+    /** Three questions for an empty conversation (item P3), from the caller's own profile and recommendations. */
+    public record StartersView(List<String> questions) {
+    }
+
+    @GetMapping("/starters")
+    public StartersView starters(@AuthenticationPrincipal Jwt token) {
+        return new StartersView(starters.forUser(ownerOf(token)));
     }
 
     @PostMapping
