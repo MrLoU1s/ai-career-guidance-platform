@@ -11,6 +11,18 @@ import com.careerguidance.backend.knowledge.RetrievalService.RetrievedPassage;
  * conversation, and the retrieved passages with the student's question. The instructions' exact text is part of
  * the design record (Decision 27) and was approved before it was committed; rule 4 follows Decision 49
  * (transferable technique is shared with its source named, never refused because a question mentions Kenya).
+ *
+ * <p>The order is the prefix cache's (design record 3.4, item B2). Ollama keeps the evaluated start of the last prompt
+ * and reads only what differs, and reading is the slow half of an answer (about 28 tokens a second, Decision 50), so
+ * the blocks run from the most stable to the least:
+ * <ol>
+ * <li>the fixed rules (the same for every student);</li>
+ * <li>the blocks that are stable within a conversation: the student block, memory and summary (items P1, M3 and M1
+ *     place theirs here, right after the rules, and nowhere else);</li>
+ * <li>the recent exchanges, oldest first;</li>
+ * <li>the passages and the question, which are new on every turn.</li>
+ * </ol>
+ * Nothing that changes from turn to turn may be placed above the last block.
  */
 public final class PromptBuilder {
 

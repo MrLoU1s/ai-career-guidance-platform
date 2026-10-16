@@ -60,4 +60,21 @@ class PromptBuilderTest {
                 .contains("[2] The STAR method\nSituation, task.")
                 .endsWith("Student's question: What goes first?");
     }
+
+    @Test
+    void everythingAboveTheLastMessageIsTheSameWhateverTheQuestionAndPassages() {
+        List<Message> history = exchanges(2);
+        List<RetrievedPassage> aboutCvs = List.of(
+                new RetrievedPassage("cv-content#a#0", "cv-content", "What goes in a CV", "Contact details first.", 1, 0.8));
+        List<RetrievedPassage> aboutInterviews = List.of(
+                new RetrievedPassage("star-method#b#0", "star-method", "The STAR method", "Situation, task.", 1, 0.7));
+
+        List<ChatMessage> first = prompts.build("What goes first?", aboutCvs, history);
+        List<ChatMessage> second = prompts.build("And for an interview?", aboutInterviews, history);
+
+        // Ollama reuses the evaluated start of the previous prompt (design record 3.4, B2): only the passages and the
+        // question may differ, and they come last.
+        assertThat(first.subList(0, first.size() - 1)).isEqualTo(second.subList(0, second.size() - 1));
+        assertThat(first.getLast()).isNotEqualTo(second.getLast());
+    }
 }
