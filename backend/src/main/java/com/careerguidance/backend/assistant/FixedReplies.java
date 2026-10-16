@@ -9,7 +9,8 @@ import com.careerguidance.backend.knowledge.NotCoveredReply;
 import com.careerguidance.backend.knowledge.RetrievalRules;
 
 /**
- * Replies that are fixed text and make no model call: the answer to a question the platform has no data for (item T5).
+ * Replies that are fixed text and make no model call: the answer to a question the platform has no data for
+ * (item T5) and the reply to a student in distress (item T4).
  * Fixed because the rule they enforce is not one to leave to a model's wording: no pay, demand, vacancy or hiring-chance
  * claim until a sourced labour-market source is in the knowledge base (design record 6.1). The model's own rule 3 stays
  * as the backstop for a message the keyword rules did not catch.
@@ -23,6 +24,19 @@ public class FixedReplies {
     public FixedReplies(NotCoveredReply notCovered, RetrievalRules rules) {
         this.notCovered = notCovered;
         this.rules = rules;
+    }
+
+    /**
+     * A student who sounds distressed (item T4). The model never improvises this: it is fixed, kind, and points to people.
+     * It names no telephone number or address, because the university counselling service's details need a recorded
+     * source first (Decision 60; design record O1). It offers to carry on, and does not insist.
+     */
+    Reply distress() {
+        return new Reply("I'm really sorry you're feeling this way, and I'm glad you said so. You don't have to deal "
+                + "with it alone: please talk to someone you trust, or to your university's counselling service, "
+                + "today if you can. If you are in immediate danger, contact your local emergency services. When you "
+                + "feel ready, I'm happy to carry on with your career questions.",
+                new Grounding(rules.kbVersion(), List.of()));
     }
 
     /** Pay, demand and the chance of being hired: the platform holds no sourced data, and says what it does hold. */

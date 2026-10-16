@@ -156,4 +156,15 @@ class AssistantEngineTest {
         verify(student).blockFor(7L);
         verify(student, never()).blockFor(8L);
     }
+
+    @Test
+    void aStudentInDistressGetsTheFixedMessageWithNoRetrievalAndNoModelCall() {
+        Reply reply = engine.run(7L, 1L, NEW, "I feel hopeless about my future");
+
+        assertThat(reply.text()).startsWith("I'm really sorry you're feeling this way")
+                .contains("counselling service").doesNotContainPattern("\\d{4,}");
+        assertThat(reply.grounding().passages()).isEmpty();
+        assertThat(reply.meta()).containsEntry("intent", "DISTRESS").containsEntry("intent_by", "rule");
+        verify(guidance, never()).handle(any());
+    }
 }

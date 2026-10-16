@@ -2,6 +2,7 @@ package com.careerguidance.backend.conversation;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import com.careerguidance.backend.conversation.GenerationClient.ChatMessage;
 import com.careerguidance.backend.knowledge.RetrievalService.RetrievedPassage;
@@ -62,41 +63,128 @@ public final class PromptBuilder {
             %s
             [/student]""";
 
+    /**
+     * How earlier turns are carried (Decision 65). When {@code carryPassages} is on, each earlier question is shown to
+     * the model with the passages it was answered from, exactly as it was shown then, so the new prompt extends the last
+     * one and Ollama reads only what is new. At most {@code maxExchanges} turns are carried; past that the oldest
+     * {@code step} go at once and the window then grows again, so the start of the prompt changes once in {@code step}
+     * turns instead of every turn.
+     */
+    public record Carry(boolean carryPassages, int maxExchanges, int step) {
+
+        public Carry {
+            if (maxExchanges < 1 || step < 1 || step >= maxExchanges) {
+                throw new IllegalStateException("app.assistant.prompt: carried-exchanges must be at least 1 and "
+                        + "carry-step at least 1 and below it.");
+            }
+        }
+
+        /** How many of {@code exchanges} earlier turns are kept: all up to the maximum, then a sawtooth. */
+        int keep(int exchanges) {
+            if (exchanges <= maxExchanges) {
+                return exchanges;
+            }
+            return (maxExchanges - step) + ((exchanges - maxExchanges - 1) % step) + 1;
+        }
+    }
+
     private final String systemInstructions;
     private final int historyExchanges;
+    private final Carry carry;
 
     public PromptBuilder(String coveredTopics, int historyExchanges) {
+        this(coveredTopics, historyExchanges, new Carry(false, 6, 3));
+    }
+
+    public PromptBuilder(String coveredTopics, int historyExchanges, Carry carry) {
         this.systemInstructions = SYSTEM_INSTRUCTIONS.formatted(coveredTopics);
         this.historyExchanges = historyExchanges;
+        this.carry = carry;
     }
 
     String systemInstructions() {
         return systemInstructions;
     }
 
-    /**
-     * @param history the conversation's earlier messages, oldest first, alternating student and assistant; only the
-     *        last {@code historyExchanges} pairs are carried, and without their passages (prompt size is cheap, but
-     *        the current retrieval already covers the follow-up)
-     */
+    /** The earlier messages the prompt will carry, oldest first: the last turns, in whole student-and-answer pairs. */
+    List<Message> carried(List<Message> history) {
+        int exchanges = history.size() / 2;
+        int keep = carry.carryPassages() ? carry.keep(exchanges) : Math.min(historyExchanges, exchanges);
+        return history.subList(history.size() - 2 * keep, history.size());
+    }
+
+    /** The keys of the passages the carried turns were answered from; the caller loads their text for {@code build}. */
+    public List<String> carriedPassageKeys(List<Message> history) {
+        List<String> keys = new ArrayList<>();
+        if (carry.carryPassages()) {
+            for (Message message : carried(history)) {
+                if (message.getGrounding() != null) {
+                    message.getGrounding().passages().forEach(p -> keys.add(p.passageId()));
+                }
+            }
+        }
+        return keys;
+    }
+
     public List<ChatMessage> build(String question, List<RetrievedPassage> passages, List<Message> history) {
-        return build(question, passages, history, null);
+        return build(question, passages, history, null, Map.of());
+    }
+
+    public List<ChatMessage> build(String question, List<RetrievedPassage> passages, List<Message> history,
+            String studentBlock) {
+        return build(question, passages, history, studentBlock, Map.of());
     }
 
     /**
+     * @param history the conversation's earlier messages, oldest first, alternating student and assistant
      * @param studentBlock what to tell the model about the student, already cleaned and cut to its budget (see
      *        {@code StudentContext}); null or blank for none. It sits right after the rules, where the blocks that are
      *        stable within a conversation go
+     * @param carriedPassages the text of the passages the carried turns were answered from, by key (see
+     *        {@link #carriedPassageKeys}). A turn whose passages are not all here is carried as its question alone
      */
     public List<ChatMessage> build(String question, List<RetrievedPassage> passages, List<Message> history,
-            String studentBlock) {
+            String studentBlock, Map<String, RetrievedPassage> carriedPassages) {
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(ChatMessage.system(studentBlock == null || studentBlock.isBlank() ? systemInstructions
                 : systemInstructions + STUDENT_SECTION.formatted(studentBlock)));
-        int from = Math.max(0, history.size() - 2 * historyExchanges);
-        for (Message earlier : history.subList(from, history.size())) {
-            messages.add(earlier.getSender() == Message.Sender.STUDENT ? ChatMessage.user(earlier.getContent())
-                    : ChatMessage.assistant(earlier.getContent()));
+        List<Message> earlier = carried(history);
+        for (int i = 0; i < earlier.size(); i++) {
+            Message message = earlier.get(i);
+            if (message.getSender() == Message.Sender.STUDENT) {
+                Message answer = i + 1 < earlier.size() ? earlier.get(i + 1) : null;
+                messages.add(ChatMessage.user(carry.carryPassages()
+                        ? passagesAndQuestion(message.getContent(), passagesOf(answer, carriedPassages))
+                        : message.getContent()));
+            } else {
+                messages.add(ChatMessage.assistant(message.getContent()));
+            }
+        }
+        messages.add(ChatMessage.user(passagesAndQuestion(question, passages)));
+        return messages;
+    }
+
+    /** The passages an answer was built from, in the order and with the ranks it had; null if any is missing. */
+    private static List<RetrievedPassage> passagesOf(Message answer, Map<String, RetrievedPassage> loaded) {
+        if (answer == null || answer.getGrounding() == null || answer.getGrounding().passages().isEmpty()) {
+            return null;
+        }
+        List<RetrievedPassage> passages = new ArrayList<>();
+        for (var stored : answer.getGrounding().passages()) {
+            RetrievedPassage text = loaded.get(stored.passageId());
+            if (text == null) {
+                return null;
+            }
+            passages.add(new RetrievedPassage(text.passageKey(), text.documentId(), text.documentTitle(), text.text(),
+                    stored.rank(), stored.similarity()));
+        }
+        return passages;
+    }
+
+    /** The one rendering of a question with its passages, so a turn is shown the same way now and when it is carried. */
+    static String passagesAndQuestion(String question, List<RetrievedPassage> passages) {
+        if (passages == null) {
+            return question;
         }
         StringBuilder user = new StringBuilder("Passages:\n");
         for (RetrievedPassage passage : passages) {
@@ -104,7 +192,6 @@ public final class PromptBuilder {
                     .append(passage.text()).append('\n');
         }
         user.append("\nStudent's question: ").append(question);
-        messages.add(ChatMessage.user(user.toString()));
-        return messages;
+        return user.toString();
     }
 }

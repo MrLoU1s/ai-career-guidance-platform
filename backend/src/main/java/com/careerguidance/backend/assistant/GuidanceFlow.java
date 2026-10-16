@@ -57,7 +57,8 @@ public class GuidanceFlow implements Flow {
         }
         long started = System.nanoTime();
         Generation generated = guard.generate(turn.userId(),
-                () -> generation.generate(prompts.build(turn.question(), found.passages(), turn.history(), turn.studentBlock())));
+                () -> generation.generate(prompts.build(turn.question(), found.passages(), turn.history(), turn.studentBlock(),
+                        retrieval.passagesByKey(prompts.carriedPassageKeys(turn.history())))));
         String answer = AnswerCheck.accept(generated);
         log.info("Answer generated in {} ms: {} prompt tokens, {} generated, stop reason {}, {} passages",
                 (System.nanoTime() - started) / 1_000_000, generated.promptTokens(), generated.generatedTokens(),

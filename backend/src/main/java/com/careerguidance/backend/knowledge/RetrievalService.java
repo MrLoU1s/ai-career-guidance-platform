@@ -185,6 +185,27 @@ public class RetrievalService {
     }
 
     /**
+     * The passages with the given keys, as they are now in the index, for rebuilding the prompt an earlier turn was
+     * answered with (Decision 65). Rank and similarity are not known here; the caller has them from the grounding
+     * record. A key no longer in the index is absent from the result.
+     */
+    public Map<String, RetrievedPassage> passagesByKey(java.util.Collection<String> keys) {
+        Map<String, RetrievedPassage> found = new LinkedHashMap<>();
+        if (keys.isEmpty()) {
+            return found;
+        }
+        List<String> distinct = keys.stream().distinct().toList();
+        String placeholders = String.join(", ", java.util.Collections.nCopies(distinct.size(), "?"));
+        jdbc.query("SELECT passage_key, document_id, provenance->>'document_title' AS document_title, source_text "
+                + "FROM kb_passages WHERE passage_key IN (" + placeholders + ")", rs -> {
+                    found.put(rs.getString("passage_key"), new RetrievedPassage(rs.getString("passage_key"),
+                            rs.getString("document_id"), rs.getString("document_title"), rs.getString("source_text"), 0,
+                            0));
+                }, distinct.toArray());
+        return found;
+    }
+
+    /**
      * Keeps a passage whose similarity is at or above the threshold. {@code curation-rules.json} defines the
      * threshold as the point <em>below</em> which there is no good match, so a passage exactly at it clears it.
      */

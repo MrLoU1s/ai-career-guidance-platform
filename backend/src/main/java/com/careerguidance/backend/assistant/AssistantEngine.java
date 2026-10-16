@@ -16,7 +16,7 @@ import com.careerguidance.backend.knowledge.RetrievalService;
 /**
  * Runs one turn of the assistant (design record 3.1): understand, decide, act, answer. Understanding is the entities
  * the message names (item U2), the conversation state it continues (item U3) and its intent (item U1); the decision is
- * a fixed reply for pay and demand (item T5) or the guidance flow, which tailors its answer to the student (items P1, P2), and the flow acts and answers. Tools join these
+ * a fixed reply for distress (item T4) or for pay and demand (item T5), or the guidance flow, which tailors its answer to the student (items P1, P2), and the flow acts and answers. Tools join these
  * stages with item A1. One assistant with flows and server-side tools, which is not multi-agent.
  *
  * <p>The turn runs inside the generation guard (NFR-11): one in flight per student, a small bounded queue, a fast
@@ -110,6 +110,11 @@ public class AssistantEngine {
 
     /** Stage 2: a fixed reply where the rules say so, otherwise the guidance flow. */
     private Reply decide(TurnContext turn) {
+        // Distress is answered by the fixed message whether a keyword rule or the vote found it: a kind reply sent to a
+        // message that was not distress costs little; the model answering a distressed student as a question could cost a lot.
+        if (turn.detection().intent() == Intent.DISTRESS) {
+            return fixed.distress();
+        }
         if (turn.detection().intent() == Intent.PAY_DEMAND && turn.detection().by() == Detection.Source.RULE) {
             return fixed.payAndDemand();
         }

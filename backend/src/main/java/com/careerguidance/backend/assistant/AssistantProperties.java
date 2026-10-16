@@ -80,8 +80,16 @@ public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultV
             @DefaultValue("2") int verbatimExchanges) {
     }
 
-    /** @param maxTokens over this, blocks are dropped lowest priority first; set at the settings freeze */
-    public record Prompt(@DefaultValue("7000") int maxTokens) {
+    /**
+     * @param maxTokens over this, blocks are dropped lowest priority first; set at the settings freeze
+     * @param carryPassages earlier turns are shown to the model with their passages, so each prompt extends the last
+     *        and Ollama reads only what is new (Decision 65). Off, the last {@code generation.history-exchanges}
+     *        turns are carried as questions and answers alone
+     * @param carriedExchanges the most earlier turns carried
+     * @param carryStep how many go at once when there are more, so the prompt's start changes once in this many turns
+     */
+    public record Prompt(@DefaultValue("7000") int maxTokens, @DefaultValue("true") boolean carryPassages,
+            @DefaultValue("6") int carriedExchanges, @DefaultValue("3") int carryStep) {
     }
 
     public record Streaming(@DefaultValue("true") boolean enabled) {

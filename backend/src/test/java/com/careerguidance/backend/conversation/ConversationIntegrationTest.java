@@ -312,7 +312,10 @@ class ConversationIntegrationTest {
         assertThat(embeddings.seen).containsExactly(FOLLOW_UP, com.careerguidance.backend.knowledge.RetrievalService.joined(FIRST, FOLLOW_UP));
         List<ChatMessage> prompt = generation.prompts.getLast();
         assertThat(prompt).extracting(ChatMessage::role).containsExactly("system", "user", "assistant", "user");
-        assertThat(prompt.get(1).content()).isEqualTo(FIRST);
+        // Decision 65: the earlier question is carried with the passages it was answered from, as it was shown then,
+        // so this prompt extends the last one.
+        assertThat(prompt.get(1).content()).startsWith("Passages:").endsWith("Student's question: " + FIRST);
+        assertThat(prompt.get(1).content()).isEqualTo(generation.prompts.get(generation.prompts.size() - 2).getLast().content());
     }
 
     @Test

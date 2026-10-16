@@ -31,8 +31,11 @@ class ConversationConfig {
     }
 
     @Bean
-    PromptBuilder promptBuilder(NotCoveredReply notCovered, GenerationProperties settings) {
-        return new PromptBuilder(notCovered.coveredTopics(), settings.historyExchanges());
+    PromptBuilder promptBuilder(NotCoveredReply notCovered, GenerationProperties settings,
+            com.careerguidance.backend.assistant.AssistantProperties assistant) {
+        var prompt = assistant.prompt();
+        return new PromptBuilder(notCovered.coveredTopics(), settings.historyExchanges(),
+                new PromptBuilder.Carry(prompt.carryPassages(), prompt.carriedExchanges(), prompt.carryStep()));
     }
 
     @Bean

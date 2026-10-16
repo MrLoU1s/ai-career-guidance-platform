@@ -166,6 +166,12 @@ app:
       verbatim-exchanges: 2
     prompt: # section 3.4; freeze
       max-tokens: 7000
+      # Decision 65: Gemma 4 (sliding-window attention) reuses only a prompt that extends the last one, so earlier turns
+      # are carried with their passages. Six turns fit the 8,192-token window with room for the answer; the oldest
+      # three go together, so the prompt's start changes once in three turns.
+      carry-passages: true
+      carried-exchanges: 6
+      carry-step: 3
     streaming: # B4
       enabled: true
     answer: # X2; freeze
