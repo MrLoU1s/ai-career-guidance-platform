@@ -36,7 +36,7 @@ class CvReviewPromptTest {
                 .doesNotContain("Kenya may differ")
                 .doesNotContain("8. For each required skill");
         assertThat(with.get(0).content()).contains("7. Write in plain English.")
-                .contains("8. For each required skill").contains("A list of tools or skills does not show a skill");
+                .contains("8. For each required skill").contains("A list of skills is not evidence");
         assertThat(with.get(1).content()).endsWith(
                 "\nChosen career: Software Engineer. Its required skills: Programming; Critical Thinking.\n");
     }
@@ -96,7 +96,7 @@ class CvReviewPromptTest {
     }
 
     @Test
-    void ruleThreeNamesThePartsAndAsksForAShortLabelAndRuleEightPointsAtWhatTheStudentBuilt() {
+    void ruleThreeNamesThePartsAndAsksForAShortLabelAndRuleEightIsAsDecision58Wrote() {
         String system = prompt.messages(PASSAGES, "my cv", CAREER).get(0).content();
 
         assertThat(system).contains("3. Each suggestion has three parts. section: the name of the CV section it concerns, "
@@ -105,11 +105,10 @@ class CvReviewPromptTest {
                 + "written, word for word; leave it empty if the suggestion is about something missing. change: what to "
                 + "change, in one or two short sentences. Never write the new wording: no rewritten line, sentence, "
                 + "section or CV.");
-        assertThat(system).contains("8. For each required skill of the chosen career, say whether the CV shows that "
-                + "skill in use. Look for a line that says what the student built or did with it. A list of tools or "
-                + "skills does not show a skill. If a line shows it, copy that line exactly as written as the quote and "
-                + "set shown to true. If no line does, set shown to false and leave the quote empty. Describe what the "
-                + "CV shows, never the student.");
+        assertThat(system).contains("8. For each required skill of the chosen career, say whether a line of the CV shows the skill in "
+                + "use. A list of skills is not evidence: the line must describe something the student did. If one "
+                + "does, copy that line exactly as written as the quote. If none does, set shown to false and leave the "
+                + "quote empty. Describe what the CV shows, never the student.");
         // Every other rule is as it was.
         assertThat(system).contains("1. Base every suggestion on the guidance passages you are given.")
                 .contains("4. Content is what the CV says.")

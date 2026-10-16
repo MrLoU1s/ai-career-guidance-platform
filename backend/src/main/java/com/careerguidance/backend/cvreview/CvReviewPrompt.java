@@ -45,10 +45,10 @@ public final class CvReviewPrompt {
 
     static final String RELEVANCE_RULE = """
 
-            8. For each required skill of the chosen career, say whether the CV shows that skill in use. Look for a line \
-            that says what the student built or did with it. A list of tools or skills does not show a skill. If a \
-            line shows it, copy that line exactly as written as the quote and set shown to true. If no line does, set \
-            shown to false and leave the quote empty. Describe what the CV shows, never the student.""";
+            8. For each required skill of the chosen career, say whether a line of the CV shows the skill in use. A list \
+            of skills is not evidence: the line must describe something the student did. If one does, copy that line \
+            exactly as written as the quote. If none does, set shown to false and leave the quote empty. Describe what \
+            the CV shows, never the student.""";
 
     static final List<String> PANELS = List.of("content", "structure", "presentation");
 
