@@ -1,6 +1,7 @@
 package com.careerguidance.backend.conversation;
 
 import java.time.Instant;
+import java.util.Map;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -44,6 +45,13 @@ public class Message {
     @JdbcTypeCode(SqlTypes.JSON)
     private Grounding grounding;
 
+    /** What the assistant recorded about this message (intent, flow, actions, citations); null when it recorded none. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    private Map<String, Object> meta;
+
+    /** The student's feedback on an answer; null until given, and only ever set on an assistant message. */
+    private Boolean helpful;
+
     protected Message() {
         // for JPA
     }
@@ -86,5 +94,13 @@ public class Message {
 
     public Grounding getGrounding() {
         return grounding;
+    }
+
+    public Map<String, Object> getMeta() {
+        return meta;
+    }
+
+    public Boolean getHelpful() {
+        return helpful;
     }
 }

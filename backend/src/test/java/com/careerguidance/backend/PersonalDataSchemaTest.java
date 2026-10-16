@@ -99,6 +99,30 @@ class PersonalDataSchemaTest {
         assertThat(problems(tables, edges, HOLDS_NO_STUDENT_DATA)).isEmpty();
     }
 
+    /**
+     * The assistant's state, summary, interview career and message meta live on rows that are already covered, so the
+     * deletion removes them with the row (Decision 64, item B5). Naming them here means a column dropped or moved to a
+     * table outside the cascade fails this test instead of quietly outliving a student.
+     */
+    @Test
+    void theAssistantsPersonalColumnsAreOnTablesTheDeletionCovers() {
+        List<Edge> edges = jdbc.query("SELECT conrelid::regclass::text AS child, confrelid::regclass::text AS parent, "
+                + "confdeltype = 'c' AS cascades FROM pg_constraint "
+                + "WHERE contype = 'f' AND connamespace = 'public'::regnamespace",
+                (row, i) -> new Edge(row.getString("child"), row.getString("parent"), row.getBoolean("cascades")));
+        Set<String> covered = covered(edges);
+
+        for (String column : List.of("conversations.state", "conversations.summary", "conversations.kind",
+                "conversations.career_id", "messages.meta", "messages.helpful", "messages.grounding")) {
+            String[] parts = column.split("\\.");
+            Integer found = jdbc.queryForObject("SELECT count(*) FROM information_schema.columns "
+                    + "WHERE table_schema = 'public' AND table_name = ? AND column_name = ?", Integer.class, parts[0],
+                    parts[1]);
+            assertThat(found).as(column + " exists").isEqualTo(1);
+            assertThat(covered).as(parts[0] + " is reached from users by cascading keys").contains(parts[0]);
+        }
+    }
+
     // ===== the check itself, on invented schemas ==============================================================
 
     @Test

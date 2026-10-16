@@ -1,15 +1,25 @@
 package com.careerguidance.backend.conversation;
 
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** One conversation (Figure 4.8). Memory never carries between conversations (FR-03; Decision 21). */
+/**
+ * One conversation (Figure 4.8). It also holds what the assistant knows about it (Decision 64): its state, a rolling
+ * summary and its kind. An interview-practice session is a conversation of kind {@link Kind#INTERVIEW}.
+ */
 @Entity
 @Table(name = "conversations")
 public class Conversation {
@@ -25,6 +35,26 @@ public class Conversation {
 
     @Column(name = "started_at", nullable = false)
     private Instant startedAt;
+
+    public enum Kind {
+        GUIDANCE, INTERVIEW
+    }
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Kind kind = Kind.GUIDANCE;
+
+    /** The career an interview session is for; null on a guidance conversation. */
+    @Column(name = "career_id")
+    private String careerId;
+
+    /** The conversation state (item U3). Held as a plain map until that item gives it a type. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(nullable = false)
+    private Map<String, Object> state = new HashMap<>();
+
+    @Column(columnDefinition = "text")
+    private String summary;
 
     protected Conversation() {
         // for JPA
@@ -45,5 +75,21 @@ public class Conversation {
 
     public Instant getStartedAt() {
         return startedAt;
+    }
+
+    public Kind getKind() {
+        return kind;
+    }
+
+    public String getCareerId() {
+        return careerId;
+    }
+
+    public Map<String, Object> getState() {
+        return state;
+    }
+
+    public String getSummary() {
+        return summary;
     }
 }
