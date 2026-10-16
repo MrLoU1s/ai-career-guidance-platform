@@ -41,6 +41,9 @@ services:
       # FR-03 / IR-02 / IR-04: the curated datasets (read-only) and the model server, by service name.
       APP_DATASETS_DIR: /app/datasets
       APP_OLLAMA_BASE_URL: http://ollama:11434
+      # Decision 50, option 1 (task 5.13, B1): CPU threads for the model = the machine's physical cores. 4 is the
+      # deployed instance's; a development machine sets GENERATION_NUM_THREAD in .env (0 leaves it to Ollama).
+      APP_GENERATION_NUM_THREAD: ${GENERATION_NUM_THREAD:-4}
       # IR-03: the recommender, by service name (Decision 56).
       APP_RECOMMENDER_BASE_URL: http://recommender:8000
     volumes:
@@ -101,6 +104,13 @@ services:
   ollama:
     restart: unless-stopped
     image: ollama/ollama:0.34.1
+    environment:
+      # Decision 50, option 1 (task 5.13, B1). One request is generated at a time (app.generation.max-concurrent: 1), so
+      # no context memory is split across idle slots.
+      OLLAMA_NUM_PARALLEL: 1
+      # Flash attention (OLLAMA_FLASH_ATTENTION=1) and a q8_0 KV cache (OLLAMA_KV_CACHE_TYPE=q8_0) were tried and left out:
+      # on the development laptop the four settings together were slower on all five questions (median 41.4 s against
+      # 38.8 s), so by the rule "keep whatever is not slower" the pair is not kept (design record, Part 16, item B1).
     ports:
       - "127.0.0.1:${OLLAMA_PORT}:11434"
     volumes:

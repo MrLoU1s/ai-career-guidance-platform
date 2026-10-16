@@ -14,8 +14,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
- * A CV review through Ollama's {@code POST /api/chat}, non-streaming (NFR-10). The model, temperature, thinking and
- * context window are the chat answers' (Decision 48): the same window keeps one loaded model for both, because a
+ * A CV review through Ollama's {@code POST /api/chat}, non-streaming (NFR-10). The model, temperature, thinking, context
+ * window and thread count are the chat answers' (Decision 48): the same load options keep one loaded model for both, because a
  * different one makes Ollama reload it (measured 2026-10-10: 82 s, and 122 s back). What is the review's own: the
  * schema in {@code format}, the output cap, and the time limit of the client this is built with.
  */
@@ -41,7 +41,7 @@ public class OllamaCvReviewModel implements CvReviewModel {
         Map<String, Object> options = new LinkedHashMap<>();
         options.put("temperature", generation.temperature());
         options.put("num_predict", review.maxTokens());
-        options.put("num_ctx", generation.contextWindow());
+        options.putAll(generation.loadOptions());
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", generation.model());
         body.put("messages", messages);

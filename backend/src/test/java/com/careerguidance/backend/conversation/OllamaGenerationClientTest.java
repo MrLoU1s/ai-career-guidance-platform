@@ -22,10 +22,13 @@ import com.careerguidance.backend.conversation.GenerationClient.ChatMessage;
 import com.careerguidance.backend.conversation.GenerationClient.Generation;
 import com.careerguidance.backend.knowledge.ModelUnavailableException;
 
-/** The request Decision 48 fixes, the warm-up that keeps the model loaded, and failure. No Ollama needed. */
+/**
+ * The request Decision 48 fixes, the warm-up that keeps the model loaded, and failure. No Ollama needed. The context
+ * window and thread count are in the answer and in the warm-up alike: options that differ make Ollama reload the model.
+ */
 class OllamaGenerationClientTest {
 
-    private static final GenerationProperties SETTINGS = new GenerationProperties("gemma4:e4b", 0.3, 180, 8192, "-1m",
+    private static final GenerationProperties SETTINGS = new GenerationProperties("gemma4:e4b", 0.3, 180, 8192, 4, "-1m",
             Duration.ofSeconds(5), Duration.ofSeconds(180), 3, 1, 1);
 
     private MockRestServiceServer server;
@@ -44,7 +47,7 @@ class OllamaGenerationClientTest {
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(content().json("""
                         {"model": "gemma4:e4b", "stream": false, "think": false, "keep_alive": "-1m",
-                         "options": {"temperature": 0.3, "num_predict": 180, "num_ctx": 8192},
+                         "options": {"temperature": 0.3, "num_predict": 180, "num_ctx": 8192, "num_thread": 4},
                          "messages": [{"role": "system", "content": "rules"}, {"role": "user", "content": "Q"}]}""",
                         true))
                 .andRespond(withSuccess("""
@@ -63,7 +66,7 @@ class OllamaGenerationClientTest {
         server.expect(requestTo("http://ollama:11434/api/chat"))
                 .andExpect(content().json("""
                         {"model": "gemma4:e4b", "messages": [], "stream": false, "keep_alive": "-1m",
-                         "options": {"num_ctx": 8192}}""", true))
+                         "options": {"num_ctx": 8192, "num_thread": 4}}""", true))
                 .andRespond(withSuccess("{\"message\": {\"role\": \"assistant\", \"content\": \"\"}, \"done\": true}",
                         MediaType.APPLICATION_JSON));
 
@@ -78,5 +81,13 @@ class OllamaGenerationClientTest {
 
         assertThatThrownBy(() -> client.generate(List.of(new ChatMessage("user", "Q"))))
                 .isInstanceOf(ModelUnavailableException.class);
+    }
+
+    @Test
+    void noThreadCountIsSentWhenItIsLeftToOllama() {
+        GenerationProperties unset = new GenerationProperties("gemma4:e4b", 0.3, 180, 8192, 0, "-1m",
+                Duration.ofSeconds(5), Duration.ofSeconds(180), 3, 1, 1);
+
+        assertThat(unset.loadOptions()).containsOnlyKeys("num_ctx");
     }
 }

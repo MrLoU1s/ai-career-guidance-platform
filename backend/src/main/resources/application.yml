@@ -119,6 +119,9 @@ app:
     max-tokens: 180
     # Decision 48(d): explicit, because a prompt that does not fit is truncated silently.
     context-window: 8192
+    # Decision 50, option 1 (task 5.13, B1): the CPU threads Ollama uses, equal to the machine's physical cores. Compose
+    # passes 4 (the deployed instance's Ampere cores) unless GENERATION_NUM_THREAD says otherwise; 0 sends nothing.
+    num-thread: ${APP_GENERATION_NUM_THREAD:0}
     # Never unload the model (a negative duration, per Ollama's documentation), and load it as the backend starts:
     # a cold load took about 100 s on the deployed instance (Stage 4 measurement, 2026-09-29).
     keep-alive: "-1m"

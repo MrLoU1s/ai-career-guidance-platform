@@ -13,7 +13,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * Gemma 4 E4B through Ollama's {@code POST /api/chat}, non-streaming (NFR-10). The settings are Decision 48's:
- * thinking off, the temperature, the output cap and an explicit context window.
+ * thinking off, the temperature, the output cap, an explicit context window and the CPU thread count.
  */
 public class OllamaGenerationClient implements GenerationClient {
 
@@ -35,7 +35,7 @@ public class OllamaGenerationClient implements GenerationClient {
         Map<String, Object> options = new LinkedHashMap<>();
         options.put("temperature", settings.temperature());
         options.put("num_predict", settings.maxTokens());
-        options.put("num_ctx", settings.contextWindow());
+        options.putAll(settings.loadOptions());
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", settings.model());
         body.put("messages", messages);
@@ -59,8 +59,9 @@ public class OllamaGenerationClient implements GenerationClient {
     }
 
     /**
-     * A chat request with no messages only loads the model (Ollama's documented preload). It carries the same context
-     * window as every answer: a different one would make Ollama reload the model on the first real question.
+     * A chat request with no messages only loads the model (Ollama's documented preload). It carries the same load
+     * options as every answer (context window, threads): different ones would make Ollama reload the model on the
+     * first real question.
      */
     @Override
     public void warmUp() {
@@ -69,7 +70,7 @@ public class OllamaGenerationClient implements GenerationClient {
         body.put("messages", List.of());
         body.put("stream", false);
         body.put("keep_alive", settings.keepAlive());
-        body.put("options", Map.of("num_ctx", settings.contextWindow()));
+        body.put("options", settings.loadOptions());
         try {
             http.post().uri("/api/chat").body(body).retrieve().toBodilessEntity();
         } catch (RestClientException e) {

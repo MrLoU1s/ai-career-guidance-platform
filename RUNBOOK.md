@@ -180,6 +180,22 @@ stays up. Verify the effect, not the log line (gotcha T24):
     docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
       -c "SELECT count(*), min(provenance->>'kb_version') FROM kb_passages"
 
+## Tuning the model for the CPU (task 5.13, item B1)
+
+Decision 50's first option. `docker-compose.yml` sets `OLLAMA_NUM_PARALLEL=1` on the `ollama` service (the backend
+generates one answer at a time, so no context memory is split across idle slots), and the backend tells Ollama how many
+CPU threads to use (`app.generation.num-thread`), which should equal the machine's physical cores. Compose passes
+`${GENERATION_NUM_THREAD:-4}` - 4 is the deployed instance's Ampere cores, so **the server needs no line in `.env`**. A
+development machine with another core count sets `GENERATION_NUM_THREAD` in its own `.env` (`0` sends nothing and
+leaves the choice to Ollama). Flash attention and a q8_0 KV cache were tried on the development laptop and left out:
+together with the rest they were slower on all five questions (design record, Part 16, B1). They can be tried again on
+the server at the settings freeze by adding `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0`.
+
+The chat answers, the start-up warm-up and CV reviews all send the same thread count and context window. They must:
+Ollama reloads the model when a request's load options differ from the loaded model's (82 s measured), and the first
+question after that would pay it. After changing any of these settings, recreate the containers
+(`docker compose up -d --build backend ollama`); the model reloads once, then stays loaded.
+
 ## Things that will catch you
 
 - **`docker compose` only works from `/opt/careerguidance`.** Run it anywhere else

@@ -26,7 +26,7 @@ import com.careerguidance.backend.knowledge.ModelUnavailableException;
 /** The request Decision 58 fixes for a review: the chat answers' model and window, the review's schema and cap. */
 class OllamaCvReviewModelTest {
 
-    private static final GenerationProperties CHAT = new GenerationProperties("gemma4:e4b", 0.3, 180, 8192, "-1m",
+    private static final GenerationProperties CHAT = new GenerationProperties("gemma4:e4b", 0.3, 180, 8192, 4, "-1m",
             Duration.ofSeconds(5), Duration.ofSeconds(180), 3, 1, 1);
 
     private MockRestServiceServer server;
@@ -46,7 +46,7 @@ class OllamaCvReviewModelTest {
                 .andExpect(content().json("""
                         {"model": "gemma4:e4b", "stream": false, "think": false, "keep_alive": "-1m",
                          "format": {"type": "object"},
-                         "options": {"temperature": 0.3, "num_predict": 1000, "num_ctx": 8192},
+                         "options": {"temperature": 0.3, "num_predict": 1000, "num_ctx": 8192, "num_thread": 4},
                          "messages": [{"role": "system", "content": "rules"}, {"role": "user", "content": "cv"}]}""",
                         true))
                 .andRespond(withSuccess("""
