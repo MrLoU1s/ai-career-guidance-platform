@@ -19,9 +19,11 @@ export const LOADING_CAREERS = 'Loading careers…'
 export const SUBMIT = 'Review this CV'
 
 // While the review runs: a plain request and response (NFR-10), so one honest sentence and no percentage or countdown.
-// A review took about 160 s on the development machine and an estimated 160 to 210 s on the server (R2).
-export const PROGRESS = 'Reading your CV and writing feedback. This usually takes two to three minutes.'
-export const SLOW = 'This is taking longer than usual. It can take up to five minutes.'
+// Measured on the development machine on 2026-10-16 under Decision 61's limits (20 reviews): median 142 s, 90th
+// percentile 220 s, slowest 342 s, against the server's limit of 600 s. The server's own figures wait for a deployment.
+// The sentence is Decision 61(f): the wait is stated, not engineered away.
+export const PROGRESS = 'Reading your CV and writing feedback. This usually takes two to four minutes.'
+export const SLOW = 'This is taking longer than usual. It can take up to ten minutes.'
 export const NEXT_IN_LINE = 'Your review is next in line.'
 
 export const PANELS = [

@@ -26,7 +26,7 @@ import {
 import { NETWORK_MESSAGE } from '../errors.js'
 import { deferred, reply, stubApi } from '../test/helpers.js'
 
-// Shortened so that a test waits a fraction of a second instead of four minutes.
+// Shortened so that a test waits a fraction of a second instead of five minutes.
 vi.mock('../chat/timing.js', () => ({ SLOW_AFTER_MS: 400, STATUS_POLL_MS: 100 }))
 vi.mock('../review/timing.js', () => ({ REVIEW_SLOW_AFTER_MS: 400 }))
 
@@ -368,7 +368,7 @@ describe('while a review runs (NFR-10, NFR-11; Decision 35(e); R2(g))', () => {
     open({ 'POST /api/cv-reviews': () => gate.promise })
     await chooseAndSend()
     expect(await screen.findByText(PROGRESS)).toBeInTheDocument()
-    expect(PROGRESS).toBe('Reading your CV and writing feedback. This usually takes two to three minutes.')
+    expect(PROGRESS).toBe('Reading your CV and writing feedback. This usually takes two to four minutes.')
     expect(screen.getByRole('status')).toHaveTextContent(PROGRESS)
     expect(main().textContent).not.toMatch(/%|\d+ ?s\b|countdown/i)
     expect(submit()).toBeDisabled()
@@ -399,7 +399,7 @@ describe('while a review runs (NFR-10, NFR-11; Decision 35(e); R2(g))', () => {
     await chooseAndSend()
     expect(await screen.findByText(PROGRESS)).toBeInTheDocument()
     expect(await screen.findByText(SLOW, {}, { timeout: 3000 })).toBeInTheDocument()
-    expect(SLOW).toBe('This is taking longer than usual. It can take up to five minutes.')
+    expect(SLOW).toBe('This is taking longer than usual. It can take up to ten minutes.')
     expect(screen.queryByText(PROGRESS)).not.toBeInTheDocument()
     gate.resolve(reply(201, REVIEW))
     await screen.findByText(/^Review of /)
