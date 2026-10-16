@@ -74,6 +74,11 @@ public class AssistantEngine {
             if (next.focusCareerId() != null) {
                 notes.put("focus", next.focusCareerId());
             }
+            List<NextStep> steps = NextSteps.choose(turn.detection().intent(), next.focusCareerId(),
+                    next.focusCareerId() == null ? null : turn.careerTitles().get(next.focusCareerId()));
+            if (!steps.isEmpty()) {
+                notes.put("actions", steps.stream().map(NextStep::toMap).toList());
+            }
             return reply.withMeta(notes).withState(next);
         });
     }
@@ -105,7 +110,7 @@ public class AssistantEngine {
             listener.status(TurnListener.Step.READING_PROFILE);
         }
         return new TurnContext(userId, conversationId, question, history, state, vectors, detection, entities,
-                student.blockFor(userId), listener);
+                student.blockFor(userId), names.titles(), listener);
     }
 
     /** The career a message with no career named in words is about: the one it points to, else the one in focus. */

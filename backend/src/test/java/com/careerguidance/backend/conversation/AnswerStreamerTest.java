@@ -53,7 +53,7 @@ class AnswerStreamerTest {
                 + "event: delta\ndata: {\"text\":\"your \\\"contact\\\" details.\"}\n\n"
                 + "event: done\ndata: {\"messageId\":9,\"sender\":\"ASSISTANT\",\"content\":\"Start with your contact "
                 + "details.\",\"createdAt\":\"2026-10-17T08:00:00Z\",\"retrievedFrom\":[{\"documentId\":\"cv-content\","
-                + "\"title\":\"What a CV is for\"}]}\n\n");
+                + "\"title\":\"What a CV is for\"}],\"actions\":[]}\n\n");
     }
 
     @Test

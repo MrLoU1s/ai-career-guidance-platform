@@ -209,12 +209,14 @@ export function Guidance() {
           <>
             {!hasMessages && <p className="text-muted-ink">{EMPTY_THREAD}</p>}
             <ul aria-label="Messages" className="flex flex-col gap-4">
-              {thread.messages.map((message) => (
+              {thread.messages.map((message, index) => (
                 <Message
                   key={message.messageId}
                   sender={message.sender}
                   content={message.content}
                   retrievedFrom={message.retrievedFrom}
+                  // Next steps belong to the latest answer only: under an older one they would point at a moment that has passed.
+                  actions={index === thread.messages.length - 1 && !showingPending ? message.actions : undefined}
                 />
               ))}
               {showingPending && <Message sender="STUDENT" content={pending.question} pending />}

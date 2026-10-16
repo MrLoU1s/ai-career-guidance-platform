@@ -194,4 +194,14 @@ class AssistantEngineTest {
         assertThat(reply.meta()).containsEntry("intent", "DISTRESS").containsEntry("intent_by", "rule");
         verify(guidance, never()).handle(any());
     }
+
+    @Test
+    void theButtonsForTheTurnAreStoredWithItsNotes() {
+        Reply reply = engine.run(7L, 1L, NEW, "What does an actuary do?");
+
+        assertThat(reply.meta()).containsKey("actions");
+        assertThat(reply.meta().get("actions")).isEqualTo(List.of(java.util.Map.of("kind", "OPEN", "target", "CV_REVIEW",
+                "label", "Review my CV for Actuary", "career_id", "C014")));
+        assertThat(engine.run(7L, 1L, NEW, "What is the STAR method?").meta()).doesNotContainKey("actions");
+    }
 }

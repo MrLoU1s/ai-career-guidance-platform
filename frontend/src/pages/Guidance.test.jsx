@@ -474,3 +474,43 @@ describe('the answer as it is written (item B4)', () => {
     expect(screen.queryByText('Half an ans')).not.toBeInTheDocument()
   })
 })
+
+describe('the next steps under the latest answer (item A2)', () => {
+  const steps = [
+    { kind: 'OPEN', target: 'CV_REVIEW', label: 'Review my CV for Actuary', careerId: 'C014' },
+    { kind: 'OPEN', target: 'RECOMMENDATIONS', label: 'See my recommendations' },
+    { kind: 'OPEN', target: 'SOMEWHERE_ELSE', label: 'A place this version does not know' },
+  ]
+
+  it('shows the server\'s buttons under the latest answer only, to modules of the application only', async () => {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
+      'GET /api/conversations/2/messages': reply(200, [
+        { ...ask, messageId: 1 },
+        { ...answer, messageId: 2, actions: [{ kind: 'OPEN', target: 'PROFILE', label: 'Older button' }] },
+        { ...ask, messageId: 3, content: 'And what about an actuary?' },
+        { ...answer, messageId: 4, content: 'An actuary works with risk.', retrievedFrom: [], actions: steps },
+      ]),
+    })
+
+    const nextSteps = await screen.findByRole('list', { name: 'Next steps' })
+    const links = within(nextSteps).getAllByRole('link')
+
+    expect(links.map((link) => link.textContent)).toEqual(['Review my CV for Actuary', 'See my recommendations'])
+    expect(links[0]).toHaveAttribute('href', '/cv-review')
+    expect(links[1]).toHaveAttribute('href', '/recommendations')
+    expect(screen.queryByText('Older button')).not.toBeInTheDocument()
+    expect(screen.queryByText('A place this version does not know')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('list', { name: 'Next steps' })).toHaveLength(1)
+  })
+
+  it('shows none under an answer that has none', async () => {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
+      'GET /api/conversations/2/messages': reply(200, [ask, answer]),
+    })
+    await screen.findByText('Start with your contact details.')
+
+    expect(screen.queryByRole('list', { name: 'Next steps' })).not.toBeInTheDocument()
+  })
+})
