@@ -44,6 +44,11 @@ agent would otherwise infer. Read, in the documentation repository:
    Teal `#0D9488` / amber `#D97706`, Lexend / Source Sans 3 (Decision 18).
    Never fall back to default Tailwind `blue-600` or Inter.
 4. **`Documentation/Decisions/session-state.md`** — where the work stands.
+5. **`Documentation/Proposal/Working-Docs/intelligent-assistant-design.md`** —
+   before any work on the chat, interview practice or the assistant's flows.
+   Decision 64 makes it the design record and build checklist for the
+   intelligent assistant; it stands in for FR-03's and FR-06's text where they
+   differ, until Chapter 4 is rewritten after the build.
 
 **The non-output lines are as binding as the output lines.** FR-04, for example,
 forbids showing similarity scores, percentages, fit labels, match explanations,
@@ -63,8 +68,12 @@ unless a requirement covers it.
 | Proxy | Caddy — TLS, and the only public service |
 | Mail | Mailpit in development, Resend in deployment |
 
-**Explicitly out of scope:** fine-tuning, multi-agent orchestration, WebSocket
-or token streaming, and any cloud LLM API call in the product.
+**Explicitly out of scope:** fine-tuning, multi-agent orchestration, WebSocket,
+and any cloud LLM API call in the product. Redis is not added; Decision 64(e)
+says when to revisit it (a backend of more than one instance). **Token streaming over
+Server-Sent Events is in scope** (Decision 64, superseding Decision 2 and
+NFR-10): plain HTTP through the same origin and Caddy. It is one assistant with
+flows and server-side tools chosen by rules, which is not multi-agent.
 
 ## 4. Build
 
