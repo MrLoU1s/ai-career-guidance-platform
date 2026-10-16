@@ -60,7 +60,7 @@ public class RetrievalService {
     }
 
     public Retrieval retrieve(String question) {
-        return new Retrieval(clearingThreshold(rank(question), rules.similarityThreshold()), rules.kbVersion());
+        return retrieve(embeddings.embed(List.of(question)));
     }
 
     /**
@@ -73,9 +73,24 @@ public class RetrievalService {
         if (previousQuestion == null || previousQuestion.isBlank()) {
             return retrieve(question);
         }
-        List<float[]> vectors = embeddings.embed(List.of(question, joined(previousQuestion, question)));
-        List<RetrievedPassage> merged = merge(rank(vectors.get(0)), rank(vectors.get(1)), rules.k());
-        return new Retrieval(clearingThreshold(merged, rules.similarityThreshold()), rules.kbVersion());
+        return retrieve(embeddings.embed(List.of(question, joined(previousQuestion, question))));
+    }
+
+    /**
+     * The same retrieval from vectors the caller has already made, so the assistant embeds a message once and uses
+     * the question's vector for its intent as well (design record 3.1). One vector is a search on the question alone;
+     * several are searches whose results are merged, each passage at its highest similarity (as above).
+     *
+     * @param searchVectors the question's own vector first, then the vectors of any joined or widened searches
+     */
+    public Retrieval retrieve(List<float[]> searchVectors) {
+        List<RetrievedPassage> found;
+        if (searchVectors.size() == 1) {
+            found = rank(searchVectors.get(0));
+        } else {
+            found = merge(searchVectors.stream().map(this::rank).toList(), rules.k());
+        }
+        return new Retrieval(clearingThreshold(found, rules.similarityThreshold()), rules.kbVersion());
     }
 
     public static String joined(String previousQuestion, String question) {
@@ -87,8 +102,13 @@ public class RetrievalService {
      * two top-k lists loses nothing: a passage outside both cannot outscore k passages that are inside one of them.
      */
     static List<RetrievedPassage> merge(List<RetrievedPassage> first, List<RetrievedPassage> second, int k) {
+        return merge(List.of(first, second), k);
+    }
+
+    /** The same for any number of searches. */
+    static List<RetrievedPassage> merge(List<List<RetrievedPassage>> searches, int k) {
         Map<String, RetrievedPassage> best = new LinkedHashMap<>();
-        for (List<RetrievedPassage> list : List.of(first, second)) {
+        for (List<RetrievedPassage> list : searches) {
             for (RetrievedPassage p : list) {
                 best.merge(p.passageKey(), p, (kept, other) -> other.similarity() > kept.similarity() ? other : kept);
             }

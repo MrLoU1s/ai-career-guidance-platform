@@ -8,9 +8,10 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * is a settings change and a decision entry, not a rebuild (Part 8). Each group is read by the item named on it; a
  * group whose item is not built yet is bound here so that a mistyped key fails at start-up instead of being ignored,
  * and so the later item finds its setting waiting. Values the design leaves "to the freeze" are provisional. The
- * settings of the understanding stage (intent, entities, clarifying, retrieval) are added with items U1 to U4 and K1
- * to K4, because their values come from the example phrases and the data.
+ * settings of the remaining understanding items (entities, clarifying, retrieval) are added with U2, U4 and K1 to K4,
+ * because their values come from the data.
  *
+ * @param intent item U1: intent detection
  * @param studentBlock items P1, P2: the profile and module activity the prompt carries for tailoring
  * @param memory items M2, M3: what the assistant remembers across conversations, with consent
  * @param summary item M1: the rolling summary that replaces the hard cut of old exchanges
@@ -23,10 +24,24 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param background section 3.8: idle-time jobs
  */
 @ConfigurationProperties("app.assistant")
-public record AssistantProperties(@DefaultValue StudentBlock studentBlock, @DefaultValue Memory memory,
+public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultValue StudentBlock studentBlock, @DefaultValue Memory memory,
         @DefaultValue Summary summary, @DefaultValue Prompt prompt, @DefaultValue Streaming streaming,
         @DefaultValue Answer answer, @DefaultValue Citations citations, @DefaultValue SupportCheck supportCheck,
         @DefaultValue Tools tools, @DefaultValue Background background) {
+
+    /**
+     * @param enabled off, every message is a plain question (today's behaviour)
+     * @param minSimilarity the nearest centroid's cosine similarity must reach this
+     * @param margin and exceed the runner-up's by at least this much. Both are set from a leave-one-out run of the
+     *        example phrases against the frozen encoder (design record, Part 16) and re-set at the settings freeze
+     * @param examplesFile the phrases and rules, relative to the datasets folder
+     * @param preload embed the phrases when the backend starts, on its own thread, instead of at the first message
+     */
+    public record IntentSettings(@DefaultValue("true") boolean enabled, @DefaultValue("0.60") double minSimilarity,
+            @DefaultValue("0.04") double margin,
+            @DefaultValue("assistant/intent-examples.json") String examplesFile,
+            @DefaultValue("true") boolean preload) {
+    }
 
     /** @param maxTokens the block's cap, in estimated tokens (about 1.7 a word) */
     public record StudentBlock(@DefaultValue("true") boolean enabled, @DefaultValue("80") int maxTokens) {

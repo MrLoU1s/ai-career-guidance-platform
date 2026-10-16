@@ -75,14 +75,14 @@ public class ConversationService {
         String asked = question.strip();
         Instant askedAt = Instant.now();
         Reply reply = assistant.run(userId, conversation.getId(), asked);
-        return store(conversation, asked, askedAt, reply.text(), reply.grounding());
+        return store(conversation, asked, askedAt, reply.text(), reply.grounding(), reply.meta());
     }
 
     private MessageView store(Conversation conversation, String question, Instant askedAt, String answer,
-            Grounding grounding) {
+            Grounding grounding, Map<String, Object> meta) {
         return tx.execute(status -> {
             messages.save(Message.fromStudent(conversation.getId(), question, askedAt));
-            Message reply = messages.save(Message.fromAssistant(conversation.getId(), answer, grounding, Instant.now()));
+            Message reply = messages.save(Message.fromAssistant(conversation.getId(), answer, grounding, meta, Instant.now()));
             return MessageView.of(reply, register);
         });
     }

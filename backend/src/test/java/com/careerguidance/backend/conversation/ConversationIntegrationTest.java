@@ -62,7 +62,9 @@ import com.jayway.jsonpath.JsonPath;
  * 0.9, 0.7 and 0.3 to it, so a covered question clears the 0.60 threshold with the first two and an uncovered
  * one (axis z) clears nothing.
  */
-@SpringBootTest
+// Intent detection is off here: this class proves FR-03 as the plain question-and-answer it is, and its stub encoder
+// would be asked to embed the intent example phrases. The assistant's own stages are AssistantEngineTest's.
+@SpringBootTest(properties = "app.assistant.intent.enabled=false")
 @AutoConfigureMockMvc
 @Import({PostgresTestcontainersConfiguration.class, ConversationIntegrationTest.Stubs.class})
 class ConversationIntegrationTest {

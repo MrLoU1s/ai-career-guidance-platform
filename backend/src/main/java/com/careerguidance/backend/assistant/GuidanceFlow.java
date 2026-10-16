@@ -11,7 +11,6 @@ import com.careerguidance.backend.conversation.GenerationClient;
 import com.careerguidance.backend.conversation.GenerationClient.Generation;
 import com.careerguidance.backend.conversation.GenerationGuard;
 import com.careerguidance.backend.conversation.Grounding;
-import com.careerguidance.backend.conversation.Message;
 import com.careerguidance.backend.conversation.PromptBuilder;
 import com.careerguidance.backend.knowledge.NotCoveredReply;
 import com.careerguidance.backend.knowledge.RetrievalService;
@@ -52,7 +51,7 @@ public class GuidanceFlow implements Flow {
 
     @Override
     public Reply handle(TurnContext turn) {
-        Retrieval found = retrieval.retrieve(turn.question(), previousQuestion(turn.history()));
+        Retrieval found = retrieval.retrieve(turn.searchVectors());
         if (!found.covered()) {
             log.info("Question not covered: no passage cleared the threshold; no model call made");
             return new Reply(notCovered.text(), new Grounding(found.kbVersion(), List.of()));
@@ -65,14 +64,5 @@ public class GuidanceFlow implements Flow {
                 (System.nanoTime() - started) / 1_000_000, generated.promptTokens(), generated.generatedTokens(),
                 generated.doneReason(), found.passages().size());
         return new Reply(answer, Grounding.of(found));
-    }
-
-    private static String previousQuestion(List<Message> history) {
-        for (int i = history.size() - 1; i >= 0; i--) {
-            if (history.get(i).getSender() == Message.Sender.STUDENT) {
-                return history.get(i).getContent();
-            }
-        }
-        return null;
     }
 }

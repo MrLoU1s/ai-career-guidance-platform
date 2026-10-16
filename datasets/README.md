@@ -11,6 +11,7 @@ authoritative; anything the backend loads from them into PostgreSQL is a derived
 | `provenance.csv` | Per-field provenance for `careers.csv`. |
 | `sources.csv` | The source register, with each licence quoted and the attribution text the application must show. |
 | `knowledge-base/documents/*.md` | The 63 knowledge-base documents. The `profile-`, `sector-` and `field-` files are generated; never edit them by hand. |
+| `assistant/intent-examples.json` | The assistant's intent detection (Decision 64, items U1 and K4): the example phrases of each intent, the general questions it is calibrated against, and the keyword rules for pay and demand and for distress. The runtime embeds the phrases at start-up; edit the file to teach the assistant a new phrasing. |
 | `knowledge-base/documents.csv` | The document register. |
 | `knowledge-base/kb-provenance.csv` | Per-section provenance for the adapted documents. |
 

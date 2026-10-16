@@ -140,6 +140,14 @@ app:
     # beside it and is bound now so that a mistyped key fails at start-up. The values are Part 9's defaults on this
     # server; "freeze" marks a number that is set at the settings freeze. Until M1 is built, the number of recent
     # exchanges the prompt carries is still generation.history-exchanges.
+    intent: # U1
+      enabled: true
+      # Set from a leave-one-out run of the example phrases against nomic-embed-text (Part 16): of the messages the vote
+      # accepts at these values, about nine in ten are right; the rest fall back to a plain question. Re-set at the freeze.
+      min-similarity: 0.60
+      margin: 0.04
+      examples-file: assistant/intent-examples.json
+      preload: true
     student-block: # P1, P2
       enabled: true
       max-tokens: 80

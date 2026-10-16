@@ -56,20 +56,28 @@ public class Message {
         // for JPA
     }
 
-    private Message(Long conversationId, Sender sender, String content, Instant createdAt, Grounding grounding) {
+    private Message(Long conversationId, Sender sender, String content, Instant createdAt, Grounding grounding,
+            Map<String, Object> meta) {
         this.conversationId = conversationId;
         this.sender = sender;
         this.content = content;
         this.createdAt = createdAt;
         this.grounding = grounding;
+        this.meta = meta == null || meta.isEmpty() ? null : meta;
     }
 
     static Message fromStudent(Long conversationId, String question, Instant at) {
-        return new Message(conversationId, Sender.STUDENT, question, at, null);
+        return new Message(conversationId, Sender.STUDENT, question, at, null, null);
     }
 
     static Message fromAssistant(Long conversationId, String answer, Grounding grounding, Instant at) {
-        return new Message(conversationId, Sender.ASSISTANT, answer, at, grounding);
+        return fromAssistant(conversationId, answer, grounding, null, at);
+    }
+
+    /** {@code meta}: what the assistant noted about the turn; none of the student's text (design record 3.9). */
+    static Message fromAssistant(Long conversationId, String answer, Grounding grounding, Map<String, Object> meta,
+            Instant at) {
+        return new Message(conversationId, Sender.ASSISTANT, answer, at, grounding, meta);
     }
 
     public Long getId() {
