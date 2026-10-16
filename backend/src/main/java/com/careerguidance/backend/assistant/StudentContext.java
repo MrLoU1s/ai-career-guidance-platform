@@ -1,0 +1,155 @@
+package com.careerguidance.backend.assistant;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+import com.careerguidance.backend.profile.CourseHistory;
+import com.careerguidance.backend.profile.ProfileService;
+import com.careerguidance.backend.profile.ProfileView;
+
+/**
+ * The block of the prompt that tells the model who it is talking to (design record items P1 and P2): the student's
+ * programme, skills, interests and route preferences, the titles of their last recommendations and what their last CV
+ * review found missing. It is there only so the answer can be tailored; it is never a source of facts about careers and
+ * never the basis of a fit score (FR-04's non-outputs hold in chat).
+ *
+ * <p>Everything here is read for the one {@code userId} the turn carries, which comes from the token: no student's
+ * profile, recommendations or review can reach another student's prompt (design record 3.9). The text is the student's
+ * own, so it is cleaned of anything that could close the block or pass as an instruction, and it is cut to a token
+ * budget (about 1.7 tokens a word, measured 2026-10-10) by dropping the last parts first.
+ */
+@Component
+public class StudentContext {
+
+    /** Estimated tokens a word costs; the figure the CV review's limits were set with. */
+    static final double TOKENS_PER_WORD = 1.7;
+
+    private static final Map<String, String> ROUTE_PREFERENCES = Map.of(
+            "avoid-internship", "avoid a compulsory internship or pupillage",
+            "avoid-exam", "avoid extra professional or licensure exams");
+
+    /** The latest recommendation's top three, by rank, for the profile's owner only. */
+    private static final String LAST_RECOMMENDATIONS = """
+            SELECT c.title
+            FROM recommendation_items i
+              JOIN recommendations r ON r.recommendation_id = i.recommendation_id
+              JOIN student_profiles p ON p.student_profile_id = r.student_profile_id
+              JOIN career_records c ON c.career_id = i.career_id
+            WHERE p.user_id = ?
+              AND r.recommendation_id = (SELECT max(r2.recommendation_id) FROM recommendations r2
+                                         WHERE r2.student_profile_id = p.student_profile_id)
+            ORDER BY i.rank
+            LIMIT 3""";
+
+    /** The latest CV review of the caller: its career, and the required skills it could not find shown. */
+    private static final String LAST_CV_REVIEW = """
+            SELECT c.title,
+                   CASE WHEN jsonb_typeof(r.structured_feedback->'relevance') = 'array'
+                        THEN (SELECT string_agg(e->>'skill', '; ')
+                              FROM jsonb_array_elements(r.structured_feedback->'relevance') e
+                              WHERE (e->>'shown')::boolean = false) END AS not_shown
+            FROM cv_reviews r LEFT JOIN career_records c ON c.career_id = r.career_id
+            WHERE r.user_id = ?
+            ORDER BY r.created_at DESC, r.cv_review_id DESC
+            LIMIT 1""";
+
+    private final ProfileService profiles;
+    private final JdbcTemplate jdbc;
+    private final AssistantProperties.StudentBlock settings;
+
+    public StudentContext(ProfileService profiles, JdbcTemplate jdbc, AssistantProperties settings) {
+        this.profiles = profiles;
+        this.jdbc = jdbc;
+        this.settings = settings.studentBlock();
+    }
+
+    /** The block for this student, or null when they have shared nothing yet or the block is switched off. */
+    public String blockFor(long userId) {
+        if (!settings.enabled()) {
+            return null;
+        }
+        List<String> recommended = jdbc.queryForList(LAST_RECOMMENDATIONS, String.class, userId);
+        String cvCareer = null;
+        String cvNotShown = null;
+        List<Map<String, Object>> review = jdbc.queryForList(LAST_CV_REVIEW, userId);
+        if (!review.isEmpty()) {
+            cvCareer = (String) review.get(0).get("title");
+            cvNotShown = (String) review.get(0).get("not_shown");
+        }
+        return compose(profiles.view(userId), recommended, cvCareer, cvNotShown, settings.maxTokens());
+    }
+
+    /**
+     * Builds the block from what was read. Parts, in the order they are kept when the budget is short: programme,
+     * skills, interests, route preferences, recent recommendations, last CV review. A list is cut item by item to fit;
+     * a part that cannot fit at all is left out. Null when nothing is left.
+     */
+    static String compose(ProfileView profile, List<String> recommended, String cvCareer, String cvNotShown,
+            int maxTokens) {
+        List<String> parts = new ArrayList<>();
+        CourseHistory history = profile.courseHistory();
+        add(parts, maxTokens, "Programme: ", history == null ? List.of() : single(history.programme()));
+        add(parts, maxTokens, "Skills: ", clean(profile.declaredSkills()));
+        add(parts, maxTokens, "Interests: ", clean(profile.interests()));
+        List<String> routes = new ArrayList<>();
+        for (String id : profile.personalConstraints()) {
+            if (ROUTE_PREFERENCES.containsKey(id)) {
+                routes.add(ROUTE_PREFERENCES.get(id));
+            }
+        }
+        add(parts, maxTokens, "Would like to ", routes);
+        add(parts, maxTokens, "Last recommended careers: ", clean(recommended));
+        if (cvCareer != null && cvNotShown != null && !cvNotShown.isBlank()) {
+            add(parts, maxTokens, "Last CV review, for " + clean(cvCareer) + ", did not clearly show: ",
+                    clean(List.of(cvNotShown.split(";"))));
+        }
+        return parts.isEmpty() ? null : String.join(" ", parts);
+    }
+
+    /** Adds "label item, item." with as many items as the budget allows after the parts already there. */
+    private static void add(List<String> parts, int maxTokens, String label, List<String> items) {
+        for (int count = items.size(); count > 0; count--) {
+            String candidate = label + String.join(", ", items.subList(0, count)) + ".";
+            if (estimatedTokens(String.join(" ", parts) + " " + candidate) <= maxTokens) {
+                parts.add(candidate);
+                return;
+            }
+        }
+    }
+
+    static int estimatedTokens(String text) {
+        String stripped = text.strip();
+        return stripped.isEmpty() ? 0 : (int) Math.ceil(stripped.split("\\s+").length * TOKENS_PER_WORD);
+    }
+
+    private static List<String> single(String value) {
+        return value == null ? List.of() : clean(List.of(value));
+    }
+
+    private static List<String> clean(List<String> values) {
+        List<String> cleaned = new ArrayList<>();
+        for (String value : values) {
+            String text = clean(value);
+            if (!text.isEmpty()) {
+                cleaned.add(text);
+            }
+        }
+        return cleaned;
+    }
+
+    /**
+     * The student's own words, made safe to sit in the prompt: no brackets, braces, angle brackets, backticks or control
+     * characters (so nothing can close the block or pose as a marker), one line, and no longer than a profile entry may be.
+     */
+    static String clean(String value) {
+        if (value == null) {
+            return "";
+        }
+        String text = value.replaceAll("[\\p{Cntrl}\\[\\]{}<>`]", " ").replaceAll("\\s+", " ").strip();
+        return text.length() > 80 ? text.substring(0, 80).strip() : text;
+    }
+}

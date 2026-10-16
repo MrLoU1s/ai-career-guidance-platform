@@ -16,7 +16,7 @@ import com.careerguidance.backend.knowledge.RetrievalService;
 /**
  * Runs one turn of the assistant (design record 3.1): understand, decide, act, answer. Understanding is the entities
  * the message names (item U2), the conversation state it continues (item U3) and its intent (item U1); the decision is
- * a fixed reply for pay and demand (item T5) or the guidance flow, and the flow acts and answers. Tools join these
+ * a fixed reply for pay and demand (item T5) or the guidance flow, which tailors its answer to the student (items P1, P2), and the flow acts and answers. Tools join these
  * stages with item A1. One assistant with flows and server-side tools, which is not multi-agent.
  *
  * <p>The turn runs inside the generation guard (NFR-11): one in flight per student, a small bounded queue, a fast
@@ -29,18 +29,20 @@ public class AssistantEngine {
     private final MessageRepository messages;
     private final EmbeddingClient embeddings;
     private final EntityVocabulary vocabulary;
+    private final StudentContext student;
     private final IntentRouter router;
     private final FixedReplies fixed;
     private final Flow guidance;
     private final AssistantProperties settings;
 
     public AssistantEngine(GenerationGuard guard, MessageRepository messages, EmbeddingClient embeddings,
-            EntityVocabulary vocabulary, IntentRouter router, FixedReplies fixed, GuidanceFlow guidance,
+            EntityVocabulary vocabulary, StudentContext student, IntentRouter router, FixedReplies fixed, GuidanceFlow guidance,
             AssistantProperties settings) {
         this.guard = guard;
         this.messages = messages;
         this.embeddings = embeddings;
         this.vocabulary = vocabulary;
+        this.student = student;
         this.router = router;
         this.fixed = fixed;
         this.guidance = guidance;
@@ -92,7 +94,7 @@ public class AssistantEngine {
         }
         List<float[]> vectors = embeddings.embed(texts);
         return new TurnContext(userId, conversationId, question, history, state, vectors,
-                router.detect(question, vectors.get(0)), entities);
+                router.detect(question, vectors.get(0)), entities, student.blockFor(userId));
     }
 
     /** The career a message with no career named in words is about: the one it points to, else the one in focus. */

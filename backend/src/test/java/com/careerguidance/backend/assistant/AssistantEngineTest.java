@@ -41,6 +41,7 @@ class AssistantEngineTest {
     private AssistantEngine engine;
     private JdbcTemplate jdbc;
     private EntityVocabulary vocabulary;
+    private StudentContext student;
     private static final ConversationState NEW = ConversationState.empty();
 
     @BeforeEach
@@ -63,8 +64,9 @@ class AssistantEngineTest {
                 java.util.Map.of("C014", "Actuary")));
         AssistantProperties settings = new AssistantProperties(null, new AssistantProperties.EntitySettings(true, "x"),
                 null, null, null, null, null, null, null, null, null, null);
-        engine = new AssistantEngine(new GenerationGuard(1, 1), messages, embeddings, vocabulary, router, fixed, guidance,
-                settings);
+        student = mock(StudentContext.class);
+        engine = new AssistantEngine(new GenerationGuard(1, 1), messages, embeddings, vocabulary, student, router, fixed,
+                guidance, settings);
         when(messages.findByConversationIdOrderByIdAsc(1L)).thenReturn(List.of());
         when(guidance.handle(any())).thenReturn(new Reply("From the guidance flow.", new Grounding("v", List.of())));
     }
@@ -140,5 +142,18 @@ class AssistantEngineTest {
 
         assertThat(embedded).containsExactly(List.of("Tell me about the second one", "Actuary Tell me about the second one"));
         assertThat(reply.state().focusCareerId()).isEqualTo("C014");
+    }
+
+    @Test
+    void theStudentBlockIsReadForTheCallerOnlyAndHandedToTheFlow() {
+        when(student.blockFor(7L)).thenReturn("Programme: BBIT.");
+
+        engine.run(7L, 1L, NEW, "What is the STAR method?");
+
+        ArgumentCaptor<TurnContext> turn = ArgumentCaptor.forClass(TurnContext.class);
+        verify(guidance).handle(turn.capture());
+        assertThat(turn.getValue().studentBlock()).isEqualTo("Programme: BBIT.");
+        verify(student).blockFor(7L);
+        verify(student, never()).blockFor(8L);
     }
 }

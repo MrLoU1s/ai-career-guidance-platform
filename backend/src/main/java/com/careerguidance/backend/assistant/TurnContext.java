@@ -18,9 +18,11 @@ import com.careerguidance.backend.conversation.Message;
  *        joined follow-up, the career in focus). Retrieval and intent detection both use them
  * @param detection what the message is trying to achieve
  * @param entities what the message names
+ * @param studentBlock what to tell the model about this student (items P1, P2), or null for nothing
  */
 public record TurnContext(long userId, long conversationId, String question, List<Message> history,
-        ConversationState state, List<float[]> searchVectors, Detection detection, Entities entities) {
+        ConversationState state, List<float[]> searchVectors, Detection detection, Entities entities,
+        String studentBlock) {
 
     /** The student's previous question in this conversation, or null for the first. */
     public String previousQuestion() {
