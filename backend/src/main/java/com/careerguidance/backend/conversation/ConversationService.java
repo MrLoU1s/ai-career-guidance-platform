@@ -11,6 +11,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.careerguidance.backend.assistant.AssistantEngine;
 import com.careerguidance.backend.assistant.ConversationState;
 import com.careerguidance.backend.assistant.Reply;
+import com.careerguidance.backend.assistant.TurnListener;
 import com.careerguidance.backend.knowledge.DocumentRegister;
 
 /**
@@ -72,10 +73,16 @@ public class ConversationService {
      * is stored and nothing is retried (G-e point 6).
      */
     public MessageView ask(long userId, long conversationId, String question) {
+        return ask(userId, conversationId, question, TurnListener.NONE);
+    }
+
+    /** As above, telling {@code listener} each step and the answer as it is written (item B4). */
+    public MessageView ask(long userId, long conversationId, String question, TurnListener listener) {
         Conversation conversation = owned(userId, conversationId);
         String asked = question.strip();
         Instant askedAt = Instant.now();
-        Reply reply = assistant.run(userId, conversation.getId(), ConversationState.from(conversation.getState()), asked);
+        Reply reply = assistant.run(userId, conversation.getId(), ConversationState.from(conversation.getState()), asked,
+                listener);
         return store(conversation, asked, askedAt, reply);
     }
 
@@ -89,6 +96,11 @@ public class ConversationService {
             }
             return MessageView.of(stored, register);
         });
+    }
+
+    /** Throws {@link ConversationNotFoundException} unless the conversation is the caller's own. */
+    public void requireOwned(long userId, long conversationId) {
+        owned(userId, conversationId);
     }
 
     private Conversation owned(long userId, long conversationId) {

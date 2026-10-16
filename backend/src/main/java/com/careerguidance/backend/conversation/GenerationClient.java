@@ -41,6 +41,19 @@ public interface GenerationClient {
     /** Throws {@link com.careerguidance.backend.knowledge.ModelUnavailableException} if no usable answer comes back. */
     Generation generate(List<ChatMessage> messages);
 
+    /**
+     * As {@link #generate(List)}, handing each piece of the answer to {@code onDelta} as the model writes it (item B4).
+     * The returned {@link Generation} holds the whole text. A client that cannot stream gives the whole answer as one
+     * piece, so a stub in a test needs nothing more.
+     */
+    default Generation generate(List<ChatMessage> messages, java.util.function.Consumer<String> onDelta) {
+        Generation generation = generate(messages);
+        if (generation.content() != null && !generation.content().isEmpty()) {
+            onDelta.accept(generation.content());
+        }
+        return generation;
+    }
+
     /** Loads the model into memory without answering anything, so no student pays for the cold load. */
     default void warmUp() {
     }

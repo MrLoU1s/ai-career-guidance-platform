@@ -19,10 +19,11 @@ import com.careerguidance.backend.conversation.Message;
  * @param detection what the message is trying to achieve
  * @param entities what the message names
  * @param studentBlock what to tell the model about this student (items P1, P2), or null for nothing
+ * @param listener told the steps and the answer as they happen (item B4); {@link TurnListener#NONE} when nobody watches
  */
 public record TurnContext(long userId, long conversationId, String question, List<Message> history,
         ConversationState state, List<float[]> searchVectors, Detection detection, Entities entities,
-        String studentBlock) {
+        String studentBlock, TurnListener listener) {
 
     /** The student's previous question in this conversation, or null for the first. */
     public String previousQuestion() {

@@ -84,6 +84,48 @@ class OllamaGenerationClientTest {
     }
 
     @Test
+    void aStreamedAnswerIsReadLineByLineAndEndsWithTheCountsOfTheLastLine() {
+        server.expect(requestTo("http://ollama:11434/api/chat"))
+                .andExpect(content().json("""
+                        {"model": "gemma4:e4b", "stream": true, "think": false, "keep_alive": "-1m",
+                         "options": {"temperature": 0.3, "num_predict": 180, "num_ctx": 8192, "num_thread": 4}}"""))
+                .andRespond(withSuccess("""
+                        {"message": {"role": "assistant", "content": "Start "}, "done": false}
+                        {"message": {"role": "assistant", "content": "with "}, "done": false}
+
+                        {"message": {"role": "assistant", "content": "contact details."}, "done": false}
+                        {"message": {"role": "assistant", "content": ""}, "done": true, "done_reason": "stop", "prompt_eval_count": 830, "eval_count": 5}
+                        """, MediaType.APPLICATION_NDJSON));
+        List<String> pieces = new java.util.ArrayList<>();
+
+        Generation generation = client.generate(List.of(new ChatMessage("user", "Q")), pieces::add);
+
+        assertThat(pieces).containsExactly("Start ", "with ", "contact details.");
+        assertThat(generation).isEqualTo(new Generation("Start with contact details.", "stop", 830, 5));
+        server.verify();
+    }
+
+    @Test
+    void aStreamThatEndsBeforeItsLastLineOrCarriesAnErrorIsAnUnavailableModel() {
+        server.expect(requestTo("http://ollama:11434/api/chat")).andRespond(withSuccess(
+                "{\"message\": {\"role\": \"assistant\", \"content\": \"Start\"}, \"done\": false}\n",
+                MediaType.APPLICATION_NDJSON));
+        assertThatThrownBy(() -> client.generate(List.of(new ChatMessage("user", "Q")), piece -> { }))
+                .isInstanceOf(ModelUnavailableException.class).hasMessageContaining("stopped before it finished");
+
+        server.reset();
+        server.expect(requestTo("http://ollama:11434/api/chat"))
+                .andRespond(withSuccess("{\"error\": \"model requires more memory\"}\n", MediaType.APPLICATION_NDJSON));
+        assertThatThrownBy(() -> client.generate(List.of(new ChatMessage("user", "Q")), piece -> { }))
+                .isInstanceOf(ModelUnavailableException.class);
+
+        server.reset();
+        server.expect(requestTo("http://ollama:11434/api/chat")).andRespond(withServerError());
+        assertThatThrownBy(() -> client.generate(List.of(new ChatMessage("user", "Q")), piece -> { }))
+                .isInstanceOf(ModelUnavailableException.class);
+    }
+
+    @Test
     void noThreadCountIsSentWhenItIsLeftToOllama() {
         GenerationProperties unset = new GenerationProperties("gemma4:e4b", 0.3, 180, 8192, 0, "-1m",
                 Duration.ofSeconds(5), Duration.ofSeconds(180), 3, 1, 1);

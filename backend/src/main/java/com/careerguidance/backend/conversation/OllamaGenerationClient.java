@@ -1,8 +1,12 @@
 package com.careerguidance.backend.conversation;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -56,6 +60,73 @@ public class OllamaGenerationClient implements GenerationClient {
         return new Generation(response.message().content(), response.doneReason(),
                 response.promptEvalCount() == null ? 0 : response.promptEvalCount(),
                 response.evalCount() == null ? 0 : response.evalCount());
+    }
+
+    private static final tools.jackson.databind.json.JsonMapper JSON = tools.jackson.databind.json.JsonMapper.builder().build();
+
+    /**
+     * The same request with {@code stream: true}: Ollama answers with one JSON object per line, each carrying a piece of the
+     * answer, the last carrying {@code done}, the reason it stopped and the token counts. A reply that ends without that
+     * last line, or carries an error, is an unavailable model like any other (item B4).
+     */
+    @Override
+    public Generation generate(List<ChatMessage> messages, Consumer<String> onDelta) {
+        Map<String, Object> options = new LinkedHashMap<>();
+        options.put("temperature", settings.temperature());
+        options.put("num_predict", settings.maxTokens());
+        options.putAll(settings.loadOptions());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", settings.model());
+        body.put("messages", messages);
+        body.put("stream", true);
+        body.put("think", false);
+        body.put("keep_alive", settings.keepAlive());
+        body.put("options", options);
+        try {
+            return http.post().uri("/api/chat").body(body).exchange((request, response) -> {
+                if (response.getStatusCode().isError()) {
+                    throw new ModelUnavailableException("the language model " + settings.model() + " answered "
+                            + response.getStatusCode().value());
+                }
+                StringBuilder text = new StringBuilder();
+                String doneReason = null;
+                int promptTokens = 0;
+                int generatedTokens = 0;
+                boolean finished = false;
+                try (BufferedReader lines = new BufferedReader(
+                        new InputStreamReader(response.getBody(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = lines.readLine()) != null) {
+                        if (line.isBlank()) {
+                            continue;
+                        }
+                        tools.jackson.databind.JsonNode node = JSON.readTree(line);
+                        if (node.has("error")) {
+                            throw new ModelUnavailableException("the language model " + settings.model()
+                                    + " reported an error");
+                        }
+                        String piece = node.path("message").path("content").asString("");
+                        if (!piece.isEmpty()) {
+                            text.append(piece);
+                            onDelta.accept(piece);
+                        }
+                        if (node.path("done").asBoolean(false)) {
+                            finished = true;
+                            doneReason = node.path("done_reason").asString(null);
+                            promptTokens = node.path("prompt_eval_count").asInt(0);
+                            generatedTokens = node.path("eval_count").asInt(0);
+                        }
+                    }
+                }
+                if (!finished) {
+                    throw new ModelUnavailableException("the language model " + settings.model()
+                            + " stopped before it finished");
+                }
+                return new Generation(text.toString(), doneReason, promptTokens, generatedTokens);
+            });
+        } catch (RestClientException | java.io.UncheckedIOException e) {
+            throw new ModelUnavailableException("the language model " + settings.model() + " did not answer", e);
+        }
     }
 
     /**

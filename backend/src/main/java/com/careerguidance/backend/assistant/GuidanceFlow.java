@@ -1,5 +1,6 @@
 package com.careerguidance.backend.assistant;
 
+import java.util.List;
 import java.util.Map;
 
 import org.slf4j.Logger;
@@ -55,10 +56,14 @@ public class GuidanceFlow implements Flow {
             log.info("Question not covered: no passage cleared the threshold; no model call made");
             return notCovered.compose(found, turn.detection());
         }
+        List<GenerationClient.ChatMessage> prompt = prompts.build(turn.question(), found.passages(), turn.history(),
+                turn.studentBlock(), retrieval.passagesByKey(prompts.carriedPassageKeys(turn.history())));
         long started = System.nanoTime();
-        Generation generated = guard.generate(turn.userId(),
-                () -> generation.generate(prompts.build(turn.question(), found.passages(), turn.history(), turn.studentBlock(),
-                        retrieval.passagesByKey(prompts.carriedPassageKeys(turn.history())))));
+        Generation generated = guard.generate(turn.userId(), () -> turn.listener().status(TurnListener.Step.QUEUED),
+                () -> {
+                    turn.listener().status(TurnListener.Step.WRITING);
+                    return generation.generate(prompt, turn.listener()::delta);
+                });
         String answer = AnswerCheck.accept(generated);
         log.info("Answer generated in {} ms: {} prompt tokens, {} generated, stop reason {}, {} passages",
                 (System.nanoTime() - started) / 1_000_000, generated.promptTokens(), generated.generatedTokens(),

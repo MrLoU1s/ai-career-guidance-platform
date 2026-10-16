@@ -56,9 +56,16 @@ public class AssistantEngine {
      * @param question the student's message, stripped
      */
     public Reply run(long userId, long conversationId, ConversationState state, String question) {
+        return run(userId, conversationId, state, question, TurnListener.NONE);
+    }
+
+    /** As above, telling {@code listener} each step and the answer as it is written (item B4). */
+    public Reply run(long userId, long conversationId, ConversationState state, String question,
+            TurnListener listener) {
         return guard.forStudent(userId, () -> {
             List<Message> history = messages.findByConversationIdOrderByIdAsc(conversationId);
-            TurnContext turn = understand(userId, conversationId, state, question, history);
+            listener.status(TurnListener.Step.UNDERSTANDING);
+            TurnContext turn = understand(userId, conversationId, state, question, history, listener);
             Reply reply = decide(turn);
             Map<String, Object> notes = new java.util.LinkedHashMap<>();
             notes.put("intent", turn.detection().intent().name());
@@ -78,7 +85,7 @@ public class AssistantEngine {
      * embedded in a single call.
      */
     private TurnContext understand(long userId, long conversationId, ConversationState state, String question,
-            List<Message> history) {
+            List<Message> history, TurnListener listener) {
         EntityVocabulary.Snapshot names = vocabulary.current();
         Entities entities = settings.entities().enabled() ? names.linker().link(question, state.listedCareerIds())
                 : Entities.NONE;
@@ -93,8 +100,12 @@ public class AssistantEngine {
             texts.add(names.titles().get(about) + " " + question);
         }
         List<float[]> vectors = embeddings.embed(texts);
-        return new TurnContext(userId, conversationId, question, history, state, vectors,
-                router.detect(question, vectors.get(0)), entities, student.blockFor(userId));
+        Detection detection = router.detect(question, vectors.get(0));
+        if (student.enabled()) {
+            listener.status(TurnListener.Step.READING_PROFILE);
+        }
+        return new TurnContext(userId, conversationId, question, history, state, vectors, detection, entities,
+                student.blockFor(userId), listener);
     }
 
     /** The career a message with no career named in words is about: the one it points to, else the one in focus. */
@@ -118,6 +129,7 @@ public class AssistantEngine {
         if (turn.detection().intent() == Intent.PAY_DEMAND && turn.detection().by() == Detection.Source.RULE) {
             return fixed.payAndDemand();
         }
+        turn.listener().status(TurnListener.Step.SEARCHING);
         return guidance.handle(turn);
     }
 }

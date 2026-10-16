@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as api from './api.js'
-import { loadSession, saveSession } from './auth/session.js'
+import { clearSession, loadSession, saveSession } from './auth/session.js'
+import { eventStream, frame } from './test/helpers.js'
+
+const clearSessionForTest = () => clearSession()
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
 
@@ -198,5 +201,102 @@ describe('the raw-body upload path (Decision 58, R1 and R5)', () => {
       status: 413,
       detail: 'This file is larger than 5 MB, so it cannot be read.',
     })
+  })
+})
+
+describe('the answer as a stream of events (item B4)', () => {
+  const message = { messageId: 2, sender: 'ASSISTANT', content: 'Start with your contact details.', retrievedFrom: [] }
+
+  const streamOf = (...chunks) => {
+    const sse = eventStream()
+    chunks.forEach((chunk) => sse.send(chunk))
+    sse.close()
+    return Promise.resolve(new Response(sse.stream, { status: 200, headers: { 'Content-Type': 'text/event-stream;charset=UTF-8' } }))
+  }
+
+  beforeEach(() => {
+    saveSession({ accessToken: 'abc', expiresAt: future, role: 'STUDENT' }, false)
+  })
+
+  it('asks for an event stream with the token, and hands back the steps, the pieces and the stored message in order', async () => {
+    const seen = []
+    fetchMock.mockReturnValue(
+      streamOf(
+        frame('status', { step: 'searching' }),
+        frame('status', { step: 'writing' }),
+        frame('delta', { text: 'Start with ' }),
+        frame('delta', { text: 'your contact details.' }),
+        frame('done', message),
+      ),
+    )
+
+    const result = await api.askStreaming(3, 'What goes in a CV?', {
+      onStatus: (step) => seen.push(['status', step]),
+      onDelta: (text) => seen.push(['delta', text]),
+    })
+
+    expect(result).toEqual(message)
+    expect(seen).toEqual([
+      ['status', 'searching'],
+      ['status', 'writing'],
+      ['delta', 'Start with '],
+      ['delta', 'your contact details.'],
+    ])
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/conversations/3/messages')
+    expect(init.headers.Accept).toContain('text/event-stream')
+    expect(init.headers.Authorization).toBe('Bearer abc')
+    expect(JSON.parse(init.body)).toEqual({ question: 'What goes in a CV?' })
+  })
+
+  it('reads events that arrive split across chunks, and ignores the keep-alive comments', async () => {
+    const whole = frame('delta', { text: 'Hello' }) + ': keepalive\n\n' + frame('done', message)
+    fetchMock.mockReturnValue(streamOf(whole.slice(0, 17), whole.slice(17, 60), whole.slice(60)))
+    const pieces = []
+
+    const result = await api.askStreaming(3, 'Q', { onDelta: (text) => pieces.push(text) })
+
+    expect(pieces).toEqual(['Hello'])
+    expect(result).toEqual(message)
+  })
+
+  it("turns an error event into the server's own status and words", async () => {
+    fetchMock.mockReturnValue(
+      streamOf(frame('status', { step: 'writing' }), frame('error', { status: 503, message: 'An answer could not be produced right now. Please try again.' })),
+    )
+
+    await expect(api.askStreaming(3, 'Q')).rejects.toMatchObject({
+      kind: 'http',
+      status: 503,
+      detail: 'An answer could not be produced right now. Please try again.',
+    })
+  })
+
+  it('treats a stream that ends without its last event as a lost connection', async () => {
+    fetchMock.mockReturnValue(streamOf(frame('delta', { text: 'Start' })))
+
+    await expect(api.askStreaming(3, 'Q')).rejects.toMatchObject({ kind: 'network' })
+  })
+
+  it('reads a plain JSON reply as the answer, so a server that does not stream still works', async () => {
+    fetchMock.mockReturnValue(reply(200, message))
+
+    expect(await api.askStreaming(3, 'Q')).toEqual(message)
+  })
+
+  it('reads a refusal before the stream opens as the server sent it, and ends the session on a 401', async () => {
+    fetchMock.mockReturnValueOnce(reply(404, { detail: 'Conversation not found.' }))
+    await expect(api.askStreaming(3, 'Q')).rejects.toMatchObject({ status: 404, detail: 'Conversation not found.' })
+
+    fetchMock.mockReturnValueOnce(reply(401, { detail: 'Unauthorized' }))
+    await expect(api.askStreaming(3, 'Q')).rejects.toMatchObject({ status: 401 })
+    expect(unauthorized).toHaveBeenCalled()
+  })
+
+  it('has no token and no stream to read once the session is gone', async () => {
+    clearSessionForTest()
+
+    await expect(api.askStreaming(3, 'Q')).rejects.toMatchObject({ status: 401 })
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

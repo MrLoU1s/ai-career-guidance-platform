@@ -10,6 +10,15 @@ export const NO_CONVERSATIONS = 'No conversations yet.'
 export const PROGRESS = 'Finding the relevant passages and writing an answer. This usually takes about half a minute.'
 export const SLOW = 'This is taking longer than usual. It can take up to three minutes.'
 export const NEXT_IN_LINE = 'Your question is next in line.'
+// The steps the server reports while it works (item B4), in the order it reaches them. A step this list does not know
+// leaves the general sentence above.
+export const STEP_COPY = {
+  understanding: 'Reading your question…',
+  'reading-profile': 'Looking at your profile…',
+  searching: 'Searching the knowledge base…',
+  queued: NEXT_IN_LINE,
+  writing: 'Writing your answer…',
+}
 
 // When the request itself, and not the server, ended without an answer (a timeout, after the thread was re-read).
 export const NO_ANSWER = 'No answer arrived. Please try again.'

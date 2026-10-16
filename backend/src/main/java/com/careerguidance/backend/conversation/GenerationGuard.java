@@ -69,12 +69,18 @@ public class GenerationGuard {
 
     /** As {@link #generate(Supplier)}, recording that this student's question is queued while it waits for a slot. */
     public <T> T generate(Long userId, Supplier<T> work) {
+        return generate(userId, () -> {
+        }, work);
+    }
+
+    /** As above, and {@code onQueued} runs once if the question must wait for a slot (item B4's "queued" step). */
+    public <T> T generate(Long userId, Runnable onQueued, Supplier<T> work) {
         if (admitted.incrementAndGet() > admissionLimit) {
             admitted.decrementAndGet();
             throw new ServiceBusyException();
         }
         try {
-            acquireSlot(userId);
+            acquireSlot(userId, onQueued);
             try {
                 return work.get();
             } finally {
@@ -86,7 +92,7 @@ public class GenerationGuard {
     }
 
     /** A free slot is taken without ever showing as queued; only a question that must wait is marked WAITING. */
-    private void acquireSlot(Long userId) {
+    private void acquireSlot(Long userId, Runnable onQueued) {
         try {
             // The timed form honours the semaphore's fairness, so an earlier waiter is never overtaken.
             if (running.tryAcquire(0, TimeUnit.SECONDS)) {
@@ -98,6 +104,7 @@ public class GenerationGuard {
         if (userId != null) {
             waiting.add(userId);
         }
+        onQueued.run();
         try {
             running.acquireUninterruptibly();
         } finally {

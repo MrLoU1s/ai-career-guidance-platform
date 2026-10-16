@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { NEXT_IN_LINE, PROGRESS, SLOW } from '../chat/copy.js'
+import { NEXT_IN_LINE, PROGRESS, SLOW, STEP_COPY } from '../chat/copy.js'
 import { SLOW_AFTER_MS } from '../chat/timing.js'
 
 const CHAT_WORDS = { progress: PROGRESS, slow: SLOW, nextInLine: NEXT_IN_LINE }
@@ -15,8 +15,18 @@ const CHAT_WORDS = { progress: PROGRESS, slow: SLOW, nextInLine: NEXT_IN_LINE }
  * @param waiting true while the server reports the request queued for the model
  * @param slowAfterMs how long before the text admits the wait is long (a chat answer: a minute; a CV review: four)
  * @param words the three sentences: while it runs, when it is slow, and while it is queued
+ * @param step the step the server last reported (item B4), or null; it replaces the general sentence while the wait is
+ *        not yet long, and "queued" is the same thing as waiting
+ * @param steps the sentence for each step; a CV review reports none
  */
-export function ProgressIndicator({ startedAt, waiting, slowAfterMs = SLOW_AFTER_MS, words = CHAT_WORDS }) {
+export function ProgressIndicator({
+  startedAt,
+  waiting,
+  slowAfterMs = SLOW_AFTER_MS,
+  words = CHAT_WORDS,
+  step = null,
+  steps = {},
+}) {
   const [slow, setSlow] = useState(() => Date.now() - startedAt >= slowAfterMs)
 
   useEffect(() => {
@@ -30,7 +40,7 @@ export function ProgressIndicator({ startedAt, waiting, slowAfterMs = SLOW_AFTER
     return () => clearTimeout(timer)
   }, [startedAt, slowAfterMs])
 
-  const text = waiting ? words.nextInLine : slow ? words.slow : words.progress
+  const text = waiting || step === 'queued' ? words.nextInLine : slow ? words.slow : (steps[step] ?? words.progress)
   return (
     <div
       role="status"
@@ -51,10 +61,10 @@ export function ProgressIndicator({ startedAt, waiting, slowAfterMs = SLOW_AFTER
 }
 
 /** The chat's own: a message in the thread, in the chat's words and after a minute. */
-export function AnswerProgress({ startedAt, waiting }) {
+export function AnswerProgress({ startedAt, waiting, step }) {
   return (
     <li className="flex justify-start">
-      <ProgressIndicator startedAt={startedAt} waiting={waiting} />
+      <ProgressIndicator startedAt={startedAt} waiting={waiting} step={step} steps={STEP_COPY} />
     </li>
   )
 }

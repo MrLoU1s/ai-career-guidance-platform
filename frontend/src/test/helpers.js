@@ -31,6 +31,24 @@ export function reply(status, body) {
   return { status, body }
 }
 
+/** One server-sent event, as the backend writes it. */
+export const frame = (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
+
+/**
+ * A stream of server-sent events the test feeds by hand: `send` writes text to the browser as it would arrive,
+ * `close` ends it. Use `stream` as a route's reply: `{ status: 200, stream }`, or as a Response body.
+ */
+export function eventStream() {
+  const encoder = new TextEncoder()
+  let controller
+  const stream = new ReadableStream({
+    start(c) {
+      controller = c
+    },
+  })
+  return { stream, send: (text) => controller.enqueue(encoder.encode(text)), close: () => controller.close() }
+}
+
 /** A response that is held back until the test lets it go: the wait for an answer, made deterministic. */
 export function deferred() {
   let resolve
@@ -66,7 +84,11 @@ export function stubApi(routes) {
       used[key] = (used[key] ?? 0) + 1
     }
     const result = typeof chosen === 'function' ? chosen(init) : chosen
-    return Promise.resolve(result).then((description) => respond(description.status, description.body))
+    return Promise.resolve(result).then((description) =>
+      description.stream === undefined
+        ? respond(description.status, description.body)
+        : new Response(description.stream, { status: description.status, headers: { 'Content-Type': 'text/event-stream' } }),
+    )
   })
   vi.stubGlobal('fetch', fetchMock)
   return {

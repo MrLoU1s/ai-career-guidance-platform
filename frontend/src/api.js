@@ -136,6 +136,111 @@ export const ask = (conversationId, question) =>
     body: { question },
     timeoutMs: ANSWER_TIMEOUT_MS,
   })
+// Item B4 (Decision 64): the same question, answered as a stream of Server-Sent Events. `fetch` reads the stream, not
+// EventSource, because EventSource cannot send the Authorization header the token needs. The events are `status` (a step:
+// understanding, reading-profile, searching, queued, writing), `delta` (a piece of the answer), `done` (the stored message,
+// which replaces what was streamed) and `error` (the status and words the plain endpoint would have sent). A server that
+// answers with plain JSON instead (streaming switched off, or an older server) is read as a plain reply, so the caller
+// need not know which it got. A stream that ends without `done` is a lost connection: the stored messages are the truth.
+// The 800 s limit covers the whole stream, not only the wait for its first byte.
+export async function askStreaming(conversationId, question, { onStatus, onDelta } = {}) {
+  const session = loadSession()
+  if (session === null) {
+    sessionEnded()
+    throw new ApiError('http', 401, null)
+  }
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), ANSWER_TIMEOUT_MS)
+  try {
+    let response
+    try {
+      response = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}/messages`, {
+        method: 'POST',
+        headers: {
+          Accept: 'text/event-stream, application/json, application/problem+json',
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.accessToken}`,
+        },
+        body: JSON.stringify({ question }),
+        signal: controller.signal,
+      })
+    } catch (error) {
+      throw new ApiError(error?.name === 'AbortError' ? 'timeout' : 'network')
+    }
+    const type = response.headers.get('Content-Type') ?? ''
+    if (!response.ok || !type.startsWith('text/event-stream') || response.body === null) {
+      const text = await response.text()
+      const payload = text ? safeJson(text) : null
+      if (response.ok) {
+        return payload
+      }
+      if (response.status === 401) {
+        sessionEnded()
+      }
+      throw problem(response.status, payload)
+    }
+    return await readEvents(response.body, { onStatus, onDelta })
+  } catch (error) {
+    throw error instanceof ApiError ? error : new ApiError(error?.name === 'AbortError' ? 'timeout' : 'network')
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Reads server-sent events until the stream ends; returns the `done` message, or throws the `error` event's problem. */
+async function readEvents(body, { onStatus, onDelta }) {
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let done = null
+  const handle = (frame) => {
+    let event = 'message'
+    const data = []
+    for (const line of frame.split('\n')) {
+      if (line.startsWith('event:')) {
+        event = line.slice(6).trim()
+      } else if (line.startsWith('data:')) {
+        data.push(line.slice(5).replace(/^ /, ''))
+      }
+    }
+    if (data.length === 0) {
+      return // a comment (the server's keep-alive) or an empty frame
+    }
+    const payload = safeJson(data.join('\n'))
+    if (payload === null) {
+      return
+    }
+    if (event === 'status') {
+      onStatus?.(payload.step)
+    } else if (event === 'delta') {
+      onDelta?.(payload.text ?? '')
+    } else if (event === 'done') {
+      done = payload
+    } else if (event === 'error') {
+      throw problem(payload.status ?? 500, { detail: payload.message })
+    }
+  }
+  for (;;) {
+    const { value, done: finished } = await reader.read()
+    buffer += decoder.decode(value, { stream: !finished }).replace(/\r\n/g, '\n')
+    let end
+    while ((end = buffer.indexOf('\n\n')) >= 0) {
+      handle(buffer.slice(0, end))
+      buffer = buffer.slice(end + 2)
+    }
+    if (finished) {
+      break
+    }
+  }
+  if (buffer.trim() !== '') {
+    handle(buffer)
+  }
+  if (done === null) {
+    throw new ApiError('network')
+  }
+  return done
+}
+
 // Decision 53, D5: the caller's own request, NONE, WAITING or ANSWERING. Polled only while a question or a CV review is
 // in flight (a review runs inside the same one-at-a-time guard, so the status describes it too: Decision 58, R2).
 export const getAnswerStatus = () => request('/conversations/answer-status')

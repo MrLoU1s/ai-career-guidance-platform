@@ -3,6 +3,7 @@ package com.careerguidance.backend.conversation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -285,6 +286,66 @@ class ConversationIntegrationTest {
         ask(amara, start(amara), COVERED).andExpect(status().isServiceUnavailable());
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM messages", Integer.class)).isZero();
+    }
+
+    // --- item B4: the same endpoint streams to a caller that accepts text/event-stream ----------------------------
+
+    private String streamed(String token, long conversation, String question) throws Exception {
+        return mvc.perform(post("/api/conversations/" + conversation + "/messages")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token).accept(MediaType.TEXT_EVENT_STREAM)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"question\": \"" + question + "\"}"))
+                .andExpect(status().isOk()).andExpect(header().string(HttpHeaders.CONTENT_TYPE, org.hamcrest.Matchers.startsWith("text/event-stream")))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void aCallerThatAcceptsAnEventStreamGetsStepsThePiecesAndTheStoredMessage() throws Exception {
+        String stream = streamed(amara, start(amara), COVERED);
+
+        assertThat(stream).contains("event: status\ndata: {\"step\":\"understanding\"}")
+                .contains("event: status\ndata: {\"step\":\"searching\"}")
+                .contains("event: status\ndata: {\"step\":\"writing\"}")
+                .contains("event: delta\ndata: {\"text\":\"Start with your contact details.\"}")
+                .contains("event: done\ndata: {\"messageId\":");
+        assertThat(stream.indexOf("understanding")).isLessThan(stream.indexOf("searching"));
+        assertThat(stream.indexOf("searching")).isLessThan(stream.indexOf("\"writing\""));
+        assertThat(stream.indexOf("\"writing\"")).isLessThan(stream.indexOf("event: delta"));
+        assertThat(stream.indexOf("event: delta")).isLessThan(stream.indexOf("event: done"));
+        // the stored message is the same one the plain endpoint would have returned
+        assertThat(stream).contains("\"retrievedFrom\":[{\"documentId\":");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM messages", Integer.class)).isEqualTo(2);
+    }
+
+    @Test
+    void anUncoveredQuestionStreamsNoPiecesAndMakesNoModelCall() throws Exception {
+        String stream = streamed(amara, start(amara), UNCOVERED);
+
+        assertThat(stream).doesNotContain("event: delta").doesNotContain("\"writing\"").contains("event: done");
+        assertThat(stream).contains(notCovered.text());
+        assertThat(generation.calls.get()).isZero();
+    }
+
+    @Test
+    void aFailureAfterTheStreamHasOpenedIsAnErrorEventAndStoresNothing() throws Exception {
+        generation.behaviour = messages -> {
+            throw new ModelUnavailableException("the model is down");
+        };
+
+        String stream = streamed(amara, start(amara), COVERED);
+
+        assertThat(stream).contains("event: error\ndata: {\"status\":503,\"message\":\"An answer could not be produced right now. Please try again.\"}")
+                .doesNotContain("event: done");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM messages", Integer.class)).isZero();
+    }
+
+    @Test
+    void anotherStudentsConversationIsAPlainNotFoundEvenToAStreamingCaller() throws Exception {
+        long brians = start(studentToken("brian@strathmore.edu"));
+
+        mvc.perform(post("/api/conversations/" + brians + "/messages").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)
+                .accept(MediaType.TEXT_EVENT_STREAM, MediaType.APPLICATION_JSON).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"question\": \"" + COVERED + "\"}"))
+                .andExpect(status().isNotFound());
     }
 
     @Test

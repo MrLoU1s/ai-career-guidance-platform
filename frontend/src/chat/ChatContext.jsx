@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
-import { ask, getMessages, startConversation } from '../api.js'
+import { askStreaming, getMessages, startConversation } from '../api.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { FALLBACK_MESSAGE, NETWORK_MESSAGE, describe } from '../errors.js'
 import { NO_ANSWER } from './copy.js'
@@ -61,15 +61,28 @@ export function ChatProvider({ children }) {
       const startedAt = Date.now()
       let id = conversationId
       setFailure(null)
-      setPending({ conversationId: id, question, startedAt })
+      // `step` is the last step the server reported and `text` the answer so far (item B4). Both belong to this question
+      // only, and both are dropped with it: when the answer is done the stored messages are what is shown.
+      const asking = { conversationId: id, question, startedAt, step: null, text: '' }
+      setPending(asking)
       try {
         if (id == null) {
           id = (await startConversation()).conversationId
-          setPending({ conversationId: id, question, startedAt })
+          asking.conversationId = id
+          setPending({ ...asking })
           navigate(`/guidance/${id}`)
           setVersion((current) => current + 1)
         }
-        await ask(id, question)
+        await askStreaming(id, question, {
+          onStatus: (step) => {
+            asking.step = step
+            setPending((current) => (current === null ? null : { ...current, step }))
+          },
+          onDelta: (piece) => {
+            asking.text += piece
+            setPending((current) => (current === null ? null : { ...current, text: asking.text }))
+          },
+        })
       } catch (error) {
         if (error?.status === 401) {
           // The session is over; the api module has already sent the student back to sign-in.

@@ -21,6 +21,7 @@ import com.careerguidance.backend.account.FieldRejectedException;
 import com.careerguidance.backend.account.InvalidLinkException;
 import com.careerguidance.backend.auth.InvalidCredentialsException;
 import com.careerguidance.backend.careers.CareersImporter;
+import com.careerguidance.backend.conversation.AnswerFailure;
 import com.careerguidance.backend.conversation.AnswerUnavailableException;
 import com.careerguidance.backend.conversation.ConversationNotFoundException;
 import com.careerguidance.backend.conversation.ServiceBusyException;
@@ -154,8 +155,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     /** NFR-11: the generation queue is full, so the request is refused at once rather than left waiting. */
     @ExceptionHandler(ServiceBusyException.class)
     ProblemDetail handleServiceBusy(ServiceBusyException ex) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
-                "The careers assistant is busy. Please try again in a moment.");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, AnswerFailure.BUSY);
     }
 
     /**
@@ -167,8 +167,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             AnswerUnavailableException.class})
     ProblemDetail handleAnswerUnavailable(RuntimeException ex) {
         log.warn("No answer produced: {}: {}", ex.getClass().getSimpleName(), ex.getMessage());
-        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
-                "An answer could not be produced right now. Please try again.");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, AnswerFailure.UNAVAILABLE);
     }
 
     /** UC-07 and UC-08: a second import while one runs is refused at once; nothing was changed (specification Part 2). */
@@ -205,7 +204,6 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(Exception.class)
     ProblemDetail handleUnexpected(Exception ex) {
         log.error("Unhandled exception", ex);
-        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
-                "Something went wrong. Please try again.");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, AnswerFailure.UNEXPECTED);
     }
 }

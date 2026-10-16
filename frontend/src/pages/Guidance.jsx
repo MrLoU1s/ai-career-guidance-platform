@@ -14,6 +14,7 @@ import {
   OTHER_CONVERSATION,
   PLACEHOLDER_FIRST,
   PLACEHOLDER_FOLLOW_UP,
+  STEP_COPY,
 } from '../chat/copy.js'
 import { STATUS_POLL_MS } from '../chat/timing.js'
 
@@ -37,7 +38,8 @@ const same = (a, b) => String(a ?? '') === String(b ?? '')
 
 // FR-03 / UC-03, screens S9 (Figure 4.11). The list of the student's conversations, the thread with each answer's
 // "Retrieved from:" line, and the question box. Everything the server says is shown as sent; the words this screen
-// adds are in chat/copy.js. There is no streaming (NFR-10), no copy, rename, delete or feedback control.
+// adds are in chat/copy.js. An answer is shown as it is written (item B4, Decision 64) and replaced by the stored message
+// at the end. There is no copy, rename or delete control; feedback arrives with item X3.
 export function Guidance() {
   const { conversationId: param } = useParams()
   const conversationId = param ?? null
@@ -216,7 +218,18 @@ export function Guidance() {
                 />
               ))}
               {showingPending && <Message sender="STUDENT" content={pending.question} pending />}
-              {showingPending && <AnswerProgress startedAt={pending.startedAt} waiting={waiting} />}
+              {showingPending && pending.text === '' && (
+                <AnswerProgress startedAt={pending.startedAt} waiting={waiting} step={pending.step} />
+              )}
+              {showingPending && pending.text !== '' && (
+                <>
+                  {/* The answer as it is written: plain text, shown as sent, and replaced by the stored message at the end. */}
+                  <Message sender="ASSISTANT" content={pending.text} pending />
+                  <li className="sr-only" role="status">
+                    {STEP_COPY.writing}
+                  </li>
+                </>
+              )}
             </ul>
             <div ref={bottom} />
           </>

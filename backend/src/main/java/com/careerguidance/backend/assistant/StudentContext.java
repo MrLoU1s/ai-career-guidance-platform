@@ -67,6 +67,10 @@ public class StudentContext {
         this.settings = settings.studentBlock();
     }
 
+    public boolean enabled() {
+        return settings.enabled();
+    }
+
     /** The block for this student, or null when they have shared nothing yet or the block is switched off. */
     public String blockFor(long userId) {
         if (!settings.enabled()) {

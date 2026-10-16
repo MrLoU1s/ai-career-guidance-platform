@@ -158,6 +158,33 @@ class AssistantEngineTest {
     }
 
     @Test
+    void aListenerIsToldEachStepOfATurnInOrderAndOnlyTheStepsTheTurnReaches() {
+        when(student.enabled()).thenReturn(true);
+        List<TurnListener.Step> steps = new java.util.ArrayList<>();
+        TurnListener listener = new TurnListener() {
+            @Override
+            public void status(Step step) {
+                steps.add(step);
+            }
+        };
+
+        engine.run(7L, 1L, NEW, "What is the STAR method?", listener);
+        assertThat(steps).containsExactly(TurnListener.Step.UNDERSTANDING, TurnListener.Step.READING_PROFILE,
+                TurnListener.Step.SEARCHING);
+
+        steps.clear();
+        engine.run(7L, 1L, NEW, "How much does a data analyst earn?", listener);
+        assertThat(steps).as("a fixed reply never searches or writes")
+                .containsExactly(TurnListener.Step.UNDERSTANDING, TurnListener.Step.READING_PROFILE);
+
+        steps.clear();
+        when(student.enabled()).thenReturn(false);
+        engine.run(7L, 1L, NEW, "What is the STAR method?", listener);
+        assertThat(steps).as("no profile step when the block is off")
+                .containsExactly(TurnListener.Step.UNDERSTANDING, TurnListener.Step.SEARCHING);
+    }
+
+    @Test
     void aStudentInDistressGetsTheFixedMessageWithNoRetrievalAndNoModelCall() {
         Reply reply = engine.run(7L, 1L, NEW, "I feel hopeless about my future");
 

@@ -15,9 +15,10 @@ import {
   PLACEHOLDER_FOLLOW_UP,
   PROGRESS,
   SLOW,
+  STEP_COPY,
 } from '../chat/copy.js'
 import { NETWORK_MESSAGE } from '../errors.js'
-import { deferred, reply, stubApi } from '../test/helpers.js'
+import { deferred, eventStream, frame, reply, stubApi } from '../test/helpers.js'
 
 // The waits are shortened so the tests need not sit through a real minute or a real five seconds.
 vi.mock('../chat/timing.js', () => ({ SLOW_AFTER_MS: 400, STATUS_POLL_MS: 100 }))
@@ -400,5 +401,76 @@ describe('leaving and coming back while an answer is on its way', () => {
     gate.resolve(reply(200, answer))
     expect(await screen.findByText('Start with your contact details.')).toBeInTheDocument()
     expect(box()).toBeEnabled()
+  })
+})
+
+describe('the answer as it is written (item B4)', () => {
+  it('shows each step the server reports, then the answer growing, then replaces it with the stored message', async () => {
+    const sse = eventStream()
+    let answered = false
+    open('/guidance', {
+      'GET /api/conversations': () => reply(200, answered ? [conversation(7, 'What goes in a CV?')] : []),
+      'POST /api/conversations': () => reply(201, { conversationId: 7, startedAt: at }),
+      'GET /api/conversations/7/messages': () => reply(200, answered ? [ask, answer] : []),
+      'POST /api/conversations/7/messages': () => ({ status: 200, stream: sse.stream }),
+      'GET /api/conversations/answer-status': reply(200, { state: 'ANSWERING' }),
+    })
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Your question'), 'What goes in a CV?')
+    await user.click(send())
+
+    expect(await screen.findByText(PROGRESS)).toBeInTheDocument()
+
+    sse.send(frame('status', { step: 'understanding' }))
+    expect(await screen.findByText(STEP_COPY.understanding)).toBeInTheDocument()
+    sse.send(frame('status', { step: 'searching' }))
+    expect(await screen.findByText(STEP_COPY.searching)).toBeInTheDocument()
+    sse.send(frame('status', { step: 'queued' }))
+    expect(await screen.findByText(NEXT_IN_LINE)).toBeInTheDocument()
+    sse.send(frame('status', { step: 'writing' }))
+    expect(await screen.findByText(STEP_COPY.writing)).toBeInTheDocument()
+
+    sse.send(frame('delta', { text: 'Start with ' }))
+    sse.send(frame('delta', { text: 'your contact' }))
+    // the answer so far is in the thread, as plain text, and the progress box has given way to it
+    expect(await within(thread()).findByText('Start with your contact')).toBeInTheDocument()
+    expect(screen.queryByText(PROGRESS)).not.toBeInTheDocument()
+    expect(box()).toBeDisabled()
+
+    answered = true
+    sse.send(frame('delta', { text: ' details.' }))
+    sse.send(frame('done', answer))
+    sse.close()
+
+    // the stored message replaces what was streamed: its paragraphs and its sources, and not the partial text
+    expect(await within(thread()).findByText('Then list your experience.')).toBeInTheDocument()
+    expect(within(thread()).getByText(/What a CV is for; The STAR method/)).toBeInTheDocument()
+    expect(within(thread()).queryByText('Start with your contact details.')).toBeInTheDocument()
+    await waitFor(() => expect(box()).not.toBeDisabled())
+    expect(screen.queryByText(/^Start with your contact$/)).not.toBeInTheDocument()
+  })
+
+  it("puts the question back in the box, with the server's words, when the model fails after the answer began", async () => {
+    const sse = eventStream()
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
+      'GET /api/conversations/2/messages': reply(200, [ask, answer]),
+      'POST /api/conversations/2/messages': () => ({ status: 200, stream: sse.stream }),
+      'GET /api/conversations/answer-status': reply(200, { state: 'ANSWERING' }),
+    })
+    const user = userEvent.setup()
+    await screen.findByText('Start with your contact details.')
+    await user.type(box(), 'Try this')
+    await user.click(send())
+    sse.send(frame('status', { step: 'writing' }))
+    sse.send(frame('delta', { text: 'Half an ans' }))
+    expect(await screen.findByText('Half an ans')).toBeInTheDocument()
+
+    sse.send(frame('error', { status: 503, message: 'An answer could not be produced right now. Please try again.' }))
+    sse.close()
+
+    expect(await screen.findByText('An answer could not be produced right now. Please try again.')).toBeInTheDocument()
+    expect(box()).toHaveValue('Try this')
+    expect(screen.queryByText('Half an ans')).not.toBeInTheDocument()
   })
 })

@@ -1,8 +1,12 @@
 package com.careerguidance.backend.conversation;
 
+import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -14,6 +18,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.careerguidance.backend.assistant.AssistantProperties;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 
 /**
@@ -27,9 +35,14 @@ import jakarta.validation.Valid;
 public class ConversationController {
 
     private final ConversationService conversations;
+    private final AnswerStreamer streamer;
+    private final AssistantProperties assistant;
 
-    public ConversationController(ConversationService conversations) {
+    public ConversationController(ConversationService conversations, AnswerStreamer streamer,
+            AssistantProperties assistant) {
         this.conversations = conversations;
+        this.streamer = streamer;
+        this.assistant = assistant;
     }
 
     @PostMapping
@@ -57,11 +70,28 @@ public class ConversationController {
         return conversations.messages(ownerOf(token), conversationId);
     }
 
-    /** The answer, or the not-covered reply; 503 with a retry message when no answer can be produced now. */
+    /**
+     * The answer, or the not-covered reply; 503 with a retry message when no answer can be produced now. A caller that
+     * accepts {@code text/event-stream} is streamed the answer as it is written (item B4) and gets the same message in the
+     * final {@code done} event; every other caller gets the message as plain JSON, as before. A conversation that is not the
+     * caller's is a plain 404 either way, before any stream is opened.
+     */
     @PostMapping("/{conversationId}/messages")
     public MessageView ask(@AuthenticationPrincipal Jwt token, @PathVariable long conversationId,
-            @Valid @RequestBody AskRequest request) {
-        return conversations.ask(ownerOf(token), conversationId, request.question());
+            @Valid @RequestBody AskRequest request, HttpServletRequest http, HttpServletResponse response)
+            throws IOException {
+        long userId = ownerOf(token);
+        if (assistant.streaming().enabled() && wantsStream(http)) {
+            conversations.requireOwned(userId, conversationId);
+            streamer.stream(response, listener -> conversations.ask(userId, conversationId, request.question(), listener));
+            return null;
+        }
+        return conversations.ask(userId, conversationId, request.question());
+    }
+
+    private static boolean wantsStream(HttpServletRequest http) {
+        String accept = http.getHeader(HttpHeaders.ACCEPT);
+        return accept != null && accept.toLowerCase(Locale.ROOT).contains(MediaType.TEXT_EVENT_STREAM_VALUE);
     }
 
     private static Long ownerOf(Jwt token) {
