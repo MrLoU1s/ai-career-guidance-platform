@@ -1,5 +1,6 @@
 package com.careerguidance.backend.assistant;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -13,10 +14,10 @@ import com.careerguidance.backend.knowledge.EmbeddingClient;
 import com.careerguidance.backend.knowledge.RetrievalService;
 
 /**
- * Runs one turn of the assistant (design record 3.1): understand, decide, act, answer. Today understanding is the
- * intent (item U1), the decision is a fixed reply for pay and demand (item T5) or the guidance flow, and the flow acts
- * and answers. Entities, conversation state and tools join these stages with items U2, U3 and A1. One assistant with
- * flows and server-side tools, which is not multi-agent.
+ * Runs one turn of the assistant (design record 3.1): understand, decide, act, answer. Understanding is the entities
+ * the message names (item U2), the conversation state it continues (item U3) and its intent (item U1); the decision is
+ * a fixed reply for pay and demand (item T5) or the guidance flow, and the flow acts and answers. Tools join these
+ * stages with item A1. One assistant with flows and server-side tools, which is not multi-agent.
  *
  * <p>The turn runs inside the generation guard (NFR-11): one in flight per student, a small bounded queue, a fast
  * refusal when full. The conversation's history is read inside it, so a turn sees every answer before it.
@@ -27,42 +28,82 @@ public class AssistantEngine {
     private final GenerationGuard guard;
     private final MessageRepository messages;
     private final EmbeddingClient embeddings;
+    private final EntityVocabulary vocabulary;
     private final IntentRouter router;
     private final FixedReplies fixed;
     private final Flow guidance;
+    private final AssistantProperties settings;
 
     public AssistantEngine(GenerationGuard guard, MessageRepository messages, EmbeddingClient embeddings,
-            IntentRouter router, FixedReplies fixed, GuidanceFlow guidance) {
+            EntityVocabulary vocabulary, IntentRouter router, FixedReplies fixed, GuidanceFlow guidance,
+            AssistantProperties settings) {
         this.guard = guard;
         this.messages = messages;
         this.embeddings = embeddings;
+        this.vocabulary = vocabulary;
         this.router = router;
         this.fixed = fixed;
         this.guidance = guidance;
+        this.settings = settings;
     }
 
     /**
      * @param userId the signed-in student, from the token
      * @param conversationId a conversation the caller has already been shown to own
+     * @param state what the conversation carried into this turn
      * @param question the student's message, stripped
      */
-    public Reply run(long userId, long conversationId, String question) {
+    public Reply run(long userId, long conversationId, ConversationState state, String question) {
         return guard.forStudent(userId, () -> {
             List<Message> history = messages.findByConversationIdOrderByIdAsc(conversationId);
-            TurnContext turn = understand(userId, conversationId, question, history);
+            TurnContext turn = understand(userId, conversationId, state, question, history);
             Reply reply = decide(turn);
-            return reply.withMeta(Map.of("intent", turn.detection().intent().name(),
-                    "intent_by", turn.detection().by().name().toLowerCase(Locale.ROOT)));
+            Map<String, Object> notes = new java.util.LinkedHashMap<>();
+            notes.put("intent", turn.detection().intent().name());
+            notes.put("intent_by", turn.detection().by().name().toLowerCase(Locale.ROOT));
+            ConversationState next = turn.state().after(turn.entities(), turn.detection().intent());
+            if (next.focusCareerId() != null) {
+                notes.put("focus", next.focusCareerId());
+            }
+            return reply.withMeta(notes).withState(next);
         });
     }
 
-    /** Stage 1: the message embedded once, for retrieval and for intent. No model call. */
-    private TurnContext understand(long userId, long conversationId, String question, List<Message> history) {
+    /**
+     * Stage 1, with no model call: what the message names, then the message embedded once for retrieval and for
+     * intent. A message that names no career, in a conversation about one, is also searched with that career's title in
+     * front of it (item U3), so "What should I study for it?" finds the career's own passages. All the searches are
+     * embedded in a single call.
+     */
+    private TurnContext understand(long userId, long conversationId, ConversationState state, String question,
+            List<Message> history) {
+        EntityVocabulary.Snapshot names = vocabulary.current();
+        Entities entities = settings.entities().enabled() ? names.linker().link(question, state.listedCareerIds())
+                : Entities.NONE;
+        List<String> texts = new ArrayList<>();
+        texts.add(question);
         String previous = TurnContext.previousQuestion(history);
-        List<float[]> vectors = embeddings.embed(previous == null ? List.of(question)
-                : List.of(question, RetrievalService.joined(previous, question)));
-        return new TurnContext(userId, conversationId, question, history, vectors,
-                router.detect(question, vectors.get(0)));
+        if (previous != null) {
+            texts.add(RetrievalService.joined(previous, question));
+        }
+        String about = careerAbout(entities, state);
+        if (about != null && names.titles().containsKey(about)) {
+            texts.add(names.titles().get(about) + " " + question);
+        }
+        List<float[]> vectors = embeddings.embed(texts);
+        return new TurnContext(userId, conversationId, question, history, state, vectors,
+                router.detect(question, vectors.get(0)), entities);
+    }
+
+    /** The career a message with no career named in words is about: the one it points to, else the one in focus. */
+    private static String careerAbout(Entities entities, ConversationState state) {
+        if (entities.namesCareer()) {
+            return null;
+        }
+        if (!entities.ordinalCareerIds().isEmpty()) {
+            return entities.ordinalCareerIds().get(0);
+        }
+        return state.focusCareerId();
     }
 
     /** Stage 2: a fixed reply where the rules say so, otherwise the guidance flow. */

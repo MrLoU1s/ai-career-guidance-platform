@@ -1,0 +1,85 @@
+package com.careerguidance.backend.assistant;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * What the assistant carries from one turn of a conversation to the next (design record, item U3): the career in focus,
+ * the careers it last listed (so "the second one" means something), the goal, the flow and its step, and the last
+ * intent. Kept in {@code conversations.state}, in PostgreSQL, because losing it at a restart would be a bug (design
+ * record 3.6). It holds identifiers and names of the platform's own flows, never the student's words.
+ *
+ * @param focusCareerId the career the conversation is about, or null
+ * @param listedCareerIds the careers last listed to the student, in the order listed
+ * @param goal what the student is trying to achieve, once a flow has asked (item G2), or null
+ * @param flow the flow the conversation is in; {@code guidance} by default
+ * @param step the step of that flow, or null
+ * @param lastIntent the previous message's intent
+ */
+public record ConversationState(String focusCareerId, List<String> listedCareerIds, String goal, String flow,
+        String step, String lastIntent) {
+
+    public static final String GUIDANCE = "guidance";
+
+    public ConversationState {
+        listedCareerIds = listedCareerIds == null ? List.of() : List.copyOf(listedCareerIds);
+        flow = flow == null ? GUIDANCE : flow;
+    }
+
+    public static ConversationState empty() {
+        return new ConversationState(null, List.of(), null, GUIDANCE, null, null);
+    }
+
+    /** Reads the stored map; a missing key, or a stored value of an unexpected kind, reads as empty. */
+    @SuppressWarnings("unchecked")
+    public static ConversationState from(Map<String, Object> stored) {
+        if (stored == null || stored.isEmpty()) {
+            return empty();
+        }
+        List<String> listed = new ArrayList<>();
+        if (stored.get("listed") instanceof List<?> list) {
+            list.forEach(item -> listed.add(String.valueOf(item)));
+        }
+        return new ConversationState(text(stored.get("focus")), listed, text(stored.get("goal")),
+                text(stored.get("flow")), text(stored.get("step")), text(stored.get("last_intent")));
+    }
+
+    /** The map stored in {@code conversations.state}; absent values are left out. */
+    public Map<String, Object> toMap() {
+        Map<String, Object> map = new LinkedHashMap<>();
+        if (focusCareerId != null) {
+            map.put("focus", focusCareerId);
+        }
+        if (!listedCareerIds.isEmpty()) {
+            map.put("listed", listedCareerIds);
+        }
+        if (goal != null) {
+            map.put("goal", goal);
+        }
+        map.put("flow", flow);
+        if (step != null) {
+            map.put("step", step);
+        }
+        if (lastIntent != null) {
+            map.put("last_intent", lastIntent);
+        }
+        return map;
+    }
+
+    /** The state after a turn: a career the message named or pointed to takes the focus, and the intent is noted. */
+    public ConversationState after(Entities entities, Intent intent) {
+        List<String> careers = entities.careerIds();
+        return new ConversationState(careers.isEmpty() ? focusCareerId : careers.get(0), listedCareerIds, goal, flow,
+                step, intent.name());
+    }
+
+    public ConversationState withListed(List<String> careerIds) {
+        return new ConversationState(focusCareerId, careerIds, goal, flow, step, lastIntent);
+    }
+
+    private static String text(Object value) {
+        return value == null ? null : String.valueOf(value);
+    }
+}

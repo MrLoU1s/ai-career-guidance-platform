@@ -6,6 +6,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.careerguidance.backend.knowledge.EmbeddingClient;
 import com.careerguidance.backend.knowledge.KnowledgeBaseProperties;
@@ -22,6 +23,14 @@ class AssistantConfig {
     @Bean
     IntentRules intentRules(KnowledgeBaseProperties knowledgeBase, AssistantProperties settings, JsonMapper json) {
         return IntentRules.load(knowledgeBase.datasetsDir().resolve(settings.intent().examplesFile()), json);
+    }
+
+    /** Read once at start-up; the careers themselves are read from the database at each turn. */
+    @Bean
+    EntityVocabulary entityVocabulary(KnowledgeBaseProperties knowledgeBase, AssistantProperties settings,
+            JsonMapper json, JdbcTemplate jdbc) {
+        return new EntityVocabulary(jdbc, EntityVocabulary.loadAliases(
+                knowledgeBase.datasetsDir().resolve(settings.entities().aliasesFile()), json));
     }
 
     @Bean

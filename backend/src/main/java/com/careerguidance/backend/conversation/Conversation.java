@@ -92,4 +92,9 @@ public class Conversation {
     public String getSummary() {
         return summary;
     }
+
+    /** Replaces the state; the assistant does this when it stores a turn (item U3). */
+    public void changeState(Map<String, Object> newState) {
+        this.state = new HashMap<>(newState);
+    }
 }

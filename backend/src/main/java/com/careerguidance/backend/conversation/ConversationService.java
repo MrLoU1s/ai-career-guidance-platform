@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.careerguidance.backend.assistant.AssistantEngine;
+import com.careerguidance.backend.assistant.ConversationState;
 import com.careerguidance.backend.assistant.Reply;
 import com.careerguidance.backend.knowledge.DocumentRegister;
 
@@ -74,16 +75,19 @@ public class ConversationService {
         Conversation conversation = owned(userId, conversationId);
         String asked = question.strip();
         Instant askedAt = Instant.now();
-        Reply reply = assistant.run(userId, conversation.getId(), asked);
-        return store(conversation, asked, askedAt, reply.text(), reply.grounding(), reply.meta());
+        Reply reply = assistant.run(userId, conversation.getId(), ConversationState.from(conversation.getState()), asked);
+        return store(conversation, asked, askedAt, reply);
     }
 
-    private MessageView store(Conversation conversation, String question, Instant askedAt, String answer,
-            Grounding grounding, Map<String, Object> meta) {
+    private MessageView store(Conversation conversation, String question, Instant askedAt, Reply reply) {
         return tx.execute(status -> {
             messages.save(Message.fromStudent(conversation.getId(), question, askedAt));
-            Message reply = messages.save(Message.fromAssistant(conversation.getId(), answer, grounding, meta, Instant.now()));
-            return MessageView.of(reply, register);
+            Message stored = messages.save(Message.fromAssistant(conversation.getId(), reply.text(), reply.grounding(),
+                    reply.meta(), Instant.now()));
+            if (reply.state() != null) {
+                conversations.findById(conversation.getId()).ifPresent(c -> c.changeState(reply.state().toMap()));
+            }
+            return MessageView.of(stored, register);
         });
     }
 

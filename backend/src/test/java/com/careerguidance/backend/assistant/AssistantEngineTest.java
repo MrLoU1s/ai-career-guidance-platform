@@ -14,6 +14,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.careerguidance.backend.assistant.AssistantProperties.IntentSettings;
 import com.careerguidance.backend.conversation.GenerationGuard;
@@ -38,6 +39,9 @@ class AssistantEngineTest {
     private final GuidanceFlow guidance = mock(GuidanceFlow.class);
     private final List<List<String>> embedded = new java.util.ArrayList<>();
     private AssistantEngine engine;
+    private JdbcTemplate jdbc;
+    private EntityVocabulary vocabulary;
+    private static final ConversationState NEW = ConversationState.empty();
 
     @BeforeEach
     void anEngineOnTheRealPhraseFile() {
@@ -52,14 +56,22 @@ class AssistantEngineTest {
         EmbeddingClient silent = texts -> texts.stream().map(t -> new float[] {1f, 0f}).toList();
         IntentRouter router = new IntentRouter(rules, silent, new IntentSettings(true, 2.0, 0.04, "x", false));
         FixedReplies fixed = new FixedReplies(NotCoveredReply.load(DATASETS, json), RetrievalRules.load(DATASETS, json));
-        engine = new AssistantEngine(new GenerationGuard(1, 1), messages, embeddings, router, fixed, guidance);
+        jdbc = mock(JdbcTemplate.class);
+        vocabulary = mock(EntityVocabulary.class);
+        when(vocabulary.current()).thenReturn(new EntityVocabulary.Snapshot(
+                new EntityLinker(List.of(new EntityLinker.Career("C014", "Actuary", List.of())), List.of()),
+                java.util.Map.of("C014", "Actuary")));
+        AssistantProperties settings = new AssistantProperties(null, new AssistantProperties.EntitySettings(true, "x"),
+                null, null, null, null, null, null, null, null, null, null);
+        engine = new AssistantEngine(new GenerationGuard(1, 1), messages, embeddings, vocabulary, router, fixed, guidance,
+                settings);
         when(messages.findByConversationIdOrderByIdAsc(1L)).thenReturn(List.of());
         when(guidance.handle(any())).thenReturn(new Reply("From the guidance flow.", new Grounding("v", List.of())));
     }
 
     @Test
     void aQuestionAboutPayGetsTheFixedReplyAndNoRetrievalOrModelCall() {
-        Reply reply = engine.run(7L, 1L, "How much does a data analyst earn?");
+        Reply reply = engine.run(7L, 1L, NEW, "How much does a data analyst earn?");
 
         assertThat(reply.text()).startsWith("The platform has no sourced data on pay")
                 .contains("preparing a CV").contains("career planning");
@@ -70,7 +82,7 @@ class AssistantEngineTest {
 
     @Test
     void anOrdinaryQuestionGoesToTheGuidanceFlowWithItsVectorAndItsIntent() {
-        Reply reply = engine.run(7L, 1L, "What is the STAR method?");
+        Reply reply = engine.run(7L, 1L, NEW, "What is the STAR method?");
 
         assertThat(reply.text()).isEqualTo("From the guidance flow.");
         assertThat(reply.meta()).containsEntry("intent", "ASK").containsEntry("intent_by", "fallback");
@@ -87,12 +99,46 @@ class AssistantEngineTest {
                 com.careerguidance.backend.conversation.MessageTestSupport.student(1L, "What does an actuary do?",
                         Instant.now())));
 
-        engine.run(7L, 1L, "What should I study to become one?");
+        engine.run(7L, 1L, NEW, "What should I study to become one?");
 
         assertThat(embedded).containsExactly(List.of("What should I study to become one?",
                 "What does an actuary do? What should I study to become one?"));
         ArgumentCaptor<TurnContext> turn = ArgumentCaptor.forClass(TurnContext.class);
         verify(guidance).handle(turn.capture());
         assertThat(turn.getValue().searchVectors()).hasSize(2);
+    }
+
+    @Test
+    void aCareerNamedInAMessageTakesTheFocusAndIsRecorded() {
+        Reply reply = engine.run(7L, 1L, NEW, "What does an actuary do?");
+
+        assertThat(reply.state().focusCareerId()).isEqualTo("C014");
+        assertThat(reply.state().lastIntent()).isEqualTo("ASK");
+        assertThat(reply.meta()).containsEntry("focus", "C014");
+        assertThat(embedded).as("it names the career, so no extra search is added")
+                .containsExactly(List.of("What does an actuary do?"));
+    }
+
+    @Test
+    void aFollowUpInAConversationAboutACareerIsAlsoSearchedWithTheCareersTitleInFront() {
+        ConversationState about = new ConversationState("C014", List.of(), null, null, null, "ASK");
+
+        Reply reply = engine.run(7L, 1L, about, "What should I study for it?");
+
+        assertThat(embedded).containsExactly(List.of("What should I study for it?", "Actuary What should I study for it?"));
+        ArgumentCaptor<TurnContext> turn = ArgumentCaptor.forClass(TurnContext.class);
+        verify(guidance).handle(turn.capture());
+        assertThat(turn.getValue().searchVectors()).hasSize(2);
+        assertThat(reply.state().focusCareerId()).as("the focus stays").isEqualTo("C014");
+    }
+
+    @Test
+    void aPlaceWordIsSearchedAsTheCareerItPointsAt() {
+        ConversationState listed = new ConversationState(null, List.of("C001", "C014"), null, null, null, "RECOMMEND");
+
+        Reply reply = engine.run(7L, 1L, listed, "Tell me about the second one");
+
+        assertThat(embedded).containsExactly(List.of("Tell me about the second one", "Actuary Tell me about the second one"));
+        assertThat(reply.state().focusCareerId()).isEqualTo("C014");
     }
 }

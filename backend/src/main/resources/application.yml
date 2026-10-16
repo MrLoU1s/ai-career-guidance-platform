@@ -148,6 +148,9 @@ app:
       margin: 0.04
       examples-file: assistant/intent-examples.json
       preload: true
+    entities: # U2
+      enabled: true
+      aliases-file: assistant/career-aliases.json
     student-block: # P1, P2
       enabled: true
       max-tokens: 80

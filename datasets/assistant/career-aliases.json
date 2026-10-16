@@ -1,0 +1,24 @@
+{
+  "_about": "Other names students use for a career, by career_id (Decision 64, items U2 and K4). The assistant recognises a career by its title in the careers dataset and by these. The dataset has no alternative titles of its own, so this file grows with it: add a name here when students are seen using one. A career_id that is not in the dataset is ignored, with a warning in the log.",
+  "version": "1",
+  "aliases": {
+    "C001": ["software developer", "developer", "programmer", "software engineering", "software development", "coder"],
+    "C002": ["accounting", "accountancy"],
+    "C003": ["nursing", "registered nurse"],
+    "C004": ["civil engineering"],
+    "C005": ["pharmacy"],
+    "C006": ["systems analysis"],
+    "C007": ["network admin", "network administration"],
+    "C008": ["financial adviser", "financial advisor", "investment adviser", "investment advisor", "financial advisory"],
+    "C009": ["pr officer", "public relations"],
+    "C010": ["lawyer", "attorney"],
+    "C011": ["political science"],
+    "C012": ["sociology"],
+    "C013": ["electrical engineering"],
+    "C014": ["actuarial science", "actuarial"],
+    "C015": ["procurement"],
+    "C016": ["event coordinator", "events coordination", "event planner", "event management"],
+    "C017": ["statistics assistant"],
+    "C018": ["doctor", "medical doctor", "physician"]
+  }
+}
