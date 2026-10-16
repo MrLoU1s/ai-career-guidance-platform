@@ -135,6 +135,37 @@ app:
     # one waiting; a waiting student's worst case is about 1.6 min for typical answers, 2.7 min for slow ones.
     max-concurrent: 1
     queue-depth: 1
+  assistant:
+    # Decision 64 (task 5.13): the intelligent assistant, design record Part 9. Each group is read by the item named
+    # beside it and is bound now so that a mistyped key fails at start-up. The values are Part 9's defaults on this
+    # server; "freeze" marks a number that is set at the settings freeze. Until M1 is built, the number of recent
+    # exchanges the prompt carries is still generation.history-exchanges.
+    student-block: # P1, P2
+      enabled: true
+      max-tokens: 80
+    memory: # M2, M3
+      enabled: true
+      max-tokens: 80
+      extraction: "off"
+    summary: # M1
+      mode: idle
+      max-tokens: 120
+      verbatim-exchanges: 2
+    prompt: # section 3.4; freeze
+      max-tokens: 7000
+    streaming: # B4
+      enabled: true
+    answer: # X2; freeze
+      short-max-tokens: 180
+      more-max-tokens: 400
+    citations: # T1
+      enabled: true
+    support-check: # T3
+      enabled: true
+    tools: # section 3.5: the model choosing tools costs a second call per tool turn
+      native-calling: false
+    background: # section 3.8
+      enabled: true
   cv-review:
     # FR-05 (Decision 58, specification R1). The limits a student is told on the screen.
     max-bytes: 5MB

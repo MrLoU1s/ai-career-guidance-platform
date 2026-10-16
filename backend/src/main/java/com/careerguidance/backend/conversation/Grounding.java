@@ -17,7 +17,7 @@ public record Grounding(@JsonProperty("kb_version") String kbVersion, List<Passa
             int rank, double similarity) {
     }
 
-    static Grounding of(Retrieval retrieval) {
+    public static Grounding of(Retrieval retrieval) {
         return new Grounding(retrieval.kbVersion(), retrieval.passages().stream()
                 .map(p -> new Passage(p.passageKey(), p.documentId(), p.rank(), p.similarity()))
                 .toList());

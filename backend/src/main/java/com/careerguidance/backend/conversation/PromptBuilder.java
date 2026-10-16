@@ -64,7 +64,7 @@ public final class PromptBuilder {
      *        last {@code historyExchanges} pairs are carried, and without their passages (prompt size is cheap, but
      *        the current retrieval already covers the follow-up)
      */
-    List<ChatMessage> build(String question, List<RetrievedPassage> passages, List<Message> history) {
+    public List<ChatMessage> build(String question, List<RetrievedPassage> passages, List<Message> history) {
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(ChatMessage.system(systemInstructions));
         int from = Math.max(0, history.size() - 2 * historyExchanges);

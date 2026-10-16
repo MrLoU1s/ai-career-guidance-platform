@@ -7,13 +7,13 @@ import com.careerguidance.backend.conversation.GenerationClient.Generation;
  * (conformance-audit item #4; G-e point 6). The answer must be non-empty, well-formed text within the cap.
  * An answer the cap cut off is trimmed back to where it last ended cleanly (Decision 48(c)).
  */
-final class AnswerCheck {
+public final class AnswerCheck {
 
     private AnswerCheck() {
     }
 
     /** The answer to store and return; throws {@link AnswerUnavailableException} if there is none. */
-    static String accept(Generation generation) {
+    public static String accept(Generation generation) {
         String text = generation.content() == null ? "" : generation.content().strip();
         if (generation.cutOffByCap()) {
             text = trimToLastCompleteEnd(text);
