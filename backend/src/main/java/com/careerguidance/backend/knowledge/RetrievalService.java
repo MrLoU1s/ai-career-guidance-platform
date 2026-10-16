@@ -52,7 +52,16 @@ public class RetrievalService {
      * The passages that cleared the threshold, in rank order, and the knowledge-base version they came from.
      * Empty means the knowledge base does not cover the question: no model call may follow (G-e point 2).
      */
-    public record Retrieval(List<RetrievedPassage> passages, String kbVersion) {
+    public record Retrieval(List<RetrievedPassage> passages, String kbVersion, List<RetrievedPassage> considered) {
+
+        /** @param considered the top k before the threshold: what the question came nearest to, covered or not */
+        public Retrieval {
+            considered = considered == null ? passages : considered;
+        }
+
+        public Retrieval(List<RetrievedPassage> passages, String kbVersion) {
+            this(passages, kbVersion, passages);
+        }
 
         public boolean covered() {
             return !passages.isEmpty();
@@ -90,7 +99,12 @@ public class RetrievalService {
         } else {
             found = merge(searchVectors.stream().map(this::rank).toList(), rules.k());
         }
-        return new Retrieval(clearingThreshold(found, rules.similarityThreshold()), rules.kbVersion());
+        return new Retrieval(clearingThreshold(found, rules.similarityThreshold()), rules.kbVersion(), found);
+    }
+
+    /** The similarity a passage must reach to count as covering a question (the frozen threshold). */
+    public double similarityThreshold() {
+        return rules.similarityThreshold();
     }
 
     public static String joined(String previousQuestion, String question) {

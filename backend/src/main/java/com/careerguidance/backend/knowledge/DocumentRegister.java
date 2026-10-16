@@ -15,21 +15,30 @@ import java.util.Map;
 public final class DocumentRegister {
 
     private final Map<String, String> titles;
+    private final Map<String, String> categories;
 
-    DocumentRegister(Map<String, String> titles) {
+    DocumentRegister(Map<String, String> titles, Map<String, String> categories) {
         this.titles = Map.copyOf(titles);
+        this.categories = Map.copyOf(categories);
     }
 
     public static DocumentRegister load(Path datasetsDir) {
         try {
             Map<String, String> titles = new LinkedHashMap<>();
+            Map<String, String> categories = new LinkedHashMap<>();
             for (Map<String, String> row : Csv.read(Files.readString(datasetsDir.resolve("knowledge-base/documents.csv")))) {
                 titles.put(row.get("document_id"), row.get("title"));
+                categories.put(row.get("document_id"), row.get("category"));
             }
-            return new DocumentRegister(titles);
+            return new DocumentRegister(titles, categories);
         } catch (IOException e) {
             throw new UncheckedIOException("cannot read the knowledge-base register under " + datasetsDir, e);
         }
+    }
+
+    /** The document's category ({@code cv-preparation}, {@code career-profile} and so on), or null if not listed. */
+    public String category(String documentId) {
+        return categories.get(documentId);
     }
 
     /** The document's title, or its identifier if the register no longer lists it. */

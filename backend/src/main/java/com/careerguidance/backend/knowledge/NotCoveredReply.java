@@ -32,6 +32,12 @@ public final class NotCoveredReply {
 
     private final String topics;
 
+    /** A category as a short phrase for a sentence about the nearest topic (no count): "career profiles". */
+    public static String nearLabel(String category) {
+        String label = LABELS.get(category);
+        return label == null ? null : label.replace("profiles of %d careers", "career profiles");
+    }
+
     private NotCoveredReply(String topics) {
         this.topics = topics;
     }

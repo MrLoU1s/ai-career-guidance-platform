@@ -63,7 +63,7 @@ class AssistantEngineTest {
                 new EntityLinker(List.of(new EntityLinker.Career("C014", "Actuary", List.of())), List.of()),
                 java.util.Map.of("C014", "Actuary")));
         AssistantProperties settings = new AssistantProperties(null, new AssistantProperties.EntitySettings(true, "x"),
-                null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null);
         student = mock(StudentContext.class);
         engine = new AssistantEngine(new GenerationGuard(1, 1), messages, embeddings, vocabulary, student, router, fixed,
                 guidance, settings);

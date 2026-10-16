@@ -13,6 +13,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param intent item U1: intent detection
  * @param entities item U2: the careers, skills and places a message names
+ * @param notCovered item T2: the reply to a question the knowledge base does not cover
  * @param studentBlock items P1, P2: the profile and module activity the prompt carries for tailoring
  * @param memory items M2, M3: what the assistant remembers across conversations, with consent
  * @param summary item M1: the rolling summary that replaces the hard cut of old exchanges
@@ -26,7 +27,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  */
 @ConfigurationProperties("app.assistant")
 public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultValue EntitySettings entities,
-        @DefaultValue StudentBlock studentBlock, @DefaultValue Memory memory,
+        @DefaultValue NotCovered notCovered, @DefaultValue StudentBlock studentBlock, @DefaultValue Memory memory,
         @DefaultValue Summary summary, @DefaultValue Prompt prompt, @DefaultValue Streaming streaming,
         @DefaultValue Answer answer, @DefaultValue Citations citations, @DefaultValue SupportCheck supportCheck,
         @DefaultValue Tools tools, @DefaultValue Background background) {
@@ -51,6 +52,13 @@ public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultV
      */
     public record EntitySettings(@DefaultValue("true") boolean enabled,
             @DefaultValue("assistant/career-aliases.json") String aliasesFile) {
+    }
+
+    /**
+     * @param nearMissMargin a topic counts as nearest to an uncovered question when a passage of it came within this
+     *        much of the similarity threshold. Provisional; set at the settings freeze
+     */
+    public record NotCovered(@DefaultValue("0.05") double nearMissMargin) {
     }
 
     /** @param maxTokens the block's cap, in estimated tokens (about 1.7 a word) */

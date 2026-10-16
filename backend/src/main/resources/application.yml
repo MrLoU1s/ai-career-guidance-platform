@@ -151,6 +151,8 @@ app:
     entities: # U2
       enabled: true
       aliases-file: assistant/career-aliases.json
+    not-covered: # T2: provisional, set at the freeze
+      near-miss-margin: 0.05
     student-block: # P1, P2
       enabled: true
       max-tokens: 80
