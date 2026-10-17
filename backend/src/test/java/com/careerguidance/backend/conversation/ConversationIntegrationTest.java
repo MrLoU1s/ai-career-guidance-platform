@@ -673,7 +673,22 @@ class ConversationIntegrationTest {
     void anAnswerWithNoMarkersIsStoredNotFailed() throws Exception {
         ask(amara, start(amara), COVERED).andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").value("Start with your contact details."))
-                .andExpect(jsonPath("$.citations").isEmpty());
+                .andExpect(jsonPath("$.citations").isEmpty())
+                .andExpect(jsonPath("$.actions").isEmpty());
+    }
+
+    @Test
+    void aDeclineBuiltFromRetrievedPassagesGetsNoTellMeMoreAndTheClickIsRefusedWithNothingGenerated() throws Exception {
+        long conversation = start(amara);
+        generation.behaviour = messages -> new Generation("The passages do not answer this question.", "stop", 900, 9);
+        ask(amara, conversation, COVERED).andExpect(status().isOk())
+                .andExpect(jsonPath("$.retrievedFrom.length()").value(2))
+                .andExpect(jsonPath("$.actions").isEmpty());
+        int calls = generation.calls.get();
+
+        askMore(amara, conversation).andExpect(status().isConflict());
+
+        assertThat(generation.calls.get()).isEqualTo(calls);
     }
 
     // --- Item X2 / Decision 66(g): "Tell me more" ------------------------------------------------------------
@@ -681,6 +696,7 @@ class ConversationIntegrationTest {
     @Test
     void tellMeMoreIsOfferedUnderAnAnswerFromPassagesAndAnswersFromThemWithNoNewRetrievalOrQuestion() throws Exception {
         long conversation = start(amara);
+        generation.behaviour = messages -> new Generation("Start with your contact details [1].", "stop", 900, 12);
         ask(amara, conversation, COVERED).andExpect(status().isOk())
                 .andExpect(jsonPath("$.actions[0].kind").value("MORE"))
                 .andExpect(jsonPath("$.actions[0].label").value("Tell me more"));
@@ -717,6 +733,7 @@ class ConversationIntegrationTest {
     void tellMeMoreIsRefusedWithNothingGeneratedAfterAnAnswerThatWasItselfTellMeMoreAndAfterANotCoveredReply()
             throws Exception {
         long conversation = start(amara);
+        generation.behaviour = messages -> new Generation("Start with your contact details [1].", "stop", 900, 12);
         ask(amara, conversation, COVERED).andExpect(status().isOk());
         askMore(amara, conversation).andExpect(status().isOk());
         int calls = generation.calls.get();

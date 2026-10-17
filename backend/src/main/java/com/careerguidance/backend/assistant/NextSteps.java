@@ -9,8 +9,8 @@ import java.util.List;
  * in focus gets none, so a button always means something.
  *
  * <ol>
- * <li>"Tell me more", first, under an answer that was built from passages and was not itself a "Tell me more" answer
- *     (item X2; Decision 66(g));</li>
+ * <li>"Tell me more", first, under an answer that was built from passages, kept a marker and was not itself a "Tell me
+ *     more" answer (item X2; Decision 66(g) as Decision 67 changed it);</li>
  * <li>a message about getting career recommendations: {@code See my recommendations};</li>
  * <li>a message about the student's CV: {@code Review my CV}, for the career in focus if there is one;</li>
  * <li>a message about the profile, or about not knowing what to do: {@code Open my profile};</li>

@@ -308,4 +308,36 @@ class PromptCarryTest {
         assertThat(third.messages().get(3).content()).contains("[3] Doc title\nText of t2a.").doesNotContain("[1]");
         assertThat(third.firstNumber()).isEqualTo(4);
     }
+
+    // --- Decision 67: the button needs a kept marker -----------------------------------------------------------
+
+    private static List<Message> answered(Map<String, Object> notes) {
+        return List.of(Message.fromStudent(1L, "Question?", Instant.now()), Message.fromAssistant(1L, "Answer.",
+                new Grounding("0.3.3", List.of(new Grounding.Passage("t1a", "doc", 1, 0.9))), notes, Instant.now()));
+    }
+
+    @Test
+    void tellMeMoreNeedsAKeptMarkerWhereMarkersAreRecordedAndFallsBackToPassagesWhereTheyAreNot() {
+        Map<String, Object> kept = Map.of(MoreRequest.CITATIONS, List.of(Map.of("n", 1, "passage", "t1a", "from", "current")));
+
+        assertThat(MoreRequest.canFollow(answered(kept))).as("a marker was kept").isTrue();
+        assertThat(MoreRequest.canFollow(answered(Map.of(MoreRequest.CITATIONS, List.of()))))
+                .as("a decline: passages were retrieved but none was used").isFalse();
+        assertThat(MoreRequest.canFollow(answered(Map.of("covered", true)))).as("no markers recorded: Decision 66(g)").isTrue();
+        assertThat(MoreRequest.canFollow(answered(Map.of()))).isTrue();
+
+        Grounding fromPassages = new Grounding("0.3.3", List.of(new Grounding.Passage("t1a", "doc", 1, 0.9)));
+        assertThat(MoreRequest.canFollow(fromPassages, kept)).isTrue();
+        assertThat(MoreRequest.canFollow(fromPassages, Map.of(MoreRequest.CITATIONS, List.of()))).isFalse();
+        assertThat(MoreRequest.canFollow(fromPassages, Map.of())).isTrue();
+        assertThat(MoreRequest.canFollow(fromPassages, Map.of(MoreRequest.CITATIONS, List.of("x"), MoreRequest.MARK, true)))
+                .as("never under a Tell me more answer").isFalse();
+    }
+
+    @Test
+    void aDeclineIsNotExtendedEvenThoughItsPassagesAreStillInTheIndex() {
+        List<Message> decline = answered(Map.of(MoreRequest.CITATIONS, List.of()));
+
+        assertThat(carrying.composeMore(decline, null, Map.of("t1a", passage("t1a", 1)))).isNull();
+    }
 }

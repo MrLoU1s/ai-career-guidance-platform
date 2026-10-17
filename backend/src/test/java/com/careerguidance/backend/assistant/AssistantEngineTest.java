@@ -220,6 +220,15 @@ class AssistantEngineTest {
 
         assertThat(engine.run(7L, 1L, NEW, "How much does a data analyst earn?").meta()).doesNotContainKey("actions");
 
+        when(guidance.handle(any())).thenReturn(new Reply("The passages do not answer this question.", fromPassages(),
+                java.util.Map.of("covered", true, "citations", List.of()), null));
+        assertThat(engine.run(7L, 1L, NEW, "What is the STAR method?").meta())
+                .as("a decline kept no marker (Decision 67)").doesNotContainKey("actions");
+
+        when(guidance.handle(any())).thenReturn(new Reply("A fact [1].", fromPassages(), java.util.Map.of("covered", true,
+                "citations", List.of(java.util.Map.of("n", 1, "passage", "p#0", "from", "current"))), null));
+        assertThat(engine.run(7L, 1L, NEW, "What is the STAR method?").meta()).containsKey("actions");
+
         when(guidance.handle(any())).thenReturn(new Reply("Longer.", fromPassages(), java.util.Map.of("more", true), null));
         assertThat(engine.run(7L, 1L, NEW, "What is the STAR method?").meta())
                 .as("not under a Tell me more answer").doesNotContainKey("actions");
@@ -255,6 +264,9 @@ class AssistantEngineTest {
                 List.of(com.careerguidance.backend.conversation.MessageTestSupport.student(1L, "Hi", Instant.now()),
                         com.careerguidance.backend.conversation.MessageTestSupport.answer(1L, "Fixed.", new Grounding("v",
                                 List.of()), java.util.Map.of(), Instant.now())),
+                List.of(com.careerguidance.backend.conversation.MessageTestSupport.student(1L, "Why?", Instant.now()),
+                        com.careerguidance.backend.conversation.MessageTestSupport.answer(1L, "The passages do not answer this.",
+                                fromPassages(), java.util.Map.of("citations", List.of()), Instant.now())),
                 List.of(com.careerguidance.backend.conversation.MessageTestSupport.student(1L, "Tell me more", Instant.now()),
                         com.careerguidance.backend.conversation.MessageTestSupport.answer(1L, "More.", fromPassages(),
                                 java.util.Map.of("more", true), Instant.now())))) {

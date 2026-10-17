@@ -141,7 +141,7 @@ public class GuidanceFlow implements Flow {
             citation.put("from", shown.current() ? "current" : "carried");
             citations.add(citation);
         }
-        meta.put("citations", citations);
+        meta.put(MoreRequest.CITATIONS, citations);
         if (answer.removed() > 0) {
             meta.put("citations_removed", answer.removed());
         }
