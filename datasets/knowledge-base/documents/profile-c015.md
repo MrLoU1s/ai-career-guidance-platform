@@ -1,6 +1,6 @@
 # Procurement Officer: career profile
 
-> Scope: generated from careers record C015 (dataset version 0.2.0). It states only what that record holds.
+> Scope: generated from careers record C015 (dataset version 0.3.0). It states only what that record holds.
 
 ## What this career is
 
@@ -32,4 +32,4 @@ Procurement Officer is KeSCO-2022 occupational title 3323-16. Its KeSCO sub-majo
 
 Middle level training in commerce, business administration, economics, procurement and supplies management, contract management or logistics, or equivalent, with analytical and negotiation skills; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Check with KUCCPS.
 
-*Generated from careers record C015 (dataset version 0.2.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*
+*Generated from careers record C015 (dataset version 0.3.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*

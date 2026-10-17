@@ -13,6 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.careerguidance.backend.RealDatasets;
 import com.careerguidance.backend.PostgresTestcontainersConfiguration;
 import com.careerguidance.backend.careers.CareersImporter;
 import com.careerguidance.backend.recommendation.RecommenderClient.ProfileAttributes;
@@ -80,16 +81,16 @@ class CareerRankingIntegrationTest {
     void aRefreshSendsTheActiveCareersEncodedFieldsAndTheFrozenConfiguration() {
         jdbc.update("UPDATE career_records SET status = 'retired' WHERE career_id = 'C017'");
 
-        assertThat(ranking.refresh()).isEqualTo("0.2.0");
+        assertThat(ranking.refresh()).isEqualTo(RealDatasets.DATASET_VERSION);
 
         RefreshRequest sent = stub.refreshes.get(0);
-        assertThat(sent.datasetVersion()).isEqualTo("0.2.0");
+        assertThat(sent.datasetVersion()).isEqualTo(RealDatasets.DATASET_VERSION);
         assertThat(sent.encoder()).isEqualTo("nomic-embed-text");
         assertThat(sent.dimensions()).isEqualTo(768);
         assertThat(sent.encodedFields()).containsExactly("title", "description", "required_skills", "related_fields");
         assertThat(sent.profileFields()).containsExactly("programme", "courses", "declared_skills", "interests");
         // G-a test 2: a retired career is never sent, so it can never be ranked.
-        assertThat(sent.careers()).hasSize(17).noneMatch(c -> c.careerId().equals("C017"));
+        assertThat(sent.careers()).hasSize(RealDatasets.CAREERS - 1).noneMatch(c -> c.careerId().equals("C017"));
         assertThat(sent.careers().get(0).title()).isEqualTo("Software Engineer");
     }
 
@@ -97,10 +98,10 @@ class CareerRankingIntegrationTest {
     void aRankingAsksForTheLoadedVersionAndTheFrozenNumberOfResults() {
         CareerRanking.Ranking result = ranking.rank(PROFILE);
 
-        assertThat(result.datasetVersion()).isEqualTo("0.2.0");
+        assertThat(result.datasetVersion()).isEqualTo(RealDatasets.DATASET_VERSION);
         assertThat(result.results()).containsExactly(new Ranked("C010", 0.7));
         assertThat(stub.ranks).singleElement().satisfies(r -> {
-            assertThat(r.datasetVersion()).isEqualTo("0.2.0");
+            assertThat(r.datasetVersion()).isEqualTo(RealDatasets.DATASET_VERSION);
             assertThat(r.topN()).isEqualTo(5);
             assertThat(r.profile()).isEqualTo(PROFILE);
         });

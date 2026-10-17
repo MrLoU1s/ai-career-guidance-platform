@@ -65,6 +65,36 @@ import com.jayway.jsonpath.JsonPath;
 class DatasetImportIntegrationTest {
 
     private static final Path REAL = Path.of("../datasets");
+
+    /** What the real copy holds, read from it, so growing the datasets (Decision 68) changes no test. */
+    private static final String DATASET_VERSION = versionOf("dataset_version");
+    private static final int CAREERS = activeCareers();
+
+    private static String versionOf(String key) {
+        try {
+            return JsonPath.read(Files.readString(REAL.resolve("curation-rules.json")), "$." + key);
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static int activeCareers() {
+        try {
+            return (int) Csv.read(Files.readString(REAL.resolve("careers.csv"))).stream()
+                    .filter(row -> "active".equals(row.get("status"))).count();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+    private static final int DOCUMENTS = documentCount();
+
+    private static int documentCount() {
+        try {
+            return Csv.read(Files.readString(REAL.resolve("knowledge-base/documents.csv"))).size();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
     private static final Path FIXTURE = Path.of("../datasets/fixtures/careers-invalid");
     private static final String ADMIN_EMAIL = "admin@test.local";
     private static final String ADMIN_PASSWORD = "test-admin-password";
@@ -224,13 +254,13 @@ class DatasetImportIntegrationTest {
         asAdmin(post("/api/admin/datasets/import")).andExpect(status().isOk());
 
         asAdmin(get("/api/admin/datasets")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.careers.loadedVersion").value("0.2.0"))
-                .andExpect(jsonPath("$.careers.active").value(18))
+                .andExpect(jsonPath("$.careers.loadedVersion").value(DATASET_VERSION))
+                .andExpect(jsonPath("$.careers.active").value(CAREERS))
                 .andExpect(jsonPath("$.careers.retired").value(0))
-                .andExpect(jsonPath("$.careers.repositoryVersion").value("0.2.0"))
+                .andExpect(jsonPath("$.careers.repositoryVersion").value(DATASET_VERSION))
                 .andExpect(jsonPath("$.knowledgeBase.loadedVersion").value(repositoryVersionOfKnowledgeBase()))
-                .andExpect(jsonPath("$.knowledgeBase.documents").value(63))
-                .andExpect(jsonPath("$.knowledgeBase.passages").value(333))
+                .andExpect(jsonPath("$.knowledgeBase.documents").value(DOCUMENTS))
+                .andExpect(jsonPath("$.knowledgeBase.passages").value(org.hamcrest.Matchers.greaterThan(DOCUMENTS)))
                 .andExpect(jsonPath("$.knowledgeBase.repositoryVersion").value(repositoryVersionOfKnowledgeBase()));
     }
 
@@ -245,22 +275,22 @@ class DatasetImportIntegrationTest {
                 "careers", "knowledgeBase", "errors", "warnings", "recommenderRefreshed");
         assertThat(JsonPath.<String>read(body, "$.outcome")).isEqualTo("APPLIED");
         assertThat(JsonPath.<Object>read(body, "$.careers.versionBefore")).isNull();
-        assertThat(JsonPath.<String>read(body, "$.careers.versionAfter")).isEqualTo("0.2.0");
-        assertThat(JsonPath.<Integer>read(body, "$.careers.active")).isEqualTo(18);
-        assertThat(JsonPath.<List<String>>read(body, "$.careers.added")).hasSize(18).contains("C001", "C018");
+        assertThat(JsonPath.<String>read(body, "$.careers.versionAfter")).isEqualTo(DATASET_VERSION);
+        assertThat(JsonPath.<Integer>read(body, "$.careers.active")).isEqualTo(CAREERS);
+        assertThat(JsonPath.<List<String>>read(body, "$.careers.added")).hasSize(CAREERS).contains("C001", String.format("C%03d", CAREERS));
         assertThat(JsonPath.<Object>read(body, "$.knowledgeBase.versionBefore")).isNull();
         assertThat(JsonPath.<String>read(body, "$.knowledgeBase.versionAfter")).isEqualTo(repositoryVersionOfKnowledgeBase());
-        assertThat(JsonPath.<Integer>read(body, "$.knowledgeBase.documents")).isEqualTo(63);
-        assertThat(JsonPath.<Integer>read(body, "$.knowledgeBase.passages")).isEqualTo(333);
-        assertThat(JsonPath.<List<String>>read(body, "$.knowledgeBase.documentsAdded")).hasSize(63);
+        assertThat(JsonPath.<Integer>read(body, "$.knowledgeBase.documents")).isEqualTo(DOCUMENTS);
+        assertThat(JsonPath.<Integer>read(body, "$.knowledgeBase.passages")).isGreaterThan(DOCUMENTS);
+        assertThat(JsonPath.<List<String>>read(body, "$.knowledgeBase.documentsAdded")).hasSize(DOCUMENTS);
         assertThat(JsonPath.<Boolean>read(body, "$.recommenderRefreshed")).isTrue();
         assertThat(JsonPath.<List<?>>read(body, "$.errors")).isEmpty();
 
         // The effect, by query (gotcha T24): both tables hold the copy, and the recommender holds the careers.
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM career_records WHERE status = 'active'", Integer.class)).isEqualTo(18);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM kb_passages", Integer.class)).isEqualTo(333);
-        assertThat(recommender.heldVersion).isEqualTo("0.2.0");
-        assertThat(recommender.heldIds).hasSize(18);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM career_records WHERE status = 'active'", Integer.class)).isEqualTo(CAREERS);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM kb_passages", Integer.class)).isEqualTo(JsonPath.<Integer>read(body, "$.knowledgeBase.passages"));
+        assertThat(recommender.heldVersion).isEqualTo(DATASET_VERSION);
+        assertThat(recommender.heldIds).hasSize(CAREERS);
 
         // FR-07 output: identifiers and field names, never a field's own text.
         assertThat(body).doesNotContain("Advises clients").doesNotContain("Formal legal education")
@@ -278,8 +308,8 @@ class DatasetImportIntegrationTest {
                 .getContentAsString();
 
         assertThat(JsonPath.<String>read(body, "$.outcome")).isEqualTo("NO_CHANGE");
-        assertThat(JsonPath.<Integer>read(body, "$.careers.active")).isEqualTo(18);
-        assertThat(JsonPath.<Integer>read(body, "$.knowledgeBase.passages")).isEqualTo(333);
+        assertThat(JsonPath.<Integer>read(body, "$.careers.active")).isEqualTo(CAREERS);
+        assertThat(JsonPath.<Integer>read(body, "$.knowledgeBase.passages")).isEqualTo(jdbc.queryForObject("SELECT count(*) FROM kb_passages", Integer.class));
         assertThat(JsonPath.<List<?>>read(body, "$.careers.added")).isEmpty();
         assertThat(JsonPath.<Object>read(body, "$.recommenderRefreshed")).isNull();
         assertThat(fingerprint()).isEqualTo(before);
@@ -296,8 +326,8 @@ class DatasetImportIntegrationTest {
 
         assertThat(JsonPath.<String>read(body, "$.outcome")).isEqualTo("APPLIED");
         assertThat(JsonPath.<Boolean>read(body, "$.recommenderRefreshed")).isFalse();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM career_records", Integer.class)).isEqualTo(18);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM kb_passages", Integer.class)).isEqualTo(333);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM career_records", Integer.class)).isEqualTo(CAREERS);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM kb_passages", Integer.class)).isGreaterThan(DOCUMENTS);
     }
 
     // ===== careers and knowledge base change together (FR-07 output) ==========================================
@@ -314,7 +344,7 @@ class DatasetImportIntegrationTest {
         assertThat(report.outcome()).isEqualTo(DatasetReport.Outcome.APPLIED);
         assertThat(report.careers().versionAfter()).isEqualTo("0.2.1-test");
         assertThat(report.careers().retiredNow()).containsExactly("C017");
-        assertThat(report.careers().active()).isEqualTo(17);
+        assertThat(report.careers().active()).isEqualTo(CAREERS - 1);
         assertThat(report.careers().retired()).isEqualTo(1);
         assertThat(report.knowledgeBase().versionAfter()).isEqualTo("0.3.4-test");
         assertThat(report.knowledgeBase().documentsRemoved()).containsExactly("profile-c017");
@@ -322,7 +352,7 @@ class DatasetImportIntegrationTest {
         // indexes, so no remaining profile's passages change: only the retired career's document goes.
         assertThat(report.knowledgeBase().documentsChanged()).isEmpty();
         assertThat(report.recommenderRefreshed()).isTrue();
-        assertThat(recommender.heldIds).hasSize(17).doesNotContain("C017");
+        assertThat(recommender.heldIds).hasSize(CAREERS - 1).doesNotContain("C017");
         assertThat(recommender.heldVersion).isEqualTo("0.2.1-test");
         assertThat(jdbc.queryForObject("SELECT status FROM career_records WHERE career_id = 'C017'", String.class)).isEqualTo("retired");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM kb_passages WHERE document_id = 'profile-c017'", Integer.class)).isZero();
@@ -333,6 +363,7 @@ class DatasetImportIntegrationTest {
     @Test
     void addingADocumentAddsItsPassages() throws IOException {
         service.importCopy();
+        int baseline = jdbc.queryForObject("SELECT count(*) FROM kb_passages", Integer.class);
         Path copy = copyOfDatasets();
         addDocument(copy, "extra-test-document");
         bumpKnowledgeBaseVersion(copy, "0.3.4-test");
@@ -343,8 +374,8 @@ class DatasetImportIntegrationTest {
         assertThat(report.outcome()).isEqualTo(DatasetReport.Outcome.APPLIED);
         assertThat(report.knowledgeBase().documentsAdded()).containsExactly("extra-test-document");
         assertThat(report.knowledgeBase().documentsRemoved()).isEmpty();
-        assertThat(report.knowledgeBase().documents()).isEqualTo(64);
-        assertThat(report.knowledgeBase().passages()).isGreaterThan(333);
+        assertThat(report.knowledgeBase().documents()).isEqualTo(DOCUMENTS + 1);
+        assertThat(report.knowledgeBase().passages()).isGreaterThan(baseline);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM kb_passages WHERE document_id = 'extra-test-document'",
                 Integer.class)).isPositive();
         assertThat(report.recommenderRefreshed()).isNull(); // the careers did not change
@@ -353,6 +384,7 @@ class DatasetImportIntegrationTest {
     @Test
     void removingADocumentRemovesItsPassages() throws IOException {
         service.importCopy();
+        int baseline = jdbc.queryForObject("SELECT count(*) FROM kb_passages", Integer.class);
         Path copy = copyOfDatasets();
         String removed = anAdaptedDocument();
         removeDocument(copy, removed);
@@ -364,9 +396,9 @@ class DatasetImportIntegrationTest {
 
         assertThat(report.errors()).isEmpty();
         assertThat(report.knowledgeBase().documentsRemoved()).containsExactly(removed);
-        assertThat(report.knowledgeBase().documents()).isEqualTo(62);
+        assertThat(report.knowledgeBase().documents()).isEqualTo(DOCUMENTS - 1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM kb_passages WHERE document_id = ?", Integer.class, removed)).isZero();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM kb_passages", Integer.class)).isLessThan(333);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM kb_passages", Integer.class)).isLessThan(baseline);
     }
 
     // ===== FR-08 test 11: every structural fault is refused, and nothing changes ==============================
@@ -526,7 +558,7 @@ class DatasetImportIntegrationTest {
             assertThat(e.part()).isEqualTo("copy");
             assertThat(e.message()).contains("cannot be read");
         });
-        assertThat(report.careers().active()).isEqualTo(18);
+        assertThat(report.careers().active()).isEqualTo(CAREERS);
         assertThat(fingerprint()).isEqualTo(before);
     }
 
@@ -547,7 +579,7 @@ class DatasetImportIntegrationTest {
 
         encoder.failAfterBatches = -1;
         asAdmin(post("/api/admin/datasets/import")).andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("APPLIED"));
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM kb_passages", Integer.class)).isEqualTo(333);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM kb_passages", Integer.class)).isGreaterThan(DOCUMENTS);
     }
 
     // ===== test 14: one import at a time ========================================================================
@@ -571,7 +603,7 @@ class DatasetImportIntegrationTest {
             encoder.release.countDown();
             pool.shutdownNow();
         }
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM kb_passages", Integer.class)).isEqualTo(333);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM kb_passages", Integer.class)).isGreaterThan(DOCUMENTS);
     }
 
     // ===== test 15: administrator only ==========================================================================
@@ -748,14 +780,14 @@ class DatasetImportIntegrationTest {
     private static void retireC017(Path copy) throws IOException {
         String row = Files.readAllLines(copy.resolve("careers.csv")).stream().filter(l -> l.startsWith("C017,")).findFirst().orElseThrow();
         replaceOnce(copy.resolve("careers.csv"), row, row.substring(0, row.lastIndexOf(',')) + ",retired");
-        replaceOnce(copy.resolve("curation-rules.json"), "\"dataset_version\": \"0.2.0\"", "\"dataset_version\": \"0.2.1-test\"");
+        replaceOnce(copy.resolve("curation-rules.json"), "\"dataset_version\": \"" + DATASET_VERSION + "\"", "\"dataset_version\": \"0.2.1-test\"");
         bumpKnowledgeBaseVersion(copy, "0.3.4-test");
         Path kb = copy.resolve("knowledge-base");
         dropLines(kb.resolve("documents.csv"), "profile-c017,");
         Files.delete(kb.resolve("documents/profile-c017.md"));
         try (Stream<Path> documents = Files.list(kb.resolve("documents"))) {
             for (Path document : documents.filter(d -> d.getFileName().toString().startsWith("profile-")).toList()) {
-                Files.writeString(document, Files.readString(document).replace("dataset version 0.2.0", "dataset version 0.2.1-test"));
+                Files.writeString(document, Files.readString(document).replace("dataset version " + DATASET_VERSION, "dataset version 0.2.1-test"));
             }
         }
     }

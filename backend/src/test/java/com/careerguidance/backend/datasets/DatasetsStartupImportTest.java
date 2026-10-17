@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.careerguidance.backend.RealDatasets;
 import com.careerguidance.backend.PostgresTestcontainersConfiguration;
 
 /**
@@ -32,15 +33,15 @@ class DatasetsStartupImportTest {
     @Test
     void startingAgainstAnEmptyDatabaseLoadsBothHalvesAndGivesTheRecommenderTheCareers() {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM career_records WHERE status = 'active'", Integer.class))
-                .isEqualTo(18);
+                .isEqualTo(RealDatasets.CAREERS);
         assertThat(jdbc.queryForList("SELECT DISTINCT dataset_version FROM career_records", String.class))
-                .containsExactly("0.2.0");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM kb_passages", Integer.class)).isEqualTo(333);
-        assertThat(encoder.texts.get()).isEqualTo(333);
+                .containsExactly(RealDatasets.DATASET_VERSION);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM kb_passages", Integer.class)).isGreaterThan(RealDatasets.DOCUMENTS);
+        assertThat(encoder.texts.get()).isEqualTo(jdbc.queryForObject("SELECT count(*) FROM kb_passages", Integer.class));
 
         // Once: the import refreshed the recommender, so the start-up does not do it a second time.
-        assertThat(recommender.heldVersion).isEqualTo("0.2.0");
-        assertThat(recommender.heldIds).hasSize(18);
+        assertThat(recommender.heldVersion).isEqualTo(RealDatasets.DATASET_VERSION);
+        assertThat(recommender.heldIds).hasSize(RealDatasets.CAREERS);
         assertThat(recommender.refreshes).isEqualTo(1);
     }
 }

@@ -36,6 +36,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.careerguidance.backend.RealDatasets;
 import com.careerguidance.backend.PostgresTestcontainersConfiguration;
 import com.careerguidance.backend.auth.AdministratorBootstrap;
 import com.careerguidance.backend.careers.CareersImporter;
@@ -294,7 +295,7 @@ class RecommendationEndpointIntegrationTest {
         String body = recommend(amara).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         assertThat(recommender.refreshes).singleElement().satisfies(refresh -> assertThat(refresh.careers())
-                .hasSize(14).extracting(RecommenderClient.CareerText::careerId)
+                .hasSize(RealDatasets.CAREERS - 4).extracting(RecommenderClient.CareerText::careerId)
                 .doesNotContain("C001", "C002", "C003", "C004"));
         assertThat(JsonPath.<List<String>>read(body, "$.results[*].careerId"))
                 .doesNotContain("C001", "C002", "C003", "C004");
@@ -379,7 +380,7 @@ class RecommendationEndpointIntegrationTest {
         assertThat(recommendationCount()).isEqualTo(1);
         Map<String, Object> stored = jdbc.queryForMap("SELECT r.dataset_version, r.ranking_config, r.created_at, "
                 + "p.user_id FROM recommendations r JOIN student_profiles p USING (student_profile_id)");
-        assertThat(stored.get("dataset_version")).isEqualTo("0.2.0");
+        assertThat(stored.get("dataset_version")).isEqualTo(RealDatasets.DATASET_VERSION);
         assertThat((String) stored.get("ranking_config")).isEqualTo(rules.rankingConfig())
                 .contains("\"encode_personal_constraints\":false").contains("\"top_n\":5")
                 .contains("\"encoder\":\"nomic-embed-text\"");
@@ -419,7 +420,7 @@ class RecommendationEndpointIntegrationTest {
         recommend(amara).andExpect(status().isOk());
 
         assertThat(recommender.refreshes).hasSize(1);
-        assertThat(recommender.heldVersion).isEqualTo("0.2.0");
+        assertThat(recommender.heldVersion).isEqualTo(RealDatasets.DATASET_VERSION);
         assertThat(recommendationCount()).isEqualTo(1);
     }
 

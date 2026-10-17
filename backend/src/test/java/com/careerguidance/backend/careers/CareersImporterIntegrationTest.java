@@ -34,6 +34,27 @@ import com.careerguidance.backend.knowledge.Csv;
 class CareersImporterIntegrationTest {
 
     private static final Path REAL = Path.of("../datasets");
+
+    /** What the real copy holds, read from it, so growing the datasets (Decision 68) changes no test. */
+    private static final String DATASET_VERSION = versionOf("dataset_version");
+    private static final int CAREERS = activeCareers();
+
+    private static String versionOf(String key) {
+        try {
+            return com.jayway.jsonpath.JsonPath.read(Files.readString(REAL.resolve("curation-rules.json")), "$." + key);
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static int activeCareers() {
+        try {
+            return (int) Csv.read(Files.readString(REAL.resolve("careers.csv"))).stream()
+                    .filter(row -> "active".equals(row.get("status"))).count();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
     private static final Path FIXTURE = Path.of("../datasets/fixtures/careers-invalid");
 
     @Autowired
@@ -94,12 +115,12 @@ class CareersImporterIntegrationTest {
 
         assertThat(result.outcome()).isEqualTo(Outcome.APPLIED);
         assertThat(result.versionBefore()).isNull();
-        assertThat(result.versionAfter()).isEqualTo("0.2.0");
-        assertThat(result.active()).isEqualTo(18);
+        assertThat(result.versionAfter()).isEqualTo(DATASET_VERSION);
+        assertThat(result.active()).isEqualTo(CAREERS);
         assertThat(result.retired()).isZero();
-        assertThat(result.added()).hasSize(18);
+        assertThat(result.added()).hasSize(CAREERS);
         assertThat(jdbc.queryForList("SELECT DISTINCT dataset_version FROM career_records", String.class))
-                .containsExactly("0.2.0");
+                .containsExactly(DATASET_VERSION);
 
         // Every field is stored exactly as the file holds it: the recommender encodes these very strings.
         List<Map<String, String>> rows = Csv.read(Files.readString(REAL.resolve("careers.csv")));
@@ -127,7 +148,7 @@ class CareersImporterIntegrationTest {
         assertThat(result.outcome()).isEqualTo(Outcome.REFUSED);
         assertThat(result.errors()).hasSize(29);
         assertThat(result.errors()).allSatisfy(p -> assertThat(p.field()).isNotBlank());
-        assertThat(result.versionAfter()).isEqualTo("0.2.0");
+        assertThat(result.versionAfter()).isEqualTo(DATASET_VERSION);
         assertThat(fingerprint()).isEqualTo(before);
     }
 
@@ -185,7 +206,7 @@ class CareersImporterIntegrationTest {
         Long profile = jdbc.queryForObject("INSERT INTO student_profiles (user_id) SELECT user_id FROM users "
                 + "WHERE email = 'retire.test@strathmore.edu' RETURNING student_profile_id", Long.class);
         Long recommendation = jdbc.queryForObject("INSERT INTO recommendations (student_profile_id, created_at, "
-                + "dataset_version, ranking_config) VALUES (?, now(), '0.2.0', '{}') RETURNING recommendation_id",
+                + "dataset_version, ranking_config) VALUES (?, now(), '" + DATASET_VERSION + "', '{}') RETURNING recommendation_id",
                 Long.class, profile);
         jdbc.update("INSERT INTO recommendation_items VALUES (?, 'C017', 1, 0.5)", recommendation);
 
@@ -193,14 +214,14 @@ class CareersImporterIntegrationTest {
         String row = Files.readAllLines(copy.resolve("careers.csv")).stream().filter(l -> l.startsWith("C017,"))
                 .findFirst().orElseThrow();
         replaceOnce(copy.resolve("careers.csv"), row, row.substring(0, row.lastIndexOf(',')) + ",retired");
-        replaceOnce(copy.resolve("curation-rules.json"), "\"dataset_version\": \"0.2.0\"",
+        replaceOnce(copy.resolve("curation-rules.json"), "\"dataset_version\": \"" + DATASET_VERSION + "\"",
                 "\"dataset_version\": \"0.2.1-test\"");
         // Curation would regenerate the profiles for the new version and drop the retired career's (validate_kb.py).
         dropLine(copy.resolve("knowledge-base/documents.csv"), "profile-c017,");
         Files.delete(copy.resolve("knowledge-base/documents/profile-c017.md"));
         try (Stream<Path> docs = Files.list(copy.resolve("knowledge-base/documents"))) {
             for (Path doc : docs.filter(d -> d.getFileName().toString().startsWith("profile-")).toList()) {
-                Files.writeString(doc, Files.readString(doc).replace("dataset version 0.2.0",
+                Files.writeString(doc, Files.readString(doc).replace("dataset version " + DATASET_VERSION,
                         "dataset version 0.2.1-test"));
             }
         }
@@ -211,7 +232,7 @@ class CareersImporterIntegrationTest {
         assertThat(result.outcome()).isEqualTo(Outcome.APPLIED);
         assertThat(result.retiredNow()).containsExactly("C017");
         assertThat(result.updated()).containsOnlyKeys("C017");
-        assertThat(result.active()).isEqualTo(17);
+        assertThat(result.active()).isEqualTo(CAREERS - 1);
         assertThat(result.retired()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT status FROM career_records WHERE career_id = 'C017'", String.class))
                 .isEqualTo("retired");
@@ -254,9 +275,9 @@ class CareersImporterIntegrationTest {
     void aProfileGeneratedFromAnotherDatasetVersionIsRefused() throws IOException {
         Path copy = copyOfReal();
         replaceOnce(copy.resolve("knowledge-base/documents/profile-c010.md"),
-                "(dataset version 0.2.0). It states", "(dataset version 0.1.0). It states");
+                "(dataset version " + DATASET_VERSION + "). It states", "(dataset version 0.1.0). It states");
         replaceOnce(copy.resolve("knowledge-base/documents/profile-c010.md"),
-                "(dataset version 0.2.0). Skills", "(dataset version 0.1.0). Skills");
+                "(dataset version " + DATASET_VERSION + "). Skills", "(dataset version 0.1.0). Skills");
 
         Result result = importer.importFrom(copy);
 
