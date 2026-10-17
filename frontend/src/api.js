@@ -143,7 +143,8 @@ export const ask = (conversationId, question) =>
 // answers with plain JSON instead (streaming switched off, or an older server) is read as a plain reply, so the caller
 // need not know which it got. A stream that ends without `done` is a lost connection: the stored messages are the truth.
 // The 800 s limit covers the whole stream, not only the wait for its first byte.
-export async function askStreaming(conversationId, question, { onStatus, onDelta } = {}) {
+// `more` is the "Tell me more" button (item X2): the server stores and answers its own fixed words and makes no new search.
+export async function askStreaming(conversationId, question, { onStatus, onDelta, more = false } = {}) {
   const session = loadSession()
   if (session === null) {
     sessionEnded()
@@ -161,7 +162,7 @@ export async function askStreaming(conversationId, question, { onStatus, onDelta
           'Content-Type': 'application/json',
           Authorization: `Bearer ${session.accessToken}`,
         },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify(more ? { question, more: true } : { question }),
         signal: controller.signal,
       })
     } catch (error) {

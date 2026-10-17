@@ -54,6 +54,14 @@ public interface GenerationClient {
         return generation;
     }
 
+    /**
+     * As {@link #generate(List, java.util.function.Consumer)} under an output cap of {@code maxTokens}, for an answer that
+     * may run longer than the usual one ("Tell me more", item X2). A client that has no cap of its own to change ignores it.
+     */
+    default Generation generate(List<ChatMessage> messages, java.util.function.Consumer<String> onDelta, int maxTokens) {
+        return generate(messages, onDelta);
+    }
+
     /** Loads the model into memory without answering anything, so no student pays for the cold load. */
     default void warmUp() {
     }

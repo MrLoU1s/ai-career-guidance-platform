@@ -10,7 +10,17 @@ import jakarta.validation.constraints.Size;
 public record AskRequest(
         @NotBlank(message = "Type a question.")
         @Size(max = AskRequest.MAX_LENGTH, message = "A question can be at most " + AskRequest.MAX_LENGTH + " characters.")
-        String question) {
+        String question,
+        Boolean more) {
+
+    public AskRequest(String question) {
+        this(question, null);
+    }
+
+    /** Whether the student pressed "Tell me more" (item X2): the server then stores and uses its own fixed words. */
+    public boolean isMore() {
+        return Boolean.TRUE.equals(more);
+    }
 
     static final int MAX_LENGTH = 2000;
 }

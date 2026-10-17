@@ -71,9 +71,15 @@ public class OllamaGenerationClient implements GenerationClient {
      */
     @Override
     public Generation generate(List<ChatMessage> messages, Consumer<String> onDelta) {
+        return generate(messages, onDelta, settings.maxTokens());
+    }
+
+    /** As above, under an output cap of {@code maxTokens} instead of the usual one (item X2). */
+    @Override
+    public Generation generate(List<ChatMessage> messages, Consumer<String> onDelta, int maxTokens) {
         Map<String, Object> options = new LinkedHashMap<>();
         options.put("temperature", settings.temperature());
-        options.put("num_predict", settings.maxTokens());
+        options.put("num_predict", maxTokens);
         options.putAll(settings.loadOptions());
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", settings.model());

@@ -9,16 +9,23 @@ import java.util.Map;
  * to a module of the platform. The career, when there is one, travels with the button the way the Recommendations screen
  * carries it into the CV review.
  *
- * @param kind {@code OPEN}: go to a module
- * @param target {@code RECOMMENDATIONS}, {@code CV_REVIEW} or {@code PROFILE}
+ * @param kind {@code OPEN}: go to a module; {@code MORE}: "Tell me more", which asks for a fuller answer in the same
+ *        conversation (item X2) and goes nowhere
+ * @param target {@code RECOMMENDATIONS}, {@code CV_REVIEW} or {@code PROFILE}; {@code MORE} for the button of that kind
  * @param careerId the career the module opens with, or null
  */
 public record NextStep(String kind, String target, String label, String careerId) {
 
     public static final String OPEN = "OPEN";
+    public static final String MORE = "MORE";
     public static final String RECOMMENDATIONS = "RECOMMENDATIONS";
     public static final String CV_REVIEW = "CV_REVIEW";
     public static final String PROFILE = "PROFILE";
+
+    /** The "Tell me more" button (item X2); the words are the server's like every button's. */
+    static NextStep more() {
+        return new NextStep(MORE, MORE, "Tell me more", null);
+    }
 
     static NextStep open(String target, String label, String careerId) {
         return new NextStep(OPEN, target, label, careerId);

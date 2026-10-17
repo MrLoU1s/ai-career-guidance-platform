@@ -98,6 +98,8 @@ class ConversationIntegrationTest {
     static class StubGeneration implements GenerationClient {
         final AtomicInteger calls = new AtomicInteger();
         final List<List<ChatMessage>> prompts = Collections.synchronizedList(new ArrayList<>());
+        /** The output cap of each call that asked for its own (a "Tell me more" answer); the usual cap is the client's. */
+        final List<Integer> caps = Collections.synchronizedList(new ArrayList<>());
         volatile Function<List<ChatMessage>, Generation> behaviour;
 
         @Override
@@ -105,6 +107,12 @@ class ConversationIntegrationTest {
             calls.incrementAndGet();
             prompts.add(messages);
             return behaviour.apply(messages);
+        }
+
+        @Override
+        public Generation generate(List<ChatMessage> messages, java.util.function.Consumer<String> onDelta, int maxTokens) {
+            caps.add(maxTokens);
+            return generate(messages, onDelta);
         }
     }
 
@@ -173,6 +181,7 @@ class ConversationIntegrationTest {
         embeddings.vectors.put(FIRST, embeddings.axis(0));
         generation.calls.set(0);
         generation.prompts.clear();
+        generation.caps.clear();
         generation.behaviour = messages -> new Generation("Start with your contact details.", "stop", 900, 12);
 
         plant("cv-content#what-a-cv-is-for#0", "cv-content", 0.9);
@@ -609,7 +618,149 @@ class ConversationIntegrationTest {
         mvc.perform(get("/api/knowledge-base/credits")).andExpect(status().isUnauthorized());
     }
 
+    // --- Item T1 / Decision 66: inline citations over passages numbered across the conversation ------------------
+
+    static final String LAYOUTS = "What about CV layouts?";
+
+    @Test
+    void aFollowUpCanCiteAPassageCarriedFromAnEarlierTurnAndTheRecordSaysSo() throws Exception {
+        long conversation = start(amara);
+        // turn 1 retrieves cv-content (1) and star-method (2)
+        generation.behaviour = messages -> new Generation("Start with your contact details [1]. Then the STAR method [2].",
+                "stop", 900, 12);
+        ask(amara, conversation, FIRST).andExpect(status().isOk())
+                .andExpect(jsonPath("$.citations.length()").value(2));
+        // turn 2 is a question about layouts, found in cv-structure (3) and star-method (4); it also leans on [1], which
+        // turn 2 did not retrieve, and invents [9]
+        embeddings.vectors.put(LAYOUTS, embeddings.axis(1));
+        generation.behaviour = messages -> new Generation("Layouts differ [3]. Keep the basics [1]. They are made up [9].",
+                "stop", 1500, 20);
+
+        ask(amara, conversation, LAYOUTS)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("Layouts differ [3]. Keep the basics [1]. They are made up."))
+                .andExpect(jsonPath("$.retrievedFrom[*].documentId").value(
+                        org.hamcrest.Matchers.contains("cv-structure", "star-method", "cv-content")))
+                .andExpect(jsonPath("$.citations[0].number").value(3))
+                .andExpect(jsonPath("$.citations[0].source").value(1))
+                .andExpect(jsonPath("$.citations[1].number").value(1))
+                .andExpect(jsonPath("$.citations[1].source").value(3));
+
+        // the prompt showed turn 1's passages under their own numbers and this turn's after them
+        List<ChatMessage> prompt = generation.prompts.getLast();
+        assertThat(prompt.get(1).content()).contains("[1] cv-content\ntext of cv-content#what-a-cv-is-for#0")
+                .contains("[2] star-method");
+        assertThat(prompt.getLast().content()).contains("[3] cv-structure").contains("[4] star-method")
+                .endsWith("Student's question: " + LAYOUTS);
+        // the grounding record lists the carried passage beside the retrieved ones, marked as carried
+        String grounding = jdbc.queryForObject("SELECT grounding::text FROM messages WHERE sender = 'ASSISTANT' "
+                + "ORDER BY message_id DESC LIMIT 1", String.class);
+        assertThat(grounding).contains("cv-content#what-a-cv-is-for#0").contains("\"carried\": true");
+        List<?> passages = JsonPath.read(grounding, "$.passages");
+        assertThat(passages).hasSize(3);
+        assertThat(JsonPath.<List<String>>read(grounding, "$.passages[?(@.carried == true)].passage_id"))
+                .containsExactly("cv-content#what-a-cv-is-for#0");
+        // the notes record each marker with its passage and whether it was current or carried; the invented one is counted
+        String meta = jdbc.queryForObject("SELECT meta::text FROM messages WHERE sender = 'ASSISTANT' "
+                + "ORDER BY message_id DESC LIMIT 1", String.class);
+        assertThat(JsonPath.<Integer>read(meta, "$.first_passage")).isEqualTo(3);
+        assertThat(JsonPath.<String>read(meta, "$.citations[0].from")).isEqualTo("current");
+        assertThat(JsonPath.<String>read(meta, "$.citations[1].from")).isEqualTo("carried");
+        assertThat(JsonPath.<Integer>read(meta, "$.citations_removed")).isEqualTo(1);
+    }
+
+    @Test
+    void anAnswerWithNoMarkersIsStoredNotFailed() throws Exception {
+        ask(amara, start(amara), COVERED).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("Start with your contact details."))
+                .andExpect(jsonPath("$.citations").isEmpty());
+    }
+
+    // --- Item X2 / Decision 66(g): "Tell me more" ------------------------------------------------------------
+
+    @Test
+    void tellMeMoreIsOfferedUnderAnAnswerFromPassagesAndAnswersFromThemWithNoNewRetrievalOrQuestion() throws Exception {
+        long conversation = start(amara);
+        ask(amara, conversation, COVERED).andExpect(status().isOk())
+                .andExpect(jsonPath("$.actions[0].kind").value("MORE"))
+                .andExpect(jsonPath("$.actions[0].label").value("Tell me more"));
+        embeddings.seen.clear();
+        generation.behaviour = messages -> new Generation("There is more to say [1]. And more [2].", "stop", 1000, 60);
+
+        askMore(amara, conversation)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("There is more to say [1]. And more [2]."))
+                .andExpect(jsonPath("$.retrievedFrom.length()").value(2))
+                .andExpect(jsonPath("$.citations.length()").value(2))
+                .andExpect(jsonPath("$.actions").isEmpty());
+
+        assertThat(embeddings.seen).as("no retrieval and no intent: nothing was embedded").isEmpty();
+        assertThat(generation.caps).as("generated under app.assistant.answer.more-max-tokens").containsExactly(400);
+        List<ChatMessage> prompt = generation.prompts.getLast();
+        assertThat(prompt).extracting(ChatMessage::role).containsExactly("system", "user", "assistant", "user");
+        assertThat(prompt.getLast().content()).isEqualTo("Student's request: Tell me more.\n(Answer the previous question "
+                + "more fully, in about 200 words, using the numbered passages already given in this conversation. Add "
+                + "what your last answer left out instead of repeating it. Every rule above still applies.)");
+        // the student's message is the button's fixed words, marked by the button, never by an intent
+        List<Map<String, Object>> stored = jdbc.queryForList("SELECT content, meta::text AS meta FROM messages "
+                + "WHERE sender = 'STUDENT' ORDER BY message_id");
+        assertThat(stored.getLast().get("content")).isEqualTo("Tell me more");
+        assertThat((String) stored.getLast().get("meta")).contains("\"more\": true");
+        // its grounding is the passages of the answer it extends
+        String grounding = jdbc.queryForObject("SELECT grounding::text FROM messages WHERE sender = 'ASSISTANT' "
+                + "ORDER BY message_id DESC LIMIT 1", String.class);
+        assertThat(JsonPath.<List<String>>read(grounding, "$.passages[*].passage_id"))
+                .containsExactly("cv-content#what-a-cv-is-for#0", "star-method#the-star-method#0");
+    }
+
+    @Test
+    void tellMeMoreIsRefusedWithNothingGeneratedAfterAnAnswerThatWasItselfTellMeMoreAndAfterANotCoveredReply()
+            throws Exception {
+        long conversation = start(amara);
+        ask(amara, conversation, COVERED).andExpect(status().isOk());
+        askMore(amara, conversation).andExpect(status().isOk());
+        int calls = generation.calls.get();
+
+        askMore(amara, conversation).andExpect(status().isConflict());
+
+        long uncovered = start(amara);
+        ask(amara, uncovered, UNCOVERED).andExpect(status().isOk());
+        askMore(amara, uncovered).andExpect(status().isConflict());
+        askMore(amara, start(amara)).andExpect(status().isConflict());
+        assertThat(generation.calls.get()).isEqualTo(calls);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM messages WHERE content = 'Tell me more'", Integer.class))
+                .as("a refused request stores nothing").isEqualTo(1);
+    }
+
+    @Test
+    void tellMeMoreInAnotherStudentsConversationDoesNotExist() throws Exception {
+        long conversation = start(amara);
+        ask(amara, conversation, COVERED).andExpect(status().isOk());
+        String baraka = studentToken("baraka@strathmore.edu");
+
+        askMore(baraka, conversation).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aQuestionTheKnowledgeBaseDoesNotCoverStillMakesNoModelCallAfterAConversationWithCitations() throws Exception {
+        long conversation = start(amara);
+        ask(amara, conversation, COVERED).andExpect(status().isOk());
+        int calls = generation.calls.get();
+
+        ask(amara, conversation, UNCOVERED).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value(notCovered.text()))
+                .andExpect(jsonPath("$.actions").isEmpty());
+
+        assertThat(generation.calls.get()).isEqualTo(calls);
+    }
+
     // --- helpers -------------------------------------------------------------------------------------------------
+
+    private ResultActions askMore(String token, long conversation) throws Exception {
+        return mvc.perform(post("/api/conversations/" + conversation + "/messages")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"question\": \"Tell me more\", \"more\": true}"));
+    }
 
     /** A passage at the given cosine to axis x, in the x-y plane. */
     private void plant(String key, String documentId, double cosine) {

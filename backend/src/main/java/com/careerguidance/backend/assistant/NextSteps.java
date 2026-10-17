@@ -9,6 +9,8 @@ import java.util.List;
  * in focus gets none, so a button always means something.
  *
  * <ol>
+ * <li>"Tell me more", first, under an answer that was built from passages and was not itself a "Tell me more" answer
+ *     (item X2; Decision 66(g));</li>
  * <li>a message about getting career recommendations: {@code See my recommendations};</li>
  * <li>a message about the student's CV: {@code Review my CV}, for the career in focus if there is one;</li>
  * <li>a message about the profile, or about not knowing what to do: {@code Open my profile};</li>
@@ -30,10 +32,18 @@ public final class NextSteps {
      * @param focusTitle its title, or null
      */
     public static List<NextStep> choose(Intent intent, String focusCareerId, String focusTitle) {
+        return choose(intent, focusCareerId, focusTitle, false);
+    }
+
+    /** @param offerMore whether "Tell me more" may follow this answer; the caller knows what the answer was built from */
+    public static List<NextStep> choose(Intent intent, String focusCareerId, String focusTitle, boolean offerMore) {
         if (intent == Intent.DISTRESS) {
             return List.of();
         }
         List<NextStep> steps = new ArrayList<>();
+        if (offerMore) {
+            steps.add(NextStep.more());
+        }
         boolean reviewOffered = false;
         switch (intent) {
             case RECOMMEND -> steps.add(NextStep.open(NextStep.RECOMMENDATIONS, "See my recommendations", null));

@@ -39,6 +39,15 @@ public class FixedReplies {
                 new Grounding(rules.kbVersion(), List.of()));
     }
 
+    /**
+     * "Tell me more" when the passages of the answer to extend can no longer be loaded (the knowledge base changed between
+     * the two): no model call, because the model would be answering from nothing.
+     */
+    Reply cannotAddMore() {
+        return new Reply("I can't add to that answer now. Please ask your question again and I will look it up afresh.",
+                new Grounding(rules.kbVersion(), List.of()));
+    }
+
     /** Pay, demand and the chance of being hired: the platform holds no sourced data, and says what it does hold. */
     Reply payAndDemand() {
         return new Reply("The platform has no sourced data on pay, on how much demand there is for a job, or on the "

@@ -140,7 +140,7 @@ describe('the thread (FR-03; Figure 4.11)', () => {
     expect(within(thread()).getByText('What goes in a CV?')).toBeInTheDocument()
 
     const line = screen.getByText('Retrieved from:').closest('p')
-    expect(line).toHaveTextContent('What a CV is for; The STAR method')
+    expect(line).toHaveTextContent('[1] What a CV is for; [2] The STAR method')
     const credits = within(line).getByRole('link', { name: 'Sources and credits' })
     expect(credits).toHaveAttribute('href', '/sources')
     // The source names stay plain text: only the credits link is a link (Decision 53, D3).
@@ -445,7 +445,8 @@ describe('the answer as it is written (item B4)', () => {
 
     // the stored message replaces what was streamed: its paragraphs and its sources, and not the partial text
     expect(await within(thread()).findByText('Then list your experience.')).toBeInTheDocument()
-    expect(within(thread()).getByText(/What a CV is for; The STAR method/)).toBeInTheDocument()
+    expect(within(thread()).getByText('[1] What a CV is for')).toBeInTheDocument()
+    expect(within(thread()).getByText('[2] The STAR method')).toBeInTheDocument()
     expect(within(thread()).queryByText('Start with your contact details.')).toBeInTheDocument()
     await waitFor(() => expect(box()).not.toBeDisabled())
     expect(screen.queryByText(/^Start with your contact$/)).not.toBeInTheDocument()
@@ -552,5 +553,172 @@ describe('the starter questions of an empty conversation (item P3)', () => {
     expect(await screen.findByText(EMPTY_THREAD)).toBeInTheDocument()
     await waitFor(() => expect(api.count('GET /api/conversations/starters')).toBe(1))
     expect(screen.queryByRole('list', { name: STARTERS_HEADING })).not.toBeInTheDocument()
+  })
+})
+
+describe('the passage markers in an answer (item T1; Decision 66(f))', () => {
+  const cited = {
+    ...answer,
+    content: 'Start with your contact details [1]. Then the STAR method [2][1]. Made up [9].\n\nTwo from one document [4][6].',
+    retrievedFrom: [
+      { documentId: 'cv-content', title: 'What a CV is for' },
+      { documentId: 'star-method', title: 'The STAR method' },
+    ],
+    // the platform checked 1, 2, 4 and 6; 4 and 6 are two passages of the first document
+    citations: [
+      { number: 1, source: 1 },
+      { number: 2, source: 2 },
+      { number: 4, source: 1 },
+      { number: 6, source: 1 },
+    ],
+  }
+
+  function openCited(message = cited) {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
+      'GET /api/conversations/2/messages': reply(200, [ask, message]),
+    })
+  }
+
+  it('shows each checked marker as the position of its document in the numbered sources line, as a link to that entry', async () => {
+    openCited()
+    await screen.findByText('Retrieved from:')
+
+    const first = within(thread()).getAllByRole('link', { name: 'Source 1: What a CV is for' })
+    expect(first.map((link) => link.textContent)).toEqual(['[1]', '[1]', '[1]'])
+    expect(first[0]).toHaveAttribute('href', '#message-2-source-1')
+    expect(within(thread()).getByRole('link', { name: 'Source 2: The STAR method' })).toHaveTextContent('[2]')
+    // [2][1] shows both; the two passages of one document ([4][6]) show one number; the unchecked [9] stays as the text has it
+    const paragraph = within(thread()).getByText(/Start with your contact details/)
+    expect(paragraph).toHaveTextContent('Start with your contact details [1]. Then the STAR method [2][1]. Made up [9].')
+    expect(within(thread()).getByText(/Two from one document/)).toHaveTextContent('Two from one document [1].')
+    // the sources line stays plain text but for the credits link
+    const line = screen.getByText('Retrieved from:').closest('p')
+    expect(within(line).getAllByRole('link')).toHaveLength(1)
+  })
+
+  it('takes the keyboard to the entry a marker points at', async () => {
+    openCited()
+    const user = userEvent.setup()
+    await screen.findByText('Retrieved from:')
+
+    await user.click(within(thread()).getByRole('link', { name: 'Source 2: The STAR method' }))
+
+    expect(document.activeElement).toHaveAttribute('id', 'message-2-source-2')
+    expect(document.activeElement).toHaveTextContent('[2] The STAR method')
+  })
+
+  it('leaves the text alone for an answer stored before markers, and builds no link from markup in the text', async () => {
+    openCited({ ...cited, content: 'An old answer [1]. <a href="https://evil.example/">x</a> [click](https://evil.example/)', citations: undefined })
+    await screen.findByText('Retrieved from:')
+
+    expect(within(thread()).getByText(/An old answer \[1\]/)).toBeInTheDocument()
+    expect(thread().querySelectorAll('a[href*="evil"], a[href^="#"]')).toHaveLength(0)
+    expect(thread().querySelector('p img, p script')).toBeNull()
+  })
+
+  it('hides the raw markers while the answer is being written, and shows them as links when the stored message arrives', async () => {
+    const sse = eventStream()
+    let answered = false
+    open('/guidance', {
+      'GET /api/conversations': () => reply(200, answered ? [conversation(7, 'What goes in a CV?')] : []),
+      'POST /api/conversations': () => reply(201, { conversationId: 7, startedAt: at }),
+      'GET /api/conversations/7/messages': () => reply(200, answered ? [ask, { ...cited, messageId: 2 }] : []),
+      'POST /api/conversations/7/messages': () => ({ status: 200, stream: sse.stream }),
+      'GET /api/conversations/answer-status': reply(200, { state: 'ANSWERING' }),
+    })
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Your question'), 'What goes in a CV?')
+    await user.click(send())
+    sse.send(frame('status', { step: 'writing' }))
+
+    sse.send(frame('delta', { text: 'Start with your contact details [1' }))
+    expect(await within(thread()).findByText(/^Start with your contact details/)).toBeInTheDocument()
+    expect(within(thread()).queryByText(/\[/)).not.toBeInTheDocument()
+    sse.send(frame('delta', { text: '] and then [2]' }))
+    sse.send(frame('delta', { text: '.' }))
+    expect(await within(thread()).findByText('Start with your contact details and then.')).toBeInTheDocument()
+    expect(within(thread()).queryByText(/\[/)).not.toBeInTheDocument()
+
+    answered = true
+    sse.send(frame('done', { ...cited, messageId: 2 }))
+    sse.close()
+    expect(await within(thread()).findAllByRole('link', { name: 'Source 1: What a CV is for' })).toHaveLength(3)
+  })
+})
+
+describe('"Tell me more" (item X2; Decision 66(g))', () => {
+  const more = { kind: 'MORE', target: 'MORE', label: 'Tell me more' }
+  const tellMe = { messageId: 3, sender: 'STUDENT', content: 'Tell me more', createdAt: at, retrievedFrom: [] }
+  const fuller = { ...answer, messageId: 4, content: 'There is more to say.', actions: [] }
+
+  it('is a button under the latest answer only, beside the other next steps', async () => {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
+      'GET /api/conversations/2/messages': reply(200, [
+        { ...ask, messageId: 1 },
+        { ...answer, messageId: 2, actions: [more] },
+        { ...ask, messageId: 3, content: 'And what about an actuary?' },
+        { ...answer, messageId: 4, actions: [more, { kind: 'OPEN', target: 'CV_REVIEW', label: 'Review my CV for Actuary', careerId: 'C014' }] },
+      ]),
+    })
+
+    const steps = await screen.findByRole('list', { name: 'Next steps' })
+
+    expect(within(steps).getAllByRole('button').map((button) => button.textContent)).toEqual(['Tell me more'])
+    expect(within(steps).getAllByRole('link').map((link) => link.textContent)).toEqual(['Review my CV for Actuary'])
+    expect(screen.getAllByRole('button', { name: 'Tell me more' })).toHaveLength(1)
+  })
+
+  it('is not shown when the server did not offer it', async () => {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
+      'GET /api/conversations/2/messages': reply(200, [ask, { ...answer, actions: [] }]),
+    })
+    await screen.findByText('Start with your contact details.')
+
+    expect(screen.queryByRole('button', { name: 'Tell me more' })).not.toBeInTheDocument()
+  })
+
+  it('sends the click as the button, without touching the question box, shows it pending, then the fuller answer', async () => {
+    const gate = deferred()
+    let answered = false
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
+      'GET /api/conversations/2/messages': () =>
+        reply(200, answered ? [ask, { ...answer, actions: [more] }, tellMe, fuller] : [ask, { ...answer, actions: [more] }]),
+      'POST /api/conversations/2/messages': () => gate.promise.then((response) => {
+        answered = true
+        return response
+      }),
+      'GET /api/conversations/answer-status': reply(200, { state: 'ANSWERING' }),
+    })
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Your question'), 'a draft I have not sent')
+
+    await user.click(await screen.findByRole('button', { name: 'Tell me more' }))
+
+    expect(await within(thread()).findByText('Tell me more')).toBeInTheDocument()
+    expect(api.bodyOf('POST /api/conversations/2/messages')).toEqual({ question: 'Tell me more', more: true })
+    expect(box()).toBeDisabled()
+    gate.resolve(reply(200, fuller))
+    expect(await screen.findByText('There is more to say.')).toBeInTheDocument()
+    expect(box()).toHaveValue('a draft I have not sent')
+    expect(screen.queryByRole('button', { name: 'Tell me more' })).not.toBeInTheDocument()
+  })
+
+  it("shows the server's words when it cannot, and puts nothing in the question box", async () => {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
+      'GET /api/conversations/2/messages': reply(200, [ask, { ...answer, actions: [more] }]),
+      'POST /api/conversations/2/messages': reply(409, { status: 409, detail: 'There is nothing more to add to the latest answer.' }),
+    })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Tell me more' }))
+
+    expect(await screen.findByText('There is nothing more to add to the latest answer.')).toBeInTheDocument()
+    expect(box()).toHaveValue('')
+    expect(box()).toBeEnabled()
   })
 })

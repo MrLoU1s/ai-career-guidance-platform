@@ -5,6 +5,9 @@ export const EMPTY_THREAD = 'Ask a career question. Each answer names the docume
 export const PLACEHOLDER_FIRST = 'Ask a career question…'
 export const PLACEHOLDER_FOLLOW_UP = 'Ask a follow-up question…'
 export const NO_CONVERSATIONS = 'No conversations yet.'
+// Item X2: the question the "Tell me more" button asks, as the pending message shows it. The server stores its own fixed
+// words for the click, whatever this says.
+export const MORE_QUESTION = 'Tell me more'
 // Item P3: the heading over the questions an empty conversation offers. Picking one only fills the box.
 export const STARTERS_HEADING = 'Questions to start with'
 

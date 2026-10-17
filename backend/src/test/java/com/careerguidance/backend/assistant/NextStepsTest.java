@@ -42,6 +42,31 @@ class NextStepsTest {
                 .containsExactly("RECOMMENDATIONS", "CV_REVIEW");
     }
 
+    // --- Item X2 / Decision 66(g): "Tell me more" ----------------------------------------------------------
+
+    @Test
+    void tellMeMoreComesFirstAndOnlyWhenTheCallerSaysTheAnswerMayHaveIt() {
+        assertThat(NextSteps.choose(Intent.ASK, null, null, true)).containsExactly(
+                new NextStep("MORE", "MORE", "Tell me more", null));
+        assertThat(NextSteps.choose(Intent.ASK, "C014", "Actuary", true)).extracting(NextStep::kind, NextStep::target)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("MORE", "MORE"),
+                        org.assertj.core.groups.Tuple.tuple("OPEN", "CV_REVIEW"));
+        assertThat(NextSteps.choose(Intent.ASK, "C014", "Actuary", false)).extracting(NextStep::kind)
+                .containsExactly("OPEN");
+        assertThat(NextSteps.choose(Intent.ASK, null, null)).as("the three-argument form never offers it").isEmpty();
+    }
+
+    @Test
+    void tellMeMoreNeverPushesAnOtherButtonPastThree() {
+        assertThat(NextSteps.choose(Intent.RECOMMEND, "C001", "Software Engineer", true)).extracting(NextStep::target)
+                .containsExactly("MORE", "RECOMMENDATIONS", "CV_REVIEW");
+    }
+
+    @Test
+    void aStudentInDistressGetsNoTellMeMoreEither() {
+        assertThat(NextSteps.choose(Intent.DISTRESS, null, null, true)).isEmpty();
+    }
+
     @Test
     void aStudentInDistressGetsNoButtonsWhateverElseIsTrue() {
         assertThat(NextSteps.choose(Intent.DISTRESS, "C014", "Actuary")).isEmpty();

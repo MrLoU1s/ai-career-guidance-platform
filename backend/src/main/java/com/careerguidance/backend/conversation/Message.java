@@ -67,7 +67,12 @@ public class Message {
     }
 
     static Message fromStudent(Long conversationId, String question, Instant at) {
-        return new Message(conversationId, Sender.STUDENT, question, at, null, null);
+        return fromStudent(conversationId, question, null, at);
+    }
+
+    /** {@code meta}: how the message was made, such as {@link MoreRequest#mark()} for the "Tell me more" button. */
+    static Message fromStudent(Long conversationId, String question, Map<String, Object> meta, Instant at) {
+        return new Message(conversationId, Sender.STUDENT, question, at, null, meta);
     }
 
     static Message fromAssistant(Long conversationId, String answer, Grounding grounding, Instant at) {

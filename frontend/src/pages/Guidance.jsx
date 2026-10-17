@@ -10,6 +10,7 @@ import { describe } from '../errors.js'
 import { useChat } from '../chat/ChatContext.jsx'
 import {
   EMPTY_THREAD,
+  MORE_QUESTION,
   NO_CONVERSATIONS,
   OTHER_CONVERSATION,
   PLACEHOLDER_FIRST,
@@ -123,7 +124,10 @@ export function Guidance() {
   // A question that got no answer comes back into the box, with the reason above it (G-e point 6).
   useEffect(() => {
     if (failure !== null && same(failure.conversationId, conversationId)) {
-      setText(failure.question)
+      // A button's words are not the student's to edit: a failed "Tell me more" shows the reason and leaves the box alone.
+      if (!failure.more) {
+        setText(failure.question)
+      }
       setAlert(failure.message)
       clearFailure()
     }
@@ -175,6 +179,15 @@ export function Guidance() {
     },
     [text, pending, send, conversationId, thread.messages.length],
   )
+
+  // "Tell me more" (item X2): the server decides where the button goes; this only sends the click. It adds no text to the box.
+  const tellMore = useCallback(() => {
+    if (pending !== null) {
+      return
+    }
+    setAlert(null)
+    send({ conversationId, question: MORE_QUESTION, knownMessages: thread.messages.length, more: true })
+  }, [pending, send, conversationId, thread.messages.length])
 
   const hasMessages = thread.messages.length > 0 || showingPending
   // A conversation created by this very question is shown at once, not after a needless "loading".
@@ -252,11 +265,15 @@ export function Guidance() {
               {thread.messages.map((message, index) => (
                 <Message
                   key={message.messageId}
+                  messageId={message.messageId}
                   sender={message.sender}
                   content={message.content}
                   retrievedFrom={message.retrievedFrom}
+                  citations={message.citations}
                   // Next steps belong to the latest answer only: under an older one they would point at a moment that has passed.
                   actions={index === thread.messages.length - 1 && !showingPending ? message.actions : undefined}
+                  onMore={tellMore}
+                  moreDisabled={pending !== null}
                 />
               ))}
               {showingPending && <Message sender="STUDENT" content={pending.question} pending />}

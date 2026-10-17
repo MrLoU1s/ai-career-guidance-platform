@@ -78,17 +78,30 @@ public class ConversationService {
 
     /** As above, telling {@code listener} each step and the answer as it is written (item B4). */
     public MessageView ask(long userId, long conversationId, String question, TurnListener listener) {
-        Conversation conversation = owned(userId, conversationId);
-        String asked = question.strip();
-        Instant askedAt = Instant.now();
-        Reply reply = assistant.run(userId, conversation.getId(), ConversationState.from(conversation.getState()), asked,
-                listener);
-        return store(conversation, asked, askedAt, reply);
+        return ask(userId, conversationId, question, false, listener);
     }
 
-    private MessageView store(Conversation conversation, String question, Instant askedAt, Reply reply) {
+    /**
+     * @param more the student pressed "Tell me more" (item X2): the message stored is the button's fixed words, whatever
+     *        {@code question} says, and the answer extends the latest one with no new retrieval
+     */
+    public MessageView ask(long userId, long conversationId, String question, boolean more, TurnListener listener) {
+        Conversation conversation = owned(userId, conversationId);
+        Instant askedAt = Instant.now();
+        ConversationState state = ConversationState.from(conversation.getState());
+        if (more) {
+            Reply reply = assistant.runMore(userId, conversation.getId(), state, listener);
+            return store(conversation, MoreRequest.QUESTION, MoreRequest.mark(), askedAt, reply);
+        }
+        String asked = question.strip();
+        Reply reply = assistant.run(userId, conversation.getId(), state, asked, listener);
+        return store(conversation, asked, null, askedAt, reply);
+    }
+
+    private MessageView store(Conversation conversation, String question, Map<String, Object> questionMeta,
+            Instant askedAt, Reply reply) {
         return tx.execute(status -> {
-            messages.save(Message.fromStudent(conversation.getId(), question, askedAt));
+            messages.save(Message.fromStudent(conversation.getId(), question, questionMeta, askedAt));
             Message stored = messages.save(Message.fromAssistant(conversation.getId(), reply.text(), reply.grounding(),
                     reply.meta(), Instant.now()));
             if (reply.state() != null) {

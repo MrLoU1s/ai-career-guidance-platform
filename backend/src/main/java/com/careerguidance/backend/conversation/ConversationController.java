@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.careerguidance.backend.assistant.AssistantProperties;
 import com.careerguidance.backend.assistant.StarterQuestions;
+import com.careerguidance.backend.assistant.TurnListener;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -95,10 +96,11 @@ public class ConversationController {
         long userId = ownerOf(token);
         if (assistant.streaming().enabled() && wantsStream(http)) {
             conversations.requireOwned(userId, conversationId);
-            streamer.stream(response, listener -> conversations.ask(userId, conversationId, request.question(), listener));
+            streamer.stream(response, listener -> conversations.ask(userId, conversationId, request.question(),
+                    request.isMore(), listener));
             return null;
         }
-        return conversations.ask(userId, conversationId, request.question());
+        return conversations.ask(userId, conversationId, request.question(), request.isMore(), TurnListener.NONE);
     }
 
     private static boolean wantsStream(HttpServletRequest http) {

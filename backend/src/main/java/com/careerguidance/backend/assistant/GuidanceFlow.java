@@ -1,7 +1,10 @@
 package com.careerguidance.backend.assistant;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,10 +12,15 @@ import org.springframework.stereotype.Component;
 
 import com.careerguidance.backend.conversation.AnswerCheck;
 import com.careerguidance.backend.conversation.GenerationClient;
+import com.careerguidance.backend.conversation.GenerationClient.ChatMessage;
 import com.careerguidance.backend.conversation.GenerationClient.Generation;
 import com.careerguidance.backend.conversation.GenerationGuard;
 import com.careerguidance.backend.conversation.Grounding;
+import com.careerguidance.backend.conversation.Message;
+import com.careerguidance.backend.conversation.MoreRequest;
+import com.careerguidance.backend.conversation.PassageNumbers;
 import com.careerguidance.backend.conversation.PromptBuilder;
+import com.careerguidance.backend.conversation.PromptBuilder.Prompt;
 import com.careerguidance.backend.knowledge.RetrievalService;
 import com.careerguidance.backend.knowledge.RetrievalService.Retrieval;
 
@@ -21,6 +29,10 @@ import com.careerguidance.backend.knowledge.RetrievalService.Retrieval;
  * (with the nearest topic, item T2) with an empty grounding record and no model call (G-e point 2); otherwise the grounded prompt, the model and the
  * sanity check (G-e point 6). Moved here unchanged by item B3 so the existing tests keep proving FR-03 while the
  * engine grows around it.
+ *
+ * <p>Answers cite their passages by number (item T1; Decision 66): the markers are checked against the numbers the prompt
+ * showed, and the grounding record also lists the carried passages an answer cites. "Tell me more" (item X2) makes no new
+ * retrieval: it asks the model to say more from the passages already in the conversation.
  *
  * <p>Nothing about the question or the answer is logged.
  */
@@ -34,14 +46,16 @@ public class GuidanceFlow implements Flow {
     private final PromptBuilder prompts;
     private final GenerationClient generation;
     private final GenerationGuard guard;
+    private final AssistantProperties settings;
 
     public GuidanceFlow(RetrievalService retrieval, NotCoveredReplies notCovered, PromptBuilder prompts,
-            GenerationClient generation, GenerationGuard guard) {
+            GenerationClient generation, GenerationGuard guard, AssistantProperties settings) {
         this.retrieval = retrieval;
         this.notCovered = notCovered;
         this.prompts = prompts;
         this.generation = generation;
         this.guard = guard;
+        this.settings = settings;
     }
 
     @Override
@@ -56,18 +70,92 @@ public class GuidanceFlow implements Flow {
             log.info("Question not covered: no passage cleared the threshold; no model call made");
             return notCovered.compose(found, turn.detection());
         }
-        List<GenerationClient.ChatMessage> prompt = prompts.build(turn.question(), found.passages(), turn.history(),
-                turn.studentBlock(), retrieval.passagesByKey(prompts.carriedPassageKeys(turn.history())));
+        Prompt prompt = prompts.compose(turn.question(), found.passages(), turn.history(), turn.studentBlock(),
+                retrieval.passagesByKey(prompts.carriedPassageKeys(turn.history())));
         long started = System.nanoTime();
-        Generation generated = guard.generate(turn.userId(), () -> turn.listener().status(TurnListener.Step.QUEUED),
-                () -> {
-                    turn.listener().status(TurnListener.Step.WRITING);
-                    return generation.generate(prompt, turn.listener()::delta);
-                });
-        String answer = AnswerCheck.accept(generated);
+        Generation generated = generate(turn.userId(), turn.listener(), prompt.messages(), null);
+        AnswerCheck.Checked answer = AnswerCheck.check(generated, knownNumbers(prompt));
         log.info("Answer generated in {} ms: {} prompt tokens, {} generated, stop reason {}, {} passages",
                 (System.nanoTime() - started) / 1_000_000, generated.promptTokens(), generated.generatedTokens(),
                 generated.doneReason(), found.passages().size());
-        return new Reply(answer, Grounding.of(found), Map.of("covered", true), null);
+        Map<String, Object> meta = new LinkedHashMap<>();
+        meta.put("covered", true);
+        meta.put(PassageNumbers.FIRST, prompt.firstNumber());
+        recordCitations(meta, prompt, answer);
+        Grounding grounding = Grounding.of(found).withCarried(citedCarried(prompt, answer));
+        return new Reply(answer.text(), grounding, meta, null);
+    }
+
+    /**
+     * "Tell me more" (item X2; Decision 66(g)): no retrieval and no intent. The model is sent the fixed request after the
+     * conversation, under the larger cap, and answers from the passages already in it. The grounding record is the previous
+     * answer's passages plus any carried passage this answer cites. Null when the previous answer's passages can no longer
+     * be loaded, so the caller can say so instead of letting the model answer from nothing.
+     *
+     * @param history the whole conversation; its latest message is the answer to extend, already checked by the caller
+     */
+    Reply more(long userId, List<Message> history, String studentBlock, TurnListener listener) {
+        Prompt prompt = prompts.composeMore(history, studentBlock, retrieval.passagesByKey(prompts.moreSourceKeys(history)));
+        if (prompt == null) {
+            return null;
+        }
+        long started = System.nanoTime();
+        Generation generated = generate(userId, listener, prompt.messages(), settings.answer().moreMaxTokens());
+        AnswerCheck.Checked answer = AnswerCheck.check(generated, knownNumbers(prompt));
+        log.info("Longer answer generated in {} ms: {} prompt tokens, {} generated, stop reason {}",
+                (System.nanoTime() - started) / 1_000_000, generated.promptTokens(), generated.generatedTokens(),
+                generated.doneReason());
+        Grounding previous = history.getLast().getGrounding();
+        Map<String, Object> meta = new LinkedHashMap<>();
+        meta.put("covered", true);
+        meta.put(MoreRequest.MARK, true);
+        recordCitations(meta, prompt, answer);
+        Grounding grounding = new Grounding(previous.kbVersion(), previous.retrieved()).withCarried(citedCarried(prompt, answer));
+        return new Reply(answer.text(), grounding, meta, null);
+    }
+
+    private Generation generate(long userId, TurnListener listener, List<ChatMessage> messages, Integer maxTokens) {
+        return guard.generate(userId, () -> listener.status(TurnListener.Step.QUEUED), () -> {
+            listener.status(TurnListener.Step.WRITING);
+            return maxTokens == null ? generation.generate(messages, listener::delta)
+                    : generation.generate(messages, listener::delta, maxTokens);
+        });
+    }
+
+    /** The numbers a marker may use; with citations off, none, so every marker is taken out. */
+    private Set<Integer> knownNumbers(Prompt prompt) {
+        return settings.citations().enabled() ? prompt.known() : Set.of();
+    }
+
+    /** Each marker the answer kept, with its passage and whether that passage was this turn's or carried (Decision 66(d)). */
+    private void recordCitations(Map<String, Object> meta, Prompt prompt, AnswerCheck.Checked answer) {
+        if (!settings.citations().enabled()) {
+            return;
+        }
+        List<Map<String, Object>> citations = new ArrayList<>();
+        for (int number : answer.cited()) {
+            Prompt.Shown shown = prompt.shown().get(number);
+            Map<String, Object> citation = new LinkedHashMap<>();
+            citation.put("n", number);
+            citation.put("passage", shown.passage().passageId());
+            citation.put("from", shown.current() ? "current" : "carried");
+            citations.add(citation);
+        }
+        meta.put("citations", citations);
+        if (answer.removed() > 0) {
+            meta.put("citations_removed", answer.removed());
+        }
+    }
+
+    /** The passages of earlier turns that the answer cites, for the grounding record (Decision 66(e)). */
+    private static List<Grounding.Passage> citedCarried(Prompt prompt, AnswerCheck.Checked answer) {
+        List<Grounding.Passage> cited = new ArrayList<>();
+        for (int number : answer.cited()) {
+            Prompt.Shown shown = prompt.shown().get(number);
+            if (!shown.current()) {
+                cited.add(shown.passage());
+            }
+        }
+        return cited;
     }
 }

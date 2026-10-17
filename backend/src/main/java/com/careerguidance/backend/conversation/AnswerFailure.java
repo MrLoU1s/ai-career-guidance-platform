@@ -32,6 +32,9 @@ public record AnswerFailure(int status, String message) {
             log.warn("No answer produced: {}: {}", cause.getClass().getSimpleName(), cause.getMessage());
             return new AnswerFailure(503, UNAVAILABLE);
         }
+        if (cause instanceof MoreNotAvailableException) {
+            return new AnswerFailure(409, MoreNotAvailableException.MESSAGE);
+        }
         if (cause instanceof ConversationNotFoundException) {
             return new AnswerFailure(404, "Conversation not found.");
         }

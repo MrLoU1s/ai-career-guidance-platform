@@ -24,6 +24,7 @@ import com.careerguidance.backend.careers.CareersImporter;
 import com.careerguidance.backend.conversation.AnswerFailure;
 import com.careerguidance.backend.conversation.AnswerUnavailableException;
 import com.careerguidance.backend.conversation.ConversationNotFoundException;
+import com.careerguidance.backend.conversation.MoreNotAvailableException;
 import com.careerguidance.backend.conversation.ServiceBusyException;
 import com.careerguidance.backend.conversation.StudentBusyException;
 import com.careerguidance.backend.cvreview.CvReviewExceptions;
@@ -106,6 +107,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     ProblemDetail handleAccessDenied(AccessDeniedException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "You do not have access to this resource.");
+    }
+
+    /** Item X2: "Tell me more" after a message it cannot follow; the screen never offers it there, so this is a stale page. */
+    @ExceptionHandler(MoreNotAvailableException.class)
+    ProblemDetail handleMoreNotAvailable(MoreNotAvailableException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, MoreNotAvailableException.MESSAGE);
     }
 
     /** UC-03: no such conversation for this student; another student's looks exactly the same (NFR-05). */

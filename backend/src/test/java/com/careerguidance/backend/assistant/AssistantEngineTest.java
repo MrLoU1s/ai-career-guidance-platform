@@ -2,6 +2,7 @@ package com.careerguidance.backend.assistant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -193,6 +194,87 @@ class AssistantEngineTest {
         assertThat(reply.grounding().passages()).isEmpty();
         assertThat(reply.meta()).containsEntry("intent", "DISTRESS").containsEntry("intent_by", "rule");
         verify(guidance, never()).handle(any());
+    }
+
+    // --- Item X2 / Decision 66(g): "Tell me more" ------------------------------------------------------------
+
+    private static Grounding fromPassages() {
+        return new Grounding("v", List.of(new Grounding.Passage("p#0", "doc", 1, 0.8)));
+    }
+
+    private static List<com.careerguidance.backend.conversation.Message> anAnswerFromPassages() {
+        return List.of(com.careerguidance.backend.conversation.MessageTestSupport.student(1L, "What does an actuary do?",
+                Instant.now()),
+                com.careerguidance.backend.conversation.MessageTestSupport.answer(1L, "An answer [1].", fromPassages(),
+                        java.util.Map.of("covered", true), Instant.now()));
+    }
+
+    @Test
+    void anAnswerBuiltFromPassagesOffersTellMeMoreAndAFixedReplyDoesNot() {
+        when(guidance.handle(any())).thenReturn(new Reply("From passages [1].", fromPassages(),
+                java.util.Map.of("covered", true), null));
+
+        Reply answered = engine.run(7L, 1L, NEW, "What is the STAR method?");
+        assertThat(answered.meta().get("actions")).isEqualTo(List.of(java.util.Map.of("kind", "MORE", "target", "MORE",
+                "label", "Tell me more")));
+
+        assertThat(engine.run(7L, 1L, NEW, "How much does a data analyst earn?").meta()).doesNotContainKey("actions");
+
+        when(guidance.handle(any())).thenReturn(new Reply("Longer.", fromPassages(), java.util.Map.of("more", true), null));
+        assertThat(engine.run(7L, 1L, NEW, "What is the STAR method?").meta())
+                .as("not under a Tell me more answer").doesNotContainKey("actions");
+    }
+
+    @Test
+    void tellMeMoreMakesNoEmbeddingNoIntentVoteAndNoRetrievalAndLeavesTheState() {
+        List<com.careerguidance.backend.conversation.Message> history = anAnswerFromPassages();
+        when(messages.findByConversationIdOrderByIdAsc(1L)).thenReturn(history);
+        when(student.blockFor(7L)).thenReturn("Programme: BBIT.");
+        when(guidance.more(anyLong(), any(), any(), any())).thenReturn(new Reply("A fuller answer [1].",
+                fromPassages(), java.util.Map.of("covered", true, "more", true), null));
+        ConversationState about = new ConversationState("C014", List.of(), null, null, null, "ASK");
+
+        Reply reply = engine.runMore(7L, 1L, about, TurnListener.NONE);
+
+        assertThat(reply.text()).isEqualTo("A fuller answer [1].");
+        assertThat(reply.meta()).containsEntry("more", true).containsEntry("focus", "C014")
+                .doesNotContainKeys("intent", "intent_by");
+        assertThat(reply.meta().get("actions")).as("no second Tell me more; the career's CV button stays")
+                .isEqualTo(List.of(java.util.Map.of("kind", "OPEN", "target", "CV_REVIEW",
+                        "label", "Review my CV for Actuary", "career_id", "C014")));
+        assertThat(reply.state()).as("the conversation's state is left as it was").isNull();
+        assertThat(embedded).isEmpty();
+        verify(guidance, never()).handle(any());
+        verify(guidance).more(7L, history, "Programme: BBIT.", TurnListener.NONE);
+    }
+
+    @Test
+    void tellMeMoreIsRefusedWhereTheButtonIsNeverShownAndNothingIsGenerated() {
+        // an empty conversation, a fixed reply, and a reply that was itself a Tell me more
+        for (List<com.careerguidance.backend.conversation.Message> history : List.of(List.<com.careerguidance.backend.conversation.Message>of(),
+                List.of(com.careerguidance.backend.conversation.MessageTestSupport.student(1L, "Hi", Instant.now()),
+                        com.careerguidance.backend.conversation.MessageTestSupport.answer(1L, "Fixed.", new Grounding("v",
+                                List.of()), java.util.Map.of(), Instant.now())),
+                List.of(com.careerguidance.backend.conversation.MessageTestSupport.student(1L, "Tell me more", Instant.now()),
+                        com.careerguidance.backend.conversation.MessageTestSupport.answer(1L, "More.", fromPassages(),
+                                java.util.Map.of("more", true), Instant.now())))) {
+            when(messages.findByConversationIdOrderByIdAsc(1L)).thenReturn(history);
+
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> engine.runMore(7L, 1L, NEW, TurnListener.NONE))
+                    .isInstanceOf(com.careerguidance.backend.conversation.MoreNotAvailableException.class);
+        }
+        verify(guidance, never()).more(anyLong(), any(), any(), any());
+    }
+
+    @Test
+    void tellMeMoreWhoseSourcePassagesAreGoneGetsAFixedReplyWithNoModelCall() {
+        when(messages.findByConversationIdOrderByIdAsc(1L)).thenReturn(anAnswerFromPassages());
+        when(guidance.more(anyLong(), any(), any(), any())).thenReturn(null);
+
+        Reply reply = engine.runMore(7L, 1L, NEW, TurnListener.NONE);
+
+        assertThat(reply.text()).startsWith("I can't add to that answer now");
+        assertThat(reply.grounding().passages()).isEmpty();
     }
 
     @Test

@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service;
 
 import com.careerguidance.backend.conversation.GenerationGuard;
 import com.careerguidance.backend.conversation.Message;
+import com.careerguidance.backend.conversation.MoreNotAvailableException;
+import com.careerguidance.backend.conversation.MoreRequest;
 import com.careerguidance.backend.conversation.MessageRepository;
 import com.careerguidance.backend.knowledge.EmbeddingClient;
 import com.careerguidance.backend.knowledge.RetrievalService;
@@ -32,7 +34,7 @@ public class AssistantEngine {
     private final StudentContext student;
     private final IntentRouter router;
     private final FixedReplies fixed;
-    private final Flow guidance;
+    private final GuidanceFlow guidance;
     private final AssistantProperties settings;
 
     public AssistantEngine(GenerationGuard guard, MessageRepository messages, EmbeddingClient embeddings,
@@ -75,11 +77,46 @@ public class AssistantEngine {
                 notes.put("focus", next.focusCareerId());
             }
             List<NextStep> steps = NextSteps.choose(turn.detection().intent(), next.focusCareerId(),
-                    next.focusCareerId() == null ? null : turn.careerTitles().get(next.focusCareerId()));
+                    next.focusCareerId() == null ? null : turn.careerTitles().get(next.focusCareerId()),
+                    MoreRequest.canFollow(reply.grounding(), reply.meta()));
             if (!steps.isEmpty()) {
                 notes.put("actions", steps.stream().map(NextStep::toMap).toList());
             }
             return reply.withMeta(notes).withState(next);
+        });
+    }
+
+    /**
+     * "Tell me more" (item X2; Decision 66(g)): the student pressed the button, so there is no intent vote, no embedding
+     * and no retrieval. The answer extends the conversation's latest answer, which must have been built from passages and
+     * must not itself be a "Tell me more" answer; otherwise nothing is generated. The conversation's state is left as it was.
+     *
+     * @throws MoreNotAvailableException if the latest message is not an answer the button may follow
+     */
+    public Reply runMore(long userId, long conversationId, ConversationState state, TurnListener listener) {
+        return guard.forStudent(userId, () -> {
+            List<Message> history = messages.findByConversationIdOrderByIdAsc(conversationId);
+            if (!MoreRequest.canFollow(history)) {
+                throw new MoreNotAvailableException();
+            }
+            if (student.enabled()) {
+                listener.status(TurnListener.Step.READING_PROFILE);
+            }
+            Reply reply = guidance.more(userId, history, student.blockFor(userId), listener);
+            if (reply == null) {
+                return fixed.cannotAddMore();
+            }
+            Map<String, Object> notes = new java.util.LinkedHashMap<>();
+            String focus = state.focusCareerId();
+            if (focus != null) {
+                notes.put("focus", focus);
+            }
+            List<NextStep> steps = NextSteps.choose(Intent.ASK, focus,
+                    focus == null ? null : vocabulary.current().titles().get(focus), false);
+            if (!steps.isEmpty()) {
+                notes.put("actions", steps.stream().map(NextStep::toMap).toList());
+            }
+            return reply.withMeta(notes);
         });
     }
 

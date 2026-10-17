@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.careerguidance.backend.knowledge.RetrievalService.Retrieval;
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
@@ -31,8 +32,21 @@ public record Grounding(@JsonProperty("kb_version") String kbVersion, List<Passa
             @JsonProperty("career_ids") List<String> careerIds) {
     }
 
+    /**
+     * @param carried true for a passage the answer cites that was retrieved for an earlier question of the conversation
+     *        (Decision 66(e)); its rank and similarity are those of the turn that retrieved it. A record stored before
+     *        this existed has none, and reads as false
+     */
     public record Passage(@JsonProperty("passage_id") String passageId, @JsonProperty("document_id") String documentId,
-            int rank, double similarity) {
+            int rank, double similarity, @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean carried) {
+
+        public Passage(String passageId, String documentId, int rank, double similarity) {
+            this(passageId, documentId, rank, similarity, false);
+        }
+
+        Passage asCarried() {
+            return new Passage(passageId, documentId, rank, similarity, true);
+        }
     }
 
     public static Grounding of(Retrieval retrieval) {
@@ -41,7 +55,26 @@ public record Grounding(@JsonProperty("kb_version") String kbVersion, List<Passa
                 .toList());
     }
 
-    /** Document identifiers in rank order, each once: what the "Retrieved from:" line names. */
+    /**
+     * The same record with the cited passages of earlier questions added after the retrieved ones, marked as carried
+     * (Decision 66(e)). A passage already listed is not listed twice.
+     */
+    public Grounding withCarried(List<Passage> cited) {
+        List<Passage> all = new java.util.ArrayList<>(passages);
+        for (Passage passage : cited) {
+            if (all.stream().noneMatch(p -> p.passageId().equals(passage.passageId()))) {
+                all.add(passage.asCarried());
+            }
+        }
+        return new Grounding(kbVersion, all, tools);
+    }
+
+    /** The passages retrieved for the question the answer was built for, not the carried ones it also cites. */
+    public List<Passage> retrieved() {
+        return passages.stream().filter(p -> !p.carried()).toList();
+    }
+
+    /** Document identifiers each once: the retrieved ones in rank order, then those of cited carried passages. */
     List<String> documents() {
         return passages.stream().map(Passage::documentId).distinct().toList();
     }
