@@ -11,19 +11,28 @@ import org.springframework.stereotype.Component;
 public class AssistantFlows {
 
     private final OnboardingFlow onboarding;
+    private final ExplorationFlow exploration;
 
-    public AssistantFlows(OnboardingFlow onboarding) {
+    public AssistantFlows(OnboardingFlow onboarding, ExplorationFlow exploration) {
         this.onboarding = onboarding;
+        this.exploration = exploration;
     }
 
     /** The flow the conversation is in, or null when it is plain guidance (or in a flow this version does not have). */
     Flow active(ConversationState state) {
-        return OnboardingFlow.NAME.equals(state.flow()) ? onboarding : null;
+        if (OnboardingFlow.NAME.equals(state.flow())) {
+            return onboarding;
+        }
+        return ExplorationFlow.NAME.equals(state.flow()) ? exploration : null;
     }
 
     /** The reply that enters the flow a message called for, or null when the intent calls for none. */
     Reply enteredBy(Intent intent, ConversationState state) {
-        return intent == Intent.PROFILE_BUILD ? onboarding.begin(state) : null;
+        return switch (intent) {
+            case PROFILE_BUILD -> onboarding.begin(state);
+            case EXPLORE -> exploration.begin(state);
+            default -> null;
+        };
     }
 
     /**
@@ -35,6 +44,9 @@ public class AssistantFlows {
     public Reply opening(String flow, long userId, Long cvReviewId) {
         if (OnboardingFlow.NAME.equals(flow)) {
             return onboarding.begin(ConversationState.empty());
+        }
+        if (ExplorationFlow.NAME.equals(flow)) {
+            return exploration.begin(ConversationState.empty());
         }
         throw new IllegalArgumentException("unknown flow: " + flow);
     }

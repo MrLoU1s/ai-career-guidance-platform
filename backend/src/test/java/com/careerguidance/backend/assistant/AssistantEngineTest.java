@@ -71,7 +71,8 @@ class AssistantEngineTest {
                 RetrievalRules.load(DATASETS, json));
         engine = new AssistantEngine(new GenerationGuard(1, 1), messages, embeddings, vocabulary, student, router, fixed,
                 guidance, tools, new AssistantFlows(new OnboardingFlow(mock(SkillSuggestions.class),
-                        mock(com.careerguidance.backend.profile.ProfileService.class), RetrievalRules.load(DATASETS, json))), settings);
+                        mock(com.careerguidance.backend.profile.ProfileService.class), RetrievalRules.load(DATASETS, json)),
+                mock(ExplorationFlow.class)), settings);
         when(messages.findByConversationIdOrderByIdAsc(1L)).thenReturn(List.of());
         when(guidance.handle(any())).thenReturn(new Reply("From the guidance flow.", new Grounding("v", List.of())));
     }

@@ -65,12 +65,24 @@ public class GuidanceFlow implements Flow {
 
     @Override
     public Reply handle(TurnContext turn) {
+        return respond(turn, true);
+    }
+
+    /**
+     * The grounded answer with no question back about which career is meant: for a flow that composes the question itself
+     * (item G2's reflection), where asking "Do you mean ...?" would make no sense.
+     */
+    Reply answer(TurnContext turn) {
+        return respond(turn, false);
+    }
+
+    private Reply respond(TurnContext turn, boolean mayAsk) {
         Retrieval found = retrieval.retrieve(turn.searchVectors());
         if (!found.covered()) {
             log.info("Question not covered: no passage cleared the threshold; no model call made");
             return notCovered.compose(found, turn.detection());
         }
-        Reply clarifying = clarify(turn, found);
+        Reply clarifying = mayAsk ? clarify(turn, found) : null;
         if (clarifying != null) {
             return clarifying;
         }
