@@ -1,5 +1,11 @@
-import { TextLink } from './ui.jsx'
+import { useState } from 'react'
+import { useNavigate } from 'react-router'
+
+import { startConversation } from '../api.js'
+import { describe } from '../errors.js'
+import { ErrorMessage, TextLink, secondaryButtonClass } from './ui.jsx'
 import {
+  DISCUSS_THIS_REVIEW,
   NO_SUGGESTIONS,
   OUTSIDE_KENYA,
   PANELS,
@@ -24,6 +30,21 @@ const panelClass = 'flex flex-col gap-4 rounded-2xl border border-border-tint bg
  */
 export function CvReviewResult({ review }) {
   const headingId = `review-${review.cvReviewId}-heading`
+  const navigate = useNavigate()
+  const [discussError, setDiscussError] = useState(null)
+
+  // Item J4: a conversation that starts in CV coaching with this review in focus. The assistant explains the review's
+  // suggestions and how to show a skill; it never writes the student's CV.
+  async function discuss() {
+    setDiscussError(null)
+    try {
+      const created = await startConversation({ flow: 'cv-coaching', cvReviewId: review.cvReviewId })
+      navigate(`/guidance/${created.conversationId}`)
+    } catch (error) {
+      setDiscussError(describe(error))
+    }
+  }
+
   return (
     <section aria-labelledby={headingId} className="flex max-w-3xl flex-col gap-6">
       <div className="flex flex-col gap-2">
@@ -31,6 +52,12 @@ export function CvReviewResult({ review }) {
           {reviewHeading(formatWhen(review.createdAt))}
         </h2>
         <p className="text-muted-ink">{targetCareerLine(review.career)}</p>
+        <div className="flex flex-col items-start gap-2">
+          <button type="button" onClick={discuss} className={secondaryButtonClass}>
+            {DISCUSS_THIS_REVIEW}
+          </button>
+          <ErrorMessage>{discussError}</ErrorMessage>
+        </div>
       </div>
 
       {PANELS.map((panel) => (

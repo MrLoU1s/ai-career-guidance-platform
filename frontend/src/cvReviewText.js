@@ -87,3 +87,6 @@ export function formatSize(bytes) {
   }
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
+
+// Item J4: the button that opens a conversation about this review, where the assistant explains its suggestions.
+export const DISCUSS_THIS_REVIEW = 'Discuss this review'

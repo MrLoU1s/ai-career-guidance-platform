@@ -86,8 +86,21 @@ public class GuidanceFlow implements Flow {
         if (clarifying != null) {
             return clarifying;
         }
+        return generateAnswer(turn, found, null);
+    }
+
+    /**
+     * The answer to a question about the student's own CV review (item G4): the same grounded answer, with the review in the
+     * prompt as data between [review] and [/review]. The passages are the caller's choice, since a question about a review
+     * is not one the similarity threshold should judge.
+     */
+    Reply coach(TurnContext turn, Retrieval found, String reviewBlock) {
+        return generateAnswer(turn, found, reviewBlock);
+    }
+
+    private Reply generateAnswer(TurnContext turn, Retrieval found, String reviewBlock) {
         Prompt prompt = prompts.compose(turn.question(), found.passages(), turn.history(), turn.studentBlock(),
-                retrieval.passagesByKey(prompts.carriedPassageKeys(turn.history())));
+                retrieval.passagesByKey(prompts.carriedPassageKeys(turn.history())), reviewBlock);
         long started = System.nanoTime();
         Generation generated = generate(turn.userId(), turn.listener(), prompt.messages(), null);
         AnswerCheck.Checked answer = AnswerCheck.check(generated, knownNumbers(prompt));

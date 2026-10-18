@@ -341,7 +341,8 @@ describe('no grade, rewrite or extra control (FR-05 Not output; G-b point 7; G-h
     open({ 'POST /api/cv-reviews': reply(201, REVIEW) })
     await chooseAndSend()
     await screen.findByText(/^Review of /)
-    expect(within(main()).getAllByRole('button').map((button) => button.textContent)).toEqual(['Review this CV'])
+    // the one control added to a review is the way into a conversation about it (item J4); nothing deletes, exports or re-runs
+    expect(within(main()).getAllByRole('button').map((button) => button.textContent).sort()).toEqual(['Discuss this review', 'Review this CV'])
     expect(within(main()).getAllByRole('link').map((link) => link.textContent)).toEqual(['Sources and credits'])
     expect(main().textContent).not.toMatch(/delete|export|download|share|rename|review again|re-run/i)
   })
@@ -681,11 +682,11 @@ describe('an opened review (G-h point 1: read-only; G-h acceptance test 2)', () 
     expect(api.unexpected).toEqual([])
   })
 
-  it('has no control but the link to a new review: no button, no file input, nothing to delete or re-run', async () => {
+  it('has no control but the link to a new review and the way into a conversation about it: no file input, nothing to delete or re-run', async () => {
     open({ 'GET /api/cv-reviews/7': reply(200, REVIEW) }, { path: '/cv-review/7' })
     await screen.findByText(/^Review of /)
 
-    expect(within(main()).queryAllByRole('button')).toHaveLength(0)
+    expect(within(main()).getAllByRole('button').map((button) => button.textContent)).toEqual(['Discuss this review'])
     expect(screen.queryByLabelText('Your CV')).not.toBeInTheDocument()
     expect(within(main()).getAllByRole('link').map((link) => link.textContent)).toEqual([START_NEW_REVIEW, 'Sources and credits'])
     expect(main().textContent).not.toMatch(/delete|export|download|rename|share|again|re-?run/i)

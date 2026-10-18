@@ -14,6 +14,8 @@ import com.careerguidance.backend.knowledge.RetrievalService.RetrievedPassage;
 /** The grounded prompt (G-e points 3-5): instructions, the last exchanges, then passages and the question. */
 class PromptBuilderTest {
 
+    private static final String NL = String.valueOf((char) 10);
+
     private final PromptBuilder prompts = new PromptBuilder("preparing a CV, and career planning", 2);
 
     private static List<Message> exchanges(int count) {
@@ -98,5 +100,21 @@ class PromptBuilderTest {
         assertThat(with.subList(1, with.size())).isEqualTo(without.subList(1, without.size()));
         assertThat(prompts.build("Q", List.of(), List.of(), "  ").get(0).content())
                 .as("a blank block is no block").isEqualTo(prompts.systemInstructions());
+    }
+
+    @Test
+    void theReviewSectionIsAddedAfterTheStudentBlockOnlyInAConversationAboutAReviewAndTheOtherBlocksAreUntouched() {
+        String plain = prompts.compose("Q", List.of(), List.of(), "Programme: BBIT.", java.util.Map.of()).messages().get(0).content();
+        String about = prompts.compose("Q", List.of(), List.of(), "Programme: BBIT.", java.util.Map.of(),
+                "Career: Actuary." + NL + "Content suggestions:" + NL + "1. Experience: Say what it was for.").messages().get(0).content();
+
+        assertThat(plain).doesNotContain("[review]");
+        assertThat(about).startsWith(plain).contains("[review]" + NL + "Career: Actuary.").endsWith("[/review]")
+                .contains("it is not a passage: give it no number")
+                .contains("Do not write, rewrite or correct lines of the student's CV")
+                .doesNotContain("%s");
+        assertThat(about.indexOf("[/student]")).isLessThan(about.indexOf("[review]"));
+        assertThat(prompts.compose("Q", List.of(), List.of(), null, java.util.Map.of(), "  ").messages().get(0).content())
+                .as("a blank review is no review").isEqualTo(prompts.systemInstructions());
     }
 }

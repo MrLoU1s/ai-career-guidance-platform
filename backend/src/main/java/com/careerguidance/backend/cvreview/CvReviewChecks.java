@@ -171,6 +171,15 @@ public final class CvReviewChecks {
         return out;
     }
 
+    /**
+     * Whether a reply in a conversation about a review writes the student's CV for them (item G4): four or more words in
+     * quotation marks that the CV does not contain, or the wording a review may not use (a score, a rating, a hiring chance).
+     * The same two tests the review's own suggestions pass.
+     */
+    public static boolean writesTheCv(String reply, String cvText) {
+        return carriesRewrite(reply, flat(cvText)) || banned(reply);
+    }
+
     /** A change that puts four or more words in quotation marks that the CV does not contain is writing the CV. */
     static boolean carriesRewrite(String change, String flatCv) {
         Matcher quoted = QUOTED.matcher(change);

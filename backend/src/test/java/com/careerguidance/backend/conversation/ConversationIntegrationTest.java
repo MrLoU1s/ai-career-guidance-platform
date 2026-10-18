@@ -771,6 +771,68 @@ class ConversationIntegrationTest {
         assertThat(generation.calls.get()).isEqualTo(calls);
     }
 
+    // --- flows (items G1, G4): a conversation started in one -----------------------------------------------------------
+
+    private static final String REVIEW_FEEDBACK = """
+            {"content":[{"section":"Experience","quote":"Built a school website.","change":"Say what the website was for."}],
+             "structure":[],"presentation":[],"relevance":null,
+             "checks":{"produced":1,"kept":1,"quotesNotFound":0,"rewritesDropped":0,"wordingDropped":0,"skillsDowngraded":0,"labelsDropped":0}}""";
+
+    private long startIn(String token, String body) throws Exception {
+        String created = mvc.perform(post("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated()).andReturn()
+                .getResponse().getContentAsString();
+        return ((Number) JsonPath.read(created, "$.conversationId")).longValue();
+    }
+
+    @Test
+    void aConversationStartedInOnboardingOpensWithTheFirstQuestionAndTheNextAnswerIsTheFlowsWithNoModelCallAndNothingSaved()
+            throws Exception {
+        embeddings.vectors.put("BBIT", embeddings.axis(0));
+
+        long id = startIn(amara, "{\"flow\": \"onboarding\"}");
+
+        mvc.perform(get("/api/conversations/" + id + "/messages").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].sender").value("ASSISTANT"))
+                .andExpect(jsonPath("$[0].content").value(org.hamcrest.Matchers.containsString("Which degree programme")));
+        assertThat(jdbc.queryForObject("SELECT state->>'flow' FROM conversations WHERE conversation_id = ?", String.class, id))
+                .isEqualTo("onboarding");
+
+        ask(amara, id, "BBIT").andExpect(status().isOk()).andExpect(jsonPath("$.cards[0].action").value("SET_PROGRAMME"))
+                .andExpect(jsonPath("$.cards[0].programme").value("BBIT"));
+
+        assertThat(generation.calls.get()).as("the flow makes no model call").isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM student_profiles", Integer.class))
+                .as("the flow saves nothing: the student's press does").isZero();
+    }
+
+    @Test
+    void aConversationAboutAReviewIsOpenedOnlyForItsOwnerAndOnlyTheOwnersPromptCarriesIt() throws Exception {
+        String baraka = studentToken("baraka@strathmore.edu");
+        long owner = jdbc.queryForObject("SELECT user_id FROM users WHERE email = ?", Long.class, "amara@strathmore.edu");
+        jdbc.update("INSERT INTO cv_reviews (user_id, career_id, submitted_cv, structured_feedback, grounding, created_at) "
+                + "VALUES (?, NULL, 'Built a school website.', CAST(? AS jsonb), '{}'::jsonb, now())", owner, REVIEW_FEEDBACK);
+        long review = jdbc.queryForObject("SELECT max(cv_review_id) FROM cv_reviews", Long.class);
+        embeddings.vectors.put("Explain the first suggestion", embeddings.axis(0));
+
+        long id = startIn(amara, "{\"flow\": \"cv-coaching\", \"cvReviewId\": " + review + "}");
+        ask(amara, id, "Explain the first suggestion").andExpect(status().isOk());
+
+        String rules = generation.prompts.getLast().get(0).content();
+        assertThat(rules).contains("[review]").contains("Say what the website was for").contains("Do not write, rewrite");
+
+        mvc.perform(post("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + baraka)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"flow\": \"cv-coaching\", \"cvReviewId\": " + review + "}"))
+                .andExpect(status().isNotFound());
+        long theirs = start(baraka);
+        ask(baraka, theirs, COVERED).andExpect(status().isOk());
+        assertThat(generation.prompts.getLast().get(0).content()).doesNotContain("[review]")
+                .doesNotContain("Say what the website was for");
+        mvc.perform(post("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"flow\": \"nonsense\"}")).andExpect(status().isBadRequest());
+    }
+
     // --- helpers -------------------------------------------------------------------------------------------------
 
     private ResultActions askMore(String token, long conversation) throws Exception {
