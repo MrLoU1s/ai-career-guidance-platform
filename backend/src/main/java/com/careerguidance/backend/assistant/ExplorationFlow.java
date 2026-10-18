@@ -79,6 +79,11 @@ public class ExplorationFlow implements Flow {
         return NAME;
     }
 
+    @Override
+    public boolean ownsPayWords() {
+        return true;
+    }
+
     /** The first question, and the state that makes the next message its answer. */
     public Reply begin(ConversationState state) {
         return fixed(OPENING, List.of(), choices(SKIP, STOP), state.inFlow(NAME, Step.INTERESTS.name(), null));
@@ -125,7 +130,7 @@ public class ExplorationFlow implements Flow {
 
         Map<String, Object> more = new LinkedHashMap<>();
         more.put("flow", NAME);
-        List<String> interests = SkillSuggestions.phrases(answers.get(0), ProfileLimits.MAX_INTEREST_LENGTH);
+        List<String> interests = SkillSuggestions.interestPhrases(answers.get(0), ProfileLimits.MAX_INTEREST_LENGTH);
         if (!interests.isEmpty()) {
             more.put("cards", List.of(Proposals.interests(interests).toMap()));
         }

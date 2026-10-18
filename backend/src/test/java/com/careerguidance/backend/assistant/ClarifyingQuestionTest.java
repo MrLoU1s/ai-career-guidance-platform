@@ -41,7 +41,7 @@ class ClarifyingQuestionTest {
         AssistantProperties settings = new AssistantProperties(null, null, null, null, null, null, null, null, null, null, null,
                 null, null, new AssistantProperties.Clarify(true, 0.03, 3), null);
         flow = new GuidanceFlow(retrieval, mock(NotCoveredReplies.class), prompts, generation, new GenerationGuard(1, 1), settings);
-        when(prompts.compose(any(), any(), any(), any(), any())).thenThrow(new IllegalStateException("went to the model"));
+        when(prompts.compose(any(), any(), any(), any(), any(), any())).thenThrow(new IllegalStateException("went to the model"));
     }
 
     private static RetrievedPassage passage(String document, int rank, double similarity) {

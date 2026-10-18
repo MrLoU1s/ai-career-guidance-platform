@@ -40,6 +40,7 @@ class AssistantEngineTest {
     private final GuidanceFlow guidance = mock(GuidanceFlow.class);
     private final List<List<String>> embedded = new java.util.ArrayList<>();
     private AssistantEngine engine;
+    private final ExplorationFlow exploration = mock(ExplorationFlow.class);
     private JdbcTemplate jdbc;
     private EntityVocabulary vocabulary;
     private StudentContext student;
@@ -72,7 +73,7 @@ class AssistantEngineTest {
         engine = new AssistantEngine(new GenerationGuard(1, 1), messages, embeddings, vocabulary, student, router, fixed,
                 guidance, tools, new AssistantFlows(new OnboardingFlow(mock(SkillSuggestions.class),
                         mock(com.careerguidance.backend.profile.ProfileService.class), RetrievalRules.load(DATASETS, json)),
-                mock(ExplorationFlow.class), mock(CvCoachingFlow.class)), settings);
+                exploration, mock(CvCoachingFlow.class)), settings);
         when(messages.findByConversationIdOrderByIdAsc(1L)).thenReturn(List.of());
         when(guidance.handle(any())).thenReturn(new Reply("From the guidance flow.", new Grounding("v", List.of())));
     }
@@ -87,6 +88,28 @@ class AssistantEngineTest {
         assertThat(reply.state().step()).isEqualTo("SKILLS");
         assertThat(reply.text()).endsWith(OnboardingFlow.SKILLS_Q);
         verify(guidance, never()).handle(any());
+    }
+
+    @Test
+    void aStudentSayingTheyWantASteadyIncomeInExplorationIsAnsweringTheFlowNotAskingAboutPay() {
+        ConversationState exploring = ConversationState.empty().inFlow("exploration", "EXPECTATIONS", null);
+        when(exploration.ownsPayWords()).thenReturn(true);
+        when(exploration.handle(any())).thenReturn(new Reply("Next question.", new Grounding("v", List.of())));
+
+        Reply reply = engine.run(7L, 1L, exploring, "A steady income and a chance to learn");
+
+        assertThat(reply.text()).isEqualTo("Next question.");
+        assertThat(reply.text()).doesNotStartWith("The platform has no sourced data on pay");
+        verify(exploration).handle(any());
+    }
+
+    @Test
+    void aPayQuestionInAFlowThatDoesNotOwnPayWordsStillGetsTheFixedReply() {
+        ConversationState onboarding = ConversationState.empty().inFlow("onboarding", "SKILLS", null);
+
+        Reply reply = engine.run(7L, 1L, onboarding, "How much does a data analyst earn?");
+
+        assertThat(reply.text()).startsWith("The platform has no sourced data on pay");
     }
 
     @Test

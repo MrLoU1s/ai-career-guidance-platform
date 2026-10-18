@@ -183,11 +183,12 @@ public class AssistantEngine {
         if (turn.detection().intent() == Intent.DISTRESS) {
             return fixed.distress();
         }
-        if (turn.detection().intent() == Intent.PAY_DEMAND && turn.detection().by() == Detection.Source.RULE) {
+        Flow active = flows.active(turn.state());
+        if (turn.detection().intent() == Intent.PAY_DEMAND && turn.detection().by() == Detection.Source.RULE
+                && (active == null || !active.ownsPayWords())) {
             return fixed.payAndDemand();
         }
         // a conversation in a flow gives the flow its messages until the flow leaves; a message can also call a flow in
-        Flow active = flows.active(turn.state());
         if (active != null) {
             return active.handle(turn);
         }

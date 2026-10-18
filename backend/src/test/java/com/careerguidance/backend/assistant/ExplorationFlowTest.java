@@ -112,7 +112,7 @@ class ExplorationFlowTest {
 
     @Test
     void theInterestsNamedAreOfferedAsAProfileChangeNotSaved() {
-        List<Message> history = List.of(asked(ExplorationFlow.OPENING), said("drawing, football"), asked("q2"), said("maths"), asked("q3"),
+        List<Message> history = List.of(asked(ExplorationFlow.OPENING), said("I enjoy drawing, football"), asked("q2"), said("maths"), asked("q3"),
                 said("income"), asked("q4"));
 
         Reply reply = flow.handle(turn("nothing", "LIMITS", history));

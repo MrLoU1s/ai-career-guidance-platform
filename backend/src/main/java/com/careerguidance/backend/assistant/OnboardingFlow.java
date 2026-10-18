@@ -142,7 +142,7 @@ public class OnboardingFlow implements Flow {
         if (!skip) {
             int room = ProfileLimits.MAX_INTERESTS - profile.interests().size();
             List<String> have = profile.interests().stream().map(i -> i.toLowerCase(Locale.ROOT)).toList();
-            List<String> offered = SkillSuggestions.phrases(said, ProfileLimits.MAX_INTEREST_LENGTH).stream()
+            List<String> offered = SkillSuggestions.interestPhrases(said, ProfileLimits.MAX_INTEREST_LENGTH).stream()
                     .filter(i -> !have.contains(i.toLowerCase(Locale.ROOT))).limit(Math.max(room, 0)).toList();
             if (offered.isEmpty()) {
                 return reply(NO_INTERESTS, List.of(), choices(SKIP, STOP), turn.state());

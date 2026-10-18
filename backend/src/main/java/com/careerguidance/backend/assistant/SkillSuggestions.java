@@ -10,6 +10,7 @@ import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.careerguidance.backend.knowledge.EmbeddingClient;
@@ -27,6 +28,9 @@ public class SkillSuggestions {
 
     private static final Logger log = LoggerFactory.getLogger(SkillSuggestions.class);
     private static final Pattern SPLIT = Pattern.compile("\\s*(?:,|;|\\n|&|\\band\\b)\\s*", Pattern.CASE_INSENSITIVE);
+    /** "I like coding", "good at maths": the lead-in is not part of the skill. */
+    private static final Pattern LEAD_IN = Pattern.compile("^(?:i\\s+(?:really\\s+)?(?:like|love|enjoy|know|can do|can|do)|i\\s*am\\s+good\\s+at|i['’]m\\s+good\\s+at"
+            + "|good\\s+at|my\\s+skills\\s+are|skilled\\s+(?:at|in))\\s+", Pattern.CASE_INSENSITIVE);
     private static final int MAX_PHRASES = 8;
     private static final int MAX_WORDS = 4;
 
@@ -35,6 +39,7 @@ public class SkillSuggestions {
     private final double minSimilarity;
     private final Map<String, float[]> skillVectors = new ConcurrentHashMap<>();
 
+    @Autowired
     public SkillSuggestions(EntityVocabulary vocabulary, EmbeddingClient embeddings, AssistantProperties settings) {
         this(vocabulary, embeddings, settings.onboarding().skillMatch());
     }
@@ -53,7 +58,9 @@ public class SkillSuggestions {
      */
     public List<String> suggest(String text, Collection<String> have, int room) {
         List<String> known = vocabulary.current().linker().skills();
-        List<String> phrases = phrases(text, ProfileLimits.MAX_SKILL_LENGTH);
+        List<String> phrases = phrases(text, ProfileLimits.MAX_SKILL_LENGTH + 20).stream()
+                .map(p -> LEAD_IN.matcher(p).replaceFirst("").strip()).filter(p -> !p.isEmpty() && p.length() <= ProfileLimits.MAX_SKILL_LENGTH)
+                .distinct().toList();
         Map<String, String> exact = new ConcurrentHashMap<>();
         known.forEach(skill -> exact.put(skill.toLowerCase(Locale.ROOT), skill));
         List<String> unmatched = phrases.stream().filter(p -> !exact.containsKey(p.toLowerCase(Locale.ROOT))).toList();
@@ -69,6 +76,12 @@ public class SkillSuggestions {
             }
         }
         return offered.size() <= Math.max(room, 0) ? offered : offered.subList(0, Math.max(room, 0));
+    }
+
+    /** The interests named in a reply: its short phrases without a lead-in such as "I enjoy". */
+    static List<String> interestPhrases(String text, int maxLength) {
+        return phrases(text, maxLength + 20).stream().map(p -> LEAD_IN.matcher(p).replaceFirst("").strip())
+                .filter(p -> !p.isEmpty() && p.length() <= maxLength).distinct().toList();
     }
 
     /** The short phrases of a reply: split at commas, semicolons, "and" and new lines; a long sentence is not one. */

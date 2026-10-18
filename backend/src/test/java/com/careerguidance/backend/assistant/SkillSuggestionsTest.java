@@ -49,6 +49,12 @@ class SkillSuggestionsTest {
     }
 
     @Test
+    void aLeadInLikeILikeOrGoodAtIsNotPartOfTheSkill() {
+        assertThat(suggestions.suggest("I like coding, good at mathematics and I enjoy origami", List.of(), 8))
+                .containsExactly("Programming", "Mathematics", "origami");
+    }
+
+    @Test
     void aPhraseNearNoSkillIsKeptAsTyped() {
         assertThat(suggestions.suggest("Origami", List.of(), 8)).containsExactly("Origami");
     }
