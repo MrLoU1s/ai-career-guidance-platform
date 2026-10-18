@@ -1,0 +1,78 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { describe, expect, it, vi } from 'vitest'
+
+import { Cards } from './Cards.jsx'
+
+const show = (cards, props = {}) =>
+  render(
+    <MemoryRouter>
+      <Cards cards={cards} {...props} />
+    </MemoryRouter>,
+  )
+
+const career = (id, title) => ({
+  careerId: id,
+  title,
+  industry: 'Finance',
+  description: `${title} description.`,
+  requiredSkills: ['Mathematics'],
+  relatedFields: ['Actuarial Science'],
+  entryRoutes: 'A degree.',
+  source: { documentId: `profile-${id.toLowerCase()}`, title: `${title}: career profile` },
+})
+
+describe('cards (item A3)', () => {
+  it('draws the facts of a career with its skills, routes, fields and source', () => {
+    show([{ type: 'CAREER_FACTS', ...career('C014', 'Actuary') }])
+
+    const card = screen.getByRole('region', { name: 'Actuary' })
+    expect(within(card).getByText('Actuary description.')).toBeInTheDocument()
+    expect(within(card).getByText('Mathematics')).toBeInTheDocument()
+    expect(within(card).getByText('A degree.')).toBeInTheDocument()
+    expect(within(card).getByText('Actuarial Science')).toBeInTheDocument()
+    expect(within(card).getByText('Source: Actuary: career profile')).toBeInTheDocument()
+  })
+
+  it('draws two careers side by side', () => {
+    show([{ type: 'COMPARISON', careers: [career('C014', 'Actuary'), career('C001', 'Software Engineer')] }])
+
+    expect(screen.getByRole('article', { name: 'Actuary' })).toBeInTheDocument()
+    expect(screen.getByRole('article', { name: 'Software Engineer' })).toBeInTheDocument()
+  })
+
+  it('draws the last CV review with the skills it showed and the ones it did not, and a link to it', () => {
+    show([{ type: 'LAST_CV_REVIEW', cvReviewId: 5, careerTitle: 'Actuary', shownSkills: ['Writing'], notShownSkills: ['Mathematics'] }])
+
+    const card = screen.getByRole('region', { name: 'Your last CV review' })
+    expect(within(card).getByText('Writing')).toBeInTheDocument()
+    expect(within(card).getByText('Mathematics')).toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: 'Open that review' })).toHaveAttribute('href', '/cv-review/5')
+  })
+
+  it('shows nothing for a card of a type it does not know, or an offer it cannot make', () => {
+    const { container } = show([
+      { type: 'SOMETHING_NEW', title: 'x' },
+      { type: 'CONFIRM', action: 'DELETE_PROFILE', prompt: 'Delete?' },
+      null,
+    ])
+
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('makes the offered change only when Add is pressed, and says so', async () => {
+    const onConfirm = vi.fn().mockResolvedValue('added')
+    show([{ type: 'CONFIRM', action: 'ADD_SKILLS', skills: ['Programming'], prompt: 'Add Programming to the skills on your profile?' }], {
+      onConfirm,
+    })
+    const user = userEvent.setup()
+    expect(onConfirm).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+
+    expect(onConfirm).toHaveBeenCalledWith(['Programming'])
+    expect(await screen.findByText('Added to your profile.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument()
+  })
+})

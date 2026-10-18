@@ -18,8 +18,9 @@ import com.careerguidance.backend.knowledge.RetrievalService;
 /**
  * Runs one turn of the assistant (design record 3.1): understand, decide, act, answer. Understanding is the entities
  * the message names (item U2), the conversation state it continues (item U3) and its intent (item U1); the decision is
- * a fixed reply for distress (item T4) or for pay and demand (item T5), or the guidance flow, which tailors its answer to the student (items P1, P2), and the flow acts and answers. Tools join these
- * stages with item A1. One assistant with flows and server-side tools, which is not multi-agent.
+ * a fixed reply for distress (item T4) or for pay and demand (item T5), or a tool chosen by rule (items A1a to A1e), or the
+ * guidance flow, which tailors its answer to the student (items P1, P2). One assistant with flows and server-side tools,
+ * which is not multi-agent.
  *
  * <p>The turn runs inside the generation guard (NFR-11): one in flight per student, a small bounded queue, a fast
  * refusal when full. The conversation's history is read inside it, so a turn sees every answer before it.
@@ -35,11 +36,12 @@ public class AssistantEngine {
     private final IntentRouter router;
     private final FixedReplies fixed;
     private final GuidanceFlow guidance;
+    private final AssistantTools tools;
     private final AssistantProperties settings;
 
     public AssistantEngine(GenerationGuard guard, MessageRepository messages, EmbeddingClient embeddings,
             EntityVocabulary vocabulary, StudentContext student, IntentRouter router, FixedReplies fixed, GuidanceFlow guidance,
-            AssistantProperties settings) {
+            AssistantTools tools, AssistantProperties settings) {
         this.guard = guard;
         this.messages = messages;
         this.embeddings = embeddings;
@@ -48,6 +50,7 @@ public class AssistantEngine {
         this.router = router;
         this.fixed = fixed;
         this.guidance = guidance;
+        this.tools = tools;
         this.settings = settings;
     }
 
@@ -72,15 +75,20 @@ public class AssistantEngine {
             Map<String, Object> notes = new java.util.LinkedHashMap<>();
             notes.put("intent", turn.detection().intent().name());
             notes.put("intent_by", turn.detection().by().name().toLowerCase(Locale.ROOT));
-            ConversationState next = turn.state().after(turn.entities(), turn.detection().intent());
+            // a tool may have changed the state (the careers it listed); the guidance flow leaves it as the turn found it
+            ConversationState next = (reply.state() != null ? reply.state() : turn.state()).after(turn.entities(),
+                    turn.detection().intent());
             if (next.focusCareerId() != null) {
                 notes.put("focus", next.focusCareerId());
             }
-            List<NextStep> steps = NextSteps.choose(turn.detection().intent(), next.focusCareerId(),
-                    next.focusCareerId() == null ? null : turn.careerTitles().get(next.focusCareerId()),
-                    MoreRequest.canFollow(reply.grounding(), reply.meta()));
-            if (!steps.isEmpty()) {
-                notes.put("actions", steps.stream().map(NextStep::toMap).toList());
+            // a tool that offers its own buttons (or none) has chosen them; otherwise the rules of item A2 do
+            if (!reply.meta().containsKey("actions")) {
+                List<NextStep> steps = NextSteps.choose(turn.detection().intent(), next.focusCareerId(),
+                        next.focusCareerId() == null ? null : turn.careerTitles().get(next.focusCareerId()),
+                        MoreRequest.canFollow(reply.grounding(), reply.meta()));
+                if (!steps.isEmpty()) {
+                    notes.put("actions", steps.stream().map(NextStep::toMap).toList());
+                }
             }
             return reply.withMeta(notes).withState(next);
         });
@@ -161,7 +169,7 @@ public class AssistantEngine {
         return state.focusCareerId();
     }
 
-    /** Stage 2: a fixed reply where the rules say so, otherwise the guidance flow. */
+    /** Stage 2: a fixed reply where the rules say so, otherwise a tool where the intent calls for one, otherwise the guidance flow. */
     private Reply decide(TurnContext turn) {
         // Distress is answered by the fixed message whether a keyword rule or the vote found it: a kind reply sent to a
         // message that was not distress costs little; the model answering a distressed student as a question could cost a lot.
@@ -171,7 +179,9 @@ public class AssistantEngine {
         if (turn.detection().intent() == Intent.PAY_DEMAND && turn.detection().by() == Detection.Source.RULE) {
             return fixed.payAndDemand();
         }
-        turn.listener().status(TurnListener.Step.SEARCHING);
-        return guidance.handle(turn);
+        return tools.handle(turn, () -> {
+            turn.listener().status(TurnListener.Step.SEARCHING);
+            return guidance.handle(turn);
+        });
     }
 }

@@ -24,13 +24,14 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param supportCheck item T3
  * @param tools section 3.5: who chooses a tool
  * @param background section 3.8: idle-time jobs
+ * @param clarify item U4: asking which career a question means
  */
 @ConfigurationProperties("app.assistant")
 public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultValue EntitySettings entities,
         @DefaultValue NotCovered notCovered, @DefaultValue StudentBlock studentBlock, @DefaultValue Memory memory,
         @DefaultValue Summary summary, @DefaultValue Prompt prompt, @DefaultValue Streaming streaming,
         @DefaultValue Answer answer, @DefaultValue Citations citations, @DefaultValue SupportCheck supportCheck,
-        @DefaultValue Tools tools, @DefaultValue Background background) {
+        @DefaultValue Tools tools, @DefaultValue Background background, @DefaultValue Clarify clarify) {
 
     /**
      * @param enabled off, every message is a plain question (today's behaviour)
@@ -113,5 +114,15 @@ public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultV
     }
 
     public record Background(@DefaultValue("true") boolean enabled) {
+    }
+
+    /**
+     * @param enabled off, an ambiguous question goes to the model as it always did
+     * @param margin the career profiles of the passages within this much of the best passage's similarity count as equally
+     *        near; two or more of them make the question ambiguous. Provisional; set at the settings freeze
+     * @param maxOptions the most careers offered as choices
+     */
+    public record Clarify(@DefaultValue("true") boolean enabled, @DefaultValue("0.03") double margin,
+            @DefaultValue("3") int maxOptions) {
     }
 }

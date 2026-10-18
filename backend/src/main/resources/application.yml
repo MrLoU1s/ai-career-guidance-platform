@@ -98,6 +98,10 @@ app:
     # startup, as one unit that is applied completely or not at all, then make sure the recommender holds the
     # careers. The same import the administrator runs. Off in tests, which import explicitly.
     import-on-startup: true
+    # The model server loads the embedding model after the backend has started, so the first import can be refused with
+    # nothing changed; it is tried again this many more times, this long apart (about five minutes in all).
+    import-retries: 10
+    import-retry-wait: 30s
   recommender:
     # IR-03: the recommender service by its Compose name. What it ranks, and how, comes from curation-rules.json.
     base-url: ${APP_RECOMMENDER_BASE_URL:http://localhost:8000}
@@ -185,6 +189,10 @@ app:
       native-calling: false
     background: # section 3.8
       enabled: true
+    clarify: # U4: provisional, set at the freeze
+      enabled: true
+      margin: 0.03
+      max-options: 3
   cv-review:
     # FR-05 (Decision 58, specification R1). The limits a student is told on the screen.
     max-bytes: 5MB

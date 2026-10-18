@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { ChevronRight, ClipboardList, Compass, FileText, MessageSquare } from 'lucide-react'
 import { Link } from 'react-router'
 
-import { getProfile } from '../api.js'
+import { getNextStep, getProfile } from '../api.js'
+import { destinationOf } from '../chat/actions.js'
 import { NOT_AVAILABLE_YET } from '../components/ui.jsx'
 
 // The student dashboard (Figure 4.10; screen S7): the four modules as four equal entry points. No name is
@@ -38,6 +39,8 @@ const MODULES = [
 
 export function Dashboard() {
   const [programme, setProgramme] = useState(null)
+  // The one thing to do next, by the server's rules (item J2). A failure shows nothing: the four modules are all that was there.
+  const [next, setNext] = useState(null)
 
   useEffect(() => {
     let current = true
@@ -53,12 +56,37 @@ export function Dashboard() {
     }
   }, [])
 
+  useEffect(() => {
+    let current = true
+    getNextStep()
+      .then((found) => {
+        if (current) {
+          setNext(found?.step ?? null)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [])
+
+  const suggestion = next === null ? null : destinationOf(next)
+
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
         <h1 className="text-3xl">Welcome</h1>
         <p className="text-muted-ink">{programme ? `${programme}. Choose where to continue.` : 'Choose where to continue.'}</p>
       </div>
+      {suggestion !== null && (
+        <section aria-label="Suggested next step" className="flex flex-col gap-2 rounded-2xl border border-border-tint bg-tint p-6">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">Suggested next step</h2>
+          <Link {...suggestion} className="flex items-center gap-4 rounded-lg font-semibold text-ink underline underline-offset-4 transition duration-150 hover:bg-muted-bg">
+            <span className="grow">{next.label}</span>
+            <ChevronRight aria-hidden="true" className="size-6 shrink-0 text-primary" />
+          </Link>
+        </section>
+      )}
       <ul className="flex flex-col divide-y divide-border-tint border-y border-border-tint">
         {MODULES.map((module) => (
           <li key={module.title}>

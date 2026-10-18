@@ -1,0 +1,61 @@
+package com.careerguidance.backend.assistant;
+
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+import com.careerguidance.backend.profile.CourseHistory;
+import com.careerguidance.backend.profile.ProfileService;
+import com.careerguidance.backend.profile.ProfileView;
+
+/**
+ * The dashboard's one suggestion (item J2): what the student could do next, from where they are, by fixed rules and with
+ * no model call. In order: finish the profile; see the careers matched to it; review the CV for the top career. When none
+ * applies there is no suggestion. Interview practice joins when that module exists (item G3). Everything is read for the one
+ * student the token names.
+ */
+@Component
+public class NextStepSuggestion {
+
+    private static final String TOP_RECOMMENDED = """
+            SELECT i.career_id, c.title
+            FROM recommendation_items i
+              JOIN recommendations r ON r.recommendation_id = i.recommendation_id
+              JOIN student_profiles p ON p.student_profile_id = r.student_profile_id
+              JOIN career_records c ON c.career_id = i.career_id
+            WHERE p.user_id = ?
+              AND r.recommendation_id = (SELECT max(r2.recommendation_id) FROM recommendations r2
+                                         WHERE r2.student_profile_id = p.student_profile_id)
+            ORDER BY i.rank
+            LIMIT 1""";
+
+    private final ProfileService profiles;
+    private final JdbcTemplate jdbc;
+
+    public NextStepSuggestion(ProfileService profiles, JdbcTemplate jdbc) {
+        this.profiles = profiles;
+        this.jdbc = jdbc;
+    }
+
+    /** The suggestion for this student, or null when the rules have none. */
+    public NextStep forUser(long userId) {
+        ProfileView profile = profiles.view(userId);
+        CourseHistory history = profile.courseHistory();
+        boolean programme = history != null && history.programme() != null && !history.programme().isBlank();
+        if (!programme || profile.declaredSkills().isEmpty()) {
+            return NextStep.open(NextStep.PROFILE, "Finish your profile so careers can be matched to it", null);
+        }
+        List<Map<String, Object>> top = jdbc.queryForList(TOP_RECOMMENDED, userId);
+        if (top.isEmpty()) {
+            return NextStep.open(NextStep.RECOMMENDATIONS, "See the careers matched to your profile", null);
+        }
+        Integer reviews = jdbc.queryForObject("SELECT count(*) FROM cv_reviews WHERE user_id = ?", Integer.class, userId);
+        if (reviews == null || reviews == 0) {
+            String title = (String) top.get(0).get("title");
+            return NextStep.open(NextStep.CV_REVIEW, "Review your CV for " + title, (String) top.get(0).get("career_id"));
+        }
+        return null;
+    }
+}

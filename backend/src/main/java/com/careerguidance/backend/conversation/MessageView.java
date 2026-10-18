@@ -11,7 +11,8 @@ import com.careerguidance.backend.knowledge.DocumentRegister;
  * One message as the student sees it. An answer carries its "Retrieved from:" documents, by title, in rank order, then
  * those of the carried passages it cites (G-e point 8; Decision 66(e)); a not-covered reply and the student's own messages
  * carry none. An answer may also carry next-step buttons (item A2): where each goes and what it says, chosen by the
- * platform and stored with the message. Ranks, similarities and passage identifiers stay in the stored grounding record:
+ * platform and stored with the message, and cards (item A3): data the platform built from its own records, which the screen draws.
+ * Ranks, similarities and passage identifiers stay in the stored grounding record:
  * they are for the audit, not the student.
  *
  * <p>The text keeps the model's own passage numbers. {@code citations} tells the screen where each one points: the number
@@ -19,18 +20,25 @@ import com.careerguidance.backend.knowledge.DocumentRegister;
  * Decision 66(f)). A number not listed is not a marker the platform checked, and is shown as the text has it.
  */
 public record MessageView(Long messageId, String sender, String content, Instant createdAt,
-        List<RetrievedFrom> retrievedFrom, List<NextStep> actions, List<Citation> citations) {
+        List<RetrievedFrom> retrievedFrom, List<NextStep> actions, List<Citation> citations,
+        List<java.util.Map<String, Object>> cards) {
 
-    /** A message with no buttons and no markers. */
+    /** A message with no buttons, markers or cards. */
     public MessageView(Long messageId, String sender, String content, Instant createdAt,
             List<RetrievedFrom> retrievedFrom) {
-        this(messageId, sender, content, createdAt, retrievedFrom, List.of(), List.of());
+        this(messageId, sender, content, createdAt, retrievedFrom, List.of(), List.of(), List.of());
     }
 
-    /** A message with buttons and no markers. */
+    /** A message with buttons and no markers or cards. */
     public MessageView(Long messageId, String sender, String content, Instant createdAt,
             List<RetrievedFrom> retrievedFrom, List<NextStep> actions) {
-        this(messageId, sender, content, createdAt, retrievedFrom, actions, List.of());
+        this(messageId, sender, content, createdAt, retrievedFrom, actions, List.of(), List.of());
+    }
+
+    /** A message with buttons and markers and no cards. */
+    public MessageView(Long messageId, String sender, String content, Instant createdAt,
+            List<RetrievedFrom> retrievedFrom, List<NextStep> actions, List<Citation> citations) {
+        this(messageId, sender, content, createdAt, retrievedFrom, actions, citations, List.of());
     }
 
     public record RetrievedFrom(String documentId, String title) {
@@ -49,7 +57,23 @@ public record MessageView(Long messageId, String sender, String content, Instant
         List<NextStep> actions = message.getMeta() != null && message.getMeta().get("actions") instanceof List<?> stored
                 ? stored.stream().map(NextStep::from).filter(java.util.Objects::nonNull).toList() : List.of();
         return new MessageView(message.getId(), message.getSender().name(), message.getContent(),
-                message.getCreatedAt(), sources, actions, citationsOf(message, documents));
+                message.getCreatedAt(), sources, actions, citationsOf(message, documents), cardsOf(message));
+    }
+
+    /** The cards the platform stored with the answer; an entry without a type is not shown. */
+    private static List<java.util.Map<String, Object>> cardsOf(Message message) {
+        if (message.getMeta() == null || !(message.getMeta().get("cards") instanceof List<?> stored)) {
+            return List.of();
+        }
+        List<java.util.Map<String, Object>> cards = new ArrayList<>();
+        for (Object entry : stored) {
+            if (entry instanceof java.util.Map<?, ?> card && card.get("type") instanceof String) {
+                @SuppressWarnings("unchecked")
+                java.util.Map<String, Object> typed = (java.util.Map<String, Object>) card;
+                cards.add(typed);
+            }
+        }
+        return List.copyOf(cards);
     }
 
     /** The markers the platform checked when it stored the answer, each pointing at an entry of the sources line. */

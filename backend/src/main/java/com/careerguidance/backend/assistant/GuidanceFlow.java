@@ -70,6 +70,10 @@ public class GuidanceFlow implements Flow {
             log.info("Question not covered: no passage cleared the threshold; no model call made");
             return notCovered.compose(found, turn.detection());
         }
+        Reply clarifying = clarify(turn, found);
+        if (clarifying != null) {
+            return clarifying;
+        }
         Prompt prompt = prompts.compose(turn.question(), found.passages(), turn.history(), turn.studentBlock(),
                 retrieval.passagesByKey(prompts.carriedPassageKeys(turn.history())));
         long started = System.nanoTime();
@@ -84,6 +88,53 @@ public class GuidanceFlow implements Flow {
         recordCitations(meta, prompt, answer);
         Grounding grounding = Grounding.of(found).withCarried(citedCarried(prompt, answer));
         return new Reply(answer.text(), grounding, meta, null);
+    }
+
+    /**
+     * Which career is meant (item U4), asked with no model call: the message names no career, no career is in focus, and the
+     * best passages are the profiles of two or more different careers about equally near. The choices are buttons; pressing
+     * one asks the same question about that career. Null when the question is clear enough to answer, or is not about a
+     * career at all (a comparison, or a request for recommendations, has its own tool).
+     */
+    private Reply clarify(TurnContext turn, Retrieval found) {
+        AssistantProperties.Clarify clarify = settings.clarify();
+        if (!clarify.enabled() || turn.entities().namesCareer() || !turn.entities().ordinalCareerIds().isEmpty()
+                || turn.state().focusCareerId() != null
+                || turn.detection().intent() == Intent.COMPARE || turn.detection().intent() == Intent.RECOMMEND) {
+            return null;
+        }
+        List<RetrievalService.RetrievedPassage> passages = found.passages();
+        if (passages.isEmpty() || !profileCareer(passages.get(0)).isPresent()) {
+            return null;
+        }
+        double floor = passages.get(0).similarity() - clarify.margin();
+        List<String> careers = new ArrayList<>();
+        for (RetrievalService.RetrievedPassage passage : passages) {
+            String career = profileCareer(passage).orElse(null);
+            if (career != null && passage.similarity() >= floor && !careers.contains(career)
+                    && turn.careerTitles().containsKey(career)) {
+                careers.add(career);
+            }
+        }
+        if (careers.size() < 2) {
+            return null;
+        }
+        List<String> offered = careers.subList(0, Math.min(careers.size(), clarify.maxOptions()));
+        List<String> titles = offered.stream().map(id -> turn.careerTitles().get(id)).toList();
+        String question = "Do you mean " + String.join(", ", titles.subList(0, titles.size() - 1)) + " or "
+                + titles.getLast() + "?";
+        Map<String, Object> meta = new LinkedHashMap<>();
+        meta.put("clarify", true);
+        meta.put("actions", offered.stream().map(id -> NextStep.choice(id, turn.careerTitles().get(id)).toMap()).toList());
+        log.info("Question names no career and {} careers are equally near; asked which is meant, no model call", offered.size());
+        return new Reply(question, new Grounding(found.kbVersion(), List.of()), meta, null);
+    }
+
+    /** The career a passage belongs to when it is from a career profile document ({@code profile-c014} is C014). */
+    private static java.util.Optional<String> profileCareer(RetrievalService.RetrievedPassage passage) {
+        String document = passage.documentId();
+        return document.startsWith("profile-c") ? java.util.Optional.of(document.substring("profile-".length()).toUpperCase())
+                : java.util.Optional.empty();
     }
 
     /**

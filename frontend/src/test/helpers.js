@@ -67,7 +67,12 @@ export function deferred() {
  */
 export function stubApi(given) {
   // Every empty conversation asks for its starter questions (item P3); a test that is not about them gets none.
-  const routes = { 'GET /api/conversations/starters': reply(200, { questions: [] }), ...given }
+  // The dashboard asks for its one suggestion (item J2); a test that is not about it gets none.
+  const routes = {
+    'GET /api/conversations/starters': reply(200, { questions: [] }),
+    'GET /api/assistant/next-step': reply(200, { step: null }),
+    ...given,
+  }
   const used = {}
   const calls = []
   const unexpected = []

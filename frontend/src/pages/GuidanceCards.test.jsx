@@ -1,0 +1,161 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { App } from '../App.jsx'
+import { saveSession } from '../auth/session.js'
+import { deferred, reply, stubApi } from '../test/helpers.js'
+
+// The waits are shortened so the tests need not sit through a real minute or a real five seconds.
+vi.mock('../chat/timing.js', () => ({ SLOW_AFTER_MS: 400, STATUS_POLL_MS: 100 }))
+
+const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+const at = '2026-09-29T10:00:00Z'
+const conversation = (conversationId, title = null) => ({ conversationId, startedAt: at, title })
+const asked = (content, messageId = 1) => ({ messageId, sender: 'STUDENT', content, createdAt: at, retrievedFrom: [] })
+const assistant = (content, extra = {}, messageId = 2) => ({
+  messageId,
+  sender: 'ASSISTANT',
+  content,
+  createdAt: at,
+  retrievedFrom: [],
+  actions: [],
+  ...extra,
+})
+
+let api
+
+function open(path, routes) {
+  saveSession({ accessToken: 't', expiresAt: future, role: 'STUDENT' }, false)
+  api = stubApi(routes)
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>,
+  )
+}
+
+afterEach(() => {
+  expect(api.unexpected).toEqual([])
+})
+
+describe('cards, choices and a profile change on offer (items A1, A3, U4)', () => {
+  const profile = {
+    declaredSkills: ['Writing'],
+    interests: [],
+    courseHistory: { programme: 'BBIT', courses: [] },
+    personalConstraints: [],
+  }
+  const offer = assistant('I can add that to your profile. Nothing changes unless you press Add.', {
+    cards: [{ type: 'CONFIRM', action: 'ADD_SKILLS', skills: ['Programming'], prompt: 'Add Programming to the skills on your profile?' }],
+  })
+  const routesWithOffer = (extra = {}) => ({
+    'GET /api/conversations': reply(200, [conversation(2, 'Add programming')]),
+    'GET /api/conversations/2/messages': reply(200, [asked('Add programming to my skills'), offer]),
+    ...extra,
+  })
+
+  it('shows a recommendation card with the careers in order and no score, and opens one to read its record', async () => {
+    const careers = [
+      { rank: 1, careerId: 'C014', title: 'Actuary', industry: 'Finance', description: 'Assesses risk.', requiredSkills: ['Mathematics'], entryRoutes: 'A degree.', routeNotes: [] },
+      { rank: 2, careerId: 'C001', title: 'Software Engineer', industry: 'ICT', description: 'Builds software.', requiredSkills: ['Programming'], entryRoutes: 'A degree.', routeNotes: [] },
+    ]
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'Show my recommendations')]),
+      'GET /api/conversations/2/messages': reply(200, [
+        asked('Show my recommendations'),
+        assistant('Here are the careers that fit the profile you have written, in order.', {
+          cards: [{ type: 'RECOMMENDATIONS', items: careers }],
+        }),
+      ]),
+    })
+    const user = userEvent.setup()
+
+    const card = await screen.findByRole('region', { name: 'Your recommended careers' })
+
+    expect(card.textContent).toMatch(/Actuary.*Software Engineer/s)
+    expect(card.textContent).not.toMatch(/score|percent|%|match|fit/i)
+    await user.click(within(card).getByText('Actuary'))
+    expect(await within(card).findByText('Assesses risk.')).toBeVisible()
+    expect(within(card).getAllByRole('link', { name: 'Review my CV for this career' })[0]).toHaveAttribute('href', '/cv-review')
+  })
+
+  it('offers a profile change as Add and No thanks, and saves nothing until Add is pressed', async () => {
+    open('/guidance/2', routesWithOffer({
+      'GET /api/profile': reply(200, profile),
+      'PUT /api/profile': reply(200, { ...profile, declaredSkills: ['Writing', 'Programming'] }),
+    }))
+    const user = userEvent.setup()
+    await screen.findByText('Add Programming to the skills on your profile?')
+
+    expect(api.calls).not.toContain('PUT /api/profile')
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+
+    expect(await screen.findByText('Added to your profile.')).toBeInTheDocument()
+    expect(api.bodyOf('PUT /api/profile')).toEqual({
+      declaredSkills: ['Writing', 'Programming'],
+      interests: [],
+      courseHistory: { programme: 'BBIT', courses: [] },
+      personalConstraints: [],
+    })
+  })
+
+  it('leaves the profile alone when the student says no', async () => {
+    open('/guidance/2', routesWithOffer())
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'No thanks' }))
+
+    expect(await screen.findByText('Nothing was changed.')).toBeInTheDocument()
+    expect(api.calls).not.toContain('PUT /api/profile')
+    expect(api.calls).not.toContain('GET /api/profile')
+  })
+
+  it('shows the refusal of the profile endpoint and keeps the offer open when the change cannot be saved', async () => {
+    open('/guidance/2', routesWithOffer({
+      'GET /api/profile': reply(200, profile),
+      'PUT /api/profile': reply(400, { detail: 'At most 8 skills.' }),
+    }))
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Add' }))
+
+    expect(await screen.findByText(/At most 8 skills/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled()
+  })
+
+  it('asks the last question again about the career chosen from a "Do you mean" answer', async () => {
+    const gate = deferred()
+    let answered = false
+    const clarify = assistant('Do you mean Civil Engineer or Software Engineer?', {
+      actions: [
+        { kind: 'ASK', target: 'ASK', label: 'Civil Engineer', careerId: 'C004' },
+        { kind: 'ASK', target: 'ASK', label: 'Software Engineer', careerId: 'C001' },
+      ],
+    })
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'What do I need to study?')]),
+      'GET /api/conversations/2/messages': () =>
+        reply(
+          200,
+          answered
+            ? [asked('What do I need to study?'), clarify, asked('What do I need to study? (about Civil Engineer)', 3), assistant('A degree in civil engineering.', {}, 4)]
+            : [asked('What do I need to study?'), clarify],
+        ),
+      'POST /api/conversations/2/messages': () =>
+        gate.promise.then((response) => {
+          answered = true
+          return response
+        }),
+      'GET /api/conversations/answer-status': reply(200, { state: 'ANSWERING' }),
+    })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Civil Engineer' }))
+
+    expect(api.bodyOf('POST /api/conversations/2/messages')).toEqual({ question: 'What do I need to study? (about Civil Engineer)' })
+    gate.resolve(reply(200, assistant('A degree in civil engineering.', {}, 4)))
+    expect(await screen.findByText('A degree in civil engineering.')).toBeInTheDocument()
+  })
+})

@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, SendHorizontal } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
-import { getAnswerStatus, getMessages, getStarters, listConversations } from '../api.js'
+import { getAnswerStatus, getMessages, getProfile, getStarters, listConversations, saveProfile } from '../api.js'
 import { AnswerProgress } from '../components/AnswerProgress.jsx'
 import { Message } from '../components/Message.jsx'
 import { ErrorMessage, PrimaryButton, inputClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import { useChat } from '../chat/ChatContext.jsx'
+import { withSkills } from '../chat/profileChange.js'
 import {
   EMPTY_THREAD,
   MORE_QUESTION,
@@ -189,6 +190,32 @@ export function Guidance() {
     send({ conversationId, question: MORE_QUESTION, knownMessages: thread.messages.length, more: true })
   }, [pending, send, conversationId, thread.messages.length])
 
+  // A question that could mean several careers (item U4): the button asks the student's last question again, about the career
+  // chosen. The words are the student's own question with the career's title added, so the assistant finds the career in them.
+  const choose = useCallback(
+    (action) => {
+      if (pending !== null) {
+        return
+      }
+      const asked = [...thread.messages].reverse().find((message) => message.sender === 'STUDENT')
+      const question = `${(asked?.content ?? '').slice(0, MAX_QUESTION_LENGTH - 200)} (about ${action.label})`.trim()
+      setAlert(null)
+      send({ conversationId, question, knownMessages: thread.messages.length })
+    },
+    [pending, send, conversationId, thread.messages],
+  )
+
+  // A profile change the assistant offered (item A1e). It is made only here, on the student's press, through the Profile
+  // screen's own endpoint, so FR-02's caps and messages apply; the assistant itself never saves anything.
+  const confirmSkills = useCallback(async (skills) => {
+    const { changed, request } = withSkills(await getProfile(), skills)
+    if (!changed) {
+      return 'already'
+    }
+    await saveProfile(request)
+    return 'added'
+  }, [])
+
   const hasMessages = thread.messages.length > 0 || showingPending
   // A conversation created by this very question is shown at once, not after a needless "loading".
   const view = thread.state === 'loading' && showingPending ? 'ready' : thread.state
@@ -270,9 +297,12 @@ export function Guidance() {
                   content={message.content}
                   retrievedFrom={message.retrievedFrom}
                   citations={message.citations}
+                  cards={message.cards}
                   // Next steps belong to the latest answer only: under an older one they would point at a moment that has passed.
                   actions={index === thread.messages.length - 1 && !showingPending ? message.actions : undefined}
                   onMore={tellMore}
+                  onChoose={choose}
+                  onConfirm={confirmSkills}
                   moreDisabled={pending !== null}
                 />
               ))}

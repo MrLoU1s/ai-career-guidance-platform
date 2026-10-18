@@ -26,6 +26,10 @@ class StudentContextIntegrationTest {
     private StudentContext context;
     @Autowired
     private StarterQuestions starters;
+    @Autowired
+    private NextStepSuggestion suggestion;
+    @Autowired
+    private AssistantTools tools;
 
     private long amara;
     private long brian;
@@ -85,6 +89,38 @@ class StudentContextIntegrationTest {
         assertThat(starters.forUser(brian)).containsExactly("How do I show Welding on my CV?",
                 "What should I put at the top of my CV?", "How do I prepare for a job interview?");
         assertThat(starters.forUser(carol)).containsExactlyElementsOf(StarterQuestions.GENERAL);
+    }
+
+    @Test
+    void theDashboardSuggestionIsEachStudentsOwn() {
+        assertThat(suggestion.forUser(carol).target()).as("no profile").isEqualTo(NextStep.PROFILE);
+        assertThat(suggestion.forUser(brian).target()).as("a profile and no recommendations").isEqualTo(NextStep.RECOMMENDATIONS);
+        assertThat(suggestion.forUser(amara)).as("all three done").isNull();
+        recommendation(brian, "C003", "C001");
+        NextStep review = suggestion.forUser(brian);
+        assertThat(review.target()).isEqualTo(NextStep.CV_REVIEW);
+        assertThat(review.careerId()).as("brian's own top career").isEqualTo("C003");
+        assertThat(suggestion.forUser(amara)).as("brian's recommendations do not reach amara").isNull();
+    }
+
+    @Test
+    void theLastCvReviewCardAndTheCareerFactsCardAreTheCallersOwn() {
+        java.util.function.Supplier<Reply> guidance = () -> new Reply("answer",
+                new com.careerguidance.backend.conversation.Grounding("v", java.util.List.of()));
+
+        Reply amaras = tools.handle(turn(amara, Intent.CV_HELP, Entities.NONE), guidance);
+        Reply brians = tools.handle(turn(brian, Intent.CV_HELP, Entities.NONE), guidance);
+        Reply facts = tools.handle(turn(brian, Intent.CAREER_FACTS, new Entities(java.util.List.of("C001"), java.util.List.of(),
+                java.util.List.of(), java.util.List.of())), guidance);
+
+        assertThat(amaras.meta().get("cards").toString()).contains("LAST_CV_REVIEW", "Career 2", "Mathematics", "Writing");
+        assertThat(brians.meta()).as("brian has no review, and amara's is not his").doesNotContainKey("cards");
+        assertThat(facts.meta().get("cards").toString()).contains("CAREER_FACTS", "Career 1");
+    }
+
+    private TurnContext turn(long user, Intent intent, Entities entities) {
+        return new TurnContext(user, 1L, "question", java.util.List.of(), ConversationState.empty(), java.util.List.of(),
+                Detection.rule(intent), entities, null, java.util.Map.of("C001", "Career 1"), TurnListener.NONE);
     }
 
     // ----- fixtures -----------------------------------------------------------------------------------------
