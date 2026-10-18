@@ -1,0 +1,35 @@
+# Animal Scientist: career profile
+
+> Scope: generated from careers record C046 (dataset version 0.5.0). It states only what that record holds.
+
+## What this career is
+
+Animal Scientist: Biologist, Botanist, Zoologists and Related Professionals conduct research, improve and develop concepts, theories and operational methods.
+
+## Skills the work draws on
+
+The work of a Animal Scientist draws on these skills:
+
+- Reading Comprehension
+- Judgment and Decision Making
+- Critical Thinking
+- Writing
+- Complex Problem Solving
+
+## Related fields of study
+
+Fields of study related to the work of a Animal Scientist:
+
+- Biology
+- Botany
+- Zoology
+
+## Classification
+
+Animal Scientist is KeSCO-2022 occupational title 2130-37. Its KeSCO sub-major group is "Science and Engineering Professionals".
+
+## How people enter this career
+
+Training in Biology, Botany or Zoology; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
+
+*Generated from careers record C046 (dataset version 0.5.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*

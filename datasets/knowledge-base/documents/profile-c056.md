@@ -1,0 +1,33 @@
+# Orthodontists: career profile
+
+> Scope: generated from careers record C056 (dataset version 0.5.0). It states only what that record holds.
+
+## What this career is
+
+Orthodontists: Dental Professionals conduct diagnostic, preventive, and curative services for dental or oral diseases and disorders.
+
+## Skills the work draws on
+
+The work of a Orthodontists draws on these skills:
+
+- Active Listening
+- Complex Problem Solving
+- Critical Thinking
+- Monitoring
+- Speaking
+
+## Related fields of study
+
+Fields of study related to the work of a Orthodontists:
+
+- Dental Surgery
+
+## Classification
+
+Orthodontists is KeSCO-2022 occupational title 2250-17. Its KeSCO sub-major group is "Health Professionals".
+
+## How people enter this career
+
+Tertiary level training and above in dentistry; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). KeSCO notes that registration with a professional body may be required. Confirm current requirements with KUCCPS.
+
+*Generated from careers record C056 (dataset version 0.5.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*
