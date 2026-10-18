@@ -179,6 +179,8 @@ class CvReviewIntegrationTest {
 
         plant("cv-content#work-experience#0", "cv-content", "cv-preparation", "Include work placements and jobs.", 0.9);
         plant("cv-presentation#layout-and-style#0", "cv-presentation", "cv-preparation", "Make it easy to read.", 0.7);
+        // a CV-preparation document the review is not told to use: its passage is not sent and is not in the grounding record
+        plant("cv-unlisted#notes#0", "cv-unlisted", "cv-preparation", "A document added to the base and not yet listed.", 0.99);
         plant("profile-c001#skills#0", "profile-c001", "career-profile", "Programming; Critical Thinking.", 0.5);
         plant("sector-j#overview#0", "sector-j", "sector-overview", "Information and communication.", 0.95);
     }

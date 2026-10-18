@@ -47,6 +47,6 @@ class CvReviewConfig {
             PlatformTransactionManager transactions, Clock clock) {
         return new CvReviewService(new CvText(review), new CvReviewPrompt(review.maxSuggestionsPerPanel()),
                 new CvReviewChecks(json, review.maxSuggestionsPerPanel()), model, guard, embeddings, retrieval,
-                register, careerRules, reviews, jdbc, new TransactionTemplate(transactions), clock);
+                register, careerRules, reviews, jdbc, new TransactionTemplate(transactions), clock, review.guidanceDocuments());
     }
 }

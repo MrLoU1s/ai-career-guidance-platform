@@ -41,7 +41,6 @@ import com.careerguidance.backend.recommendation.RecommenderRules;
 public class CvReviewService {
 
     private static final Logger log = LoggerFactory.getLogger(CvReviewService.class);
-    static final String CV_PREPARATION = "cv-preparation";
 
     private final CvText reader;
     private final CvReviewPrompt prompt;
@@ -56,11 +55,12 @@ public class CvReviewService {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
     private final Clock clock;
+    private final List<String> guidanceDocuments;
 
     public CvReviewService(CvText reader, CvReviewPrompt prompt, CvReviewChecks checks, CvReviewModel model,
             GenerationGuard guard, EmbeddingClient embeddings, RetrievalService retrieval, DocumentRegister register,
             RecommenderRules careerRules, CvReviewRepository reviews, JdbcTemplate jdbc, TransactionTemplate tx,
-            Clock clock) {
+            Clock clock, List<String> guidanceDocuments) {
         this.reader = reader;
         this.prompt = prompt;
         this.checks = checks;
@@ -74,6 +74,7 @@ public class CvReviewService {
         this.jdbc = jdbc;
         this.tx = tx;
         this.clock = clock;
+        this.guidanceDocuments = List.copyOf(guidanceDocuments);
     }
 
     /**
@@ -129,7 +130,7 @@ public class CvReviewService {
         try {
             float[] vector = embeddings.embed(List.of(text)).get(0);
             String profile = career == null ? null : "profile-" + career.careerId().toLowerCase(Locale.ROOT);
-            List<RetrievedPassage> passages = retrieval.everyPassageOf(CV_PREPARATION, profile, vector);
+            List<RetrievedPassage> passages = retrieval.passagesOfDocuments(guidanceDocuments, profile, vector);
             // Refuse rather than guess (G-e point 2): without the CV guidance, or the career's profile, no model call.
             if (passages.stream().noneMatch(p -> !p.documentId().equals(profile))) {
                 throw new Unavailable("the knowledge base holds no CV-preparation passage");

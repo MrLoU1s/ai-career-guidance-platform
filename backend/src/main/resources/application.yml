@@ -201,3 +201,12 @@ app:
     max-suggestions-per-panel: 3
     max-tokens: 2000
     timeout: 600s
+    # Decision 60 and 68(h): the review is grounded in these documents, not in every CV-preparation passage, so adding CV
+    # documents to the knowledge base does not lengthen the prompt (each passage costs about 12 s of reading, Decision 50).
+    # A document is added here on purpose.
+    guidance-documents:
+      - cv-content
+      - cv-structure
+      - cv-presentation
+      - cv-tailoring
+      - cv-kenyan-recruiter-advice

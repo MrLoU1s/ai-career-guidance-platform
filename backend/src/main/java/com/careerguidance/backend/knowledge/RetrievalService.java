@@ -164,24 +164,28 @@ public class RetrievalService {
     }
 
     /**
-     * CV review's grounding (FR-05; G-b point 5; Decision 58, R4): every passage of one knowledge-base category and,
-     * when a document is named, every passage of that document, in the order they were loaded, each with its similarity
-     * to the given vector. There is no top k and no threshold: G-b names the material, and a whole CV is a poor
-     * similarity query (measured 2026-10-10). The similarities are recorded for the audit, not used to choose.
+     * CV review's grounding (FR-05; G-b point 5; Decision 58, R4; Decision 60 and 68(h)): every passage of the named
+     * documents and, when a profile document is named, every passage of it, in the order they were loaded, each with its
+     * similarity to the given vector. There is no top k and no threshold: G-b names the material, and a whole CV is a
+     * poor similarity query (measured 2026-10-10). The similarities are recorded for the audit, not used to choose. The
+     * documents are named, not found by category, so the knowledge base can grow without lengthening the prompt.
      */
-    static final String GROUNDING_SQL = """
-            SELECT passage_key, document_id, provenance->>'document_title' AS document_title, source_text,
-                   1 - cosine_distance(embedding, CAST(? AS vector)) AS similarity
-            FROM kb_passages
-            WHERE provenance->>'category' = ? OR document_id = ?
-            ORDER BY (document_id = ?), passage_id""";
-
-    public List<RetrievedPassage> everyPassageOf(String category, String documentId, float[] vector) {
+    public List<RetrievedPassage> passagesOfDocuments(List<String> documentIds, String profileDocumentId, float[] vector) {
         String literal = KnowledgeBaseImporter.vectorLiteral(vector);
+        String placeholders = String.join(", ", java.util.Collections.nCopies(documentIds.size(), "?"));
+        String sql = "SELECT passage_key, document_id, provenance->>'document_title' AS document_title, source_text, "
+                + "1 - cosine_distance(embedding, CAST(? AS vector)) AS similarity FROM kb_passages "
+                + "WHERE document_id IN (" + placeholders + ") OR document_id = ? "
+                + "ORDER BY (document_id = ?), passage_id";
+        List<Object> arguments = new java.util.ArrayList<>();
+        arguments.add(literal);
+        arguments.addAll(documentIds);
+        arguments.add(profileDocumentId);
+        arguments.add(profileDocumentId);
         int[] rank = {0};
-        return jdbc.query(GROUNDING_SQL, (rs, row) -> new RetrievedPassage(rs.getString("passage_key"),
+        return jdbc.query(sql, (rs, row) -> new RetrievedPassage(rs.getString("passage_key"),
                 rs.getString("document_id"), rs.getString("document_title"), rs.getString("source_text"), ++rank[0],
-                rs.getDouble("similarity")), literal, category, documentId, documentId);
+                rs.getDouble("similarity")), arguments.toArray());
     }
 
     /**

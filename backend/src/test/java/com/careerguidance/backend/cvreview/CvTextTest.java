@@ -21,7 +21,7 @@ import com.careerguidance.backend.cvreview.CvUnreadableException.Reason;
 class CvTextTest {
 
     static final CvReviewProperties LIMITS = new CvReviewProperties(DataSize.ofMegabytes(5), 4, 20, 1000, 2, 1000,
-            Duration.ofSeconds(300));
+            Duration.ofSeconds(300), java.util.List.of("cv-content"));
 
     private final CvText reader = new CvText(LIMITS);
 
