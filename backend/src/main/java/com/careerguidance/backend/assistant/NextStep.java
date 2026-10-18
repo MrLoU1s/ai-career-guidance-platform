@@ -10,7 +10,8 @@ import java.util.Map;
  * carries it into the CV review.
  *
  * @param kind {@code OPEN}: go to a module; {@code MORE}: "Tell me more", which asks for a fuller answer in the same
- *        conversation (item X2) and goes nowhere; {@code ASK}: one of the careers a question might mean (item U4)
+ *        conversation (item X2) and goes nowhere; {@code ASK}: one of the careers a question might mean (item U4);
+ *        {@code START}: begin a conversation in a flow; {@code SAY}: send the label as the student's next message
  * @param target {@code RECOMMENDATIONS}, {@code CV_REVIEW} or {@code PROFILE}; {@code MORE} for the button of that kind
  * @param careerId the career the module opens with, or null
  */
@@ -20,6 +21,12 @@ public record NextStep(String kind, String target, String label, String careerId
     public static final String MORE = "MORE";
     /** Asks the question again about one career (item U4): the button is a career's title, and the screen sends the question. */
     public static final String ASK = "ASK";
+    /** Starts a conversation in a flow (items G1, G2); the target names the flow. */
+    public static final String START = "START";
+    /** Says something for the student: pressing it sends the label as the student's message (a choice in a flow). */
+    public static final String SAY = "SAY";
+    public static final String ONBOARDING = "ONBOARDING";
+    public static final String EXPLORATION = "EXPLORATION";
     public static final String RECOMMENDATIONS = "RECOMMENDATIONS";
     public static final String CV_REVIEW = "CV_REVIEW";
     public static final String PROFILE = "PROFILE";
@@ -27,6 +34,16 @@ public record NextStep(String kind, String target, String label, String careerId
     /** The "Tell me more" button (item X2); the words are the server's like every button's. */
     static NextStep more() {
         return new NextStep(MORE, MORE, "Tell me more", null);
+    }
+
+    /** A button that starts a conversation in a flow. */
+    static NextStep start(String flow, String label) {
+        return new NextStep(START, flow, label, null);
+    }
+
+    /** A button whose words are sent as the student's next message. */
+    static NextStep say(String words) {
+        return new NextStep(SAY, SAY, words, null);
     }
 
     /** A choice between careers: pressing it asks the student's last question again, about this career. */

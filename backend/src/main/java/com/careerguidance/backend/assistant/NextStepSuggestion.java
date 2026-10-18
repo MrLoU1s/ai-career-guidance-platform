@@ -12,7 +12,7 @@ import com.careerguidance.backend.profile.ProfileView;
 
 /**
  * The dashboard's one suggestion (item J2): what the student could do next, from where they are, by fixed rules and with
- * no model call. In order: finish the profile; see the careers matched to it; review the CV for the top career. When none
+ * no model call. In order: set the profile up in a conversation (item J1, the welcome of a first sign-in); see the careers matched to it; review the CV for the top career. When none
  * applies there is no suggestion. Interview practice joins when that module exists (item G3). Everything is read for the one
  * student the token names.
  */
@@ -45,7 +45,7 @@ public class NextStepSuggestion {
         CourseHistory history = profile.courseHistory();
         boolean programme = history != null && history.programme() != null && !history.programme().isBlank();
         if (!programme || profile.declaredSkills().isEmpty()) {
-            return NextStep.open(NextStep.PROFILE, "Finish your profile so careers can be matched to it", null);
+            return NextStep.start(NextStep.ONBOARDING, "Set up your profile by answering a few questions");
         }
         List<Map<String, Object>> top = jdbc.queryForList(TOP_RECOMMENDED, userId);
         if (top.isEmpty()) {

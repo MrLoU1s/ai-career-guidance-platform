@@ -60,8 +60,8 @@ public class ConversationController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ConversationView start(@AuthenticationPrincipal Jwt token) {
-        return conversations.start(ownerOf(token));
+    public ConversationView start(@AuthenticationPrincipal Jwt token, @Valid @RequestBody(required = false) StartRequest request) {
+        return conversations.start(ownerOf(token), request);
     }
 
     @GetMapping

@@ -158,4 +158,58 @@ describe('cards, choices and a profile change on offer (items A1, A3, U4)', () =
     gate.resolve(reply(200, assistant('A degree in civil engineering.', {}, 4)))
     expect(await screen.findByText('A degree in civil engineering.')).toBeInTheDocument()
   })
+
+  it('sends the words of a choice button as the student\'s next message (onboarding)', async () => {
+    const gate = deferred()
+    const step = assistant('Thanks. What are you good at?', {
+      actions: [
+        { kind: 'SAY', target: 'SAY', label: 'Skip this question' },
+        { kind: 'SAY', target: 'SAY', label: 'Stop setting up my profile' },
+      ],
+    })
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'BBIT')]),
+      'GET /api/conversations/2/messages': reply(200, [step]),
+      'POST /api/conversations/2/messages': () => gate.promise,
+      'GET /api/conversations/answer-status': reply(200, { state: 'ANSWERING' }),
+    })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Skip this question' }))
+
+    expect(api.bodyOf('POST /api/conversations/2/messages')).toEqual({ question: 'Skip this question' })
+    gate.resolve(reply(200, assistant('No problem.', {}, 4)))
+  })
+
+  it('opens a new conversation that starts in the flow a START button names, and goes to it', async () => {
+    const begin = assistant('Let us set up your profile. Which degree programme are you studying?', {
+      actions: [{ kind: 'START', target: 'EXPLORATION', label: 'Help me work out what I want to do' }],
+    })
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'x')]),
+      'GET /api/conversations/2/messages': reply(200, [begin]),
+      'POST /api/conversations': reply(201, { conversationId: 9, startedAt: at, title: null }),
+      'GET /api/conversations/9/messages': reply(200, [assistant('What do you enjoy?', {}, 1)]),
+    })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Help me work out what I want to do' }))
+
+    expect(api.bodyOf('POST /api/conversations')).toEqual({ flow: 'exploration' })
+    expect(await screen.findByText('What do you enjoy?')).toBeInTheDocument()
+  })
+
+  it('does not follow a START button for a flow it does not know', async () => {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'x')]),
+      'GET /api/conversations/2/messages': reply(200, [
+        assistant('Hello.', { actions: [{ kind: 'START', target: 'DELETE_EVERYTHING', label: 'Do it' }] }),
+      ]),
+    })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Do it' }))
+
+    expect(api.calls).not.toContain('POST /api/conversations')
+  })
 })

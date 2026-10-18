@@ -45,6 +45,26 @@ public class ConversationService {
         return ConversationView.of(conversations.save(new Conversation(userId, Instant.now())), null);
     }
 
+    /**
+     * A conversation that begins in a flow (items G1, G2, G4): it is created in the flow's state and holds the assistant's
+     * opening message, which the screen shows at once. With no flow it is plain guidance, as before.
+     *
+     * @throws ConversationNotFoundException for a review that is not the caller's own
+     */
+    public ConversationView start(long userId, StartRequest request) {
+        if (request == null || request.flow() == null) {
+            return start(userId);
+        }
+        Reply opening = assistant.opening(request.flow(), userId, request.cvReviewId());
+        return tx.execute(status -> {
+            Conversation conversation = new Conversation(userId, Instant.now());
+            conversation.changeState(opening.state().toMap());
+            Conversation saved = conversations.save(conversation);
+            messages.save(Message.fromAssistant(saved.getId(), opening.text(), opening.grounding(), opening.meta(), Instant.now()));
+            return ConversationView.of(saved, null);
+        });
+    }
+
     public List<ConversationView> list(long userId) {
         List<Conversation> found = conversations.findByUserIdOrderByStartedAtDescIdDesc(userId);
         if (found.isEmpty()) {

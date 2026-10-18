@@ -128,7 +128,9 @@ export const saveProfile = (profile) => request('/profile', { method: 'PUT', bod
 
 // FR-03.
 export const listConversations = () => request('/conversations')
-export const startConversation = () => request('/conversations', { method: 'POST' })
+// With a flow (items G1, G2, G4) the conversation begins in it: {flow: 'onboarding' | 'exploration' | 'cv-coaching', cvReviewId?}.
+export const startConversation = (options) =>
+  options === undefined ? request('/conversations', { method: 'POST' }) : request('/conversations', { method: 'POST', body: options })
 export const getMessages = (conversationId) => request(`/conversations/${encodeURIComponent(conversationId)}/messages`)
 export const ask = (conversationId, question) =>
   request(`/conversations/${encodeURIComponent(conversationId)}/messages`, {

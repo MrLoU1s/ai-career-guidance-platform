@@ -64,7 +64,8 @@ function WithMarkers({ text, messageId, citations, retrievedFrom }) {
  * in the server's words (item A2): a link into a module, or "Tell me more" (item X2), which asks for a fuller answer here.
  * Cards the platform built (recommendations, a career's facts, a comparison, a profile change on offer) follow the text (items
  * A1 and A3). A question that could mean several careers carries one button per career (item U4), which asks it again about that
- * career. An answer still being written (`pending`) shows no raw markers; they appear when the stored message replaces it.
+ * career. A step in a flow (item G1) offers its choices as buttons that send their words (`SAY`), and a button can begin a flow
+ * (`START`). An answer still being written (`pending`) shows no raw markers; they appear when the stored message replaces it.
  */
 export function Message({
   messageId,
@@ -76,6 +77,8 @@ export function Message({
   cards = [],
   onMore,
   onChoose,
+  onSay,
+  onStart,
   onConfirm,
   moreDisabled = false,
   pending = false,
@@ -83,6 +86,8 @@ export function Message({
   const student = sender === 'STUDENT'
   const buttons = actions.map((action) => ({ action, destination: destinationOf(action) })).filter((b) => b.destination !== null)
   const more = onMore !== undefined && actions.some((action) => action?.kind === 'MORE')
+  const says = onSay === undefined ? [] : actions.filter((action) => action?.kind === 'SAY' && typeof action.label === 'string')
+  const starts = onStart === undefined ? [] : actions.filter((action) => action?.kind === 'START' && typeof action.label === 'string')
   const choices = onChoose === undefined ? [] : actions.filter((action) => action?.kind === 'ASK' && typeof action.label === 'string')
   const shown = !student && pending ? hideMarkers(content) : content
   const linked = !student && !pending && messageId !== undefined && retrievedFrom.length > 0
@@ -119,7 +124,7 @@ export function Message({
             <TextLink to="/sources">Sources and credits</TextLink>
           </p>
         )}
-        {(more || buttons.length > 0 || choices.length > 0) && (
+        {(more || buttons.length > 0 || choices.length > 0 || says.length > 0 || starts.length > 0) && (
           <ul aria-label="Next steps" className="flex flex-wrap gap-2">
             {more && (
               <li>
@@ -133,6 +138,30 @@ export function Message({
                 </button>
               </li>
             )}
+            {says.map((action) => (
+              <li key={`say-${action.label}`}>
+                <button
+                  type="button"
+                  onClick={() => onSay(action.label)}
+                  disabled={moreDisabled}
+                  className="inline-block rounded-full border border-primary bg-surface px-4 py-1 text-ink transition duration-150 hover:bg-muted-bg disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {action.label}
+                </button>
+              </li>
+            ))}
+            {starts.map((action) => (
+              <li key={`start-${action.target}`}>
+                <button
+                  type="button"
+                  onClick={() => onStart(action)}
+                  disabled={moreDisabled}
+                  className="inline-block rounded-full border border-primary bg-surface px-4 py-1 text-ink transition duration-150 hover:bg-muted-bg disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {action.label}
+                </button>
+              </li>
+            ))}
             {choices.map((action) => (
               <li key={`ask-${action.careerId ?? action.label}`}>
                 <button

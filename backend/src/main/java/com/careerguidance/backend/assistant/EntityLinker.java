@@ -55,6 +55,11 @@ public class EntityLinker {
      * @param message the student's message
      * @param listed the careers the assistant last listed, in the order it listed them (from the conversation state)
      */
+    /** The skills careers require, as the dataset names them: the vocabulary a student's own words are matched to (item G1). */
+    public List<String> skills() {
+        return skills;
+    }
+
     public Entities link(String message, List<String> listed) {
         List<String> words = words(message);
         return new Entities(careersNamed(words), careersByPlace(message.toLowerCase(Locale.ROOT), listed),

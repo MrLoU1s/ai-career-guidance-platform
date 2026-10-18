@@ -37,11 +37,12 @@ public class AssistantEngine {
     private final FixedReplies fixed;
     private final GuidanceFlow guidance;
     private final AssistantTools tools;
+    private final AssistantFlows flows;
     private final AssistantProperties settings;
 
     public AssistantEngine(GenerationGuard guard, MessageRepository messages, EmbeddingClient embeddings,
             EntityVocabulary vocabulary, StudentContext student, IntentRouter router, FixedReplies fixed, GuidanceFlow guidance,
-            AssistantTools tools, AssistantProperties settings) {
+            AssistantTools tools, AssistantFlows flows, AssistantProperties settings) {
         this.guard = guard;
         this.messages = messages;
         this.embeddings = embeddings;
@@ -51,6 +52,7 @@ public class AssistantEngine {
         this.fixed = fixed;
         this.guidance = guidance;
         this.tools = tools;
+        this.flows = flows;
         this.settings = settings;
     }
 
@@ -92,6 +94,11 @@ public class AssistantEngine {
             }
             return reply.withMeta(notes).withState(next);
         });
+    }
+
+    /** The first message of a conversation started in a flow (items G1, G2, G4), with the state it starts in. */
+    public Reply opening(String flow, long userId, Long cvReviewId) {
+        return flows.opening(flow, userId, cvReviewId);
     }
 
     /**
@@ -178,6 +185,15 @@ public class AssistantEngine {
         }
         if (turn.detection().intent() == Intent.PAY_DEMAND && turn.detection().by() == Detection.Source.RULE) {
             return fixed.payAndDemand();
+        }
+        // a conversation in a flow gives the flow its messages until the flow leaves; a message can also call a flow in
+        Flow active = flows.active(turn.state());
+        if (active != null) {
+            return active.handle(turn);
+        }
+        Reply entered = flows.enteredBy(turn.detection().intent(), turn.state());
+        if (entered != null) {
+            return entered;
         }
         return tools.handle(turn, () -> {
             turn.listener().status(TurnListener.Step.SEARCHING);

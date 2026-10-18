@@ -64,15 +64,39 @@ class AssistantEngineTest {
                 new EntityLinker(List.of(new EntityLinker.Career("C014", "Actuary", List.of())), List.of()),
                 java.util.Map.of("C014", "Actuary")));
         AssistantProperties settings = new AssistantProperties(null, new AssistantProperties.EntitySettings(true, "x"),
-                null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null, null);
         student = mock(StudentContext.class);
         AssistantTools tools = new AssistantTools(mock(com.careerguidance.backend.recommendation.RecommendationService.class),
                 mock(CareerFacts.class), mock(com.careerguidance.backend.profile.ProfileService.class), jdbc,
                 RetrievalRules.load(DATASETS, json));
         engine = new AssistantEngine(new GenerationGuard(1, 1), messages, embeddings, vocabulary, student, router, fixed,
-                guidance, tools, settings);
+                guidance, tools, new AssistantFlows(new OnboardingFlow(mock(SkillSuggestions.class),
+                        mock(com.careerguidance.backend.profile.ProfileService.class), RetrievalRules.load(DATASETS, json))), settings);
         when(messages.findByConversationIdOrderByIdAsc(1L)).thenReturn(List.of());
         when(guidance.handle(any())).thenReturn(new Reply("From the guidance flow.", new Grounding("v", List.of())));
+    }
+
+    @Test
+    void aConversationInOnboardingGivesItsMessagesToTheFlowNotToTheGuidanceFlow() {
+        ConversationState onboarding = ConversationState.empty().inFlow("onboarding", "PROGRAMME", null);
+
+        Reply reply = engine.run(7L, 1L, onboarding, "BBIT");
+
+        assertThat(reply.meta()).containsEntry("flow", "onboarding");
+        assertThat(reply.state().step()).isEqualTo("SKILLS");
+        assertThat(reply.text()).endsWith(OnboardingFlow.SKILLS_Q);
+        verify(guidance, never()).handle(any());
+    }
+
+    @Test
+    void distressInsideAFlowIsStillAnsweredByTheFixedMessage() {
+        ConversationState onboarding = ConversationState.empty().inFlow("onboarding", "PROGRAMME", null);
+
+        Reply reply = engine.run(7L, 1L, onboarding, "I want to end my life");
+
+        assertThat(reply.text()).startsWith("I'm really sorry you're feeling this way");
+        assertThat(reply.meta()).containsEntry("intent", "DISTRESS");
+        verify(guidance, never()).handle(any());
     }
 
     @Test

@@ -47,9 +47,10 @@ class NextStepSuggestionTest {
     @Test
     void aProfileWithNoProgrammeOrNoSkillIsToBeFinishedFirst() {
         profile(null, "Writing");
-        assertThat(suggestion.forUser(7L).target()).isEqualTo(NextStep.PROFILE);
+        assertThat(suggestion.forUser(7L).kind()).isEqualTo(NextStep.START);
+        assertThat(suggestion.forUser(7L).target()).isEqualTo(NextStep.ONBOARDING);
         profile("BSc Informatics");
-        assertThat(suggestion.forUser(7L).target()).isEqualTo(NextStep.PROFILE);
+        assertThat(suggestion.forUser(7L).target()).isEqualTo(NextStep.ONBOARDING);
     }
 
     @Test

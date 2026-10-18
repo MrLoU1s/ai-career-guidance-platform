@@ -27,6 +27,9 @@ import { ErrorMessage, TextLink, secondaryButtonClass } from './ui.jsx'
 // never as prose. A recommendation card shows what the Recommendations screen shows and no more: no score, percentage, label
 // or reason for the match (FR-04's non-outputs hold in chat). A card of a type this version does not know shows nothing.
 
+// The changes to the profile a card may offer; a card with any other action is not drawn.
+const OFFERS = ['ADD_SKILLS', 'ADD_INTERESTS', 'SET_PROGRAMME', 'SET_ROUTES']
+
 const list = (value) => (Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [])
 
 const heading = 'text-sm font-semibold uppercase tracking-wide text-muted-ink'
@@ -181,18 +184,17 @@ function LastReviewCard({ card }) {
 }
 
 /**
- * A profile change the assistant offers (item A1e). Pressing Add asks the screen to make the change through the Profile
+ * A profile change the assistant offers (items A1e, G1, G2). Pressing Add asks the screen to make the change through the Profile
  * endpoint; pressing "No thanks" does nothing to the profile. Neither is remembered: a reopened conversation offers it again,
  * and adding a skill the profile already has changes nothing.
  */
 function ConfirmCard({ card, onConfirm }) {
-  const skills = list(card.skills)
   const [state, setState] = useState({ status: 'idle', error: null })
 
   async function add() {
     setState({ status: 'saving', error: null })
     try {
-      const result = await onConfirm(skills)
+      const result = await onConfirm(card)
       setState({ status: result === 'already' ? 'already' : 'added', error: null })
     } catch (error) {
       setState({ status: 'idle', error: describe(error) })
@@ -241,7 +243,7 @@ export function Cards({ cards = [], onConfirm }) {
       case 'LAST_CV_REVIEW':
         return <LastReviewCard key={index} card={card} />
       case 'CONFIRM':
-        return card.action === 'ADD_SKILLS' ? <ConfirmCard key={index} card={card} onConfirm={onConfirm} /> : null
+        return OFFERS.includes(card.action) ? <ConfirmCard key={index} card={card} onConfirm={onConfirm} /> : null
       default:
         return null
     }

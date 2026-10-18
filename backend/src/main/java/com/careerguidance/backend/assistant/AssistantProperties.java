@@ -25,13 +25,15 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param tools section 3.5: who chooses a tool
  * @param background section 3.8: idle-time jobs
  * @param clarify item U4: asking which career a question means
+ * @param onboarding item G1: matching a student's own words to the skills careers require
  */
 @ConfigurationProperties("app.assistant")
 public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultValue EntitySettings entities,
         @DefaultValue NotCovered notCovered, @DefaultValue StudentBlock studentBlock, @DefaultValue Memory memory,
         @DefaultValue Summary summary, @DefaultValue Prompt prompt, @DefaultValue Streaming streaming,
         @DefaultValue Answer answer, @DefaultValue Citations citations, @DefaultValue SupportCheck supportCheck,
-        @DefaultValue Tools tools, @DefaultValue Background background, @DefaultValue Clarify clarify) {
+        @DefaultValue Tools tools, @DefaultValue Background background, @DefaultValue Clarify clarify,
+        @DefaultValue Onboarding onboarding) {
 
     /**
      * @param enabled off, every message is a plain question (today's behaviour)
@@ -124,5 +126,12 @@ public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultV
      */
     public record Clarify(@DefaultValue("true") boolean enabled, @DefaultValue("0.03") double margin,
             @DefaultValue("3") int maxOptions) {
+    }
+
+    /**
+     * @param skillMatch a phrase the student typed is read as a skill of the dataset when its embedding is at least this
+     *        near the skill's. Provisional; set at the settings freeze
+     */
+    public record Onboarding(@DefaultValue("0.70") double skillMatch) {
     }
 }

@@ -93,7 +93,7 @@ class StudentContextIntegrationTest {
 
     @Test
     void theDashboardSuggestionIsEachStudentsOwn() {
-        assertThat(suggestion.forUser(carol).target()).as("no profile").isEqualTo(NextStep.PROFILE);
+        assertThat(suggestion.forUser(carol).target()).as("no profile").isEqualTo(NextStep.ONBOARDING);
         assertThat(suggestion.forUser(brian).target()).as("a profile and no recommendations").isEqualTo(NextStep.RECOMMENDATIONS);
         assertThat(suggestion.forUser(amara)).as("all three done").isNull();
         recommendation(brian, "C003", "C001");

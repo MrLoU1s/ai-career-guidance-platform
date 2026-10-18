@@ -71,7 +71,7 @@ describe('cards (item A3)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add' }))
 
-    expect(onConfirm).toHaveBeenCalledWith(['Programming'])
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ action: 'ADD_SKILLS', skills: ['Programming'] }))
     expect(await screen.findByText('Added to your profile.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument()
   })

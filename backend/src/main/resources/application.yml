@@ -193,6 +193,8 @@ app:
       enabled: true
       margin: 0.03
       max-options: 3
+    onboarding: # G1: provisional, set at the freeze
+      skill-match: 0.70
   cv-review:
     # FR-05 (Decision 58, specification R1). The limits a student is told on the screen.
     max-bytes: 5MB

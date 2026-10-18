@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -39,6 +40,26 @@ describe('the dashboard suggested next step (item J2)', () => {
     expect(link).toHaveAttribute('href', '/cv-review')
     expect(screen.getByRole('heading', { name: 'Suggested next step' })).toBeInTheDocument()
     expect(screen.getByText('Career Guidance')).toBeInTheDocument()
+  })
+
+  it('welcomes a student with no profile with a short conversation to set it up, and the form as the alternative', async () => {
+    open({
+      'GET /api/assistant/next-step': reply(200, {
+        step: { kind: 'START', target: 'ONBOARDING', label: 'Set up your profile by answering a few questions' },
+      }),
+      'POST /api/conversations': reply(201, { conversationId: 9, startedAt: '2026-10-19T08:00:00Z', title: null }),
+      'GET /api/conversations': reply(200, [{ conversationId: 9, startedAt: '2026-10-19T08:00:00Z', title: null }]),
+      'GET /api/conversations/9/messages': reply(200, [
+        { messageId: 1, sender: 'ASSISTANT', content: 'Which degree programme are you studying?', createdAt: '2026-10-19T08:00:00Z', retrievedFrom: [] },
+      ]),
+    })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Set up your profile by answering a few questions' }))
+
+    expect(screen.getByRole('link', { name: 'Fill in the form instead' })).toHaveAttribute('href', '/profile')
+    expect(api.bodyOf('POST /api/conversations')).toEqual({ flow: 'onboarding' })
+    expect(await screen.findByText('Which degree programme are you studying?')).toBeInTheDocument()
   })
 
   it('shows nothing extra when there is no suggestion', async () => {

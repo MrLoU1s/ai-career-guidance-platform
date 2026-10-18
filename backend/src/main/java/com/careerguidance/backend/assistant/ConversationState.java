@@ -75,6 +75,16 @@ public record ConversationState(String focusCareerId, List<String> listedCareerI
                 step, intent.name());
     }
 
+    /** The state of a conversation that has entered a flow (items G1, G2, G4) at the given step. */
+    public ConversationState inFlow(String newFlow, String newStep, String newGoal) {
+        return new ConversationState(focusCareerId, listedCareerIds, newGoal, newFlow, newStep, lastIntent);
+    }
+
+    /** The state of a conversation that has left its flow and is guidance again. */
+    public ConversationState leaveFlow() {
+        return new ConversationState(focusCareerId, listedCareerIds, null, GUIDANCE, null, lastIntent);
+    }
+
     public ConversationState withListed(List<String> careerIds) {
         return new ConversationState(focusCareerId, careerIds, goal, flow, step, lastIntent);
     }

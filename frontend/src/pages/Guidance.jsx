@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, SendHorizontal } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
-import { getAnswerStatus, getMessages, getProfile, getStarters, listConversations, saveProfile } from '../api.js'
+import { getAnswerStatus, getMessages, getProfile, getStarters, listConversations, saveProfile, startConversation } from '../api.js'
 import { AnswerProgress } from '../components/AnswerProgress.jsx'
 import { Message } from '../components/Message.jsx'
 import { ErrorMessage, PrimaryButton, inputClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import { useChat } from '../chat/ChatContext.jsx'
-import { withSkills } from '../chat/profileChange.js'
+import { FLOWS } from '../chat/flows.js'
+import { applyChange } from '../chat/profileChange.js'
 import {
   EMPTY_THREAD,
   MORE_QUESTION,
@@ -207,14 +208,42 @@ export function Guidance() {
 
   // A profile change the assistant offered (item A1e). It is made only here, on the student's press, through the Profile
   // screen's own endpoint, so FR-02's caps and messages apply; the assistant itself never saves anything.
-  const confirmSkills = useCallback(async (skills) => {
-    const { changed, request } = withSkills(await getProfile(), skills)
+  const confirmChange = useCallback(async (card) => {
+    const { changed, request } = applyChange(await getProfile(), card)
     if (!changed) {
       return 'already'
     }
     await saveProfile(request)
     return 'added'
   }, [])
+
+  // A choice in a flow (item G1): the button's own words are the student's next message.
+  const say = useCallback(
+    (words) => {
+      if (pending !== null) {
+        return
+      }
+      setAlert(null)
+      send({ conversationId, question: words, knownMessages: thread.messages.length })
+    },
+    [pending, send, conversationId, thread.messages.length],
+  )
+
+  // A button that begins a flow opens a new conversation that starts in it, with the assistant's first message already there.
+  const start = useCallback(
+    async (action) => {
+      if (!Object.hasOwn(FLOWS, action.target)) {
+        return
+      }
+      try {
+        const created = await startConversation({ flow: FLOWS[action.target] })
+        navigate(`/guidance/${created.conversationId}`)
+      } catch (error) {
+        setAlert(describe(error))
+      }
+    },
+    [navigate],
+  )
 
   const hasMessages = thread.messages.length > 0 || showingPending
   // A conversation created by this very question is shown at once, not after a needless "loading".
@@ -302,7 +331,9 @@ export function Guidance() {
                   actions={index === thread.messages.length - 1 && !showingPending ? message.actions : undefined}
                   onMore={tellMore}
                   onChoose={choose}
-                  onConfirm={confirmSkills}
+                  onConfirm={confirmChange}
+                  onSay={say}
+                  onStart={start}
                   moreDisabled={pending !== null}
                 />
               ))}
