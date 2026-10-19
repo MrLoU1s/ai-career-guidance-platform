@@ -648,9 +648,10 @@ class ConversationIntegrationTest {
 
         // the prompt showed turn 1's passages under their own numbers and this turn's after them
         List<ChatMessage> prompt = generation.prompts.getLast();
-        assertThat(prompt.get(1).content()).contains("[1] cv-content\ntext of cv-content#what-a-cv-is-for#0")
-                .contains("[2] star-method");
-        assertThat(prompt.getLast().content()).contains("[3] cv-structure").contains("[4] star-method")
+        // each heading names where its guidance comes from, in rule 4's words (Decision 69(e)), from the real register
+        assertThat(prompt.get(1).content()).contains("[1] cv-content (international guidance)\ntext of cv-content#what-a-cv-is-for#0")
+                .contains("[2] star-method (UK guidance)");
+        assertThat(prompt.getLast().content()).contains("[3] cv-structure (international guidance)").contains("[4] star-method (UK guidance)")
                 .endsWith("Student's question: " + LAYOUTS);
         // the grounding record lists the carried passage beside the retrieved ones, marked as carried
         String grounding = jdbc.queryForObject("SELECT grounding::text FROM messages WHERE sender = 'ASSISTANT' "

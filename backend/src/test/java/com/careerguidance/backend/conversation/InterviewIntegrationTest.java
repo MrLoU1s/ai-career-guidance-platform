@@ -248,6 +248,21 @@ class InterviewIntegrationTest {
     }
 
     @Test
+    void theBrowsersStreamedAnswerCarriesTheSameRefusalsInWordsAndStoresNothing() throws Exception {
+        long id = start(amara, "C014");
+
+        String tooLong = mvc.perform(post("/api/conversations/" + id + "/messages").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)
+                .accept(MediaType.TEXT_EVENT_STREAM).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"question\": \"" + "a".repeat(1201) + "\"}")).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+        assertThat(tooLong).contains("event: error\ndata: {\"status\":422,\"message\":\"Please keep your answer to 1200 characters or "
+                + "fewer. Yours has 1201.\"}").doesNotContain("event: done");
+        assertThat(generation.calls.get()).isZero();
+        messages(amara, id).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
     void aCareerRetiredDuringASessionDoesNotEndItButNoNewSessionCanStartForIt() throws Exception {
         long id = start(amara, "C014");
         jdbc.update("UPDATE career_records SET status = 'retired' WHERE career_id = 'C014'");
