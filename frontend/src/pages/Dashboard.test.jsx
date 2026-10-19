@@ -55,9 +55,10 @@ describe('the dashboard suggested next step (item J2)', () => {
     })
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: 'Set up your profile by answering a few questions' }))
-
+    const begin = await screen.findByRole('button', { name: 'Set up your profile by answering a few questions' })
     expect(screen.getByRole('link', { name: 'Fill in the form instead' })).toHaveAttribute('href', '/profile')
+    await user.click(begin)
+
     expect(api.bodyOf('POST /api/conversations')).toEqual({ flow: 'onboarding' })
     expect(await screen.findByText('Which degree programme are you studying?')).toBeInTheDocument()
   })
