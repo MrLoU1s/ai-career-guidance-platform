@@ -2,6 +2,7 @@ package com.careerguidance.backend.assistant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -41,7 +42,11 @@ class NextStepSuggestionTest {
     }
 
     private void reviews(int count) {
-        when(jdbc.queryForObject(anyString(), eq(Integer.class), eq(7L))).thenReturn(count);
+        when(jdbc.queryForObject(contains("cv_reviews"), eq(Integer.class), eq(7L))).thenReturn(count);
+    }
+
+    private void interviews(int count) {
+        when(jdbc.queryForObject(contains("kind = 'INTERVIEW'"), eq(Integer.class), eq(7L))).thenReturn(count);
     }
 
     @Test
@@ -75,12 +80,38 @@ class NextStepSuggestionTest {
     }
 
     @Test
-    void aStudentWhoHasDoneAllThreeHasNoSuggestion() {
+    void aCvReviewAndNoInterviewPracticeSuggestPractisingAnInterviewForTheTopCareer() {
+        profile("BSc Informatics", "Writing");
+        topRecommended(List.of(Map.of("career_id", "C014", "title", "Actuary")));
+        reviews(1);
+        interviews(0);
+
+        NextStep step = suggestion.forUser(7L);
+
+        assertThat(step.kind()).isEqualTo(NextStep.OPEN);
+        assertThat(step.target()).isEqualTo(NextStep.INTERVIEW);
+        assertThat(step.careerId()).isEqualTo("C014");
+        assertThat(step.label()).isEqualTo("Practise an interview for Actuary");
+    }
+
+    @Test
+    void aStudentWhoHasDoneAllFourHasNoSuggestion() {
         profile("BSc Informatics", "Writing");
         topRecommended(List.of(Map.of("career_id", "C014", "title", "Actuary")));
         reviews(2);
+        interviews(1);
 
         assertThat(suggestion.forUser(7L)).isNull();
+    }
+
+    @Test
+    void theCvReviewComesBeforeInterviewPractice() {
+        profile("BSc Informatics", "Writing");
+        topRecommended(List.of(Map.of("career_id", "C014", "title", "Actuary")));
+        reviews(0);
+        interviews(0);
+
+        assertThat(suggestion.forUser(7L).target()).isEqualTo(NextStep.CV_REVIEW);
     }
 
     @Test

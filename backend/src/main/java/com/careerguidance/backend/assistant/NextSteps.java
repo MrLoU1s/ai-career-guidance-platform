@@ -13,17 +13,26 @@ import java.util.List;
  *     more" answer (item X2; Decision 66(g) as Decision 67 changed it);</li>
  * <li>a message about getting career recommendations: {@code See my recommendations};</li>
  * <li>a message about the student's CV: {@code Review my CV}, for the career in focus if there is one;</li>
+ * <li>a message about practising an interview: {@code Practise an interview}, for the career in focus if there is one (item G3);</li>
  * <li>a message about the profile, or about not knowing what to do: {@code Open my profile};</li>
- * <li>a career in focus, when none of the above already opens the CV review: {@code Review my CV for <career>}.</li>
+ * <li>a career in focus, when none of the above already opens the CV review: {@code Review my CV for <career>};</li>
+ * <li>a career in focus, when none of the above already opens interview practice: {@code Practise an interview for <career>}
+ *     (item A1f).</li>
  * </ol>
- * Interview practice and comparing careers join when those modules exist (items G3 and A1c). A student in distress gets no
- * buttons at all.
+ * The buttons open the module and carry the career with them; nothing is started by a message, so a voted intent can only offer.
+ * A student in distress gets no buttons at all.
  */
 public final class NextSteps {
 
     static final int MAX = 3;
 
     private NextSteps() {
+    }
+
+    /** Opens interview practice with the career chosen, or with none chosen when the conversation is about no career. */
+    private static NextStep interview(String careerId, String title) {
+        return title == null ? NextStep.open(NextStep.INTERVIEW, "Practise an interview", null)
+                : NextStep.open(NextStep.INTERVIEW, "Practise an interview for " + title, careerId);
     }
 
     /**
@@ -45,6 +54,7 @@ public final class NextSteps {
             steps.add(NextStep.more());
         }
         boolean reviewOffered = false;
+        boolean interviewOffered = false;
         switch (intent) {
             case RECOMMEND -> steps.add(NextStep.open(NextStep.RECOMMENDATIONS, "See my recommendations", null));
             case CV_HELP -> {
@@ -52,12 +62,19 @@ public final class NextSteps {
                         : NextStep.open(NextStep.CV_REVIEW, "Review my CV for " + focusTitle, focusCareerId));
                 reviewOffered = true;
             }
+            case INTERVIEW -> {
+                steps.add(interview(focusCareerId, focusTitle));
+                interviewOffered = true;
+            }
             case PROFILE_BUILD, PROFILE_UPDATE, EXPLORE -> steps.add(NextStep.open(NextStep.PROFILE, "Open my profile", null));
             default -> {
             }
         }
         if (!reviewOffered && focusTitle != null) {
             steps.add(NextStep.open(NextStep.CV_REVIEW, "Review my CV for " + focusTitle, focusCareerId));
+        }
+        if (!interviewOffered && focusTitle != null) {
+            steps.add(interview(focusCareerId, focusTitle));
         }
         return steps.size() <= MAX ? steps : steps.subList(0, MAX);
     }

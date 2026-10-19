@@ -102,6 +102,16 @@ public class AssistantEngine {
     }
 
     /**
+     * The first message of a practice interview for an active career (item G3), with the state it starts in: fixed text, no model
+     * call.
+     *
+     * @throws InterviewRefusedException for no career, an unknown one or a retired one (FR-06's exception)
+     */
+    public Reply interviewOpening(String careerId) {
+        return flows.interviewOpening(careerId);
+    }
+
+    /**
      * "Tell me more" (item X2; Decision 66(g)): the student pressed the button, so there is no intent vote, no embedding
      * and no retrieval. The answer extends the conversation's latest answer, which must have been built from passages and
      * must not itself be a "Tell me more" answer; otherwise nothing is generated. The conversation's state is left as it was.

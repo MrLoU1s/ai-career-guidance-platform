@@ -1,5 +1,8 @@
 package com.careerguidance.backend.assistant;
 
+import java.util.List;
+import java.util.Map;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -26,6 +29,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param background section 3.8: idle-time jobs
  * @param clarify item U4: asking which career a question means
  * @param onboarding item G1: matching a student's own words to the skills careers require
+ * @param exploration item G2: the sections each answer's passage is chosen from (Decision 69(b))
+ * @param interview item G3: the practice interview's length, caps and passages (Decision 69(c))
  */
 @ConfigurationProperties("app.assistant")
 public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultValue EntitySettings entities,
@@ -33,7 +38,26 @@ public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultV
         @DefaultValue Summary summary, @DefaultValue Prompt prompt, @DefaultValue Streaming streaming,
         @DefaultValue Answer answer, @DefaultValue Citations citations, @DefaultValue SupportCheck supportCheck,
         @DefaultValue Tools tools, @DefaultValue Background background, @DefaultValue Clarify clarify,
-        @DefaultValue Onboarding onboarding) {
+        @DefaultValue Onboarding onboarding, @DefaultValue Exploration exploration, @DefaultValue Interview interview) {
+
+    /**
+     * Checked as the backend starts, so a setting that would break a session fails at once (Decision 69(c)): the first answer
+     * of an interview is sent with the passages, which are never sent again, so it and its reply must stay in the window for the
+     * whole session; and the passages are carried only when carrying is on.
+     */
+    public AssistantProperties {
+        if (interview != null && prompt != null) {
+            if (interview.questions() > prompt.carriedExchanges()) {
+                throw new IllegalStateException("app.assistant.interview.questions (" + interview.questions() + ") must be no more "
+                        + "than app.assistant.prompt.carried-exchanges (" + prompt.carriedExchanges() + "): the first answer and "
+                        + "its passages must not leave the prompt during a session.");
+            }
+            if (!prompt.carryPassages()) {
+                throw new IllegalStateException("app.assistant.prompt.carry-passages must be on: an interview's passages are "
+                        + "sent once, with the first answer, and carried after it.");
+            }
+        }
+    }
 
     /**
      * @param enabled off, every message is a plain question (today's behaviour)
@@ -133,5 +157,67 @@ public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultV
      *        near the skill's. Provisional; set at the settings freeze
      */
     public record Onboarding(@DefaultValue("0.70") double skillMatch) {
+    }
+
+    /**
+     * @param sections for each step of the exploration ({@code interests}, {@code confidence}, {@code expectations},
+     *        {@code limits}), the sections its passage is chosen from, each a key {@code document#section-slug}. Where a step
+     *        lists several, the passage nearest to its question and the student's answer is taken. The starting lists are
+     *        Decision 69(b)'s, from the real-model look; set at the settings freeze
+     */
+    public record Exploration(Map<String, List<String>> sections) {
+
+        public static final List<String> STEPS = List.of("interests", "confidence", "expectations", "limits");
+
+        static final Map<String, List<String>> STARTING = Map.of(
+                "interests", List.of("career-capability-and-reflection#building-and-developing-your-self-concept"),
+                "confidence", List.of("career-capability-and-reflection#recognising-you-have-a-right-to-a-career",
+                        "career-power-and-strategy#exercising-agency-and-mobility"),
+                "expectations", List.of(
+                        "career-structures-and-opportunities#understanding-the-possibilities-for-decent-work-and-entrepreneurship"),
+                "limits", List.of("career-context-and-culture#being-part-of-a-family",
+                        "career-context-and-culture#living-in-spaces-and-places",
+                        "career-context-and-culture#being-part-of-a-community",
+                        "career-structures-and-opportunities#dealing-with-gendered-expectations-and-inequalities",
+                        "career-power-and-strategy#exercising-agency-and-mobility"));
+
+        public Exploration {
+            sections = sections == null || sections.isEmpty() ? STARTING : Map.copyOf(sections);
+            for (String step : STEPS) {
+                if (sections.get(step) == null || sections.get(step).isEmpty()) {
+                    throw new IllegalStateException("app.assistant.exploration.sections." + step + " must name at least one "
+                            + "section, as document#section-slug.");
+                }
+            }
+        }
+    }
+
+    /**
+     * @param questions the planned number of questions, a follow-up counting as one (FR-06's configured length; Decision 69(c)
+     *        starts at 5). It must be no more than {@code prompt.carried-exchanges}
+     * @param maxTokens the cap on one reply; the longest in the look was 87 tokens and the label must not be cut off
+     * @param maxAnswerChars the longest answer accepted (about 200 words, some 12 s of reading on the server); a longer one is
+     *        refused before anything is generated. All provisional until the freeze
+     * @param sections the passages shown once with the first answer, each {@code document#section-slug}; {@code {profile}}
+     *        stands for the career's own profile document
+     */
+    public record Interview(@DefaultValue("5") int questions, @DefaultValue("240") int maxTokens,
+            @DefaultValue("1200") int maxAnswerChars, List<String> sections) {
+
+        /** In a section key, the career's profile document: {@code profile-c014} for C014. */
+        public static final String PROFILE = "{profile}";
+
+        static final List<String> STARTING = List.of(PROFILE + "#what-this-career-is", PROFILE + "#skills-the-work-draws-on",
+                "star-method#what-star-stands-for", "star-method#how-to-use-it",
+                "common-interview-questions#questions-about-your-work-history",
+                "common-interview-questions#questions-about-your-strengths");
+
+        public Interview {
+            if (questions < 1 || maxTokens < 1 || maxAnswerChars < 1) {
+                throw new IllegalStateException("app.assistant.interview: questions, max-tokens and max-answer-chars must be "
+                        + "at least 1.");
+            }
+            sections = sections == null || sections.isEmpty() ? STARTING : List.copyOf(sections);
+        }
     }
 }

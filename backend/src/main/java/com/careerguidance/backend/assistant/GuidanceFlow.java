@@ -101,18 +101,46 @@ public class GuidanceFlow implements Flow {
     private Reply generateAnswer(TurnContext turn, Retrieval found, String reviewBlock) {
         Prompt prompt = prompts.compose(turn.question(), found.passages(), turn.history(), turn.studentBlock(),
                 retrieval.passagesByKey(prompts.carriedPassageKeys(turn.history())), reviewBlock);
+        return answerTo(turn, prompt, Grounding.of(found), null);
+    }
+
+    /**
+     * The answer to a prompt a flow composed itself (items G2 and G3 choose their own passages and send their own request): the
+     * model's reply, generated under the guard, its markers checked against the numbers the prompt showed, and the grounding
+     * record of what the answer was built from.
+     *
+     * @param retrieved the passages the prompt shows as this turn's own, as a grounding record
+     * @param maxTokens the cap on the reply, or null for the usual answer's
+     */
+    Reply answerTo(TurnContext turn, Prompt prompt, Grounding retrieved, Integer maxTokens) {
+        return replyOf(prompt, write(turn, prompt, maxTokens), retrieved);
+    }
+
+    /** The model's reply to a prompt, checked: generated under the guard, with its markers tested against the numbers shown. */
+    AnswerCheck.Checked write(TurnContext turn, Prompt prompt, Integer maxTokens) {
         long started = System.nanoTime();
-        Generation generated = generate(turn.userId(), turn.listener(), prompt.messages(), null);
+        Generation generated = generate(turn.userId(), turn.listener(), prompt.messages(), maxTokens);
         AnswerCheck.Checked answer = AnswerCheck.check(generated, knownNumbers(prompt));
-        log.info("Answer generated in {} ms: {} prompt tokens, {} generated, stop reason {}, {} passages",
+        log.info("Answer generated in {} ms: {} prompt tokens, {} generated, stop reason {}",
                 (System.nanoTime() - started) / 1_000_000, generated.promptTokens(), generated.generatedTokens(),
-                generated.doneReason(), found.passages().size());
+                generated.doneReason());
+        return answer;
+    }
+
+    /** A checked answer as the reply to store: its notes (the first passage number, the markers it kept) and its grounding. */
+    Reply replyOf(Prompt prompt, AnswerCheck.Checked answer, Grounding retrieved) {
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("covered", true);
-        meta.put(PassageNumbers.FIRST, prompt.firstNumber());
+        if (!retrieved.passages().isEmpty()) {
+            meta.put(PassageNumbers.FIRST, prompt.firstNumber());
+        }
         recordCitations(meta, prompt, answer);
-        Grounding grounding = Grounding.of(found).withCarried(citedCarried(prompt, answer));
-        return new Reply(answer.text(), grounding, meta, null);
+        return new Reply(answer.text(), retrieved.withCarried(citedCarried(prompt, answer)), meta, null);
+    }
+
+    /** The markers a text may use in an answer to this prompt: the numbers it showed, or none when citations are off. */
+    Set<Integer> numbersShownIn(Prompt prompt) {
+        return knownNumbers(prompt);
     }
 
     /**

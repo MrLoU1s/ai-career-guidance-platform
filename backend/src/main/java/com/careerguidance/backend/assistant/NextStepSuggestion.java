@@ -12,9 +12,9 @@ import com.careerguidance.backend.profile.ProfileView;
 
 /**
  * The dashboard's one suggestion (item J2): what the student could do next, from where they are, by fixed rules and with
- * no model call. In order: set the profile up in a conversation (item J1, the welcome of a first sign-in); see the careers matched to it; review the CV for the top career. When none
- * applies there is no suggestion. Interview practice joins when that module exists (item G3). Everything is read for the one
- * student the token names.
+ * no model call. In order: set the profile up in a conversation (item J1, the welcome of a first sign-in); see the careers matched
+ * to it; review the CV for the top career; practise an interview for the top career (item G3). When none applies there is no
+ * suggestion. Everything is read for the one student the token names.
  */
 @Component
 public class NextStepSuggestion {
@@ -51,10 +51,16 @@ public class NextStepSuggestion {
         if (top.isEmpty()) {
             return NextStep.open(NextStep.RECOMMENDATIONS, "See the careers matched to your profile", null);
         }
+        String title = (String) top.get(0).get("title");
+        String careerId = (String) top.get(0).get("career_id");
         Integer reviews = jdbc.queryForObject("SELECT count(*) FROM cv_reviews WHERE user_id = ?", Integer.class, userId);
         if (reviews == null || reviews == 0) {
-            String title = (String) top.get(0).get("title");
-            return NextStep.open(NextStep.CV_REVIEW, "Review your CV for " + title, (String) top.get(0).get("career_id"));
+            return NextStep.open(NextStep.CV_REVIEW, "Review your CV for " + title, careerId);
+        }
+        Integer sessions = jdbc.queryForObject("SELECT count(*) FROM conversations WHERE user_id = ? AND kind = 'INTERVIEW'",
+                Integer.class, userId);
+        if (sessions == null || sessions == 0) {
+            return NextStep.open(NextStep.INTERVIEW, "Practise an interview for " + title, careerId);
         }
         return null;
     }

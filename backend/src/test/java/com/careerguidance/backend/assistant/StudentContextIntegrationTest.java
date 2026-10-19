@@ -95,12 +95,19 @@ class StudentContextIntegrationTest {
     void theDashboardSuggestionIsEachStudentsOwn() {
         assertThat(suggestion.forUser(carol).target()).as("no profile").isEqualTo(NextStep.ONBOARDING);
         assertThat(suggestion.forUser(brian).target()).as("a profile and no recommendations").isEqualTo(NextStep.RECOMMENDATIONS);
-        assertThat(suggestion.forUser(amara)).as("all three done").isNull();
+        NextStep practise = suggestion.forUser(amara);
+        assertThat(practise.target()).as("amara has recommendations and a review, and no interview practice").isEqualTo(NextStep.INTERVIEW);
+        assertThat(practise.careerId()).as("her own top career").isEqualTo("C001");
+        jdbc.update("INSERT INTO conversations (user_id, started_at, kind, career_id) VALUES (?, now(), 'INTERVIEW', 'C001')", amara);
+        assertThat(suggestion.forUser(amara)).as("all four done").isNull();
         recommendation(brian, "C003", "C001");
         NextStep review = suggestion.forUser(brian);
         assertThat(review.target()).isEqualTo(NextStep.CV_REVIEW);
         assertThat(review.careerId()).as("brian's own top career").isEqualTo("C003");
         assertThat(suggestion.forUser(amara)).as("brian's recommendations do not reach amara").isNull();
+        jdbc.update("INSERT INTO cv_reviews (user_id, career_id, submitted_cv, structured_feedback, grounding, created_at) "
+                + "VALUES (?, NULL, 'cv', '{}'::jsonb, '{}'::jsonb, now())", brian);
+        assertThat(suggestion.forUser(brian).target()).as("amara's interview session is not brian's").isEqualTo(NextStep.INTERVIEW);
     }
 
     @Test

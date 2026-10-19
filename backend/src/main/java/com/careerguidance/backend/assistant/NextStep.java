@@ -12,7 +12,8 @@ import java.util.Map;
  * @param kind {@code OPEN}: go to a module; {@code MORE}: "Tell me more", which asks for a fuller answer in the same
  *        conversation (item X2) and goes nowhere; {@code ASK}: one of the careers a question might mean (item U4);
  *        {@code START}: begin a conversation in a flow; {@code SAY}: send the label as the student's next message
- * @param target {@code RECOMMENDATIONS}, {@code CV_REVIEW} or {@code PROFILE}; {@code MORE} for the button of that kind
+ * @param target {@code RECOMMENDATIONS}, {@code CV_REVIEW}, {@code INTERVIEW} or {@code PROFILE}; {@code MORE} for the button of
+ *        that kind
  * @param careerId the career the module opens with, or null
  */
 public record NextStep(String kind, String target, String label, String careerId) {
@@ -29,6 +30,7 @@ public record NextStep(String kind, String target, String label, String careerId
     public static final String EXPLORATION = "EXPLORATION";
     public static final String RECOMMENDATIONS = "RECOMMENDATIONS";
     public static final String CV_REVIEW = "CV_REVIEW";
+    public static final String INTERVIEW = "INTERVIEW";
     public static final String PROFILE = "PROFILE";
 
     /** The "Tell me more" button (item X2); the words are the server's like every button's. */

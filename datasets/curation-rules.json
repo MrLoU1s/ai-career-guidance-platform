@@ -452,7 +452,20 @@
       "kind",
       "sources",
       "licence_ids",
-      "date_taken"
+      "date_taken",
+      "origin"
+    ],
+    "origins": [
+      "uk",
+      "international",
+      "kenya",
+      "dataset"
+    ],
+    "_origins_note": [
+      "Decision 69(e): where a document's guidance comes from, so a passage can say so in the prompt and the model can follow rule 4 (name where international guidance comes from; practice in Kenya may differ).",
+      "dataset = a generated document (kind generated: a career profile, a field or a sector overview), built from the platform's own records and extracts; the prompt shows no label for it.",
+      "Any other document: kenya when every source is in geography.kenyan_sources; uk when every source is in geography.uk_sources; international when its sources are international and not all UK, or mix international and Kenyan ones (the safe label: a mixed document's international statements are attributed in their own sentences).",
+      "tools/validate_kb.py derives the expected value from the sources and refuses a register row that differs. The importer checks only that the value is one of these, because the sources' classification lives in geography, which a deployed copy does not re-check."
     ],
     "provenance_columns": [
       "document_id",
@@ -661,6 +674,12 @@
         "NCS-TOP10",
         "YOUNG2019",
         "ILO-HANDBOOK-2024"
+      ],
+      "uk_sources": [
+        "NCS-CV",
+        "NCS-INTERVIEW",
+        "NCS-STAR",
+        "NCS-TOP10"
       ],
       "kenyan_sources": [
         "KESIC",

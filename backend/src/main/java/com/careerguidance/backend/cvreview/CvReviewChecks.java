@@ -177,7 +177,21 @@ public final class CvReviewChecks {
      * The same two tests the review's own suggestions pass.
      */
     public static boolean writesTheCv(String reply, String cvText) {
-        return carriesRewrite(reply, flat(cvText)) || banned(reply);
+        return putsNewWordsInQuotes(reply, cvText) || usesBannedWording(reply);
+    }
+
+    /**
+     * Four or more words in quotation marks that {@code text} does not contain: the reply is putting words of its own in the
+     * student's mouth. In a conversation about a review the text is the CV (item G4); in a practice interview it is the
+     * student's answer (item G3, Decision 69(c)).
+     */
+    public static boolean putsNewWordsInQuotes(String reply, String text) {
+        return carriesRewrite(reply, flat(text));
+    }
+
+    /** The wording a review may not use: a score, a rating, a hiring, pay or demand claim (FR-05 Not output). */
+    public static boolean usesBannedWording(String reply) {
+        return banned(reply);
     }
 
     /** A change that puts four or more words in quotation marks that the CV does not contain is writing the CV. */

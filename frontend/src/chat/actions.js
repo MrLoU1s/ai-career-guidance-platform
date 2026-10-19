@@ -5,18 +5,22 @@
 const MODULES = {
   RECOMMENDATIONS: '/recommendations',
   CV_REVIEW: '/cv-review',
+  INTERVIEW: '/interview',
   PROFILE: '/profile',
 }
 
+/** The modules that take a career with them, in router state. */
+const TAKES_A_CAREER = new Set(['CV_REVIEW', 'INTERVIEW'])
+
 /**
  * Where a next-step button goes, as the props of a router link, or null for a button this version cannot take. The career
- * travels in router state, not in the address, as the Recommendations screen carries it into the CV review; the CV Review
- * screen checks it against the active careers when it loads.
+ * travels in router state, not in the address, as the Recommendations screen carries it into the CV review and into interview
+ * practice; each of those screens checks it against the active careers when it loads.
  */
 export function destinationOf(action) {
   if (action?.kind !== 'OPEN' || !Object.hasOwn(MODULES, action.target) || typeof action.label !== 'string') {
     return null
   }
   const to = MODULES[action.target]
-  return action.target === 'CV_REVIEW' && action.careerId ? { to, state: { careerId: action.careerId } } : { to }
+  return TAKES_A_CAREER.has(action.target) && action.careerId ? { to, state: { careerId: action.careerId } } : { to }
 }

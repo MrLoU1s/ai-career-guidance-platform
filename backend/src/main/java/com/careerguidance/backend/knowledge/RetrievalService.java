@@ -189,6 +189,44 @@ public class RetrievalService {
     }
 
     /**
+     * The passages of named sections (Decision 69(b), (c)): a section key is {@code document#section-slug}, and every chunk of the
+     * section is returned, in the order the keys are given and then the chunks' own order, ranked from 1 in that order, each with
+     * its similarity to the given vector. There is no threshold: the flow that names the material has chosen it, and the
+     * similarity is recorded for the audit or used to choose between the passages of several sections. A section that is not in
+     * the index gives nothing, so the caller sees a shortfall instead of a guess.
+     */
+    public List<RetrievedPassage> passagesOfSections(List<String> sectionKeys, float[] vector) {
+        if (sectionKeys.isEmpty()) {
+            return List.of();
+        }
+        String placeholders = String.join(", ", java.util.Collections.nCopies(sectionKeys.size(), "?"));
+        List<Object> arguments = new java.util.ArrayList<>();
+        arguments.add(KnowledgeBaseImporter.vectorLiteral(vector));
+        arguments.addAll(sectionKeys);
+        List<RetrievedPassage> found = jdbc.query("SELECT passage_key, document_id, provenance->>'document_title' AS document_title, "
+                + "source_text, 1 - cosine_distance(embedding, CAST(? AS vector)) AS similarity FROM kb_passages "
+                + "WHERE regexp_replace(passage_key, '#[0-9]+$', '') IN (" + placeholders + ") ORDER BY passage_id",
+                (rs, row) -> new RetrievedPassage(rs.getString("passage_key"), rs.getString("document_id"),
+                        rs.getString("document_title"), rs.getString("source_text"), 0, rs.getDouble("similarity")),
+                arguments.toArray());
+        List<RetrievedPassage> ordered = found.stream()
+                .sorted(Comparator.comparingInt((RetrievedPassage p) -> sectionKeys.indexOf(sectionOf(p.passageKey())))
+                        .thenComparing(RetrievedPassage::passageKey))
+                .toList();
+        List<RetrievedPassage> ranked = new ArrayList<>(ordered.size());
+        for (int i = 0; i < ordered.size(); i++) {
+            RetrievedPassage p = ordered.get(i);
+            ranked.add(new RetrievedPassage(p.passageKey(), p.documentId(), p.documentTitle(), p.text(), i + 1, p.similarity()));
+        }
+        return ranked;
+    }
+
+    /** {@code document#section-slug#2} is in section {@code document#section-slug}. */
+    static String sectionOf(String passageKey) {
+        return passageKey.replaceAll("#[0-9]+$", "");
+    }
+
+    /**
      * The passages with the given keys, as they are now in the index, for rebuilding the prompt an earlier turn was
      * answered with (Decision 65). Rank and similarity are not known here; the caller has them from the grounding
      * record. A key no longer in the index is absent from the result.

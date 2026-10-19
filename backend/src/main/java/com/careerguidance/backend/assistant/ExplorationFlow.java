@@ -11,18 +11,33 @@ import org.springframework.stereotype.Component;
 
 import com.careerguidance.backend.conversation.Grounding;
 import com.careerguidance.backend.conversation.Message;
+import com.careerguidance.backend.conversation.PassageNumbers;
+import com.careerguidance.backend.conversation.PromptBuilder;
+import com.careerguidance.backend.conversation.PromptBuilder.Prompt;
 import com.careerguidance.backend.knowledge.EmbeddingClient;
+import com.careerguidance.backend.knowledge.KnowledgeBaseUnavailableException;
 import com.careerguidance.backend.knowledge.RetrievalRules;
+import com.careerguidance.backend.knowledge.RetrievalService;
+import com.careerguidance.backend.knowledge.RetrievalService.Retrieval;
+import com.careerguidance.backend.knowledge.RetrievalService.RetrievedPassage;
 import com.careerguidance.backend.profile.ProfileLimits;
+import com.careerguidance.backend.profile.ProfileService;
+import com.careerguidance.backend.profile.ProfileView;
 
 /**
  * Exploration for a student who does not know what they want (item G2). It follows Social Cognitive Career Theory, the lens
  * Chapter 2 uses: what the student enjoys (interests), what they feel able to do (self-efficacy), what they hope a career
  * will give them (outcome expectations), and what limits their choices (constraints). The four questions are fixed and make no
- * model call. After the fourth, the answers are put to the guidance flow as one question, so the one grounded call reflects them
- * back from the career-planning material, with its citations and its refusal to guess like any other answer; then the interests
- * named are offered as a profile change (a card, saved only on the student's press) and the recommendations are one button away.
- * It reuses FR-02 and FR-04 and adds no ranking of its own.
+ * model call.
+ *
+ * <p>After the fourth answer one grounded call reflects the answers back, as Decision 69(b) redesigned it. Each answered question
+ * gets one passage of the career-planning documents, chosen by rule from the sections named for its step
+ * ({@code app.assistant.exploration.sections}), not by the guidance flow's retrieval, which found the generic passages: where a
+ * step names several sections, the passage nearest to the step's question and the student's answer is taken, and a passage is not
+ * taken twice. The model is then sent a fixed request that sets each answer beside the number of its passage and asks for a
+ * reflection that names no career. The careers come from FR-04 itself, not from the model: after the reflection the flow adds,
+ * with no model call, the interests card, a skills card read from the confidence answer, the buttons, and one fixed sentence that
+ * says how to see careers ranked from the profile. Nothing is saved except on the student's press of a card.
  *
  * <p>The flow's state holds the step only. The answers stay in the messages, where the reflection reads them.
  */
@@ -52,6 +67,14 @@ public class ExplorationFlow implements Flow {
     static final String NOTHING_TO_REFLECT = "I have nothing to work from, since every question was skipped. Tell me a little about "
             + "what you enjoy and I will start again, or ask me for your career recommendations.";
 
+    /** Decision 69(b): the sentence that follows the reflection as its own paragraph, with no marker, before the cards. */
+    static final String TO_SEE_CAREERS = "To see careers ranked from your profile, add what you want to keep below, then press Show me "
+            + "my career recommendations.";
+
+    private static final String[] LABELS = {"What I enjoy: ", "What I feel confident doing: ", "What I want a career to give me: ",
+            "What limits my choices: "};
+    private static final String[] QUESTIONS = {INTERESTS_Q, CONFIDENCE_Q, EXPECTATIONS_Q, LIMITS_Q};
+
     enum Step {
         INTERESTS, CONFIDENCE, EXPECTATIONS, LIMITS;
 
@@ -67,11 +90,22 @@ public class ExplorationFlow implements Flow {
     private final GuidanceFlow guidance;
     private final EmbeddingClient embeddings;
     private final RetrievalRules rules;
+    private final RetrievalService retrieval;
+    private final PromptBuilder prompts;
+    private final SkillSuggestions skills;
+    private final ProfileService profiles;
+    private final AssistantProperties settings;
 
-    public ExplorationFlow(GuidanceFlow guidance, EmbeddingClient embeddings, RetrievalRules rules) {
+    public ExplorationFlow(GuidanceFlow guidance, EmbeddingClient embeddings, RetrievalRules rules, RetrievalService retrieval,
+            PromptBuilder prompts, SkillSuggestions skills, ProfileService profiles, AssistantProperties settings) {
         this.guidance = guidance;
         this.embeddings = embeddings;
         this.rules = rules;
+        this.retrieval = retrieval;
+        this.prompts = prompts;
+        this.skills = skills;
+        this.profiles = profiles;
+        this.settings = settings;
     }
 
     @Override
@@ -111,33 +145,112 @@ public class ExplorationFlow implements Flow {
     }
 
     /**
-     * The fourth answer is in: the four are put to the guidance flow as one question, and its grounded answer is the
-     * reflection. A card offers the interests named, and the recommendations are one button away.
+     * The fourth answer is in. One passage is chosen for each answer by rule, the fixed request goes to the model after them, and
+     * its grounded reflection is followed by the sentence, the cards and the buttons the platform adds.
      */
     private Reply reflect(TurnContext turn, String lastAnswer, boolean lastSkipped) {
         List<String> answers = answers(turn.history(), Step.LIMITS.ordinal());
         answers.add(lastSkipped ? "" : lastAnswer);
-        String question = reflection(answers);
         ConversationState after = turn.state().leaveFlow();
-        if (question == null) {
+        if (answers.stream().allMatch(String::isBlank)) {
             return fixed(NOTHING_TO_REFLECT, List.of(), choices(RECOMMEND), after);
         }
-        TurnContext composed = new TurnContext(turn.userId(), turn.conversationId(), question, turn.history(), after,
-                embeddings.embed(List.of(question)), Detection.rule(Intent.ASK), Entities.NONE, turn.studentBlock(),
-                turn.careerTitles(), turn.listener());
         turn.listener().status(TurnListener.Step.SEARCHING);
-        Reply answer = guidance.answer(composed);
+        List<RetrievedPassage> chosen = new ArrayList<>();
+        int[] passageOf = choosePassages(answers, chosen);
+        if (chosen.isEmpty()) {
+            // The sections are named by a setting; none being in the index means the knowledge base is not what the setting expects.
+            throw new KnowledgeBaseUnavailableException("none of the exploration's sections is in the index");
+        }
+        int first = PassageNumbers.next(turn.history());
+        Prompt prompt = prompts.composeFixedRequest(request(answers, passageOf, first), chosen, first, turn.studentBlock());
+        Reply reflection = guidance.answerTo(turn, prompt, Grounding.of(new Retrieval(chosen, rules.kbVersion())), null);
 
-        Map<String, Object> more = new LinkedHashMap<>();
-        more.put("flow", NAME);
+        List<Card> cards = new ArrayList<>();
+        ProfileView profile = profiles.view(turn.userId());
         List<String> interests = SkillSuggestions.interestPhrases(answers.get(0), ProfileLimits.MAX_INTEREST_LENGTH);
         if (!interests.isEmpty()) {
-            more.put("cards", List.of(Proposals.interests(interests).toMap()));
+            cards.add(Proposals.interests(interests));
+        }
+        List<String> offered = answers.get(1).isBlank() ? List.of()
+                : skills.suggest(answers.get(1), profile.declaredSkills(), ProfileLimits.MAX_SKILLS - profile.declaredSkills().size());
+        if (!offered.isEmpty()) {
+            cards.add(Proposals.skills(offered));
+        }
+        Map<String, Object> more = new LinkedHashMap<>();
+        more.put("flow", NAME);
+        if (!cards.isEmpty()) {
+            more.put("cards", cards.stream().map(Card::toMap).toList());
         }
         List<Map<String, Object>> buttons = new ArrayList<>(choices(RECOMMEND));
         buttons.add(NextStep.open(NextStep.PROFILE, "Open my profile", null).toMap());
         more.put("actions", buttons);
-        return answer.withMeta(more).withState(after);
+        return reflection.withText(reflection.text() + "\n\n" + TO_SEE_CAREERS).withMeta(more).withState(after);
+    }
+
+    /**
+     * One passage for each answered question, by rule (Decision 69(b)): of the sections named for the step, the passage nearest to
+     * the step's question and the student's answer, none taken twice; a skipped question gets none. The passages go into
+     * {@code chosen} in the order of the questions, ranked from 1, and the result holds, for each answer, the rank of its passage
+     * or 0.
+     */
+    private int[] choosePassages(List<String> answers, List<RetrievedPassage> chosen) {
+        List<Integer> answered = new ArrayList<>();
+        List<String> texts = new ArrayList<>();
+        for (int i = 0; i < answers.size(); i++) {
+            if (!answers.get(i).isBlank()) {
+                answered.add(i);
+                texts.add(QUESTIONS[i] + " " + answers.get(i));
+            }
+        }
+        List<float[]> vectors = embeddings.embed(texts);
+        int[] rankOf = new int[answers.size()];
+        for (int n = 0; n < answered.size(); n++) {
+            int i = answered.get(n);
+            List<String> sections = settings.exploration().sections().get(AssistantProperties.Exploration.STEPS.get(i));
+            RetrievedPassage best = null;
+            for (RetrievedPassage candidate : retrieval.passagesOfSections(sections, vectors.get(n))) {
+                boolean taken = chosen.stream().anyMatch(p -> p.passageKey().equals(candidate.passageKey()));
+                if (!taken && (best == null || candidate.similarity() > best.similarity())) {
+                    best = candidate;
+                }
+            }
+            if (best != null) {
+                int rank = chosen.size() + 1;
+                chosen.add(new RetrievedPassage(best.passageKey(), best.documentId(), best.documentTitle(), best.text(), rank,
+                        best.similarity()));
+                rankOf[i] = rank;
+            }
+        }
+        return rankOf;
+    }
+
+    /**
+     * The model's request, Decision 69(b) word for word. A line is written only for a question that was answered; the answer is
+     * cleaned as a review is ({@link CvCoachingFlow#scrub}: no brackets, one line, cut to a length), so it cannot pass as a marker
+     * or close a block; and the number is the one its passage is shown under.
+     *
+     * @param passageOf for each answer, the rank of its passage, or 0 for none
+     * @param first the number the first passage is shown under
+     */
+    static String request(List<String> answers, int[] passageOf, int first) {
+        StringBuilder request = new StringBuilder("Student's answers to four questions about what they want from a career:\n");
+        for (int i = 0; i < Math.min(LABELS.length, answers.size()); i++) {
+            if (answers.get(i).isBlank()) {
+                continue;
+            }
+            request.append(LABELS[i]).append(CvCoachingFlow.scrub(answers.get(i)));
+            if (passageOf[i] > 0) {
+                request.append(" (passage [").append(first + passageOf[i] - 1).append("])");
+            }
+            request.append('\n');
+        }
+        request.append("(Reflect these answers back to the student, in about 120 words. Take the answers one at a time, in the order "
+                + "given, and for each write one or two sentences: say in a few words what the student told you, then link it to an "
+                + "idea from the passage named beside that answer. End with one small step they could take next to explore, if the "
+                + "passages suggest one. Saying back what the student told you needs no number. Do not name or suggest any career, do "
+                + "not say which careers would suit them, and do not judge their answers. Every rule above still applies.)");
+        return request.toString();
     }
 
     /**
@@ -154,23 +267,6 @@ public class ExplorationFlow implements Flow {
             }
         }
         return found;
-    }
-
-    /** The one question the four answers make, or null when none was given. Draft wording, to be settled by Opus (Part 16). */
-    static String reflection(List<String> answers) {
-        String[] labels = {"What I enjoy: ", "What I feel confident doing: ", "What I want a career to give me: ",
-                "What limits my choices: "};
-        StringBuilder question = new StringBuilder("I am not sure which career to choose. Using the career-planning material, "
-                + "help me think about it.");
-        boolean any = false;
-        for (int i = 0; i < Math.min(labels.length, answers.size()); i++) {
-            String answer = answers.get(i);
-            if (!answer.isBlank()) {
-                question.append(' ').append(labels[i]).append(answer.replaceAll("\\s+", " ")).append(answer.endsWith(".") ? "" : ".");
-                any = true;
-            }
-        }
-        return any ? question.toString() : null;
     }
 
     private static List<Map<String, Object>> choices(String... words) {

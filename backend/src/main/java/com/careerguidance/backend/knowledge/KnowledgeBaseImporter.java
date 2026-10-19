@@ -298,6 +298,9 @@ public class KnowledgeBaseImporter {
         Pattern idPattern = Pattern.compile(kbRules.required("document_id_pattern").asString());
         List<String> registerColumns = strings(kbRules.required("register_columns"));
         List<String> provenanceColumns = strings(kbRules.required("provenance_columns"));
+        // Decision 69(e): when the rule file lists the allowed origins, every row carries one of them. Which one is right for a
+        // document follows from its sources, which the curation validator checks; a deployed copy only checks the value.
+        List<String> origins = kbRules.has("origins") ? strings(kbRules.get("origins")) : List.of();
 
         Path registerFile = kb.resolve("documents.csv");
         Path provenanceFile = kb.resolve("kb-provenance.csv");
@@ -333,6 +336,9 @@ public class KnowledgeBaseImporter {
             }
             if (!registered.add(id)) {
                 errors.add(new Problem(id, "document_id", "is registered more than once"));
+            }
+            if (!origins.isEmpty() && !origins.contains(document.get("origin"))) {
+                errors.add(new Problem(id, "origin", "is " + document.get("origin") + " but must be one of " + origins));
             }
             Path file = documents.resolve(id + ".md");
             if (!Files.isRegularFile(file)) {

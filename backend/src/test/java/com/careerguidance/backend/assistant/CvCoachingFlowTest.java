@@ -148,10 +148,62 @@ class CvCoachingFlowTest {
     }
 
     @Test
-    void anAnswerWithAScoreOrAHiringChanceIsReplaced() {
+    void anAnswerWithAScoreOrAHiringChanceIsReplacedByTheSentenceAboutMarksNotTheOneAboutWritingLines() {
         when(guidance.coach(any(), any(), any())).thenReturn(new Reply("Your CV would score 7 out of 10.", new Grounding("v", List.of())));
 
-        assertThat(flow.handle(turn("How good is it?", "cv-review:5")).text()).isEqualTo(CvCoachingFlow.WRITES_CV);
+        Reply reply = flow.handle(turn("How good is it?", "cv-review:5"));
+
+        assertThat(reply.text()).isEqualTo(CvCoachingFlow.WORDING)
+                .isEqualTo("I can't put that in terms of marks or chances. Ask me about any suggestion in your review, and I will explain it.");
+        assertThat(reply.meta()).containsEntry("wording_dropped", true).doesNotContainKey("rewrite_dropped");
+        assertThat(reply.grounding().passages()).isEmpty();
+    }
+
+    @Test
+    void anAnswerThatBothWritesALineAndUsesMarksIsReplacedByTheSentenceAboutWritingLines() {
+        when(guidance.coach(any(), any(), any())).thenReturn(new Reply(
+                "Write \"Designed and built the school website used by four hundred students\" and you will score higher.",
+                new Grounding("v", List.of())));
+
+        assertThat(flow.handle(turn("Fix it", "cv-review:5")).text()).isEqualTo(CvCoachingFlow.WRITES_CV);
+    }
+
+    @Test
+    void reviewTagsAreTakenOutOfTheAnswerBeforeTheChecksAndTheCountIsRecorded() {
+        when(guidance.coach(any(), any(), any())).thenReturn(new Reply(
+                "Your review suggests adding the result [review]. It also says to use one font [/review] throughout [ Review ].",
+                new Grounding("v", List.of())));
+
+        Reply reply = flow.handle(turn("What should I fix first?", "cv-review:5"));
+
+        assertThat(reply.text()).isEqualTo("Your review suggests adding the result. It also says to use one font throughout.");
+        assertThat(reply.meta()).containsEntry("review_tags_removed", 3).containsEntry("flow", "cv-coaching");
+    }
+
+    @Test
+    void anAnswerWithNoReviewTagRecordsNoCount() {
+        Reply reply = flow.handle(turn("What should I fix first?", "cv-review:5"));
+
+        assertThat(reply.meta()).doesNotContainKey("review_tags_removed");
+    }
+
+    @Test
+    void anAnswerThatIsOnlyAReviewTagIsNotAnAnswer() {
+        when(guidance.coach(any(), any(), any())).thenReturn(new Reply("[review]", new Grounding("v", List.of())));
+
+        assertThatThrownBy(() -> flow.handle(turn("What should I fix first?", "cv-review:5")))
+                .isInstanceOf(com.careerguidance.backend.conversation.AnswerUnavailableException.class);
+    }
+
+    @Test
+    void theTagsAreFoundInAnyCaseAndWithSpacesInsideTheBracketsAndTheSpaceLeftIsTidied() {
+        CvCoachingFlow.Tidied tidied = CvCoachingFlow.removeReviewTags("Start [REVIEW] middle [ / review ] end [/Review]");
+
+        assertThat(tidied.text()).isEqualTo("Start middle end");
+        assertThat(tidied.removed()).isEqualTo(3);
+        assertThat(CvCoachingFlow.removeReviewTags("Nothing here [1].").removed()).isZero();
+        assertThat(CvCoachingFlow.removeReviewTags("Nothing here [1].").text()).isEqualTo("Nothing here [1].");
+        assertThat(CvCoachingFlow.removeReviewTags("A [reviews] and [review it] stay.").removed()).isZero();
     }
 
     @Test

@@ -60,7 +60,11 @@ public final class AnswerCheck {
         return text;
     }
 
-    static Checked markers(String text, Set<Integer> known) {
+    /**
+     * The markers of a text checked against {@code known}, without the sanity test. A flow that rebuilds an answer from parts
+     * (item G3 joins the guidance to the question) uses it to read the markers of the text it finally stores.
+     */
+    public static Checked markers(String text, Set<Integer> known) {
         Matcher run = RUN.matcher(text);
         StringBuilder out = new StringBuilder();
         List<Integer> cited = new ArrayList<>();

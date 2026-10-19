@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp, SquarePen } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { recommend } from '../api.js'
-import { ErrorMessage, NOT_AVAILABLE_YET, Notice, TextLink, primaryActionClass } from '../components/ui.jsx'
+import { ErrorMessage, Notice, TextLink, primaryActionClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import {
   ASK_IN_CHAT,
@@ -165,11 +165,11 @@ function CareerCard({ career, isOpen, onToggle }) {
           ))}
           <div className="flex flex-wrap items-start justify-between gap-4 border-t border-border-tint pt-4">
             <div className="flex flex-wrap items-start gap-6">
-              {/* Sprint 4 builds the interview module; until then it is text, not a link (Decision 52). */}
-              <span aria-disabled="true" className="text-muted-ink">
+              {/* Interview practice opens with this career chosen (G-c point 7, acceptance test 2): the career travels in router
+                  state, not in the address, and the screen checks it against the active careers when it loads. */}
+              <TextLink to="/interview" state={{ careerId: career.careerId }}>
                 {PRACTISE_AN_INTERVIEW}
-                <span className="block text-sm">{NOT_AVAILABLE_YET}</span>
-              </span>
+              </TextLink>
               {/* The CV review opens with this career chosen. The career travels in router state, not in the address, and
                   the CV Review screen checks it against the active careers when it loads (RS1; G-b point 3). */}
               <TextLink to="/cv-review" state={{ careerId: career.careerId }}>

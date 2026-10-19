@@ -30,4 +30,14 @@ public record Reply(String text, Grounding grounding, Map<String, Object> meta, 
     Reply withState(ConversationState newState) {
         return new Reply(text, grounding, meta, newState);
     }
+
+    /** The same reply with other text, for a flow that tidies what the model wrote before the checks and the storage. */
+    Reply withText(String newText) {
+        return new Reply(newText, grounding, meta, state);
+    }
+
+    /** The same reply with other grounding, for a flow that rebuilds the text and so the citations it records. */
+    Reply withGrounding(Grounding newGrounding) {
+        return new Reply(text, newGrounding, meta, state);
+    }
 }

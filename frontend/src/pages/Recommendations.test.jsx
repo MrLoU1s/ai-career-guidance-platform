@@ -178,11 +178,11 @@ describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
     expect(within(main).getAllByRole('button').map((button) => button.getAttribute('aria-expanded'))).toEqual(
       Array(5).fill('true'),
     )
-    // The only links are the way back to the profile and, per open card, the CV review of that career (Sprint 3) and
-    // "Ask in chat". The interview link is still text.
+    // The only links are the way back to the profile and, per open card, interview practice and the CV review of that career
+    // and "Ask in chat": each opens a module with the career, and none shows a result.
     expect(within(main).getAllByRole('link').map((link) => link.textContent)).toEqual([
       EDIT_PROFILE,
-      ...Array(5).fill([REVIEW_MY_CV, ASK_IN_CHAT]).flat(),
+      ...Array(5).fill([PRACTISE_AN_INTERVIEW, REVIEW_MY_CV, ASK_IN_CHAT]).flat(),
     ])
   })
 
@@ -207,15 +207,15 @@ describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
     expect(within(details).getAllByText(/^You said:/)).toHaveLength(2)
   })
 
-  it('shows the interview link as plain text marked Not available yet, and the CV review and Ask in chat as links', async () => {
+  it('shows Practise an interview, Review my CV and Ask in chat as links, none of them marked Not available yet', async () => {
     open(ranked())
     const details = await screen.findByRole('region', { name: /Accountant/ })
 
-    // The interview module is Sprint 4's: text, not a link, and nothing to press (Decision 52).
-    const interview = within(details).getByText(PRACTISE_AN_INTERVIEW)
-    expect(interview.closest('a')).toBeNull()
-    expect(interview.closest('button')).toBeNull()
-    expect(interview.closest('[aria-disabled="true"]')).toHaveTextContent('Not available yet')
+    // The interview module is built (item G3): a link to its screen, which has the career chosen (G-c acceptance test 2).
+    const interview = within(details).getByRole('link', { name: PRACTISE_AN_INTERVIEW })
+    expect(interview).toHaveAttribute('href', '/interview')
+    expect(interview.closest('[aria-disabled="true"]')).toBeNull()
+    expect(details.textContent).not.toContain('Not available yet')
     // The CV review is built (Sprint 3): a link to its screen, worded as G-b words it, and no "Not available yet".
     const review = within(details).getByRole('link', { name: REVIEW_MY_CV })
     expect(review).toHaveAttribute('href', '/cv-review')
@@ -349,6 +349,42 @@ describe('"Review my CV for this career" (G-b point 3 and acceptance test 8; RS1
 
     await screen.findByRole('option', { name: 'Actuary' })
     expect(screen.getByLabelText('Target career (optional)')).toHaveValue('')
+  })
+})
+
+describe('"Practise an interview" (UC-04 link; G-c point 7 and acceptance test 2)', () => {
+  const interview = (list) => ({
+    'GET /api/careers': reply(200, list),
+    'GET /api/interviews': reply(200, []),
+  })
+
+  it('opens interview practice with that career chosen, and starts nothing', async () => {
+    const user = userEvent.setup()
+    open({ ...ranked(), ...interview(FIVE.map((c) => ({ careerId: c.careerId, title: c.title }))) })
+    await screen.findByRole('region', { name: /Accountant/ })
+    await user.click(card('Actuary'))
+    const actuary = await screen.findByRole('region', { name: /Actuary/ })
+
+    await user.click(within(actuary).getByRole('link', { name: PRACTISE_AN_INTERVIEW }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Interview practice' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('Career to practise for')).toHaveValue('C020'))
+    // Only choosing happened: no session was started, and the career is neither in the address nor left in the history entry.
+    expect(api.calls.filter((call) => call.startsWith('POST') && call !== 'POST /api/recommendations')).toEqual([])
+    await waitFor(() => expect(screen.getByTestId('location-state')).toHaveTextContent('null'))
+    expect(api.calls.some((call) => /C020/.test(call))).toBe(false)
+  })
+
+  it('leaves no career chosen when it is no longer on the active list', async () => {
+    const user = userEvent.setup()
+    open({ ...ranked(), ...interview([{ careerId: 'C020', title: 'Actuary' }]) })
+    const details = await screen.findByRole('region', { name: /Accountant/ })
+
+    await user.click(within(details).getByRole('link', { name: PRACTISE_AN_INTERVIEW }))
+
+    await screen.findByRole('option', { name: 'Actuary' })
+    expect(screen.getByLabelText('Career to practise for')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Start practice' })).toBeDisabled()
   })
 })
 

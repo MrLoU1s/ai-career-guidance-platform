@@ -20,7 +20,7 @@ export const EDIT_PROFILE = 'Edit profile'
 export const SKILLS_LABEL = 'Required skills'
 export const ROUTES_LABEL = 'Kenyan routes'
 
-// The three links at the foot of an open card (G-c point 7). "Practise an interview" belongs to Sprint 4 and stays text.
+// The three links at the foot of an open card (G-c point 7). "Practise an interview" opens interview practice with the career chosen.
 // The CV link takes G-b's wording, not Figure 4.12's "Review my CV": a drawing is not a build source (Decision 57;
 // cv-review-sprint-specification.md, RS1).
 export const PRACTISE_AN_INTERVIEW = 'Practise an interview'

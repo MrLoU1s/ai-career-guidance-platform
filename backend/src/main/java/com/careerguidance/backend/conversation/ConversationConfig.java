@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
+import com.careerguidance.backend.knowledge.DocumentRegister;
 import com.careerguidance.backend.knowledge.NotCoveredReply;
 import com.careerguidance.backend.knowledge.OllamaProperties;
 
@@ -32,10 +33,11 @@ class ConversationConfig {
 
     @Bean
     PromptBuilder promptBuilder(NotCoveredReply notCovered, GenerationProperties settings,
-            com.careerguidance.backend.assistant.AssistantProperties assistant) {
+            com.careerguidance.backend.assistant.AssistantProperties assistant, DocumentRegister register) {
         var prompt = assistant.prompt();
         return new PromptBuilder(notCovered.coveredTopics(), settings.historyExchanges(),
-                new PromptBuilder.Carry(prompt.carryPassages(), prompt.carriedExchanges(), prompt.carryStep()));
+                new PromptBuilder.Carry(prompt.carryPassages(), prompt.carriedExchanges(), prompt.carryStep()),
+                register::originLabel);
     }
 
     @Bean

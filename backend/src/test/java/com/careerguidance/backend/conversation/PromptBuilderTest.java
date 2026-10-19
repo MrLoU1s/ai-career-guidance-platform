@@ -87,6 +87,50 @@ class PromptBuilderTest {
     }
 
     @Test
+    void aPassageHeadingNamesWhereItsGuidanceComesFromAndAGeneratedDocumentNamesNothing() {
+        PromptBuilder labelled = new PromptBuilder("preparing a CV", 2, new PromptBuilder.Carry(false, 6, 3), id -> switch (id) {
+            case "star-method" -> "UK guidance";
+            case "cv-content" -> "international guidance";
+            case "knqf-framework-and-levels" -> "Kenyan source";
+            default -> null;
+        });
+        List<RetrievedPassage> passages = List.of(
+                new RetrievedPassage("star-method#a#0", "star-method", "The STAR method", "Situation, task.", 1, 0.9),
+                new RetrievedPassage("cv-content#a#0", "cv-content", "CV content", "Dates.", 2, 0.8),
+                new RetrievedPassage("knqf-framework-and-levels#a#0", "knqf-framework-and-levels", "The ten levels", "Level 6.", 3, 0.7),
+                new RetrievedPassage("profile-c014#a#0", "profile-c014", "Actuary: career profile", "Actuaries.", 4, 0.6));
+
+        String last = labelled.build("Q", passages, List.of()).getLast().content();
+
+        assertThat(last).contains("[1] The STAR method (UK guidance)\nSituation, task.")
+                .contains("[2] CV content (international guidance)\nDates.").contains("[3] The ten levels (Kenyan source)\nLevel 6.")
+                .contains("[4] Actuary: career profile\nActuaries.");
+    }
+
+    @Test
+    void aPromptBuiltWithNoRegisterOfOriginsShowsTheBareTitleAsBefore() {
+        List<RetrievedPassage> passages = List.of(new RetrievedPassage("star-method#a#0", "star-method", "The STAR method", "Text.", 1, 0.9));
+
+        assertThat(prompts.build("Q", passages, List.of()).getLast().content()).contains("[1] The STAR method\nText.");
+    }
+
+    @Test
+    void aFlowsFixedRequestFollowsItsPassagesInPlaceOfTheQuestionAndCarriesNoEarlierTurns() {
+        List<RetrievedPassage> passages = List.of(
+                new RetrievedPassage("a#b#0", "a", "Title A", "Text A.", 1, 0.9), new RetrievedPassage("c#d#0", "c", "Title C", "Text C.", 2, 0.8));
+
+        PromptBuilder.Prompt prompt = prompts.composeFixedRequest("(The request.)", passages, 5, "Programme: BBIT.");
+
+        assertThat(prompt.messages()).extracting(ChatMessage::role).containsExactly("system", "user");
+        assertThat(prompt.messages().get(0).content()).startsWith(prompts.systemInstructions()).endsWith("[/student]");
+        assertThat(prompt.messages().get(1).content()).isEqualTo("Passages:\n\n[5] Title A\nText A.\n\n[6] Title C\nText C.\n\n(The request.)");
+        assertThat(prompt.firstNumber()).isEqualTo(5);
+        assertThat(prompt.known()).containsExactly(5, 6);
+        assertThat(prompt.shown().get(6).current()).isTrue();
+        assertThat(prompt.shown().get(6).passage().passageId()).isEqualTo("c#d#0");
+    }
+
+    @Test
     void theStudentBlockSitsRightAfterTheRulesMarkedAsDataAndWithoutOneNothingIsAdded() {
         List<ChatMessage> without = prompts.build("Q", List.of(), List.of());
         List<ChatMessage> with = prompts.build("Q", List.of(), List.of(), "Programme: BBIT. Skills: Python.");
@@ -111,7 +155,14 @@ class PromptBuilderTest {
         assertThat(plain).doesNotContain("[review]");
         assertThat(about).startsWith(plain).contains("[review]" + NL + "Career: Actuary.").endsWith("[/review]")
                 .contains("it is not a passage: give it no number")
-                .contains("Do not write, rewrite or correct lines of the student's CV")
+                // Decision 69(a): rule 1 is extended to the review, which the earlier draft contradicted
+                .contains("In this conversation, rule 1 has one addition: you may also use the review.")
+                .contains("When a sentence uses the review, say so in words (for example, your review suggests) and give it no number.")
+                .contains("apply the passages' general advice on showing skills to each skill you name, even if the passages do not "
+                        + "name it")
+                .contains("Never write, rewrite or correct a line of the student's CV, never write an example line for them to copy")
+                .contains("Use quotation marks only for words from the student's CV.")
+                .doesNotContain("Do not write, rewrite or correct lines of the student's CV")
                 .doesNotContain("%s");
         assertThat(about.indexOf("[/student]")).isLessThan(about.indexOf("[review]"));
         assertThat(prompts.compose("Q", List.of(), List.of(), null, java.util.Map.of(), "  ").messages().get(0).content())

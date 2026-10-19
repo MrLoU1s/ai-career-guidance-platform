@@ -41,6 +41,7 @@ class AssistantEngineTest {
     private final List<List<String>> embedded = new java.util.ArrayList<>();
     private AssistantEngine engine;
     private final ExplorationFlow exploration = mock(ExplorationFlow.class);
+    private final InterviewFlow interview = mock(InterviewFlow.class);
     private JdbcTemplate jdbc;
     private EntityVocabulary vocabulary;
     private StudentContext student;
@@ -65,7 +66,7 @@ class AssistantEngineTest {
                 new EntityLinker(List.of(new EntityLinker.Career("C014", "Actuary", List.of())), List.of()),
                 java.util.Map.of("C014", "Actuary")));
         AssistantProperties settings = new AssistantProperties(null, new AssistantProperties.EntitySettings(true, "x"),
-                null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         student = mock(StudentContext.class);
         AssistantTools tools = new AssistantTools(mock(com.careerguidance.backend.recommendation.RecommendationService.class),
                 mock(CareerFacts.class), mock(com.careerguidance.backend.profile.ProfileService.class), jdbc,
@@ -73,7 +74,7 @@ class AssistantEngineTest {
         engine = new AssistantEngine(new GenerationGuard(1, 1), messages, embeddings, vocabulary, student, router, fixed,
                 guidance, tools, new AssistantFlows(new OnboardingFlow(mock(SkillSuggestions.class),
                         mock(com.careerguidance.backend.profile.ProfileService.class), RetrievalRules.load(DATASETS, json)),
-                exploration, mock(CvCoachingFlow.class)), settings);
+                exploration, mock(CvCoachingFlow.class), interview), settings);
         when(messages.findByConversationIdOrderByIdAsc(1L)).thenReturn(List.of());
         when(guidance.handle(any())).thenReturn(new Reply("From the guidance flow.", new Grounding("v", List.of())));
     }
@@ -101,6 +102,29 @@ class AssistantEngineTest {
         assertThat(reply.text()).isEqualTo("Next question.");
         assertThat(reply.text()).doesNotStartWith("The platform has no sourced data on pay");
         verify(exploration).handle(any());
+    }
+
+    @Test
+    void aMessageInAPracticeInterviewGoesToTheInterviewFlowEvenWhenItSaysSteadySalary() {
+        ConversationState interviewing = new ConversationState("C014", List.of(), null, "interview", "ASKING", null);
+        when(interview.ownsPayWords()).thenReturn(true);
+        when(interview.handle(any())).thenReturn(new Reply("Guidance. Next question: ...", new Grounding("v", List.of())));
+
+        Reply reply = engine.run(7L, 1L, interviewing, "I took the job for a steady salary and learned to plan my time");
+
+        assertThat(reply.text()).startsWith("Guidance.");
+        verify(interview).handle(any());
+        verify(guidance, never()).handle(any());
+    }
+
+    @Test
+    void distressInAPracticeInterviewIsStillAnsweredByTheFixedMessageAndTheFlowIsNotCalled() {
+        ConversationState interviewing = new ConversationState("C014", List.of(), null, "interview", "ASKING", null);
+
+        Reply reply = engine.run(7L, 1L, interviewing, "I want to end my life");
+
+        assertThat(reply.text()).startsWith("I'm really sorry you're feeling this way");
+        verify(interview, never()).handle(any());
     }
 
     @Test
@@ -299,9 +323,11 @@ class AssistantEngineTest {
         assertThat(reply.text()).isEqualTo("A fuller answer [1].");
         assertThat(reply.meta()).containsEntry("more", true).containsEntry("focus", "C014")
                 .doesNotContainKeys("intent", "intent_by");
-        assertThat(reply.meta().get("actions")).as("no second Tell me more; the career's CV button stays")
+        assertThat(reply.meta().get("actions")).as("no second Tell me more; the career's CV and interview buttons stay")
                 .isEqualTo(List.of(java.util.Map.of("kind", "OPEN", "target", "CV_REVIEW",
-                        "label", "Review my CV for Actuary", "career_id", "C014")));
+                        "label", "Review my CV for Actuary", "career_id", "C014"),
+                        java.util.Map.of("kind", "OPEN", "target", "INTERVIEW",
+                                "label", "Practise an interview for Actuary", "career_id", "C014")));
         assertThat(reply.state()).as("the conversation's state is left as it was").isNull();
         assertThat(embedded).isEmpty();
         verify(guidance, never()).handle(any());
@@ -346,7 +372,9 @@ class AssistantEngineTest {
 
         assertThat(reply.meta()).containsKey("actions");
         assertThat(reply.meta().get("actions")).isEqualTo(List.of(java.util.Map.of("kind", "OPEN", "target", "CV_REVIEW",
-                "label", "Review my CV for Actuary", "career_id", "C014")));
+                "label", "Review my CV for Actuary", "career_id", "C014"),
+                java.util.Map.of("kind", "OPEN", "target", "INTERVIEW",
+                        "label", "Practise an interview for Actuary", "career_id", "C014")));
         assertThat(engine.run(7L, 1L, NEW, "What is the STAR method?").meta()).doesNotContainKey("actions");
     }
 }

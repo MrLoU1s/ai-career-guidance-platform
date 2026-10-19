@@ -820,7 +820,9 @@ class ConversationIntegrationTest {
         ask(amara, id, "Explain the first suggestion").andExpect(status().isOk());
 
         String rules = generation.prompts.getLast().get(0).content();
-        assertThat(rules).contains("[review]").contains("Say what the website was for").contains("Do not write, rewrite");
+        assertThat(rules).contains("[review]").contains("Say what the website was for")
+                .contains("Never write, rewrite or correct a line of the student's CV")
+                .contains("rule 1 has one addition: you may also use the review");
 
         mvc.perform(post("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + baraka)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"flow\": \"cv-coaching\", \"cvReviewId\": " + review + "}"))
@@ -831,6 +833,83 @@ class ConversationIntegrationTest {
                 .doesNotContain("Say what the website was for");
         mvc.perform(post("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"flow\": \"nonsense\"}")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aReviewTagTheModelWritesAsIfItWereACitationIsTakenOutBeforeTheAnswerIsStoredAndCounted() throws Exception {
+        long owner = jdbc.queryForObject("SELECT user_id FROM users WHERE email = ?", Long.class, "amara@strathmore.edu");
+        jdbc.update("INSERT INTO cv_reviews (user_id, career_id, submitted_cv, structured_feedback, grounding, created_at) "
+                + "VALUES (?, NULL, 'Built a school website.', CAST(? AS jsonb), '{}'::jsonb, now())", owner, REVIEW_FEEDBACK);
+        long review = jdbc.queryForObject("SELECT max(cv_review_id) FROM cv_reviews", Long.class);
+        embeddings.vectors.put("What should I fix first?", embeddings.axis(0));
+        generation.behaviour = messages -> new Generation("Your review suggests saying what the website was for [review]. "
+                + "It matters because a reader looks for results [1].", "stop", 900, 30);
+        long id = startIn(amara, "{\"flow\": \"cv-coaching\", \"cvReviewId\": " + review + "}");
+
+        ask(amara, id, "What should I fix first?").andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("Your review suggests saying what the website was for. "
+                        + "It matters because a reader looks for results [1]."));
+
+        assertThat(jdbc.queryForObject("SELECT meta->>'review_tags_removed' FROM messages WHERE conversation_id = ? "
+                + "AND sender = 'ASSISTANT' ORDER BY message_id DESC LIMIT 1", String.class, id)).isEqualTo("1");
+    }
+
+    @Test
+    void aWordingFailureInACoachingAnswerGetsItsOwnSentenceNotTheOneAboutWritingLines() throws Exception {
+        long owner = jdbc.queryForObject("SELECT user_id FROM users WHERE email = ?", Long.class, "amara@strathmore.edu");
+        jdbc.update("INSERT INTO cv_reviews (user_id, career_id, submitted_cv, structured_feedback, grounding, created_at) "
+                + "VALUES (?, NULL, 'Built a school website.', CAST(? AS jsonb), '{}'::jsonb, now())", owner, REVIEW_FEEDBACK);
+        long review = jdbc.queryForObject("SELECT max(cv_review_id) FROM cv_reviews", Long.class);
+        embeddings.vectors.put("How good is it?", embeddings.axis(0));
+        generation.behaviour = messages -> new Generation("Your CV would score 7 out of 10.", "stop", 900, 12);
+        long id = startIn(amara, "{\"flow\": \"cv-coaching\", \"cvReviewId\": " + review + "}");
+
+        ask(amara, id, "How good is it?").andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("I can't put that in terms of marks or chances. Ask me about any suggestion in "
+                        + "your review, and I will explain it."));
+    }
+
+    private static final String SELF_CONCEPT = "career-capability-and-reflection#building-and-developing-your-self-concept";
+    private static final String RIGHT = "career-capability-and-reflection#recognising-you-have-a-right-to-a-career";
+    private static final String AGENCY = "career-power-and-strategy#exercising-agency-and-mobility";
+    private static final String DECENT = "career-structures-and-opportunities#understanding-the-possibilities-for-decent-work-and-entrepreneurship";
+    private static final String FAMILY = "career-context-and-culture#being-part-of-a-family";
+
+    @Test
+    void anExplorationChoosesOnePassagePerAnswerByRuleSendsTheFixedRequestAndEndsWithTheSentenceThenTheCards() throws Exception {
+        for (String section : List.of(SELF_CONCEPT, RIGHT, AGENCY, DECENT, FAMILY)) {
+            plant(section + "#0", section.substring(0, section.indexOf('#')), 0.5);
+        }
+        generation.behaviour = messages -> new Generation("You enjoy drawing and want a steady income. A small step is to talk to "
+                + "someone who draws for a living.", "stop", 1200, 40);
+        long id = startIn(amara, "{\"flow\": \"exploration\"}");
+
+        ask(amara, id, "drawing, football").andExpect(status().isOk());
+        ask(amara, id, "maths").andExpect(status().isOk());
+        ask(amara, id, "a steady income").andExpect(status().isOk());
+        assertThat(generation.calls.get()).as("the first three answers make no model call").isZero();
+        String last = ask(amara, id, "I must stay in Nairobi").andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value(org.hamcrest.Matchers.endsWith("To see careers ranked from your profile, add what "
+                        + "you want to keep below, then press Show me my career recommendations.")))
+                .andExpect(jsonPath("$.cards[0].action").value("ADD_INTERESTS"))
+                .andExpect(jsonPath("$.actions[0].label").value("Show me my career recommendations"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(generation.calls.get()).as("one model call for the reflection").isEqualTo(1);
+        List<ChatMessage> prompt = generation.prompts.getLast();
+        assertThat(prompt).as("the rules and one request: the flow's own questions are not carried").hasSize(2);
+        assertThat(prompt.get(1).content()).startsWith("Passages:").contains("Student's answers to four questions about what they want "
+                + "from a career:").contains("What I enjoy: drawing, football (passage [1])")
+                .contains("What I want a career to give me: a steady income (passage [3])")
+                .contains("What limits my choices: I must stay in Nairobi (passage [4])").doesNotContain("Student's question:");
+        assertThat(JsonPath.<List<String>>read(last, "$.retrievedFrom[*].documentId")).as("four passages chosen, from their documents")
+                .contains("career-capability-and-reflection", "career-structures-and-opportunities");
+        assertThat(jdbc.queryForObject("SELECT jsonb_array_length(grounding->'passages') FROM messages WHERE conversation_id = ? "
+                + "AND sender = 'ASSISTANT' ORDER BY message_id DESC LIMIT 1", Integer.class, id)).isEqualTo(4);
+        assertThat(jdbc.queryForObject("SELECT state->>'flow' FROM conversations WHERE conversation_id = ?", String.class, id))
+                .as("the flow ends").isEqualTo("guidance");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM student_profiles", Integer.class))
+                .as("nothing is saved without the student's press").isZero();
     }
 
     // --- helpers -------------------------------------------------------------------------------------------------

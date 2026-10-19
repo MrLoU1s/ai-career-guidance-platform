@@ -19,6 +19,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import com.careerguidance.backend.account.AdminRefusedException;
 import com.careerguidance.backend.account.FieldRejectedException;
 import com.careerguidance.backend.account.InvalidLinkException;
+import com.careerguidance.backend.assistant.InterviewRefusedException;
 import com.careerguidance.backend.auth.InvalidCredentialsException;
 import com.careerguidance.backend.careers.CareersImporter;
 import com.careerguidance.backend.conversation.AnswerFailure;
@@ -113,6 +114,15 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(MoreNotAvailableException.class)
     ProblemDetail handleMoreNotAvailable(MoreNotAvailableException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, MoreNotAvailableException.MESSAGE);
+    }
+
+    /**
+     * FR-06 exceptions: a practice interview the platform refuses before anything is generated or stored (a career that cannot
+     * be chosen, an answer above the maximum length, a session that has finished). It says why.
+     */
+    @ExceptionHandler(InterviewRefusedException.class)
+    ProblemDetail handleInterviewRefused(InterviewRefusedException ex) {
+        return ProblemDetail.forStatusAndDetail(ex.getStatus(), ex.getMessage());
     }
 
     /** UC-03: no such conversation for this student; another student's looks exactly the same (NFR-05). */

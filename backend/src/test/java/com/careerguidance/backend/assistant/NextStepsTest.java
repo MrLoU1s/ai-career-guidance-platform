@@ -17,9 +17,24 @@ class NextStepsTest {
     }
 
     @Test
-    void aCareerInFocusOffersTheCvReviewForThatCareer() {
+    void aCareerInFocusOffersTheCvReviewAndInterviewPracticeForThatCareer() {
         assertThat(NextSteps.choose(Intent.ASK, "C014", "Actuary")).containsExactly(
+                new NextStep("OPEN", "CV_REVIEW", "Review my CV for Actuary", "C014"),
+                new NextStep("OPEN", "INTERVIEW", "Practise an interview for Actuary", "C014"));
+    }
+
+    @Test
+    void aMessageAboutPractisingAnInterviewOffersItForTheCareerInFocusOrForNoneAndOfferedOnce() {
+        assertThat(NextSteps.choose(Intent.INTERVIEW, null, null)).containsExactly(
+                new NextStep("OPEN", "INTERVIEW", "Practise an interview", null));
+        assertThat(NextSteps.choose(Intent.INTERVIEW, "C014", "Actuary")).containsExactly(
+                new NextStep("OPEN", "INTERVIEW", "Practise an interview for Actuary", "C014"),
                 new NextStep("OPEN", "CV_REVIEW", "Review my CV for Actuary", "C014"));
+    }
+
+    @Test
+    void theInterviewButtonOpensTheModuleAndStartsNothing() {
+        assertThat(NextSteps.choose(Intent.INTERVIEW, "C014", "Actuary")).extracting(NextStep::kind).containsOnly("OPEN");
     }
 
     @Test
@@ -37,9 +52,10 @@ class NextStepsTest {
     @Test
     void theCvReviewIsOfferedOnceAndWithTheCareerWhenOneIsInFocus() {
         assertThat(NextSteps.choose(Intent.CV_HELP, "C001", "Software Engineer")).containsExactly(
-                new NextStep("OPEN", "CV_REVIEW", "Review my CV for Software Engineer", "C001"));
+                new NextStep("OPEN", "CV_REVIEW", "Review my CV for Software Engineer", "C001"),
+                new NextStep("OPEN", "INTERVIEW", "Practise an interview for Software Engineer", "C001"));
         assertThat(NextSteps.choose(Intent.RECOMMEND, "C001", "Software Engineer")).extracting(NextStep::target)
-                .containsExactly("RECOMMENDATIONS", "CV_REVIEW");
+                .containsExactly("RECOMMENDATIONS", "CV_REVIEW", "INTERVIEW");
     }
 
     // --- Item X2 / Decision 66(g): "Tell me more" ----------------------------------------------------------
@@ -50,9 +66,10 @@ class NextStepsTest {
                 new NextStep("MORE", "MORE", "Tell me more", null));
         assertThat(NextSteps.choose(Intent.ASK, "C014", "Actuary", true)).extracting(NextStep::kind, NextStep::target)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple("MORE", "MORE"),
-                        org.assertj.core.groups.Tuple.tuple("OPEN", "CV_REVIEW"));
+                        org.assertj.core.groups.Tuple.tuple("OPEN", "CV_REVIEW"),
+                        org.assertj.core.groups.Tuple.tuple("OPEN", "INTERVIEW"));
         assertThat(NextSteps.choose(Intent.ASK, "C014", "Actuary", false)).extracting(NextStep::kind)
-                .containsExactly("OPEN");
+                .containsExactly("OPEN", "OPEN");
         assertThat(NextSteps.choose(Intent.ASK, null, null)).as("the three-argument form never offers it").isEmpty();
     }
 

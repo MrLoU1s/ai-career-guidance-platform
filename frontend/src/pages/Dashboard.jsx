@@ -6,7 +6,7 @@ import { getNextStep, getProfile, startConversation } from '../api.js'
 import { destinationOf } from '../chat/actions.js'
 import { FLOWS } from '../chat/flows.js'
 import { describe } from '../errors.js'
-import { ErrorMessage, NOT_AVAILABLE_YET, secondaryButtonClass } from '../components/ui.jsx'
+import { ErrorMessage, secondaryButtonClass } from '../components/ui.jsx'
 
 // The student dashboard (Figure 4.10; screen S7): the four modules as four equal entry points. No name is
 // shown, because none is stored (Decision 53, D11). The only personal detail is the saved programme (the
@@ -35,7 +35,7 @@ const MODULES = [
     title: 'Interview Practice',
     description: 'Answer questions for a chosen career and get written guidance.',
     icon: ClipboardList,
-    path: null,
+    path: '/interview',
   },
 ]
 
@@ -120,19 +120,13 @@ export function Dashboard() {
       <ul className="flex flex-col divide-y divide-border-tint border-y border-border-tint">
         {MODULES.map((module) => (
           <li key={module.title}>
-            {module.path ? (
-              <Link
-                to={module.path}
-                className="flex items-center gap-6 rounded-lg px-4 py-6 transition duration-200 hover:bg-surface"
-              >
-                <ModuleBody module={module} />
-                <ChevronRight aria-hidden="true" className="size-6 shrink-0 text-primary" />
-              </Link>
-            ) : (
-              <div aria-disabled="true" className="flex items-center gap-6 px-4 py-6">
-                <ModuleBody module={module} unavailable />
-              </div>
-            )}
+            <Link
+              to={module.path}
+              className="flex items-center gap-6 rounded-lg px-4 py-6 transition duration-200 hover:bg-surface"
+            >
+              <ModuleBody module={module} />
+              <ChevronRight aria-hidden="true" className="size-6 shrink-0 text-primary" />
+            </Link>
           </li>
         ))}
       </ul>
@@ -140,17 +134,14 @@ export function Dashboard() {
   )
 }
 
-function ModuleBody({ module, unavailable = false }) {
+function ModuleBody({ module }) {
   const Icon = module.icon
   return (
     <>
-      <Icon aria-hidden="true" className={`size-6 shrink-0 ${unavailable ? 'text-muted-ink' : 'text-primary'}`} />
+      <Icon aria-hidden="true" className="size-6 shrink-0 text-primary" />
       <span className="flex grow flex-col gap-2">
-        <span className={`font-heading text-xl font-semibold ${unavailable ? 'text-muted-ink' : 'text-ink'}`}>
-          {module.title}
-        </span>
+        <span className="font-heading text-xl font-semibold text-ink">{module.title}</span>
         <span className="text-muted-ink">{module.description}</span>
-        {unavailable && <span className="text-sm font-semibold text-muted-ink">{NOT_AVAILABLE_YET}</span>}
       </span>
     </>
   )

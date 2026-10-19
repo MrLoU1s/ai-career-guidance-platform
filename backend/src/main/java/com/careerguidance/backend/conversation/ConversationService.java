@@ -66,7 +66,8 @@ public class ConversationService {
     }
 
     public List<ConversationView> list(long userId) {
-        List<Conversation> found = conversations.findByUserIdOrderByStartedAtDescIdDesc(userId);
+        // Guidance only: an interview session is read on its own screen (item G3)
+        List<Conversation> found = conversations.findByUserIdAndKindOrderByStartedAtDescIdDesc(userId, Conversation.Kind.GUIDANCE);
         if (found.isEmpty()) {
             return List.of();
         }
@@ -110,6 +111,10 @@ public class ConversationService {
         Instant askedAt = Instant.now();
         ConversationState state = ConversationState.from(conversation.getState());
         if (more) {
+            // a practice interview has no "Tell me more": its guidance is part of the session's fixed shape (FR-06)
+            if (conversation.getKind() == Conversation.Kind.INTERVIEW) {
+                throw new MoreNotAvailableException();
+            }
             Reply reply = assistant.runMore(userId, conversation.getId(), state, listener);
             return store(conversation, MoreRequest.QUESTION, MoreRequest.mark(), askedAt, reply);
         }

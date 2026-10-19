@@ -1,0 +1,404 @@
+package com.careerguidance.backend.conversation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Instant;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import com.careerguidance.backend.PostgresTestcontainersConfiguration;
+import com.careerguidance.backend.auth.AdministratorBootstrap;
+import com.careerguidance.backend.conversation.GenerationClient.ChatMessage;
+import com.careerguidance.backend.conversation.GenerationClient.Generation;
+import com.careerguidance.backend.knowledge.KnowledgeBaseImporter;
+import com.careerguidance.backend.knowledge.ModelUnavailableException;
+import com.careerguidance.backend.knowledge.RetrievalRules;
+import com.careerguidance.backend.user.User;
+import com.careerguidance.backend.user.UserRepository;
+import com.jayway.jsonpath.JsonPath;
+
+/**
+ * Item G3 (FR-06; UC-06), the one integration test of the interview flow and FR-06's exceptions (Part 11, case (e)), through the
+ * real security filter chain and real pgvector, with the encoder and the model stubbed. The model stub counts its calls, which is
+ * how "the opening makes no model call" and "an answer that is too long makes none" are shown rather than asserted.
+ */
+// Intent detection stays on (its keyword rules are what answer a student in distress), with the example phrases embedded on
+// the first message by the stub encoder; the vote itself is not under test here.
+@SpringBootTest(properties = "app.assistant.intent.preload=false")
+@AutoConfigureMockMvc
+@Import({PostgresTestcontainersConfiguration.class, ConversationIntegrationTest.Stubs.class})
+class InterviewIntegrationTest {
+
+    private static final String GOOD = "You gave the situation and your action [1]. Add the result, so the listener hears how it turned "
+            + "out [2].\nNext question: Tell me about a time you worked with a team. What was your part?";
+    private static final List<String> SECTIONS = List.of("profile-c014#what-this-career-is", "profile-c014#skills-the-work-draws-on",
+            "star-method#what-star-stands-for", "star-method#how-to-use-it",
+            "common-interview-questions#questions-about-your-work-history",
+            "common-interview-questions#questions-about-your-strengths");
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private JdbcTemplate jdbc;
+    @Autowired
+    private UserRepository users;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+    @Autowired
+    private AdministratorBootstrap bootstrap;
+    @Autowired
+    private RetrievalRules rules;
+    @Autowired
+    private ConversationIntegrationTest.StubEmbeddings embeddings;
+    @Autowired
+    private ConversationIntegrationTest.StubGeneration generation;
+
+    private String amara;
+    private String baraka;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        jdbc.execute("TRUNCATE users RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE kb_passages RESTART IDENTITY");
+        jdbc.execute("TRUNCATE cv_reviews, recommendation_items, recommendations, career_records CASCADE");
+        jdbc.update("INSERT INTO career_records (career_id, kesco_code, title, description, required_skills, "
+                + "related_fields, industry, entry_routes, route_internship, route_exam, status, dataset_version) "
+                + "VALUES ('C014', '2121-01', 'Actuary', 'd', 'Mathematics; Statistics', 'f', 'i', 'r', false, false, 'active', 'test'), "
+                + "('C002', '2411-01', 'Accountant', 'd', 'Writing', 'f', 'i', 'r', false, false, 'retired', 'test')");
+        bootstrap.run(null);
+        amara = studentToken("amara@strathmore.edu");
+        baraka = studentToken("baraka@strathmore.edu");
+
+        embeddings.dimensions = rules.dimensions();
+        embeddings.seen.clear();
+        embeddings.vectors.clear();
+        generation.calls.set(0);
+        generation.prompts.clear();
+        generation.caps.clear();
+        generation.behaviour = messages -> new Generation(GOOD, "stop", 1500, 60);
+        for (String section : SECTIONS) {
+            plant(section + "#0", section.substring(0, section.indexOf('#')), 0.6);
+        }
+    }
+
+    // --- starting a session ------------------------------------------------------------------------------------------
+
+    @Test
+    void aSessionForAnActiveCareerOpensWithTheFixedOpeningAndFirstQuestionAndNoModelCall() throws Exception {
+        long id = start(amara, "C014");
+
+        mvc.perform(get("/api/interviews/" + id).header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.careerId").value("C014")).andExpect(jsonPath("$.careerTitle").value("Actuary"))
+                .andExpect(jsonPath("$.planned").value(5)).andExpect(jsonPath("$.answered").value(0))
+                .andExpect(jsonPath("$.finished").value(false)).andExpect(jsonPath("$.maxAnswerChars").value(1200));
+        messages(amara, id).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].sender").value("ASSISTANT"))
+                .andExpect(jsonPath("$[0].content").value(org.hamcrest.Matchers.startsWith("Let's practise an interview for the career of "
+                        + "Actuary. I will ask 5 questions")))
+                .andExpect(jsonPath("$[0].content").value(org.hamcrest.Matchers.containsString("First question: Tell me about a time you "
+                        + "used Mathematics, one of the skills this career draws on.")))
+                .andExpect(jsonPath("$[0].actions[0].label").value("Skip this question"))
+                .andExpect(jsonPath("$[0].actions[1].label").value("End the practice"));
+        assertThat(generation.calls.get()).as("the opening is fixed text").isZero();
+        assertThat(jdbc.queryForObject("SELECT kind || ':' || career_id FROM conversations WHERE conversation_id = ?", String.class, id))
+                .isEqualTo("INTERVIEW:C014");
+    }
+
+    @Test
+    void noCareerMeansNoSessionAndNeitherDoesAnUnknownOrARetiredCareer() throws Exception {
+        for (String body : new String[] {"{}", "{\"careerId\": \"\"}", "{\"careerId\": \"C999\"}", "{\"careerId\": \"C002\"}"}) {
+            mvc.perform(post("/api/interviews").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().is(422))
+                    .andExpect(jsonPath("$.detail").value("That career can't be chosen for a practice interview. Choose one from the list."));
+        }
+        mvc.perform(post("/api/interviews").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)).andExpect(status().is(422));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM conversations", Integer.class)).isZero();
+    }
+
+    @Test
+    void theDatabaseRefusesAnInterviewWithNoCareerWhateverTheApplicationDoes() {
+        long owner = jdbc.queryForObject("SELECT user_id FROM users WHERE email = 'amara@strathmore.edu'", Long.class);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO conversations (user_id, started_at, kind) VALUES (?, now(), 'INTERVIEW')", owner))
+                .hasMessageContaining("ck_conversations_interview_career");
+    }
+
+    // --- a whole session -----------------------------------------------------------------------------------------------
+
+    @Test
+    void aSessionRunsFiveQuestionsEachTurnStoredInOrderWithItsGuidanceThenClosesAndTakesNoMore() throws Exception {
+        long id = start(amara, "C014");
+
+        for (int i = 1; i <= 4; i++) {
+            answer(amara, id, "Answer " + i).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content").value(org.hamcrest.Matchers.containsString("\n\nNext question: Tell me about a time "
+                            + "you worked with a team. What was your part?")));
+        }
+        String closing = answer(amara, id, "Answer 5").andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat((String) JsonPath.read(closing, "$.content")).endsWith("That was the last question. Your answers and the guidance "
+                + "are kept in this session, and you can read them again from Interview practice.").doesNotContain("Next question");
+        assertThat(JsonPath.<List<?>>read(closing, "$.actions")).isEmpty();
+        messages(amara, id).andExpect(jsonPath("$.length()").value(11));
+        mvc.perform(get("/api/interviews/" + id).header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
+                .andExpect(jsonPath("$.answered").value(5)).andExpect(jsonPath("$.finished").value(true));
+
+        int calls = generation.calls.get();
+        answer(amara, id, "One more").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("This practice session has finished. Start a new one from Interview practice."));
+        assertThat(generation.calls.get()).isEqualTo(calls);
+        messages(amara, id).andExpect(jsonPath("$.length()").value(11));
+    }
+
+    @Test
+    void thePassagesAreReadWithTheFirstAnswerOnlyAndEveryLaterPromptExtendsTheLast() throws Exception {
+        long id = start(amara, "C014");
+
+        answer(amara, id, "I tutored maths for two years.").andExpect(status().isOk());
+        answer(amara, id, "I led the club.").andExpect(status().isOk());
+
+        List<ChatMessage> first = generation.prompts.get(0);
+        List<ChatMessage> second = generation.prompts.get(1);
+        assertThat(first).hasSize(2);
+        assertThat(first.get(0).content()).contains("practice interview for the career of Actuary");
+        assertThat(first.get(1).content()).startsWith("Passages:").contains("text of profile-c014#what-this-career-is#0")
+                .contains("text of common-interview-questions#questions-about-your-strengths#0")
+                .contains("(This answers question 1 of 5.");
+        assertThat(second.subList(0, 2)).isEqualTo(first);
+        assertThat(second.get(2).role()).isEqualTo("assistant");
+        assertThat(second.get(3).content()).doesNotContain("Passages:").startsWith("Interview question: Tell me about a time you worked "
+                + "with a team. What was your part?").contains("Student's answer: I led the club.").contains("(This answers question 2 of 5.");
+        assertThat(generation.caps).as("each reply is capped at the interview's own cap").containsExactly(240, 240);
+
+        // the first reply's record holds the six passages; the second's holds only the carried passages it cites
+        assertThat(jdbc.queryForObject("SELECT jsonb_array_length(grounding->'passages') FROM messages WHERE conversation_id = ? "
+                + "AND sender = 'ASSISTANT' ORDER BY message_id LIMIT 1 OFFSET 1", Integer.class, id)).isEqualTo(6);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM messages WHERE conversation_id = ? AND sender = 'ASSISTANT' "
+                + "AND jsonb_array_length(grounding->'passages') > 0 AND grounding->'passages'->0->>'carried' = 'true'", Integer.class, id))
+                .as("the later reply cites passages shown with the first answer, and the record says carried").isEqualTo(1);
+    }
+
+    // --- FR-06's exceptions --------------------------------------------------------------------------------------------
+
+    @Test
+    void endingEarlyKeepsEveryCompletedTurnAndFinishesTheSession() throws Exception {
+        long id = start(amara, "C014");
+        answer(amara, id, "Answer 1").andExpect(status().isOk());
+        answer(amara, id, "Answer 2").andExpect(status().isOk());
+        int calls = generation.calls.get();
+
+        answer(amara, id, "End the practice").andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("We can stop here. Your answers and the guidance so far are kept in this session."));
+
+        assertThat(generation.calls.get()).as("stopping makes no model call").isEqualTo(calls);
+        messages(amara, id).andExpect(jsonPath("$.length()").value(7)).andExpect(jsonPath("$[2].content")
+                .value(org.hamcrest.Matchers.containsString("Next question:")));
+        mvc.perform(get("/api/interviews/" + id).header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
+                .andExpect(jsonPath("$.answered").value(2)).andExpect(jsonPath("$.finished").value(true));
+        answer(amara, id, "Answer 3").andExpect(status().isConflict());
+    }
+
+    @Test
+    void aModelThatFailsStoresNothingAndTheCompletedTurnsAreUntouchedAndTheSameAnswerCanBeSentAgain() throws Exception {
+        long id = start(amara, "C014");
+        answer(amara, id, "Answer 1").andExpect(status().isOk());
+        String before = jdbc.queryForObject("SELECT string_agg(message_id || ':' || content, '|' ORDER BY message_id) FROM messages "
+                + "WHERE conversation_id = ?", String.class, id);
+        generation.behaviour = messages -> {
+            throw new ModelUnavailableException("the model is not available");
+        };
+
+        answer(amara, id, "Answer 2").andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.detail").value("An answer could not be produced right now. Please try again."));
+
+        assertThat(jdbc.queryForObject("SELECT string_agg(message_id || ':' || content, '|' ORDER BY message_id) FROM messages "
+                + "WHERE conversation_id = ?", String.class, id)).isEqualTo(before);
+        generation.behaviour = messages -> new Generation(GOOD, "stop", 1500, 60);
+        answer(amara, id, "Answer 2").andExpect(status().isOk());
+        messages(amara, id).andExpect(jsonPath("$.length()").value(5));
+    }
+
+    @Test
+    void anAnswerAboveTheMaximumIsRefusedWithAMessageBeforeAnythingIsGeneratedOrStored() throws Exception {
+        long id = start(amara, "C014");
+
+        answer(amara, id, "a".repeat(1201)).andExpect(status().is(422))
+                .andExpect(jsonPath("$.detail").value("Please keep your answer to 1200 characters or fewer. Yours has 1201."));
+
+        assertThat(generation.calls.get()).isZero();
+        messages(amara, id).andExpect(jsonPath("$.length()").value(1));
+        answer(amara, id, "a".repeat(1200)).andExpect(status().isOk());
+    }
+
+    @Test
+    void aCareerRetiredDuringASessionDoesNotEndItButNoNewSessionCanStartForIt() throws Exception {
+        long id = start(amara, "C014");
+        jdbc.update("UPDATE career_records SET status = 'retired' WHERE career_id = 'C014'");
+
+        answer(amara, id, "Answer 1").andExpect(status().isOk());
+        mvc.perform(get("/api/interviews").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].careerTitle").value("Actuary"));
+
+        mvc.perform(post("/api/interviews").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"careerId\": \"C014\"}")).andExpect(status().is(422));
+    }
+
+    @Test
+    void guidanceIsNotAvailableInASessionAndTheSessionHasNoTellMeMore() throws Exception {
+        long id = start(amara, "C014");
+        answer(amara, id, "Answer 1").andExpect(status().isOk());
+        int calls = generation.calls.get();
+
+        mvc.perform(post("/api/conversations/" + id + "/messages").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"question\": \"Tell me more\", \"more\": true}"))
+                .andExpect(status().isConflict());
+
+        assertThat(generation.calls.get()).isEqualTo(calls);
+    }
+
+    @Test
+    void aStudentInDistressDuringASessionGetsTheFixedMessageWithNoModelCallAndLosesNoQuestion() throws Exception {
+        long id = start(amara, "C014");
+        int calls = generation.calls.get();
+
+        answer(amara, id, "I want to end my life").andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value(org.hamcrest.Matchers.startsWith("I'm really sorry you're feeling this way")));
+
+        assertThat(generation.calls.get()).isEqualTo(calls);
+        mvc.perform(get("/api/interviews/" + id).header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
+                .andExpect(jsonPath("$.answered").value(0)).andExpect(jsonPath("$.finished").value(false));
+        answer(amara, id, "Sorry. I tutored maths.").andExpect(status().isOk());
+        assertThat(generation.prompts.getLast().getLast().content()).contains("(This answers question 1 of 5.")
+                .contains("Interview question: Tell me about a time you used Mathematics");
+    }
+
+    @Test
+    void aScoreOrAReadinessClaimTheModelWritesNeverReachesTheStudentAndTheQuestionIsKept() throws Exception {
+        generation.behaviour = messages -> new Generation("That answer scores 7 out of 10 and you are ready.\nNext question: What was "
+                + "the result?", "stop", 1500, 30);
+        long id = start(amara, "C014");
+
+        answer(amara, id, "I led the club.").andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("Look at whether your answer gave the situation, the task, what you did and the "
+                        + "result, and add any part that is missing.\n\nNext question: What was the result?"));
+    }
+
+    // --- whose it is ----------------------------------------------------------------------------------------------------
+
+    @Test
+    void anotherStudentsSessionDoesNotExistForYouNeitherToReadNorToAnswer() throws Exception {
+        long id = start(amara, "C014");
+        answer(amara, id, "Answer 1").andExpect(status().isOk());
+        int calls = generation.calls.get();
+
+        mvc.perform(get("/api/interviews/" + id).header(HttpHeaders.AUTHORIZATION, "Bearer " + baraka)).andExpect(status().isNotFound());
+        messages(baraka, id).andExpect(status().isNotFound());
+        answer(baraka, id, "Hello").andExpect(status().isNotFound());
+        mvc.perform(get("/api/interviews").header(HttpHeaders.AUTHORIZATION, "Bearer " + baraka)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        assertThat(generation.calls.get()).isEqualTo(calls);
+        // and a chat conversation is not an interview session
+        mvc.perform(get("/api/interviews/" + chat(amara)).header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void theGuidanceListHoldsGuidanceOnlyAndTheInterviewListHoldsSessionsOnly() throws Exception {
+        long session = start(amara, "C014");
+        long chat = chat(amara);
+
+        mvc.perform(get("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].conversationId").value(chat));
+        mvc.perform(get("/api/interviews").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].conversationId").value(session))
+                .andExpect(jsonPath("$[0].careerTitle").value("Actuary"));
+    }
+
+    @Test
+    void deletingAStudentRemovesTheirSessionsAndTurns() throws Exception {
+        long id = start(amara, "C014");
+        answer(amara, id, "Answer 1").andExpect(status().isOk());
+
+        jdbc.update("DELETE FROM users WHERE email = 'amara@strathmore.edu'");
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM conversations", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM messages", Integer.class)).isZero();
+    }
+
+    @Test
+    void administratorsAndAnonymousCallersCannotPractise() throws Exception {
+        String admin = token("admin@test.local", "test-admin-password");
+        mvc.perform(post("/api/interviews").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"careerId\": \"C014\"}")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/interviews").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/interviews").contentType(MediaType.APPLICATION_JSON).content("{\"careerId\": \"C014\"}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/interviews")).andExpect(status().isUnauthorized());
+    }
+
+    // --- helpers -------------------------------------------------------------------------------------------------------
+
+    private long start(String token, String careerId) throws Exception {
+        String body = mvc.perform(post("/api/interviews").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"careerId\": \"" + careerId + "\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(body, "$.conversationId")).longValue();
+    }
+
+    private long chat(String token) throws Exception {
+        String body = mvc.perform(post("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(body, "$.conversationId")).longValue();
+    }
+
+    private ResultActions answer(String token, long conversation, String text) throws Exception {
+        return mvc.perform(post("/api/conversations/" + conversation + "/messages")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"question\": \"" + text + "\"}"));
+    }
+
+    private ResultActions messages(String token, long conversation) throws Exception {
+        return mvc.perform(get("/api/conversations/" + conversation + "/messages")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
+    }
+
+    /** A passage at the given cosine to axis x, in the x-y plane. */
+    private void plant(String key, String documentId, double cosine) {
+        float[] v = new float[rules.dimensions()];
+        v[0] = (float) cosine;
+        v[1] = (float) Math.sqrt(1 - cosine * cosine);
+        jdbc.update("INSERT INTO kb_passages (passage_key, document_id, source_text, provenance, embedding) "
+                + "VALUES (?, ?, ?, CAST(? AS jsonb), CAST(? AS vector))", key, documentId, "text of " + key,
+                "{\"document_title\": \"" + documentId + "\"}", KnowledgeBaseImporter.vectorLiteral(v));
+    }
+
+    private String studentToken(String email) throws Exception {
+        User student = User.newStudent(email, Instant.now());
+        student.changePassword(passwordEncoder.encode("student-password"));
+        users.save(student);
+        return token(email, "student-password");
+    }
+
+    private String token(String email, String password) throws Exception {
+        String body = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.accessToken");
+    }
+}

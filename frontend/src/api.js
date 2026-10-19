@@ -244,6 +244,14 @@ async function readEvents(body, { onStatus, onDelta }) {
   return done
 }
 
+// FR-06 (UC-06; item G3). A practice interview is a conversation of its own kind for one chosen active career. Starting one
+// takes the career's identifier and stores the assistant's fixed opening and first question at once; the answers and the
+// guidance then travel through the conversation calls above (the same stream, the same stored messages). The list and the
+// description are the caller's own; another student's session is a 404 with the server's own words.
+export const startInterview = (careerId) => request('/interviews', { method: 'POST', body: { careerId } })
+export const listInterviews = () => request('/interviews')
+export const getInterview = (conversationId) => request(`/interviews/${encodeURIComponent(conversationId)}`)
+
 // Item P3: three questions for an empty conversation, from the caller's own profile and latest recommendations.
 export const getStarters = () => request('/conversations/starters')
 // Item J2: the dashboard's one suggestion, {step: {kind, target, label, career_id?}} or {step: null}.

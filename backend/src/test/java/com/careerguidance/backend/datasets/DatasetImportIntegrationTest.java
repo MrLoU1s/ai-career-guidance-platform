@@ -460,6 +460,17 @@ class DatasetImportIntegrationTest {
     }
 
     @Test
+    void aDocumentWhoseOriginIsNotOneOfTheRuleFilesIsRefusedAndNothingChanges() throws IOException {
+        // Decision 69(e): a passage's heading in the prompt names where its guidance comes from, so the register must give one
+        String document = anAdaptedDocument();
+        refusedWith("origin", copy -> {
+            Path register = copy.resolve("knowledge-base/documents.csv");
+            String row = Files.readAllLines(register).stream().filter(l -> l.startsWith(document + ",")).findFirst().orElseThrow();
+            Files.writeString(register, Files.readString(register).replace(row, row.substring(0, row.lastIndexOf(',') + 1) + "france"));
+        }, document);
+    }
+
+    @Test
     void aRegisterWithTheWrongColumnsIsRefused() throws IOException {
         refusedWith("header", copy -> {
             Path register = copy.resolve("knowledge-base/documents.csv");
@@ -758,7 +769,8 @@ class DatasetImportIntegrationTest {
     private static void addDocument(Path copy, String id, String kind, boolean withProvenance) throws IOException {
         Path kb = copy.resolve("knowledge-base");
         Files.writeString(kb.resolve("documents.csv"), Files.readString(kb.resolve("documents.csv"))
-                + id + ",A test document,cv-preparation," + kind + ",,,2026-10-09\n");
+                + id + ",A test document,cv-preparation," + kind + ",,,2026-10-09," + ("generated".equals(kind) ? "dataset" : "international")
+                + "\n");
         // The chunker never indexes a document's last non-empty line (its footer), as in every real document, so the
         // body needs a line of its own above one.
         Files.writeString(kb.resolve("documents/" + id + ".md"), "# A test document\n\n## One section\n\n"

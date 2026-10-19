@@ -16,15 +16,18 @@ import { CvReviewOpened } from './pages/CvReviewOpened.jsx'
 import { Dashboard } from './pages/Dashboard.jsx'
 import { ForgotPassword } from './pages/ForgotPassword.jsx'
 import { Guidance } from './pages/Guidance.jsx'
+import { Interview } from './pages/Interview.jsx'
+import { InterviewSession } from './pages/InterviewSession.jsx'
 import { Profile } from './pages/Profile.jsx'
 import { Recommendations } from './pages/Recommendations.jsx'
 import { SetPassword } from './pages/SetPassword.jsx'
 import { SignIn } from './pages/SignIn.jsx'
 import { Sources } from './pages/Sources.jsx'
 
-// The routes of the frontend screen specification (rule R5). There is deliberately no route yet for Interview Practice
-// (Sprint 4). Accounts and Personal data are task 5.12 (Decision 55); Recommendations and the administrator's careers
-// and knowledge-base screen are task 5.3, Stages 3 and 4 (Decisions 54 and 56); CV Review is task 5.4 (Decision 58).
+// The routes of the frontend screen specification (rule R5). Interview Practice is FR-06, built on the assistant engine as
+// item G3 of task 5.13 (Decision 64; Decision 69(c)): a start-and-list screen and one screen for a session. Accounts and
+// Personal data are task 5.12 (Decision 55); Recommendations and the administrator's careers and knowledge-base screen are
+// task 5.3, Stages 3 and 4 (Decisions 54 and 56); CV Review is task 5.4 (Decision 58).
 // The router itself (BrowserRouter, or MemoryRouter in tests) wraps this component.
 export function App() {
   return (
@@ -91,6 +94,8 @@ export function App() {
               <Route path="/recommendations" element={<Recommendations />} />
               <Route path="/cv-review" element={<CvReview />} />
               <Route path="/cv-review/:cvReviewId" element={<CvReviewOpened />} />
+              <Route path="/interview" element={<Interview />} />
+              <Route path="/interview/:conversationId" element={<InterviewSession />} />
               <Route path="/profile" element={<Profile />} />
             </Route>
             <Route path="*" element={<HomeRedirect />} />

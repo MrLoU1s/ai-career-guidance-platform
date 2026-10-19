@@ -3,16 +3,15 @@ import { LogOut, Menu, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 
 import { useAuth } from '../auth/AuthContext.jsx'
-import { Brand, NOT_AVAILABLE_YET } from './ui.jsx'
+import { Brand } from './ui.jsx'
 
-// Every student screen, in the order Figures 4.10, 4.11 and 4.15 draw them (G-f point 4).
-// A module without a path is not built yet: it is plain text, never a link, and has no page behind it.
+// Every student screen, in the order Figures 4.10, 4.11 and 4.15 draw them (G-f point 4). All four modules are built.
 export const STUDENT_NAV = [
   { label: 'Dashboard', path: '/dashboard' },
   { label: 'Guidance', path: '/guidance' },
   { label: 'Recommendations', path: '/recommendations' },
   { label: 'CV Review', path: '/cv-review' },
-  { label: 'Interview Practice', path: null },
+  { label: 'Interview Practice', path: '/interview' },
   { label: 'Profile', path: '/profile' },
 ]
 
@@ -61,16 +60,9 @@ export function StudentLayout() {
             <ul className="flex flex-col gap-2 xl:flex-row xl:items-center">
               {STUDENT_NAV.map((item) => (
                 <li key={item.label}>
-                  {item.path ? (
-                    <NavLink to={item.path} className={linkClass}>
-                      {item.label}
-                    </NavLink>
-                  ) : (
-                    <span aria-disabled="true" className="block px-4 py-1 text-muted-ink">
-                      {item.label}
-                      <span className="block text-sm">{NOT_AVAILABLE_YET}</span>
-                    </span>
-                  )}
+                  <NavLink to={item.path} className={linkClass}>
+                    {item.label}
+                  </NavLink>
                 </li>
               ))}
               <li className="border-border-tint xl:ml-2 xl:border-l xl:pl-2">

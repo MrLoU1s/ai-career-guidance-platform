@@ -3,9 +3,6 @@ import { Link } from 'react-router'
 
 // Shared pieces, styled only with the design tokens in index.css.
 
-/** Shown beside a module whose sprint has not landed (Decision 53, D1; Decision 52(a), (b)). */
-export const NOT_AVAILABLE_YET = 'Not available yet'
-
 /** The page around every signed-out screen: the brand line, then the screen's own card. */
 export function PublicPage({ children, wide = false }) {
   return (

@@ -19,6 +19,18 @@ describe('where a next-step button may go (item A2)', () => {
     expect(destinationOf({ kind: 'OPEN', target: 'CV_REVIEW', label: 'Review my CV' })).toEqual({ to: '/cv-review' })
   })
 
+  it('carries the career into interview practice the same way, and opens it with none when there is none', () => {
+    expect(destinationOf({ kind: 'OPEN', target: 'INTERVIEW', label: 'Practise an interview for Actuary', careerId: 'C014' })).toEqual({
+      to: '/interview',
+      state: { careerId: 'C014' },
+    })
+    expect(destinationOf({ kind: 'OPEN', target: 'INTERVIEW', label: 'Practise an interview' })).toEqual({ to: '/interview' })
+  })
+
+  it('never carries a career into a module that takes none', () => {
+    expect(destinationOf({ kind: 'OPEN', target: 'PROFILE', label: 'Open my profile', careerId: 'C014' })).toEqual({ to: '/profile' })
+  })
+
   it('leaves out a button that has no words or a kind this version does not know', () => {
     expect(destinationOf({ kind: 'OPEN', target: 'PROFILE' })).toBeNull()
     expect(destinationOf({ kind: 'RUN', target: 'PROFILE', label: 'x' })).toBeNull()

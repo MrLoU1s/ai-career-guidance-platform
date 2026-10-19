@@ -95,7 +95,7 @@ describe('role routing (NFR-05, client half; the specification rule R5)', () => 
     expect(screen.getByRole('heading', { name: 'Welcome' })).toBeInTheDocument()
   })
 
-  // Interview Practice (Sprint 4) has no page yet; CV Review does since task 5.4 (see its own test file).
+  // Interview Practice lives at /interview (item G3, see its own test files); these addresses are not routes.
   it.each(['/interview-practice', '/nowhere'])(
     'has no page at %s: it redirects home',
     (path) => {
@@ -107,25 +107,23 @@ describe('role routing (NFR-05, client half; the specification rule R5)', () => 
 })
 
 describe('the navigation (Figures 4.10, 4.11, 4.15; Decision 53, D1)', () => {
-  it('lists every student screen in the drawn order, with the module not built yet as text, not a link', () => {
+  it('lists every student screen in the drawn order, each a link, none marked as unavailable', () => {
     signedInAs('STUDENT')
     renderAt('/dashboard')
     const nav = screen.getByRole('navigation', { name: 'Main' })
     const links = within(nav)
       .getAllByRole('link')
       .map((link) => link.textContent)
-    expect(links).toEqual(['Dashboard', 'Guidance', 'Recommendations', 'CV Review', 'Profile'])
+    expect(links).toEqual(['Dashboard', 'Guidance', 'Recommendations', 'CV Review', 'Interview Practice', 'Profile'])
     expect(within(nav).getByRole('link', { name: 'Recommendations' })).toHaveAttribute('href', '/recommendations')
     expect(within(nav).getByRole('link', { name: 'CV Review' })).toHaveAttribute('href', '/cv-review')
-    // Interview Practice is Sprint 4: shown, disabled and labelled, never a link.
-    const item = within(nav).getByText('Interview Practice')
-    expect(item.closest('a')).toBeNull()
-    expect(item.closest('[aria-disabled="true"]')).toHaveTextContent('Not available yet')
-    // CV Review is built, so it carries no such label.
-    expect(within(nav).getByText('CV Review').closest('[aria-disabled="true"]')).toBeNull()
+    // Interview Practice is built (item G3): a link to its screen, and no module is labelled "Not available yet".
+    expect(within(nav).getByRole('link', { name: 'Interview Practice' })).toHaveAttribute('href', '/interview')
+    expect(nav.textContent).not.toContain('Not available yet')
+    expect(nav.querySelector('[aria-disabled="true"]')).toBeNull()
   })
 
-  it('shows four dashboard tiles, of which Career Guidance, Career Recommendations and CV Review are links', () => {
+  it('shows four dashboard tiles, all of them links', () => {
     signedInAs('STUDENT')
     renderAt('/dashboard')
     const main = screen.getByRole('main')
@@ -133,11 +131,10 @@ describe('the navigation (Figures 4.10, 4.11, 4.15; Decision 53, D1)', () => {
       '/guidance',
       '/recommendations',
       '/cv-review',
+      '/interview',
     ])
-    expect(within(main).getByText('CV Review').closest('[aria-disabled="true"]')).toBeNull()
-    expect(within(main).getByText('Interview Practice').closest('[aria-disabled="true"]')).toHaveTextContent(
-      'Not available yet',
-    )
+    expect(main.textContent).not.toContain('Not available yet')
+    expect(main.querySelector('[aria-disabled="true"]')).toBeNull()
   })
 
   it('opens the CV Review screen from its navigation entry', async () => {

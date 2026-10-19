@@ -7,10 +7,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import com.careerguidance.backend.conversation.AnswerUnavailableException;
 import com.careerguidance.backend.conversation.ConversationNotFoundException;
 import com.careerguidance.backend.conversation.Grounding;
 import com.careerguidance.backend.cvreview.CvFeedback;
@@ -28,11 +31,13 @@ import tools.jackson.databind.json.JsonMapper;
  * The review is read afresh at every turn, for the token's student only, and put in the prompt as data; the student can ask
  * "Explain this suggestion" or "How do I show this skill?" and is answered from the review and the CV-guidance passages.
  *
- * <p>FR-05's non-output holds: the assistant never writes the student's CV. The prompt says so (draft wording, Part 16), and the
- * review's own two tests run on every answer: a reply that puts words in quotation marks that the CV does not contain, or that
- * uses the wording a review may not use (a score, a rating, a hiring chance), is replaced by a fixed sentence. The passages are
- * the most similar of the CV-guidance documents the CV review is grounded in, whatever the similarity: a question about a review
- * is not one the retrieval threshold should judge.
+ * <p>FR-05's non-output holds: the assistant never writes the student's CV. The prompt says so (Decision 69(a)), and the
+ * review's own two tests run on every answer, each with its own fixed sentence: a reply that puts words in quotation marks that
+ * the CV does not contain is replaced by {@link #WRITES_CV}, and one that uses the wording a review may not use (a score, a rating,
+ * a hiring chance) by {@link #WORDING}. A {@code [review]} or {@code [/review]} the model writes as if it were a citation is
+ * taken out before the checks and the storage, and counted in {@code meta.review_tags_removed}. The passages are the most similar
+ * of the CV-guidance documents the CV review is grounded in, whatever the similarity: a question about a review is not one the
+ * retrieval threshold should judge.
  */
 @Component
 public class CvCoachingFlow implements Flow {
@@ -50,6 +55,9 @@ public class CvCoachingFlow implements Flow {
     static final String GONE = "I can't find that review any more, so I can't discuss it. You can run a new review from the CV Review screen.";
     static final String WRITES_CV = "I can explain a suggestion and show you how to bring out a skill, but I don't write lines for your "
             + "CV. Tell me which suggestion you would like explained, and I will explain it.";
+    /** Decision 69(a): a reply that fails only the wording test (a score, a rating, a hiring chance) wrote no line of the CV. */
+    static final String WORDING = "I can't put that in terms of marks or chances. Ask me about any suggestion in your review, and I "
+            + "will explain it.";
 
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
@@ -121,11 +129,67 @@ public class CvCoachingFlow implements Flow {
         }
         Retrieval passages = nearest(turn.searchVectors().get(0));
         Reply reply = guidance.coach(turn, passages, block(found));
-        if (CvReviewChecks.writesTheCv(reply.text(), found.cv())) {
-            return fixed(WRITES_CV, choices(FIRST, MISSING, STOP), turn.state()).withMeta(Map.of("rewrite_dropped", true));
+        // The model writes "[review]" after a sentence as if it were a citation, even when told not to (Decision 69(a)); the
+        // words "your review suggests" are what the student should see, so the tag is taken out before the checks and the storage.
+        Tidied tidied = removeReviewTags(reply.text());
+        if (tidied.removed() > 0) {
+            if (tidied.text().codePoints().noneMatch(Character::isLetter)) {
+                throw new AnswerUnavailableException("the model's answer was only a review tag");
+            }
+            reply = reply.withText(tidied.text()).withMeta(Map.of("review_tags_removed", tidied.removed()));
+        }
+        // Two different failures, two different sentences (Decision 69(a)): a student is not told "I don't write lines for
+        // your CV" when nothing was written.
+        if (CvReviewChecks.putsNewWordsInQuotes(reply.text(), found.cv())) {
+            return replaced(WRITES_CV, turn, "rewrite_dropped", tidied.removed());
+        }
+        if (CvReviewChecks.usesBannedWording(reply.text())) {
+            return replaced(WORDING, turn, "wording_dropped", tidied.removed());
         }
         List<Map<String, Object>> buttons = new ArrayList<>(choices(FIRST, MISSING, STOP));
         return reply.withMeta(Map.of("flow", NAME, "actions", buttons));
+    }
+
+    private Reply replaced(String sentence, TurnContext turn, String note, int tagsRemoved) {
+        Map<String, Object> notes = new LinkedHashMap<>();
+        notes.put(note, true);
+        if (tagsRemoved > 0) {
+            notes.put("review_tags_removed", tagsRemoved);
+        }
+        return fixed(sentence, choices(FIRST, MISSING, STOP), turn.state()).withMeta(notes);
+    }
+
+    private static final Pattern REVIEW_TAG = Pattern.compile("\\[\\s*/?\\s*review\\s*]", Pattern.CASE_INSENSITIVE);
+
+    /** An answer with its review tags taken out, and how many there were. */
+    record Tidied(String text, int removed) {
+    }
+
+    /**
+     * Takes {@code [review]} and {@code [/review]} out of an answer, in any case and with spaces inside the brackets, and tidies the
+     * space left behind as {@code AnswerCheck} does for an unknown marker: the space before the tag goes where only punctuation or a
+     * space follows it.
+     */
+    static Tidied removeReviewTags(String text) {
+        Matcher tag = REVIEW_TAG.matcher(text);
+        StringBuilder out = new StringBuilder();
+        int copied = 0;
+        int removed = 0;
+        while (tag.find()) {
+            out.append(text, copied, tag.start());
+            copied = tag.end();
+            removed++;
+            char after = copied < text.length() ? text.charAt(copied) : '\n';
+            if (Character.isWhitespace(after) || ".,;:!?)".indexOf(after) >= 0) {
+                int end = out.length();
+                while (end > 0 && (out.charAt(end - 1) == ' ' || out.charAt(end - 1) == '\t')) {
+                    end--;
+                }
+                out.setLength(end);
+            }
+        }
+        out.append(text, copied, text.length());
+        return new Tidied(removed == 0 ? text : out.toString().strip(), removed);
     }
 
     private Found reviewOf(TurnContext turn) {

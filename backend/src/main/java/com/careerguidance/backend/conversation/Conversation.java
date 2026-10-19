@@ -65,6 +65,14 @@ public class Conversation {
         this.startedAt = startedAt;
     }
 
+    /** A practice-interview session for one career (item G3); the database refuses an interview without one (FR-06). */
+    public static Conversation interview(Long userId, String careerId, Instant startedAt) {
+        Conversation conversation = new Conversation(userId, startedAt);
+        conversation.kind = Kind.INTERVIEW;
+        conversation.careerId = careerId;
+        return conversation;
+    }
+
     public Long getId() {
         return id;
     }
