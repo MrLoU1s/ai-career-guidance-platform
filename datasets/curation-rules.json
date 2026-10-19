@@ -443,7 +443,7 @@
       "Documents are Markdown files under knowledge-base/documents/, registered in knowledge-base/documents.csv, with one provenance row per section in knowledge-base/kb-provenance.csv.",
       "Decision 60: a source may be used if sources.csv records its terms as read and it has a terms identifier below. A source that grants no text reuse (permits_academic_reuse false) is used for facts and reworded text; tools/validate_kb.py refuses a quotation from it longer than fidelity.max_paraphrase_run_words."
     ],
-    "kb_version": "0.7.0",
+    "kb_version": "0.8.0",
     "document_id_pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
     "register_columns": [
       "document_id",
@@ -534,7 +534,11 @@
         "KENYALAW-EMPLOYMENT-ACT": "source-copies/kenya-recruitment-2026/employment-act.html",
         "CORPSTAFF-CV": "source-copies/kenya-recruitment-2026/corporate-staffing-cv.html",
         "CORPSTAFF-CV-TIPS": "source-copies/kenya-recruitment-2026/corporate-staffing-cv-tips.html",
-        "CORPSTAFF-PSC": "source-copies/kenya-recruitment-2026/corporate-staffing-psc-interview.html"
+        "CORPSTAFF-PSC": "source-copies/kenya-recruitment-2026/corporate-staffing-psc-interview.html",
+        "UNL-SKILLS": "source-copies/careers-exploration-2026/unl-transferable-skills.html",
+        "USC-SKILLS": "source-copies/careers-exploration-2026/usc-transferable-skills.html",
+        "TXST-EXPLORE": "source-copies/careers-exploration-2026/txst-experience-your-career.html",
+        "CENTENNIAL-EXPLORE": "source-copies/careers-exploration-2026/centennial-take-action.html"
       },
       "unverified_tokens": [
         {
@@ -566,6 +570,20 @@
             "240"
           ],
           "reason": "Part 5 writes these credit numbers in words: 'One hundred and twenty credits' and 'Two hundred and forty credits'."
+        },
+        {
+          "document": "skills-with-evidence",
+          "tokens": [
+            "CV"
+          ],
+          "reason": "The two sources are written for United States students and say 'resume'; the platform's word for the same document is CV. Not a name or a figure, so a person need not check it against a source."
+        },
+        {
+          "document": "ways-to-explore-careers",
+          "tokens": [
+            "CV"
+          ],
+          "reason": "The two sources say 'resume' (United States and Canadian usage); the platform's word for the same document is CV. Not a name or a figure, so a person need not check it against a source."
         }
       ]
     },
@@ -646,7 +664,11 @@
       "KENYALAW-EMPLOYMENT-ACT": "KE-PUBLIC-DOMAIN-EMPLOYMENT-ACT",
       "CORPSTAFF-CV": "CORPSTAFF-RESERVED",
       "CORPSTAFF-CV-TIPS": "CORPSTAFF-RESERVED",
-      "CORPSTAFF-PSC": "CORPSTAFF-RESERVED"
+      "CORPSTAFF-PSC": "CORPSTAFF-RESERVED",
+      "UNL-SKILLS": "UNL-RESERVED",
+      "USC-SKILLS": "USC-RESERVED",
+      "TXST-EXPLORE": "TXST-RESERVED",
+      "CENTENNIAL-EXPLORE": "CC-BY-NC-SA-4.0"
     },
     "attribution_markers_by_licence": {
       "OGL-3.0": "Contains public sector information licensed under the Open Government Licence v3.0.",
@@ -659,7 +681,11 @@
       "KRA-RESERVED": "Kenya Revenue Authority",
       "DCI-RESERVED": "Directorate of Criminal Investigations",
       "KE-PUBLIC-DOMAIN-EMPLOYMENT-ACT": "Employment Act, 2007",
-      "CORPSTAFF-RESERVED": "Corporate Staffing Services"
+      "CORPSTAFF-RESERVED": "Corporate Staffing Services",
+      "UNL-RESERVED": "University of Nebraska",
+      "USC-RESERVED": "University of Southern California",
+      "TXST-RESERVED": "Texas State University",
+      "CC-BY-NC-SA-4.0": "Creative Commons Attribution-NonCommercial-ShareAlike 4.0"
     },
     "geography": {
       "_about": [
@@ -673,7 +699,11 @@
         "NCS-STAR",
         "NCS-TOP10",
         "YOUNG2019",
-        "ILO-HANDBOOK-2024"
+        "ILO-HANDBOOK-2024",
+        "UNL-SKILLS",
+        "USC-SKILLS",
+        "TXST-EXPLORE",
+        "CENTENNIAL-EXPLORE"
       ],
       "uk_sources": [
         "NCS-CV",
