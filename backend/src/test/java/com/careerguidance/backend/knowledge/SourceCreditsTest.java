@@ -14,12 +14,12 @@ import org.junit.jupiter.api.Test;
 class SourceCreditsTest {
 
     @Test
-    void theRealKnowledgeBaseCreditsItsNineAttributionSourcesIncludingThoseReachedThroughTheProfiles() {
+    void theRealKnowledgeBaseCreditsItsTenAttributionSourcesIncludingThoseReachedThroughTheProfiles() {
         List<SourceCredits.Credit> credits = SourceCredits.load(Path.of("../datasets")).all();
 
         assertThat(credits).extracting(SourceCredits.Credit::sourceId).containsExactlyInAnyOrder(
                 "NCS-CV", "NCS-INTERVIEW", "NCS-STAR", "NCS-TOP10", "YOUNG2019", "ILO-HANDBOOK-2024", "KESIC",
-                "KESCO2022", "ONET31");
+                "KESCO2022", "ONET31", "CENTENNIAL-EXPLORE");
         assertThat(credits).filteredOn(c -> c.sourceId().equals("ONET31")).singleElement()
                 .satisfies(c -> assertThat(c.attribution()).contains("Louis Muiyuro Karanja has modified"));
         assertThat(credits).filteredOn(c -> c.sourceId().equals("ILO-HANDBOOK-2024")).singleElement()

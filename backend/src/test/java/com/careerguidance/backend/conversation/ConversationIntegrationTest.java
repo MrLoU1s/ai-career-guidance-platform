@@ -612,7 +612,7 @@ class ConversationIntegrationTest {
     void anySignedInUserCanReadTheSourceCredits() throws Exception {
         mvc.perform(get("/api/knowledge-base/credits").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(9))
+                .andExpect(jsonPath("$.length()").value(10))
                 .andExpect(jsonPath("$[?(@.sourceId == 'ONET31')].attribution").value(
                         org.hamcrest.Matchers.hasItem(org.hamcrest.Matchers.containsString("Louis Muiyuro Karanja"))));
         mvc.perform(get("/api/knowledge-base/credits")).andExpect(status().isUnauthorized());
