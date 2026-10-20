@@ -1,6 +1,6 @@
 # Journalist: career profile
 
-> Scope: generated from careers record C158 (dataset version 0.7.0). It states only what that record holds.
+> Scope: generated from careers record C158 (dataset version 0.8.0). It states only what that record holds.
 
 ## What this career is
 
@@ -30,6 +30,6 @@ Journalist is KeSCO-2022 occupational title 2642-11. Its KeSCO sub-major group i
 
 ## How people enter this career
 
-Training in Journalism, Journalism and Mass Communication or Communication and Journalism; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
+Training in Journalism or Journalism and Mass Communication; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Media Council Act: the Council recognises and accredits journalists against its criteria (ss. 2, 6). Confirm with the Council and KUCCPS.
 
-*Generated from careers record C158 (dataset version 0.7.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*
+*Generated from careers record C158 (dataset version 0.8.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*

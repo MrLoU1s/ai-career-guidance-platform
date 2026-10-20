@@ -10,7 +10,7 @@
     "source, never typed from memory."
   ],
   "schema_version": "0.1.0",
-  "dataset_version": "0.7.0",
+  "dataset_version": "0.8.0",
 
   "careers": {
     "columns": [
@@ -629,7 +629,7 @@
       "Documents are Markdown files under knowledge-base/documents/, registered in knowledge-base/documents.csv, with one provenance row per section in knowledge-base/kb-provenance.csv.",
       "Decision 60: a source may be used if sources.csv records its terms as read and it has a terms identifier below. A source that grants no text reuse (permits_academic_reuse false) is used for facts and reworded text; tools/validate_kb.py refuses a quotation from it longer than fidelity.max_paraphrase_run_words."
     ],
-    "kb_version": "0.11.0",
+    "kb_version": "0.12.0",
     "document_id_pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
     "register_columns": [
       "document_id",
@@ -820,7 +820,7 @@
           "",
           "{entry_routes}",
           "",
-          "*Generated from careers record {career_id} (dataset version {dataset_version}). Skills adapted from the O\\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*"
+          "*Generated from careers record {career_id} (dataset version {dataset_version}). Skills adapted from the O\\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*"
         ]
       },
       "sector_overview": {

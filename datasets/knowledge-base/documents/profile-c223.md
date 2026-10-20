@@ -1,10 +1,10 @@
 # Game Warden: career profile
 
-> Scope: generated from careers record C223 (dataset version 0.7.0). It states only what that record holds.
+> Scope: generated from careers record C223 (dataset version 0.8.0). It states only what that record holds.
 
 ## What this career is
 
-Game Warden: Other Protective Service Workers include lifeguards, crossing guards and animal control officers.
+Game Warden: Uniformed and disciplined officers of the Kenya Wildlife Service carry out its enforcement work, such as anti-poaching operations, wildlife protection, intelligence gathering and investigations; the Cabinet Secretary may also appoint honorary wardens to assist.
 
 ## Skills the work draws on
 
@@ -30,6 +30,6 @@ Game Warden is KeSCO-2022 occupational title 5415-13. Its KeSCO sub-major group 
 
 ## How people enter this career
 
-Training in Wildlife Management, Wildlife Management and Conservation or Wildlife Enterprise Management; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
+Training in Wildlife Management; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Wildlife Act s. 12: the Kenya Wildlife Service appoints its uniformed officers, who take an oath of allegiance. Confirm with the Service and KUCCPS.
 
-*Generated from careers record C223 (dataset version 0.7.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*
+*Generated from careers record C223 (dataset version 0.8.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
