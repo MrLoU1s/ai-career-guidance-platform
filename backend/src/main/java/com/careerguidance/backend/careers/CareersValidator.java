@@ -315,7 +315,7 @@ public final class CareersValidator {
         // ---- coverage ---------------------------------------------------------------------------------------
         int floor = rules.familyFloor();
         for (Map.Entry<String, Integer> family : new java.util.TreeMap<>(families).entrySet()) {
-            if (family.getValue() < floor) {
+            if (family.getValue() < floor && !rules.floorExceptions().contains(family.getKey())) {
                 warnings.add(new Problem("family " + family.getKey(), "", "family " + family.getKey() + " has "
                         + family.getValue() + " career(s); the floor is " + floor));
             }

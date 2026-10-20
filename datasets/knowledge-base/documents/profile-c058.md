@@ -1,6 +1,6 @@
 # Kindergarten Teacher: career profile
 
-> Scope: generated from careers record C058 (dataset version 0.6.0). It states only what that record holds.
+> Scope: generated from careers record C058 (dataset version 0.7.0). It states only what that record holds.
 
 ## What this career is
 
@@ -30,4 +30,4 @@ Kindergarten Teacher is KeSCO-2022 occupational title 2342-13. Its KeSCO sub-maj
 
 Formal training at tertiary level in early childhood development education teacher; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). KeSCO notes that registration with a professional body may be required. Confirm current requirements with KUCCPS.
 
-*Generated from careers record C058 (dataset version 0.6.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*
+*Generated from careers record C058 (dataset version 0.7.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*

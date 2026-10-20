@@ -47,6 +47,7 @@ public record CareerRules(
         Map<String, String> industryMap,
         Set<String> disciplines,
         int familyFloor,
+        Set<String> floorExceptions,
         List<String> basisValues,
         List<MappedProgramme> mappedProgrammes) {
 
@@ -132,8 +133,15 @@ public record CareerRules(
                 Map.copyOf(industryMap),
                 Set.copyOf(strings(root.path("vocabularies").path("related_fields").path("values"))),
                 coverage.required("min_careers_per_family").asInt(),
+                Set.copyOf(fieldNames(coverage.path("floor_exceptions"))),
                 coverage.has("basis_values") ? strings(coverage.get("basis_values")) : List.of(),
                 mapped);
+    }
+
+    private static List<String> fieldNames(JsonNode object) {
+        List<String> names = new ArrayList<>();
+        object.propertyNames().forEach(names::add);
+        return names;
     }
 
     private static List<String> strings(JsonNode array) {

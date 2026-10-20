@@ -42,6 +42,15 @@ class CareersValidatorTest {
     }
 
     @Test
+    void aFamilyWithAnExceptionInTheRulesMayHaveFewerCareersThanTheFloorWithoutAWarning() {
+        // Decision 76: family 42 holds one career (Travel Agent) by Muiyuro's choice; the exception is read from the rule file
+        // and the real copy, which has that one career, reports no warning. The fixture, which has none, is unaffected.
+        assertThat(CareerRules.load(REAL, JSON).floorExceptions()).containsExactly("42");
+        assertThat(CareerRules.load(FIXTURE, JSON).floorExceptions()).isEmpty();
+        assertThat(validate(REAL).warnings()).isEmpty();
+    }
+
+    @Test
     void eachKindOfPlantedFaultIsAmongThem() {
         List<String> found = validate(FIXTURE).errors().stream().map(Problem::toString).toList();
 

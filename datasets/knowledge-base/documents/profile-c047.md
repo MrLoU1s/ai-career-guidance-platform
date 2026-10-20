@@ -1,6 +1,6 @@
 # Forester: career profile
 
-> Scope: generated from careers record C047 (dataset version 0.6.0). It states only what that record holds.
+> Scope: generated from careers record C047 (dataset version 0.7.0). It states only what that record holds.
 
 ## What this career is
 
@@ -35,4 +35,4 @@ Forester is KeSCO-2022 occupational title 2141-18. Its KeSCO sub-major group is 
 
 Training in Agriculture, Horticulture, Soil Science, Biology, Botany or Zoology; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C047 (dataset version 0.6.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*
+*Generated from careers record C047 (dataset version 0.7.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*

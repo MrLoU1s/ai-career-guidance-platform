@@ -10,7 +10,7 @@
     "source, never typed from memory."
   ],
   "schema_version": "0.1.0",
-  "dataset_version": "0.6.0",
+  "dataset_version": "0.7.0",
 
   "careers": {
     "columns": [
@@ -210,6 +210,7 @@
         "Earth Sciences",
         "Ecology and Environment",
         "Economics",
+        "Economics and Finance",
         "Ecotourism",
         "Education Arts",
         "Education Science",
@@ -231,6 +232,7 @@
         "Film Production and Animation",
         "Film Production, Animation and Gaming",
         "Finance",
+        "Financial Economics",
         "Fine Arts",
         "Fisheries and Aquaculture",
         "Fisheries and Aquatic Sciences",
@@ -358,6 +360,7 @@
         "Tourism and Travel Management",
         "Tourism Management",
         "Translation Studies",
+        "Travel and Tourism",
         "Travel and Tours Management",
         "Travel and Tours Operations Management",
         "Urban and Regional Planning",
@@ -374,6 +377,9 @@
 
   "coverage": {
     "min_careers_per_family": 3,
+    "floor_exceptions": {
+      "42": "Decision 76: Travel Agent (4221-16), asked for by Muiyuro, is the one career of KeSCO sub-major group 42 (Customer Service Clerks); its KeSCO qualification is secondary school level, so the family is not given clerical filler to reach the floor of three."
+    },
     "basis_values": ["stated", "contained", "judgement"],
     "_about": [
       "Decision 28: a floor of three careers per covered family, and every Strathmore",
@@ -623,7 +629,7 @@
       "Documents are Markdown files under knowledge-base/documents/, registered in knowledge-base/documents.csv, with one provenance row per section in knowledge-base/kb-provenance.csv.",
       "Decision 60: a source may be used if sources.csv records its terms as read and it has a terms identifier below. A source that grants no text reuse (permits_academic_reuse false) is used for facts and reworded text; tools/validate_kb.py refuses a quotation from it longer than fidelity.max_paraphrase_run_words."
     ],
-    "kb_version": "0.10.0",
+    "kb_version": "0.11.0",
     "document_id_pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
     "register_columns": [
       "document_id",
