@@ -30,6 +30,9 @@ public final class InterviewPrompt {
     /** On the opening message: where the student chose their examples to come from, when they chose (Decision 74). */
     public static final String EXAMPLE_KIND = "example_kind";
 
+    /** On the opening message: the career's skills the example questions are about, in the order they are asked (Decision 74). */
+    public static final String SKILLS = "skills";
+
     /** Marks the reply that put the same question again for another approach: it answers nothing, so it uses no question. */
     public static final String REFRAMED = "reframed";
 
@@ -67,7 +70,8 @@ public final class InterviewPrompt {
         } else {
             InterviewMethods.Type next = InterviewMethods.typeAt(plan, k + 1);
             closing = "(This answers question " + k + " of " + n + ", " + type.label() + ". Judge it by " + method.judgedBy()
-                    + ". Give your guidance, then the next question: " + InterviewMethods.ask(next, exampleKind(history)) + ".)";
+                    + ". Give your guidance, then the next question: "
+                    + InterviewMethods.ask(next, exampleKind(history), skillForQuestion(history, plan, k + 1)) + ".)";
         }
         return "Interview question: " + (question == null ? "" : question) + "\nStudent's answer: "
                 + (isSkip(answer) ? SKIPPED : answer) + "\n" + closing;
@@ -105,6 +109,39 @@ public final class InterviewPrompt {
     public static InterviewMethods.Method methodOf(Message asked, InterviewMethods.Type type) {
         return asked == null || asked.getMeta() == null ? InterviewMethods.defaultMethod(type)
                 : InterviewMethods.Method.of((String) asked.getMeta().get(METHOD), InterviewMethods.defaultMethod(type));
+    }
+
+    /**
+     * The skill the {@code q}th question is about when it asks for an example: the career's skills in turn, one for each example
+     * question of the plan, so no two example questions ask for the same thing. Null for any other kind of question, and for a
+     * session begun before skills were kept.
+     */
+    public static String skillForQuestion(List<Message> history, List<InterviewMethods.Type> plan, int q) {
+        if (InterviewMethods.typeAt(plan, q) != InterviewMethods.Type.EXAMPLE) {
+            return null;
+        }
+        List<String> skills = skills(history);
+        if (skills.isEmpty()) {
+            return null;
+        }
+        int examples = 0;
+        for (int i = 1; i <= q; i++) {
+            if (InterviewMethods.typeAt(plan, i) == InterviewMethods.Type.EXAMPLE) {
+                examples++;
+            }
+        }
+        return skills.get((examples - 1) % skills.size());
+    }
+
+    /** The skills kept on the opening message, or none. */
+    public static List<String> skills(List<Message> history) {
+        for (Message message : history) {
+            if (message.getSender() == Message.Sender.ASSISTANT && message.getMeta() != null
+                    && message.getMeta().get(SKILLS) instanceof List<?> list) {
+                return list.stream().filter(String.class::isInstance).map(String.class::cast).toList();
+            }
+        }
+        return List.of();
     }
 
     /** Where the student chose their examples to come from at the start of the session, or null: it is on the opening message. */

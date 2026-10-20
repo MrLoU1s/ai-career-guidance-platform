@@ -283,6 +283,29 @@ class CvAnalysisTest {
     }
 
     @Test
+    void aDashThatAPdfCouldNotEncodeAndCameOutAsAMiddleDotStillMakesADateRange() {
+        // seen on the real stack: "August 2026 – September 2026" was extracted as "August 2026 · September 2026"
+        String cv = """
+                Wanjiku Mwangi
+                wanjiku@example.com · 0700 111 222 · linkedin.com/in/wanjiku
+                PROFILE
+                A student.
+                EDUCATION
+                Diploma in Computer Science, Example College · 2023 · 2025
+                WORK EXPERIENCE
+                Technical Operator · Example Company
+                August 2026 · September 2026
+                • Operated printing machinery and delivered 40 orders.
+                """;
+
+        Result result = CvAnalysis.analyse(cv);
+
+        assertThat(findings(result)).doesNotContain("I could not find the dates you worked in your work experience section.");
+        assertThat(result.shows()).contains("Dates: I found 2 date ranges.")
+                .contains("Your education section (\"EDUCATION\") has 1 line and a year.");
+    }
+
+    @Test
     void theDomainOfAnEmailAddressIsNotALink() {
         Result result = CvAnalysis.analyse("Grace Achieng\ngrace.achieng@gmail.com · 0722 111 000\nPROFILE\nA student.");
 

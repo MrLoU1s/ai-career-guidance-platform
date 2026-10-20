@@ -80,6 +80,9 @@ public class InterviewFlow implements Flow {
     static final String STRENGTHS_QUESTION = "What strengths would you bring to the career of %s, and how have you shown them?";
     static final String STRENGTHS_FALLBACK = "Which strengths would you bring to this career, and how have you shown them?";
 
+    /** How many of the career's skills the example questions go through before they go round again. */
+    private static final int MOST_SKILLS_KEPT = 5;
+
     /** The button that puts the same example question again, judged by the other method (STAR or CAR). */
     static final String TRY_OTHER = "Try a different approach";
     static final String SWITCHED = "Let's look at the same question another way, with the %s method (%s). Answer it again with that in mind.";
@@ -165,12 +168,15 @@ public class InterviewFlow implements Flow {
                 + (kind == null ? "" : KIND_NOTE.formatted(kind.fromPhrase().strip())) + "\n\nFirst question: " + question;
         ConversationState state = new ConversationState(careerId, List.of(), null, NAME, ASKING, null);
         Reply reply = fixed(text, question, type, choicesFor(type), state);
+        Map<String, Object> meta = new LinkedHashMap<>(reply.meta());
         if (kind != null) {
-            Map<String, Object> meta = new LinkedHashMap<>(reply.meta());
             meta.put(InterviewPrompt.EXAMPLE_KIND, kind.name());
-            return reply.withMeta(meta);
         }
-        return reply;
+        if (skills != null && !skills.isEmpty()) {
+            // the example questions ask about these in turn, so that no two ask for the same thing
+            meta.put(InterviewPrompt.SKILLS, skills.stream().limit(MOST_SKILLS_KEPT).toList());
+        }
+        return reply.withMeta(meta);
     }
 
     /** The buttons under a question: skip, end, and for an example question the other approach. */

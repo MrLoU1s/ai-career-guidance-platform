@@ -215,7 +215,7 @@ class InterviewIntegrationTest {
                 org.hamcrest.Matchers.containsString("I will ask for examples"))));
         answer(amara, chosen, "I study actuarial science.").andExpect(status().isOk());
         assertThat(generation.prompts.getLast().getLast().content()).contains("the next question: ask for a real example from the "
-                + "student's studies or projects that would show");
+                + "student's studies or projects of a time they used Mathematics, one of the skills this career draws on");
     }
 
     @Test

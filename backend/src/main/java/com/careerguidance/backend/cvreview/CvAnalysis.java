@@ -95,7 +95,9 @@ public final class CvAnalysis {
     private static final String MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
             + "sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?";
     private static final String DATE = "(?:" + MONTH + "\\s+(?:19|20)\\d\\d|(?:0?[1-9]|1[0-2])[/.](?:19|20)\\d\\d|(?:19|20)\\d\\d)";
-    private static final Pattern RANGE = Pattern.compile("(?i)(" + DATE + ")\\s*(?:\\u2013|\\u2014|-|to|until)\\s*(" + DATE
+    // between two dates: a dash of any length, "to", "until", or what a PDF's extraction makes of a dash it cannot encode (a middle
+    // dot, a bar or the replacement character); seen on the real stack, 2026-10-20, where an en dash came out as a middle dot
+    private static final Pattern RANGE = Pattern.compile("(?i)(" + DATE + ")\\s*(?:\\u2013|\\u2014|\\u2212|-|to|until|\\u00B7|\\||\\uFFFD)\\s*(" + DATE
             + "|present|current|now|to date|ongoing|date)(?![\\w])");
     private static final Pattern YEAR = Pattern.compile("(?<!\\d)(?:19|20)\\d\\d(?!\\d)");
     private static final Pattern ALPHA_MONTH_DATE = Pattern.compile("(?i)" + MONTH + "\\s+((?:19|20)\\d\\d)");
@@ -279,8 +281,9 @@ public final class CvAnalysis {
         }
         List<String> content = contentOf(lines, headings, education.get(0));
         boolean year = content.stream().anyMatch(l -> YEAR.matcher(l).find());
-        shows.add("Your education section (\"" + education.get(0).line() + "\") has " + content.stream().filter(l -> !l.isEmpty()).count()
-                + " lines" + (year ? " and a year." : "."));
+        long filled = content.stream().filter(l -> !l.isEmpty()).count();
+        shows.add("Your education section (\"" + education.get(0).line() + "\") has " + filled + (filled == 1 ? " line" : " lines")
+                + (year ? " and a year." : "."));
         if (!year) {
             checks.add(new Check("I could not find a year in your education section.", List.of(quote(education.get(0).line())),
                     "Give the names of your qualifications, the school, college or university, and the dates you attended."));

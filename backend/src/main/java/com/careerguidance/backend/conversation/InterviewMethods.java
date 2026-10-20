@@ -156,13 +156,22 @@ public final class InterviewMethods {
         };
     }
 
-    /** What the model is told to ask for as the next question of a kind. */
-    static String ask(Type type, ExampleKind kind) {
+    /**
+     * What the model is told to ask for as the next question of a kind. An example question names one skill of the career, a
+     * different one each time, chosen by the platform: the real stack showed that a model told to vary the example asked the same
+     * question word for word (2026-10-20). Without a skill (a session begun before skills were kept) the older instruction is used.
+     */
+    static String ask(Type type, ExampleKind kind, String skill) {
         return switch (type) {
             case INTRODUCTION -> "ask the student to tell you about themselves and why this career interests them";
-            case EXAMPLE -> "ask for a real example " + (kind == null ? "from the student's own studies, work, volunteering or life "
-                    : kind.fromPhrase()) + "that would show what the passages say this work involves or the skills it draws on, "
-                    + "a different one each time";
+            case EXAMPLE -> {
+                String from = kind == null ? "from the student's own studies, work, volunteering or life " : kind.fromPhrase();
+                yield skill == null
+                        ? "ask for a real example " + from + "that would show what the passages say this work involves or the "
+                                + "skills it draws on, a different one each time"
+                        : "ask for a real example " + from + "of a time they used " + skill + ", one of the skills this career "
+                                + "draws on";
+            }
             case STRENGTHS -> "ask which strengths the student would bring to this career and how they have shown them";
         };
     }

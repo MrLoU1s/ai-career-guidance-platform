@@ -251,8 +251,8 @@ class InterviewFlowTest {
                         + "\nStudent's answer: I tutored maths for two years.\n(This answers question 1 of 5, an example question. "
                         + "Judge it by the STAR method: say which of the situation, task, action and result the answer gave and which "
                         + "it left out. Give your guidance, then the next question: ask for a real example from the student's own "
-                        + "studies, work, volunteering or life that would show what the passages say this work involves or the skills "
-                        + "it draws on, a different one each time.)");
+                        + "studies, work, volunteering or life of a time they used Statistics, one of the skills this career draws "
+                        + "on.)");
 
         assertThat(reply.text()).isEqualTo("You gave the situation and your action [1]. Add the result, so the listener hears how it turned "
                 + "out [2].\n\nNext question: Tell me about a time you worked with a team. What was your part?");
@@ -592,7 +592,7 @@ class InterviewFlowTest {
         assertThat(model.asked.get(0).getLast().content()).contains("(This answers question 1 of 5, an introduction question. Judge it "
                 + "by the Present, Past, Future method: say whether the answer covered what the student is doing now")
                 .contains("Give your guidance, then the next question: ask for a real example from the student's own studies, work, "
-                        + "volunteering or life that");
+                        + "volunteering or life of a time they used Mathematics, one of the skills this career draws on.)");
         assertThat(reply.meta()).containsEntry("question_type", "EXAMPLE").containsEntry("method", "STAR");
         assertThat(labels(reply)).containsExactly(InterviewFlow.SKIP, InterviewFlow.END, InterviewFlow.TRY_OTHER);
     }
@@ -704,7 +704,35 @@ class InterviewFlowTest {
         assertThat(none.text()).doesNotContain("I will ask for examples");
         flow.handle(turn("I study actuarial science.", List.of(stored(opening))));
         assertThat(model.asked.get(0).getLast().content()).contains("the next question: ask for a real example from the student's "
-                + "volunteering that would show");
+                + "volunteering of a time they used Mathematics, one of the skills this career draws on");
+    }
+
+    @Test
+    void eachExampleQuestionAsksAboutTheNextSkillOfTheCareerSoNoTwoAskForTheSameThing() {
+        flow = flowWithPlan(null);
+        model.reply = QUESTION_REPLY;
+        List<Message> history = new ArrayList<>(List.of(stored(flow.begin("C014"))));
+        for (int i = 1; i <= 4; i++) {
+            Reply reply = flow.handle(turn("Answer " + i, new ArrayList<>(history)));
+            history.add(said("Answer " + i));
+            history.add(stored(reply));
+        }
+
+        // the plan is introduction, example, strengths, example, example: the examples are Mathematics, Statistics, Mathematics again
+        assertThat(history.get(0).getMeta().get("skills")).isEqualTo(List.of("Mathematics", "Statistics"));
+        assertThat(model.asked.get(0).getLast().content()).contains("a time they used Mathematics,");
+        assertThat(model.asked.get(1).getLast().content()).doesNotContain("a time they used").contains("ask which strengths");
+        assertThat(model.asked.get(2).getLast().content()).contains("a time they used Statistics,");
+        assertThat(model.asked.get(3).getLast().content()).contains("a time they used Mathematics,");
+    }
+
+    @Test
+    void theGuidanceIsToldNotToPraiseOrRateTheAnswer() {
+        model.reply = GOOD;
+
+        flow.handle(turn("I tutored maths.", List.of(stored(flow.begin("C014")))));
+
+        assertThat(model.asked.get(0).get(0).content()).contains("Do not praise or rate the answer: never call it good, great or excellent.");
     }
 
     @Test

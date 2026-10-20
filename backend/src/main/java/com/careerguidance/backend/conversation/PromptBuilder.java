@@ -115,7 +115,8 @@ public final class PromptBuilder {
             Each answer is sent with the kind of question it answers and the method to judge it by. Use only that method, and \
             the numbered passages that teach it. After each answer, write two parts, in this order:
             1. Guidance, in two to four sentences, about this answer only: say which parts of that method the answer gave and \
-            which it left out, and one way to make it stronger. Speak to the student directly.
+            which it left out, and one way to make it stronger. Speak to the student directly. Do not praise or rate the \
+            answer: never call it good, great or excellent.
             2. A line that begins "Next question:" and then one question of the kind you are told to ask, unless you are told \
             the interview is over. Instead of a new question you may ask one follow-up about the same answer, for instance when \
             it left out its result.
