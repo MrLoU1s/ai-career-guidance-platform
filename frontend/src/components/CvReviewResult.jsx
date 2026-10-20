@@ -6,12 +6,17 @@ import { describe } from '../errors.js'
 import { ErrorMessage, TextLink, secondaryButtonClass } from './ui.jsx'
 import {
   DISCUSS_THIS_REVIEW,
+  ANALYSIS_NOTE,
+  LOOK_AT_TITLE,
+  NOTHING_TO_LOOK_AT,
   NO_SUGGESTIONS,
   OUTSIDE_KENYA,
   PANELS,
   RETRIEVED_FROM,
+  SHOWS_TITLE,
   SOURCES_AND_CREDITS,
   formatWhen,
+  lookAtText,
   requiredSkillsHeading,
   reviewHeading,
   skillNotShown,
@@ -59,6 +64,34 @@ export function CvReviewResult({ review }) {
           <ErrorMessage>{discussError}</ErrorMessage>
         </div>
       </div>
+
+      {review.analysis && (
+        <>
+          <p className="text-muted-ink">{ANALYSIS_NOTE}</p>
+          <Panel id={`review-${review.cvReviewId}-shows`} title={SHOWS_TITLE}>
+            <ul className="flex flex-col gap-2">
+              {review.analysis.shows.map((statement, index) => (
+                <li key={index} className="break-words">
+                  {statement}
+                </li>
+              ))}
+            </ul>
+          </Panel>
+          <Panel id={`review-${review.cvReviewId}-look-at`} title={LOOK_AT_TITLE}>
+            {review.analysis.lookAt.length === 0 ? (
+              <p className="text-muted-ink">{NOTHING_TO_LOOK_AT}</p>
+            ) : (
+              <ul className="flex flex-col gap-4">
+                {review.analysis.lookAt.map((check, index) => (
+                  <li key={index} className="break-words">
+                    {lookAtText(check)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </>
+      )}
 
       {PANELS.map((panel) => (
         <Panel key={panel.key} id={`review-${review.cvReviewId}-${panel.key}`} title={panel.title}>

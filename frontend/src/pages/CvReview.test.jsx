@@ -225,6 +225,35 @@ describe('sending a review (UC-05 main flow; Decision 58, R1)', () => {
     expect(within(content).getByText('Work experience: the line "Helped with data entry duties". Say what you did and what came of it.')).toBeInTheDocument()
   })
 
+  it("shows what the CV shows and what to look at before the model's panels, only when the server sent them (Decision 75)", async () => {
+    const analysis = {
+      shows: ['Near the top of your CV I found an email address, a phone number.', 'Length: 212 words.'],
+      lookAt: [
+        { finding: 'I could not find a link to a professional network profile, such as LinkedIn.', quotes: [], advice: 'A link is worth adding if you have one.' },
+        { finding: 'A date range ends before it starts.', quotes: ['Aug 2025 – Jan 2024'], advice: 'Check the dates you attended or worked.' },
+      ],
+    }
+    open({ 'POST /api/cv-reviews': reply(201, { ...REVIEW, analysis }) })
+    await chooseAndSend()
+    await screen.findByText(/^Review of /)
+
+    const panels = within(main()).getAllByRole('heading', { level: 3 })
+    expect(panels.map((heading) => heading.textContent)).toEqual(['What your CV shows', 'Things to look at', 'Content', 'Structure', 'Presentation'])
+    const shows = screen.getByRole('region', { name: 'What your CV shows' })
+    expect(within(shows).getByText('Length: 212 words.')).toBeInTheDocument()
+    const lookAt = screen.getByRole('region', { name: 'Things to look at' })
+    expect(within(lookAt).getByText('I could not find a link to a professional network profile, such as LinkedIn. A link is worth adding if you have one.')).toBeInTheDocument()
+    expect(within(lookAt).getByText('A date range ends before it starts. Your line: "Aug 2025 – Jan 2024". Check the dates you attended or worked.')).toBeInTheDocument()
+    expect(main().textContent).toMatch(/read straight from your CV's text, without a model/)
+  })
+
+  it('says nothing needs a second look when no check failed, and shows no analysis panels without the field', async () => {
+    open({ 'POST /api/cv-reviews': reply(201, { ...REVIEW, analysis: { shows: ['Length: 212 words.'], lookAt: [] } }) })
+    await chooseAndSend()
+    await screen.findByText(/^Review of /)
+    expect(within(screen.getByRole('region', { name: 'Things to look at' })).getByText('Nothing in these checks needs a second look.')).toBeInTheDocument()
+  })
+
   it('writes a suggestion about something missing without a quote', async () => {
     open({ 'POST /api/cv-reviews': reply(201, REVIEW) })
     await chooseAndSend()

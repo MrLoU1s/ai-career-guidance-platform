@@ -208,8 +208,11 @@ class CvReviewIntegrationTest {
         // The response carries the review and nothing else: no extracted text, counts, similarities or file detail.
         Map<String, Object> response = JsonPath.read(body, "$");
         assertThat(response.keySet()).containsExactlyInAnyOrder("cvReviewId", "createdAt", "career", "content",
-                "structure", "presentation", "relevance", "retrievedFrom");
+                "structure", "presentation", "relevance", "retrievedFrom", "analysis");
         assertThat(body).doesNotContain("checks").doesNotContain("similarity").doesNotContain("Wanjiru Example");
+        // Decision 75: what can be read off the text with no model, whose findings quote only headings and the lines they are about
+        assertThat(JsonPath.<Map<String, Object>>read(body, "$.analysis").keySet()).containsExactlyInAnyOrder("shows", "lookAt");
+        assertThat(JsonPath.<List<String>>read(body, "$.analysis.shows")).anyMatch(s -> s.startsWith("Length: "));
 
         // G-h 1 and G-e 2: the row has its timestamp, the extracted text, and a full grounding record.
         Map<String, Object> row = jdbc.queryForMap("SELECT created_at, career_id, submitted_cv, "
@@ -367,7 +370,8 @@ class CvReviewIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT structured_feedback->'checks'->>'labelsDropped' FROM cv_reviews",
                 String.class)).isNull();
 
-        open(amara, id).andExpect(status().isOk()).andExpect(jsonPath("$.content[0].section").value("Work experience"));
+        open(amara, id).andExpect(status().isOk()).andExpect(jsonPath("$.content[0].section").value("Work experience"))
+                .andExpect(jsonPath("$.analysis.shows").isNotEmpty()); // computed again from the stored text
     }
 
     // ===== G-b 6: the file exists nowhere ======================================================================

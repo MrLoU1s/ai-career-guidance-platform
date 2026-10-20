@@ -33,6 +33,17 @@ export const PANELS = [
 ]
 export const NO_SUGGESTIONS = 'No suggestions for this section.'
 
+// Decision 75: what is read straight off the CV's text, with no model. A finding is a check on the text and never a verdict, and the
+// student's own line is quoted so they can see what was read.
+export const SHOWS_TITLE = 'What your CV shows'
+export const LOOK_AT_TITLE = 'Things to look at'
+export const ANALYSIS_NOTE =
+  "These two sections are read straight from your CV's text, without a model. A PDF can break lines in odd places, so \"I could not find\" means the text did not show it, not that it is absent."
+export const NOTHING_TO_LOOK_AT = 'Nothing in these checks needs a second look.'
+/** One check: what was found (or not), the student's own line(s) it is about, and the guidance that applies. */
+export const lookAtText = ({ finding, quotes, advice }) =>
+  [finding, ...(quotes ?? []).map((quote) => `Your line: "${quote}".`), advice].join(' ')
+
 export const RETRIEVED_FROM = 'Retrieved from:'
 export const SOURCES_AND_CREDITS = 'Sources and credits'
 // True of every review, because every review is grounded in the same CV-preparation passages and none of them is

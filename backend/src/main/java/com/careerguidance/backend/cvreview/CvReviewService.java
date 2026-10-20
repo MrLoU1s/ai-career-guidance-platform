@@ -196,6 +196,6 @@ public class CvReviewService {
         List<RetrievedFrom> sources = review.getGrounding().passages().stream().map(Grounding.Passage::documentId)
                 .distinct().map(id -> new RetrievedFrom(id, register.title(id))).toList();
         return new CvReviewView(review.getId(), review.getCreatedAt(), careerOf(review, titles), f.content(),
-                f.structure(), f.presentation(), f.relevance(), sources);
+                f.structure(), f.presentation(), f.relevance(), sources, CvAnalysis.analyse(review.getSubmittedCv()));
     }
 }
