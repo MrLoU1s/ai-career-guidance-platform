@@ -47,6 +47,9 @@ public class ProfileService {
         StudentProfile profile = profiles.findByUserId(userId).orElseGet(() -> new StudentProfile(userId));
         profile.replaceWith(request.declaredSkills(), request.interests(),
                 request.courseHistory().toCourseHistory(), routePreferences.normalise(ticked));
+        if (request.aspiration() != null) {
+            profile.setAspiration(request.aspiration());
+        }
         return ProfileView.of(profiles.save(profile));
     }
 }

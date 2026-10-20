@@ -2,6 +2,7 @@ package com.careerguidance.backend.recommendation;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
@@ -38,10 +39,24 @@ public interface RecommenderClient {
             @JsonProperty("related_fields") String relatedFields) {
     }
 
+    /**
+     * What to rank against: a profile, or the student's own words (Decision 73), never both. The one that is absent is left out
+     * of the request, so a request for a profile is byte for byte what it was before the aspiration existed.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     record RankRequest(
             @JsonProperty("dataset_version") String datasetVersion,
             @JsonProperty("top_n") int topN,
-            @JsonProperty("profile") ProfileAttributes profile) {
+            @JsonProperty("profile") ProfileAttributes profile,
+            @JsonProperty("aspiration") String aspiration) {
+
+        public RankRequest(String datasetVersion, int topN, ProfileAttributes profile) {
+            this(datasetVersion, topN, profile, null);
+        }
+
+        static RankRequest ofAspiration(String datasetVersion, int topN, String aspiration) {
+            return new RankRequest(datasetVersion, topN, null, aspiration);
+        }
     }
 
     /** The three written attribute groups of FR-02. There is no field for route preferences (Decision 46(a)). */

@@ -1,6 +1,7 @@
 package com.careerguidance.backend.recommendation;
 
 import java.util.List;
+import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -77,11 +78,20 @@ public class CareerRanking {
 
     /** Ranks the active careers against a profile; route preferences are not an input (Decision 46(a)). */
     public Ranking rank(ProfileAttributes profile) {
+        return rank(version -> new RankRequest(version, rules.topN(), profile));
+    }
+
+    /** Ranks the active careers against the student's own words about what they enjoy (Decision 73). */
+    public Ranking rankAspiration(String aspiration) {
+        return rank(version -> RankRequest.ofAspiration(version, rules.topN(), aspiration));
+    }
+
+    private Ranking rank(Function<String, RankRequest> asRequest) {
         String version = loadedVersion();
         if (version == null || activeCount() == 0) {
             throw new UnavailableNowException("there are no active careers to rank");
         }
-        RankRequest request = new RankRequest(version, rules.topN(), profile);
+        RankRequest request = asRequest.apply(version);
         // Read before asking: a refresh another request makes after this point is the one this request waits for.
         long seen = refreshCount();
         try {

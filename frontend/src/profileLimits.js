@@ -13,4 +13,5 @@ export const PROFILE_LIMITS = {
   maxProgrammeLength: 80,
   maxCourses: 6,
   maxCourseLength: 40,
+  maxAspirationLength: 400,
 }

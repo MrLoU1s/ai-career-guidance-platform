@@ -3,11 +3,12 @@
 Three operations, called only by the backend:
 - POST /refresh: encode the active careers the backend sends and hold the vectors in memory, tagged with the
   dataset version (G-a E1). The new set replaces the old one only once every vector is computed.
-- POST /rank: project a profile into the same space and rank the held careers by cosine similarity, ties by
-  career_id. Refused with 409 until the service holds the version the backend expects (G-a E1).
+- POST /rank: project a profile, or the student's own words (an aspiration, Decision 73), into the same space and rank
+  the held careers by cosine similarity, ties by career_id. Refused with 409 until the service holds the version the
+  backend expects (G-a E1).
 - GET /health: the process is up, and which dataset version it holds, if any.
 
-Personal data: a profile arrives in /rank and is never logged, stored or returned (DR-04, DR-08). Route
+Personal data: a profile or an aspiration arrives in /rank and is never logged, stored or returned (DR-04, DR-08). Route
 preferences are not part of any request, and an unknown field is refused (Decision 46(a)).
 """
 
@@ -17,7 +18,7 @@ from dataclasses import dataclass
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .embedder import Embedder, EncoderUnavailable, OllamaEmbedder, embed_in_batches
 from .ranking import career_text, cosine, profile_text, rank_careers
@@ -54,9 +55,24 @@ class Profile(Strict):
 
 
 class RankRequest(Strict):
+    """A profile, or the student's own words (Decision 73), never both and never neither."""
     dataset_version: str = Field(min_length=1)
     top_n: int = Field(gt=0)
-    profile: Profile
+    profile: Profile | None = None
+    aspiration: str | None = None
+
+    @field_validator("aspiration")
+    @classmethod
+    def aspiration_not_blank(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("aspiration must not be blank")
+        return value
+
+    @model_validator(mode="after")
+    def one_input(self) -> "RankRequest":
+        if (self.profile is None) == (self.aspiration is None):
+            raise ValueError("send a profile or an aspiration, not both and not neither")
+        return self
 
 
 @dataclass(frozen=True)
@@ -125,7 +141,9 @@ def create_app(embedder: Embedder) -> FastAPI:
         if held.dataset_version != request.dataset_version:
             return JSONResponse(status_code=409,
                                 content={"detail": "version mismatch", "held_version": held.dataset_version})
-        text = profile_text(request.profile.model_dump(), held.profile_fields)
+        # The aspiration is embedded as the student wrote it, stripped; a profile as the sealed profile text (Decision 56).
+        text = (request.aspiration.strip() if request.aspiration is not None
+                else profile_text(request.profile.model_dump(), held.profile_fields))
         try:
             [vector] = embedder.embed(held.encoder, [text])
         except EncoderUnavailable as error:

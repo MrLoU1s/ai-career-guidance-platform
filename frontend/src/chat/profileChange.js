@@ -23,6 +23,9 @@ function whole(profile, parts) {
     interests: profile.interests,
     courseHistory: { programme: profile.courseHistory?.programme ?? null, courses: profile.courseHistory?.courses ?? [] },
     personalConstraints: profile.personalConstraints,
+    // The note is the student's own words (Decision 73). It is sent back whenever the profile has one, so no other change can
+    // erase it; a profile without one sends no key, and the server then leaves its own as it is.
+    ...(profile.aspiration ? { aspiration: profile.aspiration } : {}),
     ...parts,
   }
 }
@@ -37,7 +40,8 @@ export function withSkills(profile, skills) {
 }
 
 /**
- * The profile to send with the change a card offers: skills or interests added, the programme set, or route preferences added.
+ * The profile to send with the change a card offers: skills or interests added, the programme set, route preferences added, or the
+ * note about what the student enjoys set (Decision 73).
  * Anything the profile has is kept; a card of an action this screen does not know changes nothing.
  */
 export function applyChange(profile, card) {
@@ -60,6 +64,11 @@ export function applyChange(profile, card) {
     case 'SET_ROUTES': {
       const { list, changed } = merged(profile.personalConstraints, Array.isArray(card.constraints) ? card.constraints : [])
       return { changed, request: whole(profile, { personalConstraints: list }) }
+    }
+    case 'SET_ASPIRATION': {
+      const note = typeof card.aspiration === 'string' ? card.aspiration.trim() : ''
+      const changed = note !== '' && !sameWord(note, (profile.aspiration ?? '').trim())
+      return { changed, request: whole(profile, changed ? { aspiration: note } : {}) }
     }
     default:
       return { changed: false, request: whole(profile, {}) }

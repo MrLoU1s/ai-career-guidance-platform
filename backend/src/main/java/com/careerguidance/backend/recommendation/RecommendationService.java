@@ -71,6 +71,32 @@ public class RecommendationService {
         Ranking ranked = ranking.rank(new ProfileAttributes(history.programme(), history.courses(),
                 profile.getDeclaredSkills(), profile.getInterests()));
 
+        Map<String, Career> careers = shownWhole(ranked);
+
+        store(profile.getId(), ranked);
+        return viewOf(ranked, careers, profile.getPersonalConstraints());
+    }
+
+    /**
+     * Decision 73: the careers closest to the note the student saved about what they enjoy, ranked on its own with the same
+     * recommender and the same top five, never mixed into the main ranking. Not stored (no requirement keeps it), and route
+     * preferences add notes here as they do there.
+     *
+     * @throws AspirationMissingException the student has saved no note
+     * @throws UnavailableNowException no ranking can be produced, or it cannot be shown whole
+     */
+    public RecommendationView closeToWhatYouEnjoy(Long userId) {
+        StudentProfile profile = profiles.findByUserId(userId).orElseThrow(AspirationMissingException::new);
+        String note = profile.getAspiration();
+        if (note == null || note.isBlank()) {
+            throw new AspirationMissingException();
+        }
+        Ranking ranked = ranking.rankAspiration(note);
+        return viewOf(ranked, shownWhole(ranked), profile.getPersonalConstraints());
+    }
+
+    /** The ranked careers' records, or an exception if any is not an active career or there is none: a ranking is shown whole or not. */
+    private Map<String, Career> shownWhole(Ranking ranked) {
         Map<String, Career> careers = activeCareers(ranked.results());
         for (Ranked r : ranked.results()) {
             if (!careers.containsKey(r.careerId())) {
@@ -81,10 +107,10 @@ public class RecommendationService {
         if (ranked.results().isEmpty()) {
             throw new UnavailableNowException("the ranking was empty");
         }
+        return careers;
+    }
 
-        store(profile.getId(), ranked);
-
-        List<String> ticked = profile.getPersonalConstraints();
+    private RecommendationView viewOf(Ranking ranked, Map<String, Career> careers, List<String> ticked) {
         List<RecommendationView.Result> results = new ArrayList<>();
         for (int i = 0; i < ranked.results().size(); i++) {
             Career career = careers.get(ranked.results().get(i).careerId());

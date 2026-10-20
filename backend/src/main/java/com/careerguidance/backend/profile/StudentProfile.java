@@ -47,6 +47,10 @@ public class StudentProfile {
     @Column(name = "personal_constraints", nullable = false)
     private List<String> personalConstraints = new ArrayList<>();
 
+    /** The student's own words about what they enjoy, or null. Kept only if the student saves it (Decision 73; V9). */
+    @Column(name = "aspiration")
+    private String aspiration;
+
     protected StudentProfile() {
         // for JPA
     }
@@ -62,6 +66,15 @@ public class StudentProfile {
         this.interests = new ArrayList<>(interests);
         this.courseHistory = courseHistory;
         this.personalConstraints = new ArrayList<>(personalConstraints);
+    }
+
+    /** Sets the note; a blank one removes it. */
+    public void setAspiration(String aspiration) {
+        this.aspiration = aspiration == null || aspiration.isBlank() ? null : aspiration.strip();
+    }
+
+    public String getAspiration() {
+        return aspiration;
     }
 
     public Long getId() {

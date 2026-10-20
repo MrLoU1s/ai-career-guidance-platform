@@ -33,6 +33,7 @@ import com.careerguidance.backend.cvreview.CvUnreadableException;
 import com.careerguidance.backend.datasets.DatasetImportUnavailableException;
 import com.careerguidance.backend.knowledge.KnowledgeBaseUnavailableException;
 import com.careerguidance.backend.knowledge.ModelUnavailableException;
+import com.careerguidance.backend.recommendation.AspirationMissingException;
 import com.careerguidance.backend.recommendation.CareerRanking;
 import com.careerguidance.backend.recommendation.ProfileInsufficientException;
 
@@ -204,6 +205,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ProfileInsufficientException.class)
     ProblemDetail handleProfileInsufficient(ProfileInsufficientException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ProfileInsufficientException.MESSAGE);
+    }
+
+    /** Decision 73: no saved note about what the student enjoys, so there is no second list; the screen shows nothing for it. */
+    @ExceptionHandler(AspirationMissingException.class)
+    ProblemDetail handleAspirationMissing(AspirationMissingException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, AspirationMissingException.MESSAGE);
     }
 
     /**

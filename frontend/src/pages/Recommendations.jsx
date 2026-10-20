@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, SquarePen } from 'lucide-react'
 import { Link } from 'react-router'
 
-import { recommend } from '../api.js'
+import { recommend, recommendCloseToNote } from '../api.js'
+import { CLOSE_HEADING, CLOSE_LOADING, CLOSE_NONE, CLOSE_SUBTITLE } from '../aspiration.js'
 import { ErrorMessage, Notice, TextLink, primaryActionClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import {
@@ -27,7 +28,9 @@ import {
 export function Recommendations() {
   const [view, setView] = useState({ state: 'loading', results: [], error: null, status: null })
   // The first card is open on arrival, as drawn; each card then opens and closes on its own.
-  const [open, setOpen] = useState(() => new Set([1]))
+  const [open, setOpen] = useState(() => new Set(['career-1']))
+  // Decision 73: careers close to the note the student kept, asked for once the main list is shown. 'none' is a student with no note.
+  const [close, setClose] = useState({ state: 'idle', results: [], error: null })
 
   // One request for one visit. React's development mode runs an effect twice on mount, which would rank and store
   // twice; the ref keeps the first request, and its answer reaches the same screen. An answer that arrives after the
@@ -39,23 +42,39 @@ export function Recommendations() {
     }
     requested.current = true
     recommend()
-      .then((body) => setView({ state: 'ready', results: body.results, error: null, status: null }))
+      .then((body) => {
+        setView({ state: 'ready', results: body.results, error: null, status: null })
+        setClose({ state: 'loading', results: [], error: null })
+        recommendCloseToNote()
+          .then((second) => setClose({ state: 'ready', results: second.results, error: null }))
+          .catch((failure) =>
+            setClose(
+              failure?.status === 409
+                ? { state: 'none', results: [], error: null }
+                : { state: 'failed', results: [], error: describe(failure) },
+            ),
+          )
+      })
       .catch((failure) =>
         setView({ state: 'failed', results: [], error: describe(failure), status: failure?.status ?? null }),
       )
   }, [])
 
-  function toggle(rank) {
+  function toggle(key) {
     setOpen((current) => {
       const next = new Set(current)
-      if (next.has(rank)) {
-        next.delete(rank)
+      if (next.has(key)) {
+        next.delete(key)
       } else {
-        next.add(rank)
+        next.add(key)
       }
       return next
     })
   }
+
+  // The second list adds careers; one the first list already shows is not repeated, and the rest are numbered from 1.
+  const shown = new Set(view.results.map((career) => career.careerId))
+  const closer = close.results.filter((career) => !shown.has(career.careerId))
 
   return (
     <div className="flex flex-col gap-6">
@@ -84,9 +103,37 @@ export function Recommendations() {
       {view.state === 'ready' && (
         <ol aria-label="Careers in rank order" className="flex flex-col gap-4">
           {view.results.map((career) => (
-            <CareerCard key={career.careerId} career={career} isOpen={open.has(career.rank)} onToggle={toggle} />
+            <CareerCard key={career.careerId} career={career} position={career.rank} prefix="career"
+              isOpen={open.has(`career-${career.rank}`)} onToggle={toggle} />
           ))}
         </ol>
+      )}
+
+      {/* Decision 73: only for a student who kept a note; a student with none sees nothing here, not an empty heading. */}
+      {view.state === 'ready' && close.state !== 'idle' && close.state !== 'none' && (
+        <section aria-labelledby="close-heading" className="flex flex-col gap-4">
+          <div className="flex max-w-2xl flex-col gap-2">
+            <h2 id="close-heading" className="text-2xl">
+              {CLOSE_HEADING}
+            </h2>
+            <p className="text-muted-ink">{CLOSE_SUBTITLE}</p>
+          </div>
+          {close.state === 'loading' && (
+            <p role="status" className="text-muted-ink">
+              {CLOSE_LOADING}
+            </p>
+          )}
+          {close.state === 'failed' && <ErrorMessage>{close.error}</ErrorMessage>}
+          {close.state === 'ready' && closer.length === 0 && <p className="text-muted-ink">{CLOSE_NONE}</p>}
+          {close.state === 'ready' && closer.length > 0 && (
+            <ol aria-label={CLOSE_HEADING} className="flex flex-col gap-4">
+              {closer.map((career, index) => (
+                <CareerCard key={career.careerId} career={career} position={index + 1} prefix="close" level="h3"
+                  isOpen={open.has(`close-${index + 1}`)} onToggle={toggle} />
+              ))}
+            </ol>
+          )}
+        </section>
       )}
     </div>
   )
@@ -104,20 +151,22 @@ function SkillChips({ skills, label }) {
   )
 }
 
-function CareerCard({ career, isOpen, onToggle }) {
-  const toggleId = `career-${career.rank}-toggle`
-  const detailsId = `career-${career.rank}-details`
+// `position` is the number shown (the second list is numbered from 1 after the first list's careers are taken out); `prefix` keeps
+// the two lists' element ids apart; `level` is the heading the card's title is, one below its list's heading.
+function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onToggle }) {
+  const toggleId = `${prefix}-${position}-toggle`
+  const detailsId = `${prefix}-${position}-details`
   const Chevron = isOpen ? ChevronUp : ChevronDown
 
   return (
     <li className="rounded-2xl border border-border-tint bg-surface shadow-soft">
-      <h2 className="text-xl">
+      <Level className="text-xl">
         <button
           type="button"
           id={toggleId}
           aria-expanded={isOpen}
           aria-controls={detailsId}
-          onClick={() => onToggle(career.rank)}
+          onClick={() => onToggle(`${prefix}-${position}`)}
           className="flex w-full flex-col gap-4 rounded-2xl px-6 py-4 text-left transition duration-150 hover:bg-muted-bg"
         >
           {/* A fixed row, so the chevron stays at the right edge however long the title or industry is. */}
@@ -126,7 +175,7 @@ function CareerCard({ career, isOpen, onToggle }) {
               aria-hidden="true"
               className={`flex size-10 shrink-0 items-center justify-center rounded-full text-ink ${isOpen ? 'bg-secondary' : 'bg-muted-bg'}`}
             >
-              {career.rank}
+              {position}
             </span>
             <span className="flex min-w-0 grow flex-col">
               <span>{career.title}</span>
@@ -145,7 +194,7 @@ function CareerCard({ career, isOpen, onToggle }) {
             </span>
           )}
         </button>
-      </h2>
+      </Level>
 
       {isOpen && (
         <div id={detailsId} role="region" aria-labelledby={toggleId} className="flex flex-col gap-4 px-6 pb-6">

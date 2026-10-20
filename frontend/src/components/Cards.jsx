@@ -28,7 +28,7 @@ import { ErrorMessage, TextLink, secondaryButtonClass } from './ui.jsx'
 // or reason for the match (FR-04's non-outputs hold in chat). A card of a type this version does not know shows nothing.
 
 // The changes to the profile a card may offer; a card with any other action is not drawn.
-const OFFERS = ['ADD_SKILLS', 'ADD_INTERESTS', 'SET_PROGRAMME', 'SET_ROUTES']
+const OFFERS = ['ADD_SKILLS', 'ADD_INTERESTS', 'SET_PROGRAMME', 'SET_ROUTES', 'SET_ASPIRATION']
 
 const list = (value) => (Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [])
 

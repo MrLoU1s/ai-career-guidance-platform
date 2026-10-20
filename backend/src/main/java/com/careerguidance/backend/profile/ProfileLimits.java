@@ -26,6 +26,12 @@ public final class ProfileLimits {
     public static final int MAX_COURSES = 6;
     public static final int MAX_COURSE_LENGTH = 40;
 
+    /**
+     * The note a student may keep about what they enjoy, in their own words (Decision 73). It is ranked on its own, not added to the
+     * profile text below, so it takes no part in that budget; 400 characters is well inside the encoder's input.
+     */
+    public static final int MAX_ASPIRATION_LENGTH = 400;
+
     /** The largest profile text these caps allow, in characters. */
     public static final int WORST_CASE_CHARACTERS = MAX_SKILLS * MAX_SKILL_LENGTH
             + MAX_INTERESTS * MAX_INTEREST_LENGTH

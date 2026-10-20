@@ -152,6 +152,20 @@ public class ExplorationFlow implements Flow {
                 + "which holds at most " + ProfileLimits.MAX_INTERESTS + " interests and " + ProfileLimits.MAX_SKILLS + " skills.";
     }
 
+    /**
+     * The student's own words from the first and third answers, minus what they do not want, in the order asked, cut at a word to the
+     * profile's cap (Decision 73). Never the limits answer or the confidence answer. Null if there is nothing to keep or the profile
+     * already holds exactly this note.
+     */
+    static String aspirationFrom(List<String> answers, String saved) {
+        String note = SkillSuggestions.withoutWhatIsNotWanted(String.join(". ", answers.get(0), answers.get(2)).strip());
+        if (note.length() > ProfileLimits.MAX_ASPIRATION_LENGTH) {
+            int cut = note.lastIndexOf(' ', ProfileLimits.MAX_ASPIRATION_LENGTH);
+            note = note.substring(0, cut > 0 ? cut : ProfileLimits.MAX_ASPIRATION_LENGTH).replaceAll("[\\p{Punct}\\s]+$", "");
+        }
+        return note.isBlank() || note.equalsIgnoreCase(saved == null ? "" : saved.strip()) ? null : note;
+    }
+
     private static <T> List<T> first(List<T> list, int room) {
         return list.subList(0, Math.min(list.size(), Math.max(room, 0)));
     }
@@ -203,6 +217,11 @@ public class ExplorationFlow implements Flow {
         if (!offered.isEmpty()) {
             cards.add(Proposals.skills(offered));
         }
+        String note = aspirationFrom(answers, profile.aspiration());
+        if (note != null) {
+            cards.add(Proposals.aspiration(note));
+        }
+        // the note has its own place on the profile, so it is never a suggestion that did not fit
         int notOffered = interests.size() - offeredInterests.size() + named.size() - offered.size();
         Map<String, Object> more = new LinkedHashMap<>();
         more.put("covered", true);

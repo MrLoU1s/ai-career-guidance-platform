@@ -3,11 +3,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { getProfile, saveProfile } from '../api.js'
 import { EntryGroup } from '../components/EntryGroup.jsx'
 import { ErrorMessage, FieldError, PrimaryButton, inputClass } from '../components/ui.jsx'
+import { ASPIRATION_CONSENT, ASPIRATION_HINT, ASPIRATION_TITLE } from '../aspiration.js'
 import { describe } from '../errors.js'
 import { PROFILE_LIMITS as LIMITS } from '../profileLimits.js'
 import { PROFILE_NOTICE, ROUTE_PREFERENCES } from '../routePreferences.js'
 
-const EMPTY = { declaredSkills: [], interests: [], programme: '', courses: [], personalConstraints: [] }
+const EMPTY = { declaredSkills: [], interests: [], programme: '', courses: [], personalConstraints: [], aspiration: '' }
 
 /** What the server holds, as the screen edits it. The programme is one text; a missing one is an empty box. */
 function toDraft(profile) {
@@ -17,16 +18,21 @@ function toDraft(profile) {
     programme: profile?.courseHistory?.programme ?? '',
     courses: profile?.courseHistory?.courses ?? [],
     personalConstraints: profile?.personalConstraints ?? [],
+    aspiration: profile?.aspiration ?? '',
   }
 }
 
-/** Exactly the four groups of FR-02 and nothing else: no grade, no mark, no free-text constraint. */
+/**
+ * The four groups of FR-02 and the student's note about what they enjoy (Decision 73), and nothing else: no grade, no mark, no
+ * free-text constraint. An emptied note is sent as an empty text, which removes it.
+ */
 function toRequest(draft) {
   return {
     declaredSkills: draft.declaredSkills,
     interests: draft.interests,
     courseHistory: { programme: draft.programme, courses: draft.courses },
     personalConstraints: draft.personalConstraints,
+    aspiration: draft.aspiration,
   }
 }
 
@@ -51,6 +57,7 @@ const KNOWN_PATHS = [
   'courseHistory.programme',
   'courseHistory.courses',
   'personalConstraints',
+  'aspiration',
 ]
 
 // FR-02 / UC-02, screen S8 (Figure 4.15): the four groups, per-field errors from the server, and the two ticked
@@ -141,6 +148,7 @@ export function Profile() {
   const interests = errorsFor(fieldErrors, 'interests')
   const courses = errorsFor(fieldErrors, 'courseHistory.courses')
   const preferences = errorsFor(fieldErrors, 'personalConstraints')
+  const aspirationError = fieldErrors.aspiration
   // Anything the server names that the screen has no place for is still shown, never dropped.
   const elsewhere = Object.entries(fieldErrors).filter(
     ([field]) => !KNOWN_PATHS.some((path) => field === path || field.startsWith(`${path}[`)),
@@ -246,6 +254,27 @@ export function Profile() {
               <FieldError key={index}>{message}</FieldError>
             ))}
           </div>
+        </section>
+        <section className="flex flex-col gap-3 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft lg:col-span-2">
+          <h2 className="text-xl">
+            <label htmlFor="aspiration">{ASPIRATION_TITLE}</label>
+          </h2>
+          <textarea
+            id="aspiration"
+            rows={4}
+            value={draft.aspiration}
+            onChange={(event) => edit({ aspiration: event.target.value }, 'aspiration')}
+            aria-invalid={Boolean(aspirationError)}
+            aria-describedby={`aspiration-hint aspiration-consent${aspirationError ? ' aspiration-error' : ''}`}
+            className={inputClass}
+          />
+          <p id="aspiration-hint" className="text-muted-ink">
+            {ASPIRATION_HINT} Up to {LIMITS.maxAspirationLength} characters; {draft.aspiration.length} so far.
+          </p>
+          <p id="aspiration-consent" className="text-muted-ink">
+            {ASPIRATION_CONSENT}
+          </p>
+          <FieldError id="aspiration-error">{aspirationError}</FieldError>
         </section>
       </div>
     </form>

@@ -33,4 +33,14 @@ public class RecommendationController {
     public RecommendationView recommend(@AuthenticationPrincipal Jwt token) {
         return recommendations.recommend(Long.valueOf(token.getSubject()));
     }
+
+    /**
+     * The careers closest to the note the student saved about what they enjoy (Decision 73), or {@code 409} if they saved none.
+     * It takes no body: what is ranked is the stored note. It is the same view as the main list, with no score, and nothing is
+     * stored.
+     */
+    @PostMapping("/aspiration")
+    public RecommendationView closeToWhatYouSaid(@AuthenticationPrincipal Jwt token) {
+        return recommendations.closeToWhatYouEnjoy(Long.valueOf(token.getSubject()));
+    }
 }

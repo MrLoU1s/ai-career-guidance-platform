@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
+import { ASPIRATION_CONSENT } from '../aspiration.js'
 import { Cards } from './Cards.jsx'
 
 const show = (cards, props = {}) =>
@@ -74,5 +75,18 @@ describe('cards (item A3)', () => {
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ action: 'ADD_SKILLS', skills: ['Programming'] }))
     expect(await screen.findByText('Added to your profile.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument()
+  })
+
+  it('offers the note about what the student enjoys with its consent sentence, and keeps it only on Add (Decision 73)', async () => {
+    const onConfirm = vi.fn().mockResolvedValue('added')
+    const prompt = `Keep this note about what you enjoy on your profile, so the Recommendations screen can also show careers close to it? "wildlife" ${ASPIRATION_CONSENT}`
+    show([{ type: 'CONFIRM', action: 'SET_ASPIRATION', aspiration: 'wildlife', prompt }], { onConfirm })
+    const user = userEvent.setup()
+
+    expect(screen.getByText(/only you can see it/)).toBeInTheDocument()
+    expect(onConfirm).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ action: 'SET_ASPIRATION', aspiration: 'wildlife' }))
   })
 })

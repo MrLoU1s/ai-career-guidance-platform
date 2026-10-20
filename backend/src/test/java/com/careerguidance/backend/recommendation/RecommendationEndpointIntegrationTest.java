@@ -135,7 +135,8 @@ class RecommendationEndpointIntegrationTest {
             List<Ranked> all = new ArrayList<>();
             for (String id : ids) {
                 // SHA-256 of everything that was asked: a linear hash only rotates one ordering for every profile.
-                String input = String.join("|", p.programme(), String.valueOf(p.courses()),
+                String input = p == null ? String.join("|", "aspiration", request.aspiration(), id)
+                        : String.join("|", p.programme(), String.valueOf(p.courses()),
                         String.valueOf(p.declaredSkills()), String.valueOf(p.interests()), id);
                 byte[] digest = sha256(input);
                 int value = ((digest[0] & 0xff) << 16 | (digest[1] & 0xff) << 8 | (digest[2] & 0xff)) % 100_000;
@@ -504,6 +505,97 @@ class RecommendationEndpointIntegrationTest {
         assertThat(recommender.ranks.get(recommender.ranks.size() - 1).profile().programme())
                 .isEqualTo("BSc Computer Science");
         assertThat(computing).isNotEqualTo(laws);
+    }
+
+    // ===== Decision 73: the list "Careers close to what you said you enjoy" ===================================
+
+    private static final String NOTE = "I love wildlife and field study, and working with data";
+
+    private ResultActions closeToWhatYouEnjoy(String token) throws Exception {
+        return mvc.perform(post("/api/recommendations/aspiration").header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
+    }
+
+    @Test
+    void withoutASavedNoteThereIsNoSecondListAndNothingIsSentOrStored() throws Exception {
+        saveProfile(amara, SUFFICIENT);
+
+        closeToWhatYouEnjoy(amara).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(AspirationMissingException.MESSAGE));
+
+        assertNothingWasSentOrStored();
+    }
+
+    @Test
+    void aSavedNoteIsRankedOnItsOwnAndReturnedAsTheSameViewWithNoScoreAndNothingStored() throws Exception {
+        saveProfile(amara, "{\"aspiration\": \"" + NOTE + "\"}");
+
+        closeToWhatYouEnjoy(amara).andExpect(status().isOk())
+                .andExpect(jsonPath("$.results.length()").value(5))
+                .andExpect(jsonPath("$.results[0].rank").value(1))
+                .andExpect(jsonPath("$.results[0].similarity").doesNotExist())
+                .andExpect(jsonPath("$.results[0].routeNotes").isEmpty());
+
+        // The first answer is refused as stale and retried, so the same request was sent twice: the note, and no profile.
+        assertThat(recommender.ranks).hasSize(2).allSatisfy(r -> {
+            assertThat(r.aspiration()).isEqualTo(NOTE);
+            assertThat(r.profile()).isNull();
+        });
+        assertThat(recommendationCount()).as("the second list is not stored").isZero();
+    }
+
+    @Test
+    void theNoteIsNeverPartOfTheMainRankingAndTheMainRankingIsNeverPartOfTheNote() throws Exception {
+        saveProfile(amara, "{\"declaredSkills\": [\"Writing\"], \"courseHistory\": {\"programme\": \"Bachelor of Laws\"}, "
+                + "\"aspiration\": \"" + NOTE + "\"}");
+
+        recommend(amara).andExpect(status().isOk());
+
+        assertThat(recommender.ranks).isNotEmpty().allSatisfy(r -> {
+            assertThat(r.aspiration()).isNull();
+            assertThat(r.profile().programme()).isEqualTo("Bachelor of Laws");
+        });
+    }
+
+    @Test
+    void aSaveThatSaysNothingAboutTheNoteKeepsItAndAnEmptyOneRemovesIt() throws Exception {
+        saveProfile(amara, "{\"aspiration\": \"" + NOTE + "\"}");
+        saveProfile(amara, SUFFICIENT);
+        assertThat(jdbc.queryForObject("SELECT aspiration FROM student_profiles", String.class)).isEqualTo(NOTE);
+
+        saveProfile(amara, "{\"aspiration\": \"   \"}");
+        assertThat(jdbc.queryForObject("SELECT aspiration FROM student_profiles", String.class)).isNull();
+        closeToWhatYouEnjoy(amara).andExpect(status().isConflict());
+    }
+
+    @Test
+    void aNoteLongerThanTheCapIsRefusedWithTheFieldNamedAndTheStoredNoteIsUnchanged() throws Exception {
+        saveProfile(amara, "{\"aspiration\": \"" + NOTE + "\"}");
+
+        mvc.perform(put("/api/profile").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"aspiration\": \"" + "x".repeat(401) + "\"}"))
+                .andExpect(status().isBadRequest());
+
+        assertThat(jdbc.queryForObject("SELECT aspiration FROM student_profiles", String.class)).isEqualTo(NOTE);
+    }
+
+    @Test
+    void aStudentIsOnlyEverRankedOnTheirOwnNote() throws Exception {
+        saveProfile(amara, "{\"aspiration\": \"" + NOTE + "\"}");
+        String bruno = studentToken("bruno@strathmore.edu");
+
+        closeToWhatYouEnjoy(bruno).andExpect(status().isConflict());
+
+        assertThat(recommender.ranks).as("Bruno's request ranked nothing, least of all Amara's note").isEmpty();
+        mvc.perform(post("/api/recommendations/aspiration")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void theNoteIsErasedWithTheAccount() throws Exception {
+        saveProfile(amara, "{\"aspiration\": \"" + NOTE + "\"}");
+
+        jdbc.update("DELETE FROM users WHERE email = ?", "amara@strathmore.edu");
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM student_profiles WHERE aspiration IS NOT NULL", Integer.class)).isZero();
     }
 
     // ===== G-a test 7: a note only for a ticked, matching flag ================================================

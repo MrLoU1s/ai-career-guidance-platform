@@ -283,6 +283,9 @@ export const getCvReview = (cvReviewId) => request(`/cv-reviews/${encodeURICompo
 // recommender has restarted also has it encode the careers again.
 export const RECOMMEND_TIMEOUT_MS = 60_000
 export const recommend = () => request('/recommendations', { method: 'POST', timeoutMs: RECOMMEND_TIMEOUT_MS })
+// The careers closest to the note the student kept about what they enjoy (Decision 73): the same view, or 409 if they kept none.
+export const recommendCloseToNote = () =>
+  request('/recommendations/aspiration', { method: 'POST', timeoutMs: RECOMMEND_TIMEOUT_MS })
 
 // FR-07 and FR-08 (UC-07, UC-08), for the administrator (Decision 54; specification AS4): what is loaded and what the
 // repository copy holds, and one operation that loads the copy. There is no call to edit a record or a document, to

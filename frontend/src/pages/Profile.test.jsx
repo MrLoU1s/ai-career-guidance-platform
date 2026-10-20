@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
 import { App } from '../App.jsx'
+import { ASPIRATION_CONSENT, ASPIRATION_TITLE } from '../aspiration.js'
 import { saveSession } from '../auth/session.js'
 import { PROFILE_LIMITS as LIMITS } from '../profileLimits.js'
 import { PROFILE_NOTICE, ROUTE_PREFERENCES } from '../routePreferences.js'
@@ -113,13 +114,14 @@ describe('the Profile screen (FR-02, UC-02; Figure 4.15)', () => {
     expect(url).toBe('/api/profile')
     expect(init.method).toBe('PUT')
     const body = bodyOf(fetchMock, 1)
-    expect(Object.keys(body).sort()).toEqual(['courseHistory', 'declaredSkills', 'interests', 'personalConstraints'])
+    expect(Object.keys(body).sort()).toEqual(['aspiration', 'courseHistory', 'declaredSkills', 'interests', 'personalConstraints'])
     expect(Object.keys(body.courseHistory).sort()).toEqual(['courses', 'programme'])
     expect(body).toEqual({
       declaredSkills: ['SQL'],
       interests: [],
       courseHistory: { programme: 'BBIT', courses: [] },
       personalConstraints: ['avoid-exam'],
+      aspiration: '',
     })
   })
 
@@ -134,7 +136,40 @@ describe('the Profile screen (FR-02, UC-02; Figure 4.15)', () => {
       interests: [],
       courseHistory: { programme: '', courses: [] },
       personalConstraints: ['avoid-exam'],
+      aspiration: '',
     })
+  })
+
+  it('shows the note about what the student enjoys with its consent sentence, saves it, and sends an emptied one as empty (Decision 73)', async () => {
+    const fetchMock = open(
+      respond(200, { ...EMPTY_PROFILE, aspiration: 'I love wildlife' }),
+      respond(200, { ...EMPTY_PROFILE, aspiration: 'I love wildlife and data' }),
+      respond(200, EMPTY_PROFILE),
+    )
+    await screen.findByRole('heading', { name: 'Your profile' })
+    const box = screen.getByLabelText(ASPIRATION_TITLE)
+    expect(box).toHaveValue('I love wildlife')
+    expect(screen.getByText(ASPIRATION_CONSENT)).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(`Up to ${LIMITS.maxAspirationLength} characters`))).toBeInTheDocument()
+
+    await userEvent.type(box, ' and data')
+    await save()
+    expect(await screen.findByText('Profile saved.')).toBeInTheDocument()
+    expect(bodyOf(fetchMock, 1).aspiration).toBe('I love wildlife and data')
+
+    await userEvent.clear(screen.getByLabelText(ASPIRATION_TITLE))
+    await save()
+    await screen.findByText('Profile saved.')
+    expect(bodyOf(fetchMock, 2).aspiration).toBe('')
+  })
+
+  it("shows the server's message on a note over its cap and keeps what was typed", async () => {
+    open(respond(200, EMPTY_PROFILE), problem([{ field: 'aspiration', message: `at most ${LIMITS.maxAspirationLength} characters` }]))
+    await screen.findByRole('heading', { name: 'Your profile' })
+    await userEvent.type(screen.getByLabelText(ASPIRATION_TITLE), 'wildlife')
+    await save()
+    expect(await screen.findByText(`at most ${LIMITS.maxAspirationLength} characters`)).toBeInTheDocument()
+    expect(screen.getByLabelText(ASPIRATION_TITLE)).toHaveValue('wildlife')
   })
 
   it('shows the server\'s message on the exact entry that broke its cap, saves nothing, and keeps the draft', async () => {

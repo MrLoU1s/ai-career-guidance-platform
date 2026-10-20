@@ -60,6 +60,18 @@ class HttpRecommenderClientTest {
     }
 
     @Test
+    void anAspirationRankingCarriesTheNoteAndNoProfileKeyAndAProfileRankingNoAspirationKey() {
+        // strict JSON comparison: an extra key, even null, fails (the recommender refuses both together, Decision 73)
+        server.expect(requestTo("http://recommender:8000/rank"))
+                .andExpect(content().json("{\"dataset_version\":\"0.2.0\",\"top_n\":5,\"aspiration\":\"wildlife and data\"}", true))
+                .andRespond(withSuccess("{\"dataset_version\":\"0.2.0\",\"results\":[{\"career_id\":\"C048\",\"similarity\":0.7}]}",
+                        MediaType.APPLICATION_JSON));
+
+        assertThat(client.rank(RankRequest.ofAspiration("0.2.0", 5, "wildlife and data"))).containsExactly(new Ranked("C048", 0.7));
+        server.verify();
+    }
+
+    @Test
     void aRefreshCarriesOnlyTheEncodedFieldsOfEachCareer() {
         server.expect(requestTo("http://recommender:8000/refresh"))
                 .andExpect(content().json("{\"dataset_version\":\"0.2.0\",\"encoder\":\"nomic-embed-text\","

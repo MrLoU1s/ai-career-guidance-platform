@@ -24,6 +24,7 @@ import com.careerguidance.backend.conversation.Grounding;
 import com.careerguidance.backend.conversation.Message;
 import com.careerguidance.backend.conversation.MessageTestSupport;
 import com.careerguidance.backend.knowledge.RetrievalRules;
+import com.careerguidance.backend.profile.ProfileLimits;
 import com.careerguidance.backend.profile.ProfileService;
 import com.careerguidance.backend.profile.ProfileView;
 
@@ -87,6 +88,10 @@ class ExplorationFlowTest {
         return (List<Map<String, Object>>) reply.meta().getOrDefault("cards", List.of());
     }
 
+    private static Map<String, Object> cardFor(Reply reply, String action) {
+        return cards(reply).stream().filter(c -> action.equals(c.get("action"))).findFirst().orElseThrow();
+    }
+
     @Test
     void itOpensWithTheFirstQuestionAndSaysTheStudentCanSkipOrStop() {
         Reply reply = flow.begin(ConversationState.empty());
@@ -122,9 +127,10 @@ class ExplorationFlowTest {
 
         assertThat(reply.text()).isEqualTo(ExplorationFlow.HEARD + "\nWhat you enjoy: drawing, football\n"
                 + "What you feel confident doing: maths\nWhat you want a career to give you: income\n\n" + ExplorationFlow.TO_SEE_CAREERS);
-        assertThat(cards(reply)).hasSize(2);
+        assertThat(cards(reply)).hasSize(3);
         assertThat(cards(reply).get(0)).containsEntry("action", "ADD_INTERESTS").containsEntry("interests", List.of("drawing", "football"));
         assertThat(cards(reply).get(1)).containsEntry("action", "ADD_SKILLS").containsEntry("skills", List.of("Mathematics"));
+        assertThat(cards(reply).get(2)).containsEntry("action", "SET_ASPIRATION").containsEntry("aspiration", "drawing, football, income");
         assertThat(buttons(reply)).extracting(b -> b.get("label")).containsExactly(ExplorationFlow.RECOMMEND, "Open my profile");
         assertThat(reply.state().flow()).isEqualTo(ConversationState.GUIDANCE);
         assertThat(reply.meta()).containsEntry("flow", "exploration").containsEntry("covered", true);
@@ -165,7 +171,7 @@ class ExplorationFlowTest {
         Reply reply = flow.handle(turn("nothing", "LIMITS", fourAnswers("drawing", "skip", "income")));
 
         verify(skills, never()).candidates(any(), any(), anyBoolean());
-        assertThat(cards(reply)).extracting(c -> c.get("action")).containsExactly("ADD_INTERESTS");
+        assertThat(cards(reply)).extracting(c -> c.get("action")).containsExactly("ADD_INTERESTS", "SET_ASPIRATION");
         verify(profiles, never()).save(any(), any());
     }
 
@@ -200,7 +206,7 @@ class ExplorationFlowTest {
     void theWildlifeConversationGivesAnInterestsCardFromAnswersOneAndThreeAndASkillsCardKeepingBiology() {
         Reply reply = flowReading(realReader()).handle(turn(NO_LIMITS, "LIMITS", fourAnswers(ENJOY, CONFIDENT, EXPECT)));
 
-        assertThat(cards(reply)).hasSize(2);
+        assertThat(cards(reply)).hasSize(3);
         assertThat(cards(reply).get(0)).containsEntry("action", "ADD_INTERESTS")
                 .containsEntry("interests", List.of("wildlife", "field study", "office work", "biomes", "collect data"));
         assertThat(cards(reply).get(1)).containsEntry("action", "ADD_SKILLS")
@@ -246,8 +252,9 @@ class ExplorationFlowTest {
         ArgumentCaptor<String> read = ArgumentCaptor.forClass(String.class);
         verify(skills).candidates(read.capture(), any(), anyBoolean());
         assertThat(read.getAllValues()).containsExactly("maths");
-        assertThat(cards(reply)).hasSize(1);
+        assertThat(cards(reply)).hasSize(2);
         assertThat(cards(reply).get(0)).containsEntry("action", "ADD_INTERESTS").containsEntry("interests", List.of("drawing"));
+        assertThat(cards(reply).get(1)).containsEntry("action", "SET_ASPIRATION").containsEntry("aspiration", "I like drawing, a challenge");
         assertThat(cards(reply).toString()).doesNotContain("accounting").doesNotContain("cooking").doesNotContain("sales");
     }
 
@@ -255,7 +262,7 @@ class ExplorationFlowTest {
     void whatTheQuestionItselfOffersAsExamplesIsNotAnInterest() {
         Reply reply = flow.handle(turn("nothing", "LIMITS", fourAnswers("skip", "skip", "a steady income, creativity and a way to help people")));
 
-        assertThat(cards(reply)).isEmpty();
+        assertThat(cards(reply)).extracting(c -> c.get("action")).doesNotContain("ADD_INTERESTS");
     }
 
     @Test
@@ -277,6 +284,61 @@ class ExplorationFlowTest {
     void theLeftOutSentenceCountsWhatDidNotFitAndNamesTheProfilesCaps() {
         assertThat(ExplorationFlow.leftOut(1)).isEqualTo("I left out 1 suggestion that did not fit on your profile, which holds at most 5 interests and 8 skills.");
         assertThat(ExplorationFlow.leftOut(3)).startsWith("I left out 3 suggestions that did not fit");
+    }
+
+    // --- Decision 73: the note the student may keep about what they enjoy ---------------------------------------------
+
+    @Test
+    void theWildlifeConversationOffersTheStudentsOwnWordsFromAnswersOneAndThreeAsANoteToKeep() {
+        Reply reply = flowReading(realReader()).handle(turn(NO_LIMITS, "LIMITS", fourAnswers(ENJOY, CONFIDENT, EXPECT)));
+
+        Map<String, Object> card = cards(reply).get(2);
+        assertThat(card).containsEntry("action", "SET_ASPIRATION");
+        String note = (String) card.get("aspiration");
+        assertThat(note).startsWith("I like spending my time learning about wildlife, I would want a career to help me explore my interests")
+                .contains("I am interested in wildlife").contains("collect data").hasSizeLessThanOrEqualTo(ProfileLimits.MAX_ASPIRATION_LENGTH)
+                .doesNotContain("Biology").doesNotContain("nothings");
+        assertThat((String) card.get("prompt")).contains(note).contains(Proposals.ASPIRATION_CONSENT);
+    }
+
+    @Test
+    void theNoteLeavesOutWhatTheStudentDoesNotWantAndIsCutAtAWordWithinTheCap() {
+        String long3 = ("I want to explore " + "biomes and wildlife and field study ".repeat(30)).strip();
+
+        Reply cut = flow.handle(turn("nothing", "LIMITS", fourAnswers("I like drawing, I don't want to do cooking", "maths", long3)));
+
+        String note = (String) cardFor(cut, "SET_ASPIRATION").get("aspiration");
+        assertThat(note).startsWith("I like drawing, I want to explore biomes").doesNotContain("cooking").doesNotContain("don't")
+                .hasSizeLessThanOrEqualTo(ProfileLimits.MAX_ASPIRATION_LENGTH).doesNotEndWith(" ").doesNotEndWith(",");
+        assertThat(note.length()).as("long answers fill the cap rather than stopping early").isGreaterThan(ProfileLimits.MAX_ASPIRATION_LENGTH - 40);
+    }
+
+    @Test
+    void theNoteNeverHoldsTheLimitsAnswerOrTheConfidenceAnswer() {
+        Reply reply = flow.handle(turn("I must stay in Nairobi", "LIMITS", fourAnswers("drawing", "I can fix engines", "creative work")));
+
+        assertThat(cardFor(reply, "SET_ASPIRATION")).containsEntry("aspiration", "drawing, creative work");
+    }
+
+    @Test
+    void noNoteIsOfferedWhenAnswersOneAndThreeAreSkippedOrTheProfileAlreadyHoldsIt() {
+        assertThat(cards(flow.handle(turn("nothing", "LIMITS", fourAnswers("skip", "maths", "skip")))))
+                .extracting(c -> c.get("action")).doesNotContain("SET_ASPIRATION");
+
+        when(profiles.view(7L)).thenReturn(new ProfileView(List.of("Writing"), List.of(), null, List.of(), "Drawing, Creative Work"));
+        assertThat(cards(flow.handle(turn("nothing", "LIMITS", fourAnswers("drawing", "maths", "creative work")))))
+                .extracting(c -> c.get("action")).doesNotContain("SET_ASPIRATION");
+    }
+
+    @Test
+    void theNoteIsNotCountedAsALeftOutSuggestion() {
+        when(profiles.view(7L)).thenReturn(new ProfileView(List.of("A", "B", "C", "D", "E", "F", "G", "H"), List.of("a", "b", "c", "d", "e"), null, List.of()));
+
+        Reply reply = flow.handle(turn("nothing", "LIMITS", fourAnswers("drawing", "maths", "creative work")));
+
+        // two interests had no room; the note, which has its own place on the profile, is not a third
+        assertThat(cards(reply)).extracting(c -> c.get("action")).containsExactly("SET_ASPIRATION");
+        assertThat(reply.text()).contains(ExplorationFlow.leftOut(2));
     }
 
     @Test

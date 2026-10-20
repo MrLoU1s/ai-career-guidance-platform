@@ -177,3 +177,47 @@ def test_no_profile_text_is_logged(client, caplog):
     client.post("/rank", json=rank_body())
     for secret in ("Bachelor of Laws", "Contract Law", "Writing", "courts"):
         assert secret not in caplog.text
+
+
+# --- W3 Stage 3 (Decision 73): ranking against the student's own words --------------------------------------------
+
+ASPIRATION = "I love wildlife and field study, and working with data"
+
+
+def aspiration_body(version="0.2.0", top_n=5, aspiration=ASPIRATION):
+    return {"dataset_version": version, "top_n": top_n, "aspiration": aspiration}
+
+
+def test_an_aspiration_is_embedded_as_typed_and_ranked_like_a_profile(stub):
+    stub.vectors[ASPIRATION] = [0.0, 1.0]  # points along y: C001 is nearest, C003 furthest
+    client = TestClient(create_app(stub))
+    client.post("/refresh", json=refresh_body([career(c) for c in ("C001", "C002", "C003", "C004")]))
+    stub.calls.clear()
+    body = client.post("/rank", json=aspiration_body()).json()
+    assert stub.calls == [("nomic-embed-text", [ASPIRATION])]
+    assert [r["career_id"] for r in body["results"]] == ["C001", "C002", "C004", "C003"]
+
+
+@pytest.mark.parametrize("body", [
+    {"dataset_version": "0.2.0", "top_n": 5},
+    {"dataset_version": "0.2.0", "top_n": 5, "profile": PROFILE, "aspiration": ASPIRATION},
+    {"dataset_version": "0.2.0", "top_n": 5, "aspiration": "   "},
+    {"dataset_version": "0.2.0", "top_n": 5, "aspiration": ASPIRATION, "personal_constraints": ["avoid-exam"]},
+])
+def test_a_ranking_names_one_of_a_profile_or_an_aspiration_and_nothing_else(client, body):
+    client.post("/refresh", json=refresh_body([career("C001")]))
+    assert client.post("/rank", json=body).status_code == 422
+
+
+def test_an_aspiration_ranking_is_refused_before_a_refresh_and_for_another_version(client):
+    assert client.post("/rank", json=aspiration_body()).status_code == 409
+    client.post("/refresh", json=refresh_body([career("C001")]))
+    assert client.post("/rank", json=aspiration_body(version="9.9.9")).status_code == 409
+
+
+def test_no_aspiration_text_is_logged(client, caplog):
+    """DR-04, DR-08: what a student wrote about themselves is never logged."""
+    caplog.set_level(logging.DEBUG)
+    client.post("/refresh", json=refresh_body([career("C001")]))
+    client.post("/rank", json=aspiration_body())
+    assert "wildlife" not in caplog.text and "field study" not in caplog.text

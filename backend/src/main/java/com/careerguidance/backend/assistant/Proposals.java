@@ -15,6 +15,14 @@ final class Proposals {
     static final String SET_PROGRAMME = "SET_PROGRAMME";
     static final String ADD_INTERESTS = "ADD_INTERESTS";
     static final String SET_ROUTES = "SET_ROUTES";
+    static final String SET_ASPIRATION = "SET_ASPIRATION";
+
+    /**
+     * Decision 73: said wherever the note is offered or edited. Interface copy by Sonnet for Muiyuro's approval, not a model prompt.
+     * It states what the note is used for, who sees it, how to change it, and what removes it.
+     */
+    static final String ASPIRATION_CONSENT = "It stays on your profile, only you can see it, you can edit or delete it on the Profile "
+            + "screen, and it is erased if you delete your account.";
 
     private Proposals() {
     }
@@ -25,6 +33,12 @@ final class Proposals {
 
     static Card interests(List<String> interests) {
         return card(ADD_INTERESTS, "interests", interests, "Add " + String.join(", ", interests) + " to the interests on your profile?");
+    }
+
+    /** The student's own words about what they enjoy, offered for keeping so the Recommendations screen can show careers close to them. */
+    static Card aspiration(String note) {
+        return card(SET_ASPIRATION, "aspiration", note, "Keep this note about what you enjoy on your profile, so the Recommendations "
+                + "screen can also show careers close to it? \"" + note + "\" " + ASPIRATION_CONSENT);
     }
 
     static Card programme(String programme) {

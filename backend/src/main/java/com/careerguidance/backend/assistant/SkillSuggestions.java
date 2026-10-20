@@ -136,6 +136,22 @@ public class SkillSuggestions {
         return phrases(text, maxLength, skip);
     }
 
+    /**
+     * The student's own words with every clause that says what they do not want or cannot do left out (Decision 70(b), applied to a
+     * note: a note that says "not accounting" would draw accounting careers). Clauses are cut at sentence ends, commas, semicolons,
+     * new lines and "but", and the rest are joined with commas, in the order written.
+     */
+    static String withoutWhatIsNotWanted(String text) {
+        List<String> kept = new ArrayList<>();
+        for (String clause : text.split("\\s*(?:[.!?;,\\n]+|\\bbut\\b)\\s*")) {
+            String clause2 = clause.replaceAll("^[\\p{Punct}\\s]+|[\\p{Punct}\\s]+$", "").replaceAll("\\s+", " ");
+            if (!clause2.isEmpty() && !NEGATIVE.matcher(clause2).find()) {
+                kept.add(clause2);
+            }
+        }
+        return String.join(", ", kept);
+    }
+
     static List<String> phrases(String text, int maxLength) {
         return phrases(text, maxLength, null);
     }

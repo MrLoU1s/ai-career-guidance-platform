@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
+import { CLOSE_HEADING, CLOSE_LOADING, CLOSE_NONE } from '../aspiration.js'
 import { NETWORK_MESSAGE } from '../errors.js'
 import {
   ASK_IN_CHAT,
@@ -23,6 +24,7 @@ const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
 // The server's own words, as sent (the specification, Part 4).
 const INSUFFICIENT =
   'Recommendations need your programme and at least one skill. Add them to your profile, then come back.'
+const NO_NOTE = 'You have not saved a note about what you enjoy. Add one on your profile to see careers close to it.'
 const UNAVAILABLE =
   'Recommendations are temporarily unavailable. Nothing was saved. Please try again in a few minutes.'
 
@@ -58,7 +60,12 @@ let api
 
 function open(routes, { path = '/recommendations', strict = false } = {}) {
   saveSession({ accessToken: 't', expiresAt: future, role: 'STUDENT' }, false)
-  api = stubApi({ 'GET /api/profile': reply(200, { declaredSkills: [], interests: [], courseHistory: { programme: null, courses: [] }, personalConstraints: [] }), ...routes })
+  api = stubApi({
+    'GET /api/profile': reply(200, { declaredSkills: [], interests: [], courseHistory: { programme: null, courses: [] }, personalConstraints: [] }),
+    // a student who has kept no note about what they enjoy (Decision 73), unless a test says otherwise
+    'POST /api/recommendations/aspiration': reply(409, { status: 409, detail: NO_NOTE }),
+    ...routes,
+  })
   const tree = (
     <MemoryRouter initialEntries={[path]}>
       <App />
@@ -75,6 +82,8 @@ function LocationState() {
   return <span data-testid="location-state">{JSON.stringify(location.state)}</span>
 }
 
+// The two rankings are POSTs because the first stores its result; neither changes anything the student keeps.
+const READS = ['POST /api/recommendations', 'POST /api/recommendations/aspiration']
 const ranked = (results = FIVE) => ({ 'POST /api/recommendations': reply(200, { results }) })
 const card = (name) => screen.getByRole('button', { name: new RegExp(name) })
 
@@ -324,7 +333,7 @@ describe('"Review my CV for this career" (G-b point 3 and acceptance test 8; RS1
     expect(await screen.findByRole('heading', { level: 1, name: 'CV review' })).toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('Target career (optional)')).toHaveValue('C020'))
     // Nothing was reviewed: no write of any kind except the recommendation that opened the first screen.
-    expect(api.calls.filter((call) => call.startsWith('POST') && call !== 'POST /api/recommendations')).toEqual([])
+    expect(api.calls.filter((call) => call.startsWith('POST') && !READS.includes(call))).toEqual([])
   })
 
   it('does not put the career in the address, and does not leave it in the history entry', async () => {
@@ -370,7 +379,7 @@ describe('"Practise an interview" (UC-04 link; G-c point 7 and acceptance test 2
     expect(await screen.findByRole('heading', { level: 1, name: 'Interview practice' })).toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('Career to practise for')).toHaveValue('C020'))
     // Only choosing happened: no session was started, and the career is neither in the address nor left in the history entry.
-    expect(api.calls.filter((call) => call.startsWith('POST') && call !== 'POST /api/recommendations')).toEqual([])
+    expect(api.calls.filter((call) => call.startsWith('POST') && !READS.includes(call))).toEqual([])
     await waitFor(() => expect(screen.getByTestId('location-state')).toHaveTextContent('null'))
     expect(api.calls.some((call) => /C020/.test(call))).toBe(false)
   })
@@ -404,7 +413,7 @@ describe('"Ask in chat" (UC-04 link; G-c point 7 and acceptance test 8)', () => 
     expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
     // Nothing was created and nothing was asked: only the list of conversations was read.
     expect(api.count('POST /api/conversations')).toBe(0)
-    expect(api.calls.filter((call) => call.startsWith('POST') && call !== 'POST /api/recommendations')).toEqual([])
+    expect(api.calls.filter((call) => call.startsWith('POST') && !READS.includes(call))).toEqual([])
     expect(screen.queryByRole('list', { name: 'Messages' })?.children ?? []).toHaveLength(0)
 
     // It is a draft: the student can change it.
@@ -441,5 +450,81 @@ describe('"Ask in chat" (UC-04 link; G-c point 7 and acceptance test 8)', () => 
     await user.click(within(details).getByRole('link', { name: ASK_IN_CHAT }))
 
     expect(await screen.findByRole('textbox', { name: 'Your question' })).toHaveValue(chatQuestion('Software Engineer'))
+  })
+
+  // ===== Decision 73: Careers close to what you said you enjoy ========================================================
+
+  const WILDLIFE = [
+    career(1, 'Conservation Scientist', { careerId: 'C480' }),
+    career(2, 'Accountant', { careerId: 'C020' }), // already in the first list: not shown again
+    career(3, 'Forester', { careerId: 'C470' }),
+  ]
+
+  it('shows nothing for the note when the student kept none: no heading, no empty list, no message', async () => {
+    open(ranked())
+    await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
+    await waitFor(() => expect(api.count('POST /api/recommendations/aspiration')).toBe(1))
+
+    expect(screen.queryByRole('heading', { name: CLOSE_HEADING })).not.toBeInTheDocument()
+    expect(screen.queryByText(NO_NOTE)).not.toBeInTheDocument()
+  })
+
+  it('shows the careers close to the kept note after the main list, without repeating a career the main list has', async () => {
+    open({ ...ranked(), 'POST /api/recommendations/aspiration': reply(200, { results: WILDLIFE }) })
+
+    expect(await screen.findByRole('heading', { level: 2, name: CLOSE_HEADING })).toBeInTheDocument()
+    const list = await screen.findByRole('list', { name: CLOSE_HEADING })
+    const titles = within(list).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+    expect(titles).toEqual([
+      expect.stringMatching(/^1Conservation Scientist/),
+      expect.stringMatching(/^2Forester/),
+    ])
+    expect(within(list).queryByText(/Accountant/)).not.toBeInTheDocument()
+    // the main list is exactly what it was
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toContain(CLOSE_HEADING)
+    expect(screen.getByRole('list', { name: 'Careers in rank order' })).toBeInTheDocument()
+    expect(api.count('POST /api/recommendations')).toBe(1)
+  })
+
+  it('says so when everything close to the note is already in the main list', async () => {
+    open({ ...ranked(), 'POST /api/recommendations/aspiration': reply(200, { results: [FIVE[0], FIVE[1]] }) })
+
+    expect(await screen.findByText(CLOSE_NONE)).toBeInTheDocument()
+  })
+
+  it("opens a second-list card on its own, apart from the first list's", async () => {
+    open({ ...ranked(), 'POST /api/recommendations/aspiration': reply(200, { results: WILDLIFE }) })
+    const user = userEvent.setup()
+    const toggle = await screen.findByRole('button', { name: /Conservation Scientist/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(toggle)
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: /Accountant/ })).toHaveAttribute('aria-expanded', 'true') // the first list's own first card
+    expect(document.getElementById('close-1-details')).not.toBeNull()
+    expect(document.getElementById('career-1-details')).not.toBeNull()
+  })
+
+  it('shows a failure of the second list as its own message and leaves the main list alone', async () => {
+    open({ ...ranked(), 'POST /api/recommendations/aspiration': reply(503, { status: 503, detail: UNAVAILABLE }) })
+
+    expect(await screen.findByText(UNAVAILABLE)).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Careers in rank order' })).toBeInTheDocument()
+  })
+
+  it('does not ask for the second list when the main list could not be made', async () => {
+    open({ 'POST /api/recommendations': reply(409, { status: 409, detail: INSUFFICIENT }) })
+
+    expect(await screen.findByText(INSUFFICIENT)).toBeInTheDocument()
+    expect(api.count('POST /api/recommendations/aspiration')).toBe(0)
+  })
+
+  it('names no score, percentage, match or fit anywhere on the screen (FR-04 non-outputs)', async () => {
+    open({ ...ranked(), 'POST /api/recommendations/aspiration': reply(200, { results: WILDLIFE }) })
+    await screen.findByRole('heading', { level: 2, name: CLOSE_HEADING })
+
+    expect(document.body.textContent).not.toMatch(/(score|percent|match|fit)|%/i)
+    expect(CLOSE_LOADING).not.toMatch(/score|match|fit/i)
   })
 })
