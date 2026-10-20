@@ -1,6 +1,6 @@
 # Digital Forensic Specialist: career profile
 
-> Scope: generated from careers record C076 (dataset version 0.8.0). It states only what that record holds.
+> Scope: generated from careers record C076 (dataset version 0.10.0). It states only what that record holds.
 
 ## What this career is
 
@@ -15,6 +15,29 @@ The work of a Digital Forensic Specialist draws on these skills:
 - Speaking
 - Active Listening
 - Judgment and Decision Making
+
+## Knowledge the work draws on
+
+O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Digital Forensics Analysts:
+
+- Computers and Electronics
+- Law and Government
+- English Language
+- Engineering and Technology
+- Customer and Personal Service
+
+## Software used in the work
+
+O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Digital Forensics Analysts:
+
+- Amazon Web Services AWS software
+- Ansible software
+- Apple iOS
+- Apple macOS
+- Bash
+- Border Gateway Protocol BGP
+- C
+- C#
 
 ## Related fields of study
 
@@ -32,4 +55,4 @@ Digital Forensic Specialist is KeSCO-2022 occupational title 2531-12. Its KeSCO 
 
 Training in Cyber Security and Digital Forensics, Computer Security and Forensics or Information Security and Forensics; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C076 (dataset version 0.8.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C076 (dataset version 0.10.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*

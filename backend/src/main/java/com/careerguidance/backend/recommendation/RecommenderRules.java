@@ -25,9 +25,11 @@ import tools.jackson.databind.json.JsonMapper;
  * @param profileFields {@code recommender.profile_fields}, in the order they are joined
  * @param rankingConfig what is stored with each recommendation ({@code recommendations.ranking_config}, G-a point 3)
  * @param skillSeparator {@code careers.multi_value_separator}: how a career's skill list is split for display
+ * @param poolSize and {@code maxPerUnitGroup}: {@code recommender.diversity} (Decision 78): ask for this many and keep at most
+ *        this many of one unit group in a list; 0 for the cap means off
  */
 public record RecommenderRules(String encoder, int dimensions, int topN, List<String> encodedFields,
-        List<String> profileFields, String rankingConfig, String skillSeparator) {
+        List<String> profileFields, String rankingConfig, String skillSeparator, int poolSize, int maxPerUnitGroup) {
 
     static final String RULES_FILE = "curation-rules.json";
 
@@ -62,8 +64,17 @@ public record RecommenderRules(String encoder, int dimensions, int topN, List<St
         config.put("encode_personal_constraints", false);
         config.put("similarity", "cosine");
         config.put("ties", "career_id ascending");
+        JsonNode diversity = recommender.path("diversity");
+        int cap = diversity.path("max_per_unit_group").asInt(0);
+        int pool = Math.max(topN, diversity.path("pool").asInt(topN));
+        if (cap > 0) {
+            Map<String, Object> diversityConfig = new LinkedHashMap<>();
+            diversityConfig.put("pool", pool);
+            diversityConfig.put("max_per_unit_group", cap);
+            config.put("diversity", diversityConfig);
+        }
         return new RecommenderRules(retrieval.encoder(), retrieval.dimensions(), topN, encoded, profile,
-                json.writeValueAsString(config), separator);
+                json.writeValueAsString(config), separator, cap > 0 ? pool : topN, cap);
     }
 
     private static List<String> strings(JsonNode array) {

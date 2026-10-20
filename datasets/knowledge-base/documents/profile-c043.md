@@ -1,6 +1,6 @@
 # Statistician: career profile
 
-> Scope: generated from careers record C043 (dataset version 0.8.0). It states only what that record holds.
+> Scope: generated from careers record C043 (dataset version 0.10.0). It states only what that record holds.
 
 ## What this career is
 
@@ -15,6 +15,29 @@ The work of a Statistician draws on these skills:
 - Critical Thinking
 - Speaking
 - Complex Problem Solving
+
+## Knowledge the work draws on
+
+O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Statisticians:
+
+- Mathematics
+- Computers and Electronics
+- English Language
+- Education and Training
+- Administration and Management
+
+## Software used in the work
+
+O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Statisticians:
+
+- Amazon Redshift
+- Amazon Web Services AWS software
+- Apache Hadoop
+- Apache Spark
+- C++
+- Extensible markup language XML
+- IBM DB2
+- IBM SPSS Statistics
 
 ## Related fields of study
 
@@ -32,4 +55,4 @@ Statistician is KeSCO-2022 occupational title 2120-17. Its KeSCO sub-major group
 
 Training in Mathematics, Actuarial Science or Statistics; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C043 (dataset version 0.8.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C043 (dataset version 0.10.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*

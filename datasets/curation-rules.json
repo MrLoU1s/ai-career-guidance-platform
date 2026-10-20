@@ -10,7 +10,7 @@
     "source, never typed from memory."
   ],
   "schema_version": "0.1.0",
-  "dataset_version": "0.8.0",
+  "dataset_version": "0.10.0",
 
   "careers": {
     "columns": [
@@ -54,7 +54,7 @@
       "description": 400,
       "required_skills": 300,
       "related_fields": 200,
-      "entry_routes": 300
+      "entry_routes": 450
     },
     "_length_caps_note": [
       "Provisional, and set against the smaller candidate encoder: all-MiniLM-L6-v2",
@@ -629,7 +629,7 @@
       "Documents are Markdown files under knowledge-base/documents/, registered in knowledge-base/documents.csv, with one provenance row per section in knowledge-base/kb-provenance.csv.",
       "Decision 60: a source may be used if sources.csv records its terms as read and it has a terms identifier below. A source that grants no text reuse (permits_academic_reuse false) is used for facts and reworded text; tools/validate_kb.py refuses a quotation from it longer than fidelity.max_paraphrase_run_words."
     ],
-    "kb_version": "0.12.0",
+    "kb_version": "0.15.0",
     "document_id_pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
     "register_columns": [
       "document_id",
@@ -806,6 +806,18 @@
           "",
           "{required_skills|bullets}",
           "",
+          "?knowledge ## Knowledge the work draws on",
+          "?knowledge ",
+          "?knowledge O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, {soc_title}:",
+          "?knowledge ",
+          "?knowledge {knowledge|bullets}",
+          "?knowledge ",
+          "?software ## Software used in the work",
+          "?software ",
+          "?software O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, {soc_title}:",
+          "?software ",
+          "?software {software|bullets}",
+          "?software ",
           "## Related fields of study",
           "",
           "Fields of study related to the work of a {title}:",
@@ -1040,6 +1052,11 @@
     "frozen_on": "2026-09-27",
     "encode_personal_constraints": false,
     "top_n": 5,
+  "diversity": {
+    "_note": ["Decision 78 (2026-10-21): a list shows at most max_per_unit_group careers of one KeSCO unit group (the first four characters of the career's kesco_code), so forty near-identical ICT careers cannot fill all five places.", "The sealed ranking above is unchanged: the recommender is asked for pool careers and the backend takes the first top_n that keep to the cap, in the recommender's own order. 0 turns the cap off."],
+    "pool": 25,
+    "max_per_unit_group": 2
+  },
     "encoded_fields": ["title", "description", "required_skills", "related_fields"],
     "profile_fields": ["programme", "courses", "declared_skills", "interests"],
     "_ranking_note": [

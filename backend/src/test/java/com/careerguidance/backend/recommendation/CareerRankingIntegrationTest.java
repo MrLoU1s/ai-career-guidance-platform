@@ -102,7 +102,7 @@ class CareerRankingIntegrationTest {
         assertThat(result.results()).containsExactly(new Ranked("C010", 0.7));
         assertThat(stub.ranks).singleElement().satisfies(r -> {
             assertThat(r.datasetVersion()).isEqualTo(RealDatasets.DATASET_VERSION);
-            assertThat(r.topN()).isEqualTo(5);
+            assertThat(r.topN()).isEqualTo(25); // Decision 78: the pool; the list is its first five that keep to the cap
             assertThat(r.profile()).isEqualTo(PROFILE);
         });
         assertThat(stub.refreshes).isEmpty();

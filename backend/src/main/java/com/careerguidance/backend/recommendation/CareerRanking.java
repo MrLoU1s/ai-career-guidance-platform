@@ -1,6 +1,8 @@
 package com.careerguidance.backend.recommendation;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 import org.slf4j.Logger;
@@ -78,12 +80,12 @@ public class CareerRanking {
 
     /** Ranks the active careers against a profile; route preferences are not an input (Decision 46(a)). */
     public Ranking rank(ProfileAttributes profile) {
-        return rank(version -> new RankRequest(version, rules.topN(), profile));
+        return rank(version -> new RankRequest(version, rules.poolSize(), profile));
     }
 
     /** Ranks the active careers against the student's own words about what they enjoy (Decision 73). */
     public Ranking rankAspiration(String aspiration) {
-        return rank(version -> RankRequest.ofAspiration(version, rules.topN(), aspiration));
+        return rank(version -> RankRequest.ofAspiration(version, rules.poolSize(), aspiration));
     }
 
     private Ranking rank(Function<String, RankRequest> asRequest) {
@@ -96,15 +98,28 @@ public class CareerRanking {
         long seen = refreshCount();
         try {
             try {
-                return new Ranking(version, client.rank(request));
+                return new Ranking(version, diversified(client.rank(request)));
             } catch (StaleException stale) {
                 refreshUnlessSomeoneJustDid(seen);
-                return new Ranking(version, client.rank(request));
+                return new Ranking(version, diversified(client.rank(request)));
             }
         } catch (StaleException | UnavailableException e) {
             log.warn("Recommendations unavailable: {}", e.getMessage());
             throw new UnavailableNowException(e.getMessage());
         }
+    }
+
+    /** Decision 78: the recommender's order, kept to at most {@code maxPerUnitGroup} careers of one unit group, cut to top_n. */
+    private List<Ranked> diversified(List<Ranked> pool) {
+        if (rules.maxPerUnitGroup() <= 0) {
+            return pool.subList(0, Math.min(rules.topN(), pool.size()));
+        }
+        Map<String, String> unitGroup = new HashMap<>();
+        jdbc.query("SELECT career_id, kesco_code FROM career_records WHERE status = 'active'",
+                rs -> {
+                    unitGroup.put(rs.getString("career_id"), rs.getString("kesco_code").substring(0, 4));
+                });
+        return Diversity.select(pool, unitGroup, rules.topN(), rules.maxPerUnitGroup());
     }
 
     private void refreshUnlessSomeoneJustDid(long seen) {

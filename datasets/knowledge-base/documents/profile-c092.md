@@ -1,6 +1,6 @@
 # Cloud Software Engineer: career profile
 
-> Scope: generated from careers record C092 (dataset version 0.8.0). It states only what that record holds.
+> Scope: generated from careers record C092 (dataset version 0.10.0). It states only what that record holds.
 
 ## What this career is
 
@@ -15,6 +15,29 @@ The work of a Cloud Software Engineer draws on these skills:
 - Judgment and Decision Making
 - Reading Comprehension
 - Systems Analysis
+
+## Knowledge the work draws on
+
+O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Software Developers:
+
+- Computers and Electronics
+- Mathematics
+- Customer and Personal Service
+- English Language
+- Education and Training
+
+## Software used in the work
+
+O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Software Developers:
+
+- Adobe After Effects
+- AJAX
+- Alteryx software
+- Amazon DynamoDB
+- Amazon Elastic Compute Cloud EC2
+- Amazon Redshift
+- Amazon Web Services AWS CloudFormation
+- Amazon Web Services AWS software
 
 ## Related fields of study
 
@@ -32,4 +55,4 @@ Cloud Software Engineer is KeSCO-2022 occupational title 2543-15. Its KeSCO sub-
 
 Training in Software Engineering, Cloud Computing and Information Security or Computer Science; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C092 (dataset version 0.8.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C092 (dataset version 0.10.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*

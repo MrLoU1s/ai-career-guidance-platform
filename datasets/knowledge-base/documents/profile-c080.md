@@ -1,6 +1,6 @@
 # IOT Infrastructure Architect: career profile
 
-> Scope: generated from careers record C080 (dataset version 0.8.0). It states only what that record holds.
+> Scope: generated from careers record C080 (dataset version 0.10.0). It states only what that record holds.
 
 ## What this career is
 
@@ -15,6 +15,29 @@ The work of a IOT Infrastructure Architect draws on these skills:
 - Complex Problem Solving
 - Systems Evaluation
 - Programming
+
+## Knowledge the work draws on
+
+O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Computer Network Architects:
+
+- Computers and Electronics
+- Engineering and Technology
+- Telecommunications
+- English Language
+- Education and Training
+
+## Software used in the work
+
+O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Computer Network Architects:
+
+- Adobe After Effects
+- AJAX
+- Amazon DynamoDB
+- Amazon Elastic Compute Cloud EC2
+- Amazon Redshift
+- Amazon Web Services AWS CloudFormation
+- Amazon Web Services AWS software
+- Ansible software
 
 ## Related fields of study
 
@@ -32,4 +55,4 @@ IOT Infrastructure Architect is KeSCO-2022 occupational title 2541-11. Its KeSCO
 
 Training in Computer Science, Electronic and Computer Engineering or Networks and Communication Systems; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C080 (dataset version 0.8.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C080 (dataset version 0.10.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*

@@ -1,6 +1,6 @@
 # Police Detective: career profile
 
-> Scope: generated from careers record C202 (dataset version 0.8.0). It states only what that record holds.
+> Scope: generated from careers record C202 (dataset version 0.10.0). It states only what that record holds.
 
 ## What this career is
 
@@ -15,6 +15,16 @@ The work of a Police Detective draws on these skills:
 - Critical Thinking
 - Social Perceptiveness
 - Reading Comprehension
+
+## Knowledge the work draws on
+
+O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Detectives and Criminal Investigators:
+
+- Law and Government
+- Public Safety and Security
+- Customer and Personal Service
+- Psychology
+- English Language
 
 ## Related fields of study
 
@@ -31,4 +41,4 @@ Police Detective is KeSCO-2022 occupational title 3355-13. Its KeSCO sub-major g
 
 Training in Criminology and Criminal Justice or Criminology and Security Studies; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C202 (dataset version 0.8.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C202 (dataset version 0.10.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*

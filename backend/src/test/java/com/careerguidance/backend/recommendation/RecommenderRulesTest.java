@@ -33,7 +33,10 @@ class RecommenderRulesTest {
         assertThat(rules.rankingConfig()).isEqualTo("{\"encoder\":\"nomic-embed-text\",\"encoded_fields\":[\"title\","
                 + "\"description\",\"required_skills\",\"related_fields\"],\"profile_fields\":[\"programme\",\"courses\","
                 + "\"declared_skills\",\"interests\"],\"top_n\":5,\"encode_personal_constraints\":false,"
-                + "\"similarity\":\"cosine\",\"ties\":\"career_id ascending\"}");
+                + "\"similarity\":\"cosine\",\"ties\":\"career_id ascending\","
+                + "\"diversity\":{\"pool\":25,\"max_per_unit_group\":2}}");
+        assertThat(rules.poolSize()).isEqualTo(25);
+        assertThat(rules.maxPerUnitGroup()).isEqualTo(2);
     }
 
     @Test

@@ -1,6 +1,6 @@
 # Medical Practitioner: career profile
 
-> Scope: generated from careers record C018 (dataset version 0.8.0). It states only what that record holds.
+> Scope: generated from careers record C018 (dataset version 0.10.0). It states only what that record holds.
 
 ## What this career is
 
@@ -16,6 +16,16 @@ The work of a Medical Practitioner draws on these skills:
 - Speaking
 - Writing
 
+## Knowledge the work draws on
+
+O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Family Medicine Physicians:
+
+- Medicine and Dentistry
+- English Language
+- Therapy and Counseling
+- Psychology
+- Biology
+
 ## Related fields of study
 
 Fields of study related to the work of a Medical Practitioner:
@@ -30,4 +40,4 @@ Medical Practitioner is KeSCO-2022 occupational title 2211-11. Its KeSCO sub-maj
 
 Medicine and surgery training; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Medical Practitioners and Dentists Act: full registration needs a recognised degree and internship, and practising unregistered is an offence. Confirm with KUCCPS and the Council.
 
-*Generated from careers record C018 (dataset version 0.8.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C018 (dataset version 0.10.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*

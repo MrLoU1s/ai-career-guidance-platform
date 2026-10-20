@@ -273,9 +273,10 @@ class RecommendationEndpointIntegrationTest {
         assertThat(ranks).containsExactly(1, 2, 3, 4, 5);
         // Exactly what was asked for, in exactly the order the recommender gave it.
         RankRequest asked = recommender.ranks.get(recommender.ranks.size() - 1);
-        assertThat(asked.topN()).isEqualTo(5);
+        // Decision 78: the recommender is asked for the pool; the list is its first five that keep to the cap per unit group.
+        assertThat(asked.topN()).isEqualTo(25);
         assertThat(ids).isEqualTo(FakeRecommender.ranking(asked, recommender.heldIds).stream()
-                .map(Ranked::careerId).toList());
+                .map(Ranked::careerId).limit(5).toList());
     }
 
     @Test
