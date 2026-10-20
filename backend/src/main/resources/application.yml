@@ -221,17 +221,39 @@ app:
     # - sections: the passages shown once, with the first answer (then carried). {profile} is the career's own profile document.
     #   Left out on purpose: the STAR document's illustration (a model-shaped answer a small model would copy), the questions about
     #   the employer and the Public Service Commission tips (employer-specific, which FR-06 forbids) and leaving a last job.
+    # - plan (Decision 74): the kind of each question in order, INTRODUCTION, EXAMPLE or STRENGTHS; a session longer than the plan goes
+    #   round it again. Each kind is judged by its method: Present, Past, Future; STAR (or CAR if the student asks for another
+    #   approach); strength, evidence, value.
+    # - methods: for each method, the passages that teach it. They are read, and then carried, the first time the method is used
+    #   in a session, so a session pays for a method's passages only if it asks a question judged by it.
     interview:
       questions: 5
       max-tokens: 240
       max-answer-chars: 1200
+      plan:
+        - INTRODUCTION
+        - EXAMPLE
+        - STRENGTHS
+        - EXAMPLE
+        - EXAMPLE
       sections:
         - "{profile}#what-this-career-is"
         - "{profile}#skills-the-work-draws-on"
-        - star-method#what-star-stands-for
-        - star-method#how-to-use-it
         - common-interview-questions#questions-about-your-work-history
         - common-interview-questions#questions-about-your-strengths
+      methods:
+        star:
+          - star-method#what-star-stands-for
+          - star-method#how-to-use-it
+        car:
+          - car-method#what-the-three-parts-mean
+          - car-method#choosing-and-shaping-examples
+        present-past-future:
+          - present-past-future-method#the-three-parts
+          - present-past-future-method#length-and-delivery
+        strength-evidence-value:
+          - strengths-question-method#the-three-steps
+          - strengths-question-method#mistakes-to-avoid
   cv-review:
     # FR-05 (Decision 58, specification R1). The limits a student is told on the screen.
     max-bytes: 5MB

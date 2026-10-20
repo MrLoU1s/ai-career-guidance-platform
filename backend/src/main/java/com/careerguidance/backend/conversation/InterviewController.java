@@ -31,14 +31,19 @@ public class InterviewController {
         this.sessions = sessions;
     }
 
-    /** @param careerId the career to practise for; missing or blank means no session (FR-06's exception) */
-    public record StartInterview(String careerId) {
+    /**
+     * @param careerId the career to practise for; missing or blank means no session (FR-06's exception)
+     * @param exampleKind where the student's examples will come from: {@code study}, {@code volunteering} or {@code work}; missing or
+     *        anything else means no preference (Decision 74)
+     */
+    public record StartInterview(String careerId, String exampleKind) {
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public InterviewView start(@AuthenticationPrincipal Jwt token, @RequestBody(required = false) StartInterview request) {
-        return sessions.start(ownerOf(token), request == null ? null : request.careerId());
+        return sessions.start(ownerOf(token), request == null ? null : request.careerId(),
+                request == null ? null : request.exampleKind());
     }
 
     @GetMapping

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
+import { EXAMPLE_KINDS, EXAMPLE_KIND_LABEL } from '../interviewText.js'
 import { reply, stubApi } from '../test/helpers.js'
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
@@ -89,6 +90,28 @@ describe('Interview practice: choosing a career and starting (FR-06; UC-06)', ()
     expect(await screen.findByRole('heading', { level: 1, name: 'Practice interview: Actuary' })).toBeInTheDocument()
     expect(await screen.findByText(/First question: Tell me about a time you used Mathematics/)).toBeInTheDocument()
     expect(api.bodyOf('POST /api/interviews')).toEqual({ careerId: 'C014' })
+  })
+
+  it('offers where the examples will come from, sends the choice with the career, and sends nothing if none is made (Decision 74)', async () => {
+    const user = userEvent.setup()
+    open('/interview', {
+      'POST /api/interviews': reply(201, session(7, { answered: 0 })),
+      'GET /api/interviews/7': reply(200, session(7, { answered: 0 })),
+      'GET /api/conversations/7/messages': reply(200, [OPENING]),
+    })
+    await screen.findByRole('option', { name: 'Actuary' })
+    const group = screen.getByRole('group', { name: EXAMPLE_KIND_LABEL })
+    expect(within(group).getAllByRole('radio').map((radio) => radio.labels[0].textContent)).toEqual([
+      EXAMPLE_KINDS[0].label, EXAMPLE_KINDS[1].label, EXAMPLE_KINDS[2].label, EXAMPLE_KINDS[3].label,
+    ])
+    expect(within(group).getByRole('radio', { name: EXAMPLE_KINDS[0].label })).toBeChecked()
+
+    await user.selectOptions(chooser(), 'C014')
+    await user.click(within(group).getByRole('radio', { name: 'Volunteering' }))
+    await user.click(startButton())
+
+    await screen.findByRole('heading', { level: 1, name: 'Practice interview: Actuary' })
+    expect(api.bodyOf('POST /api/interviews')).toEqual({ careerId: 'C014', exampleKind: 'volunteering' })
   })
 
   it("shows the server's refusal as sent and stays on the screen", async () => {

@@ -112,20 +112,19 @@ public final class PromptBuilder {
             student asks you something instead of answering, answer briefly from the passages and ask your question again. If \
             the student skips a question, give no guidance and ask the next one.
 
-            After each answer, write two parts, in this order:
-            1. Guidance, in two to four sentences, about this answer only: say which parts of the STAR method (situation, \
-            task, action, result) the answer gave and which it left out, and one way to make it stronger, using the numbered \
-            passages. Speak to the student directly.
-            2. A line that begins "Next question:" and then one question, unless you are told the interview is over. Ask for a \
-            real example from the student's own studies, work, volunteering or life that would show what the passages say \
-            this work involves or the skills it draws on, a different one each time. Instead of a new question you may ask one \
-            follow-up about the same example, for instance when the answer left out its result.
+            Each answer is sent with the kind of question it answers and the method to judge it by. Use only that method, and \
+            the numbered passages that teach it. After each answer, write two parts, in this order:
+            1. Guidance, in two to four sentences, about this answer only: say which parts of that method the answer gave and \
+            which it left out, and one way to make it stronger. Speak to the student directly.
+            2. A line that begins "Next question:" and then one question of the kind you are told to ask, unless you are told \
+            the interview is over. Instead of a new question you may ask one follow-up about the same answer, for instance when \
+            it left out its result.
 
             Never write an answer for the student, an example answer, or sentences for them to say, and never invent \
             experience they have not mentioned. Use quotation marks only for the student's own words. Never give a score, a \
             mark, a grade or a rating, and never say whether the student is ready, would pass or would be hired. Never name an \
-            employer or ask about a particular employer. The student has been told that the STAR method comes from UK careers \
-            guidance, so you need not repeat where it comes from.""";
+            employer or ask about a particular employer. The student has been told that these methods come from careers \
+            services of universities in other countries, so you need not repeat where they come from.""";
 
     /**
      * How earlier turns are carried (Decision 65). When {@code carryPassages} is on, each earlier question is shown to
@@ -302,8 +301,8 @@ public final class PromptBuilder {
         List<ChatMessage> messages = opening(history, studentBlock, INTERVIEW_SECTION.formatted(interview.title()),
                 carriedPassages, shown, interview);
         int first = PassageNumbers.next(history);
-        String turn = InterviewPrompt.turn(InterviewPrompt.questionBefore(history, history.size()), answer,
-                InterviewPrompt.ordinal(history, history.size() - 1) + 1, interview.planned());
+        String turn = InterviewPrompt.turn(history, history.size(), answer, InterviewPrompt.ordinal(history, history.size() - 1) + 1,
+                interview.planned(), interview.plan());
         if (passages == null || passages.isEmpty()) {
             messages.add(ChatMessage.user(turn));
         } else {
@@ -313,8 +312,20 @@ public final class PromptBuilder {
         return new Prompt(messages, first, shown);
     }
 
-    /** What a practice interview adds to the prompt: the career's title and the number of questions planned. */
-    public record Interview(String title, int planned) {
+    /**
+     * What a practice interview adds to the prompt: the career's title, the number of questions planned and the kinds of question
+     * in order (Decision 74), from which the kind of each next question is known.
+     */
+    public record Interview(String title, int planned, List<InterviewMethods.Type> plan) {
+
+        public Interview {
+            plan = plan == null || plan.isEmpty() ? List.of(InterviewMethods.Type.EXAMPLE) : List.copyOf(plan);
+        }
+
+        /** A session that asks examples only, as every session did before kinds of question existed. */
+        public Interview(String title, int planned) {
+            this(title, planned, null);
+        }
     }
 
     private static void showCurrent(Map<Integer, Prompt.Shown> shown, List<RetrievedPassage> passages, int first) {
@@ -382,8 +393,8 @@ public final class PromptBuilder {
                 Message answer = i + 1 < earlier.size() ? earlier.get(i + 1) : null;
                 List<RetrievedPassage> passages = passagesOf(answer, loaded);
                 int first = PassageNumbers.first(answer);
-                String turn = InterviewPrompt.turn(InterviewPrompt.questionBefore(history, start + i), message.getContent(),
-                        InterviewPrompt.ordinal(history, start + i), interview.planned());
+                String turn = InterviewPrompt.turn(history, start + i, message.getContent(),
+                        InterviewPrompt.ordinal(history, start + i), interview.planned(), interview.plan());
                 messages.add(ChatMessage.user(passages == null ? turn : passagesBlock(passages, first) + "\n" + turn));
                 if (passages != null) {
                     for (Grounding.Passage stored : answer.getGrounding().retrieved()) {

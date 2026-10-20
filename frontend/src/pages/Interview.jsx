@@ -8,6 +8,8 @@ import { describe } from '../errors.js'
 import {
   CAREER_LABEL,
   CHOOSE_CAREER,
+  EXAMPLE_KINDS,
+  EXAMPLE_KIND_LABEL,
   FINISHED_TAG,
   HEADING,
   INTRO,
@@ -39,6 +41,7 @@ export function Interview() {
   const navigate = useNavigate()
   const [requestedCareer] = useState(() => location.state?.careerId ?? null)
   const [careerId, setCareerId] = useState('')
+  const [exampleKind, setExampleKind] = useState('')
   const [careers, setCareers] = useState({ state: 'loading', items: [], error: null })
   const [sessions, setSessions] = useState({ state: 'loading', items: [], error: null })
   const [starting, setStarting] = useState(false)
@@ -87,7 +90,7 @@ export function Interview() {
     setAlert(null)
     setStarting(true)
     try {
-      const created = await startInterview(careerId)
+      const created = await startInterview(careerId, exampleKind)
       navigate(`/interview/${created.conversationId}`)
     } catch (error) {
       setAlert(describe(error))
@@ -135,6 +138,23 @@ export function Interview() {
             ))}
           </select>
         </div>
+        <fieldset className="flex flex-col gap-2" disabled={starting}>
+          <legend className="font-semibold">{EXAMPLE_KIND_LABEL}</legend>
+          {EXAMPLE_KINDS.map((kind) => (
+            <label key={kind.value} htmlFor={`example-kind-${kind.value || 'none'}`} className="flex items-center gap-2">
+              <input
+                id={`example-kind-${kind.value || 'none'}`}
+                type="radio"
+                name="example-kind"
+                value={kind.value}
+                checked={exampleKind === kind.value}
+                onChange={() => setExampleKind(kind.value)}
+                className="size-4 shrink-0 accent-primary"
+              />
+              {kind.label}
+            </label>
+          ))}
+        </fieldset>
         <div>
           <PrimaryButton type="submit" disabled={careerId === '' || starting}>
             {starting ? STARTING : START}

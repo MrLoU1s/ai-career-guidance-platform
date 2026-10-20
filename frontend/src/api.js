@@ -248,7 +248,8 @@ async function readEvents(body, { onStatus, onDelta }) {
 // takes the career's identifier and stores the assistant's fixed opening and first question at once; the answers and the
 // guidance then travel through the conversation calls above (the same stream, the same stored messages). The list and the
 // description are the caller's own; another student's session is a 404 with the server's own words.
-export const startInterview = (careerId) => request('/interviews', { method: 'POST', body: { careerId } })
+export const startInterview = (careerId, exampleKind) =>
+  request('/interviews', { method: 'POST', body: exampleKind ? { careerId, exampleKind } : { careerId } })
 export const listInterviews = () => request('/interviews')
 export const getInterview = (conversationId) => request(`/interviews/${encodeURIComponent(conversationId)}`)
 

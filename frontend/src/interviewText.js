@@ -10,6 +10,15 @@ export const CAREER_LABEL = 'Career to practise for'
 export const CHOOSE_CAREER = 'Choose a career'
 export const LOADING_CAREERS = 'Loading the careers…'
 export const NO_CAREERS = 'There are no careers to practise for yet.'
+// Where the examples will come from (Decision 74): chosen before the session starts, optional, and sent only when chosen.
+export const EXAMPLE_KIND_LABEL = 'Where will your examples come from?'
+export const EXAMPLE_KINDS = [
+  { value: '', label: 'No preference' },
+  { value: 'study', label: 'Study or projects' },
+  { value: 'volunteering', label: 'Volunteering' },
+  { value: 'work', label: 'Paid work or work experience' },
+]
+
 export const START = 'Start practice'
 export const STARTING = 'Starting…'
 

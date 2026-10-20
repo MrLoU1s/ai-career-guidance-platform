@@ -443,7 +443,7 @@
       "Documents are Markdown files under knowledge-base/documents/, registered in knowledge-base/documents.csv, with one provenance row per section in knowledge-base/kb-provenance.csv.",
       "Decision 60: a source may be used if sources.csv records its terms as read and it has a terms identifier below. A source that grants no text reuse (permits_academic_reuse false) is used for facts and reworded text; tools/validate_kb.py refuses a quotation from it longer than fidelity.max_paraphrase_run_words."
     ],
-    "kb_version": "0.8.0",
+    "kb_version": "0.9.0",
     "document_id_pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
     "register_columns": [
       "document_id",
@@ -538,7 +538,13 @@
         "UNL-SKILLS": "source-copies/careers-exploration-2026/unl-transferable-skills.html",
         "USC-SKILLS": "source-copies/careers-exploration-2026/usc-transferable-skills.html",
         "TXST-EXPLORE": "source-copies/careers-exploration-2026/txst-experience-your-career.html",
-        "CENTENNIAL-EXPLORE": "source-copies/careers-exploration-2026/centennial-take-action.html"
+        "CENTENNIAL-EXPLORE": "source-copies/careers-exploration-2026/centennial-take-action.html",
+        "UTAUSTIN-PPF": "source-copies/interview-methods-2026/utaustin-tell-me-about-yourself.pdf",
+        "UMASS-PPF": "source-copies/interview-methods-2026/umass-lowell-tell-me-about-yourself.html",
+        "UWSUPER-CAR": "source-copies/interview-methods-2026/uwsuper-car-method.pdf",
+        "AIMS-CAR": "source-copies/interview-methods-2026/aims-how-to-interview.html",
+        "UIC-STRENGTHS": "source-copies/interview-methods-2026/uic-strengths-weaknesses.html",
+        "STRAYER-QUESTIONS": "source-copies/interview-methods-2026/strayer-commonly-asked-questions.pdf"
       },
       "unverified_tokens": [
         {
@@ -668,7 +674,13 @@
       "UNL-SKILLS": "UNL-RESERVED",
       "USC-SKILLS": "USC-RESERVED",
       "TXST-EXPLORE": "TXST-RESERVED",
-      "CENTENNIAL-EXPLORE": "CC-BY-NC-SA-4.0"
+      "CENTENNIAL-EXPLORE": "CC-BY-NC-SA-4.0",
+      "UTAUSTIN-PPF": "UTAUSTIN-RESERVED",
+      "UMASS-PPF": "UMASSLOWELL-RESERVED",
+      "UWSUPER-CAR": "UWSUPER-RESERVED",
+      "AIMS-CAR": "AIMS-RESERVED",
+      "UIC-STRENGTHS": "UIC-RESERVED",
+      "STRAYER-QUESTIONS": "STRAYER-RESERVED"
     },
     "attribution_markers_by_licence": {
       "OGL-3.0": "Contains public sector information licensed under the Open Government Licence v3.0.",
@@ -685,7 +697,13 @@
       "UNL-RESERVED": "University of Nebraska",
       "USC-RESERVED": "University of Southern California",
       "TXST-RESERVED": "Texas State University",
-      "CC-BY-NC-SA-4.0": "Creative Commons Attribution-NonCommercial-ShareAlike 4.0"
+      "CC-BY-NC-SA-4.0": "Creative Commons Attribution-NonCommercial-ShareAlike 4.0",
+      "UTAUSTIN-RESERVED": "University of Texas at Austin",
+      "UMASSLOWELL-RESERVED": "UMass Lowell",
+      "UWSUPER-RESERVED": "University of Wisconsin-Superior",
+      "AIMS-RESERVED": "Aims Community College",
+      "UIC-RESERVED": "University of Illinois Chicago",
+      "STRAYER-RESERVED": "Strayer University"
     },
     "geography": {
       "_about": [
@@ -703,7 +721,13 @@
         "UNL-SKILLS",
         "USC-SKILLS",
         "TXST-EXPLORE",
-        "CENTENNIAL-EXPLORE"
+        "CENTENNIAL-EXPLORE",
+        "UTAUSTIN-PPF",
+        "UMASS-PPF",
+        "UWSUPER-CAR",
+        "AIMS-CAR",
+        "UIC-STRENGTHS",
+        "STRAYER-QUESTIONS"
       ],
       "uk_sources": [
         "NCS-CV",

@@ -47,10 +47,14 @@ class InterviewIntegrationTest {
 
     private static final String GOOD = "You gave the situation and your action [1]. Add the result, so the listener hears how it turned "
             + "out [2].\nNext question: Tell me about a time you worked with a team. What was your part?";
+    /** The sections the settings name (Decision 74): the career and the common questions, and the passages of each method. */
     private static final List<String> SECTIONS = List.of("profile-c014#what-this-career-is", "profile-c014#skills-the-work-draws-on",
-            "star-method#what-star-stands-for", "star-method#how-to-use-it",
             "common-interview-questions#questions-about-your-work-history",
-            "common-interview-questions#questions-about-your-strengths");
+            "common-interview-questions#questions-about-your-strengths",
+            "present-past-future-method#the-three-parts", "present-past-future-method#length-and-delivery",
+            "star-method#what-star-stands-for", "star-method#how-to-use-it",
+            "car-method#what-the-three-parts-mean", "car-method#choosing-and-shaping-examples",
+            "strengths-question-method#the-three-steps", "strengths-question-method#mistakes-to-avoid");
 
     @Autowired
     private MockMvc mvc;
@@ -111,10 +115,11 @@ class InterviewIntegrationTest {
                 .andExpect(jsonPath("$[0].sender").value("ASSISTANT"))
                 .andExpect(jsonPath("$[0].content").value(org.hamcrest.Matchers.startsWith("Let's practise an interview for the career of "
                         + "Actuary. I will ask 5 questions")))
-                .andExpect(jsonPath("$[0].content").value(org.hamcrest.Matchers.containsString("First question: Tell me about a time you "
-                        + "used Mathematics, one of the skills this career draws on.")))
+                .andExpect(jsonPath("$[0].content").value(org.hamcrest.Matchers.containsString("First question: Tell me about yourself "
+                        + "and why the career of Actuary interests you.")))
                 .andExpect(jsonPath("$[0].actions[0].label").value("Skip this question"))
-                .andExpect(jsonPath("$[0].actions[1].label").value("End the practice"));
+                .andExpect(jsonPath("$[0].actions[1].label").value("End the practice"))
+                .andExpect(jsonPath("$[0].actions.length()").value(2)); // an introduction has one method: no other approach to offer
         assertThat(generation.calls.get()).as("the opening is fixed text").isZero();
         assertThat(jdbc.queryForObject("SELECT kind || ':' || career_id FROM conversations WHERE conversation_id = ?", String.class, id))
                 .isEqualTo("INTERVIEW:C014");
@@ -168,31 +173,69 @@ class InterviewIntegrationTest {
     }
 
     @Test
-    void thePassagesAreReadWithTheFirstAnswerOnlyAndEveryLaterPromptExtendsTheLast() throws Exception {
+    void eachMethodsPassagesAreReadTheFirstTimeItIsUsedAndEveryLaterPromptExtendsTheLast() throws Exception {
         long id = start(amara, "C014");
 
-        answer(amara, id, "I tutored maths for two years.").andExpect(status().isOk());
+        answer(amara, id, "I study actuarial science and tutor maths.").andExpect(status().isOk());
         answer(amara, id, "I led the club.").andExpect(status().isOk());
 
         List<ChatMessage> first = generation.prompts.get(0);
         List<ChatMessage> second = generation.prompts.get(1);
         assertThat(first).hasSize(2);
         assertThat(first.get(0).content()).contains("practice interview for the career of Actuary");
+        // the first answer is an introduction: the career, the common questions and the Present, Past, Future passages
         assertThat(first.get(1).content()).startsWith("Passages:").contains("text of profile-c014#what-this-career-is#0")
                 .contains("text of common-interview-questions#questions-about-your-strengths#0")
-                .contains("(This answers question 1 of 5.");
+                .contains("text of present-past-future-method#the-three-parts#0").doesNotContain("text of star-method")
+                .contains("(This answers question 1 of 5, an introduction question. Judge it by the Present, Past, Future method");
         assertThat(second.subList(0, 2)).isEqualTo(first);
         assertThat(second.get(2).role()).isEqualTo("assistant");
-        assertThat(second.get(3).content()).doesNotContain("Passages:").startsWith("Interview question: Tell me about a time you worked "
-                + "with a team. What was your part?").contains("Student's answer: I led the club.").contains("(This answers question 2 of 5.");
+        // the second answer is an example: only the STAR passages are new, and they are shown with it
+        assertThat(second.get(3).content()).startsWith("Passages:").contains("text of star-method#what-star-stands-for#0")
+                .doesNotContain("text of profile-c014").contains("Interview question: Tell me about a time you worked "
+                        + "with a team. What was your part?").contains("Student's answer: I led the club.")
+                .contains("(This answers question 2 of 5, an example question. Judge it by the STAR method");
         assertThat(generation.caps).as("each reply is capped at the interview's own cap").containsExactly(240, 240);
 
-        // the first reply's record holds the six passages; the second's holds only the carried passages it cites
+        // the first reply's record holds its six passages; the later replies cite passages shown before, and the record says carried
         assertThat(jdbc.queryForObject("SELECT jsonb_array_length(grounding->'passages') FROM messages WHERE conversation_id = ? "
                 + "AND sender = 'ASSISTANT' ORDER BY message_id LIMIT 1 OFFSET 1", Integer.class, id)).isEqualTo(6);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM messages WHERE conversation_id = ? AND sender = 'ASSISTANT' "
-                + "AND jsonb_array_length(grounding->'passages') > 0 AND grounding->'passages'->0->>'carried' = 'true'", Integer.class, id))
-                .as("the later reply cites passages shown with the first answer, and the record says carried").isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM messages m, jsonb_array_elements(m.grounding->'passages') p "
+                + "WHERE m.conversation_id = ? AND m.sender = 'ASSISTANT' AND p->>'carried' = 'true'", Integer.class, id)).isPositive();
+    }
+
+    @Test
+    void theKindOfExampleChosenAtTheStartIsKeptAndAnUnknownOneIsIgnored() throws Exception {
+        long chosen = startWith(amara, "{\"careerId\": \"C014\", \"exampleKind\": \"study\"}");
+        long unknown = startWith(amara, "{\"careerId\": \"C014\", \"exampleKind\": \"astronomy\"}");
+
+        messages(amara, chosen).andExpect(jsonPath("$[0].content").value(org.hamcrest.Matchers.containsString(
+                " I will ask for examples from the student's studies or projects.")));
+        messages(amara, unknown).andExpect(jsonPath("$[0].content").value(org.hamcrest.Matchers.not(
+                org.hamcrest.Matchers.containsString("I will ask for examples"))));
+        answer(amara, chosen, "I study actuarial science.").andExpect(status().isOk());
+        assertThat(generation.prompts.getLast().getLast().content()).contains("the next question: ask for a real example from the "
+                + "student's studies or projects that would show");
+    }
+
+    @Test
+    void aDifferentApproachPutsTheExampleQuestionAgainForCarWithNoModelCallAndNoQuestionUsedUp() throws Exception {
+        long id = start(amara, "C014");
+        answer(amara, id, "I study actuarial science.").andExpect(status().isOk()); // the next question is an example
+        int calls = generation.calls.get();
+
+        answer(amara, id, "Try a different approach").andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value(org.hamcrest.Matchers.startsWith("Let's look at the same question another way, "
+                        + "with the CAR method (context, action, result).")))
+                .andExpect(jsonPath("$.actions[2].label").value("Try a different approach"));
+
+        assertThat(generation.calls.get()).as("the switch makes no model call").isEqualTo(calls);
+        mvc.perform(get("/api/interviews/" + id).header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
+                .andExpect(jsonPath("$.answered").value(1)).andExpect(jsonPath("$.finished").value(false));
+        answer(amara, id, "I ran the club's accounts.").andExpect(status().isOk());
+        List<ChatMessage> last = generation.prompts.getLast();
+        assertThat(last.getLast().content()).contains("(This answers question 2 of 5, an example question. Judge it by the CAR method");
+        assertThat(last.get(last.size() - 1).content()).contains("text of car-method#what-the-three-parts-mean#0");
     }
 
     // --- FR-06's exceptions --------------------------------------------------------------------------------------------
@@ -300,8 +343,8 @@ class InterviewIntegrationTest {
         mvc.perform(get("/api/interviews/" + id).header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
                 .andExpect(jsonPath("$.answered").value(0)).andExpect(jsonPath("$.finished").value(false));
         answer(amara, id, "Sorry. I tutored maths.").andExpect(status().isOk());
-        assertThat(generation.prompts.getLast().getLast().content()).contains("(This answers question 1 of 5.")
-                .contains("Interview question: Tell me about a time you used Mathematics");
+        assertThat(generation.prompts.getLast().getLast().content()).contains("(This answers question 1 of 5, an introduction question.")
+                .contains("Interview question: Tell me about yourself and why the career of Actuary interests you.");
     }
 
     @Test
@@ -311,8 +354,8 @@ class InterviewIntegrationTest {
         long id = start(amara, "C014");
 
         answer(amara, id, "I led the club.").andExpect(status().isOk())
-                .andExpect(jsonPath("$.content").value("Look at whether your answer gave the situation, the task, what you did and the "
-                        + "result, and add any part that is missing.\n\nNext question: What was the result?"));
+                .andExpect(jsonPath("$.content").value("Look at whether your answer covered each part of the method for this kind of "
+                        + "question, and add any part that is missing.\n\nNext question: What was the result?"));
     }
 
     // --- whose it is ----------------------------------------------------------------------------------------------------
@@ -370,8 +413,12 @@ class InterviewIntegrationTest {
     // --- helpers -------------------------------------------------------------------------------------------------------
 
     private long start(String token, String careerId) throws Exception {
+        return startWith(token, "{\"careerId\": \"" + careerId + "\"}");
+    }
+
+    private long startWith(String token, String json) throws Exception {
         String body = mvc.perform(post("/api/interviews").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"careerId\": \"" + careerId + "\"}"))
+                .contentType(MediaType.APPLICATION_JSON).content(json))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(body, "$.conversationId")).longValue();
     }

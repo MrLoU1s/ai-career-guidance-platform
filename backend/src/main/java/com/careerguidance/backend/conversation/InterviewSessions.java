@@ -46,8 +46,8 @@ public class InterviewSessions {
      *
      * @throws com.careerguidance.backend.assistant.InterviewRefusedException when the career cannot be chosen
      */
-    public InterviewView start(long userId, String careerId) {
-        Reply opening = assistant.interviewOpening(careerId);
+    public InterviewView start(long userId, String careerId, String exampleKind) {
+        Reply opening = assistant.interviewOpening(careerId, exampleKind);
         return tx.execute(status -> {
             Conversation conversation = Conversation.interview(userId, careerId, Instant.now());
             conversation.changeState(opening.state().toMap());

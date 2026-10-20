@@ -15,7 +15,9 @@ import org.springframework.stereotype.Component;
 import com.careerguidance.backend.conversation.AnswerCheck;
 import com.careerguidance.backend.conversation.ConversationNotFoundException;
 import com.careerguidance.backend.conversation.Grounding;
+import com.careerguidance.backend.conversation.InterviewMethods;
 import com.careerguidance.backend.conversation.InterviewPrompt;
+import com.careerguidance.backend.conversation.Message;
 import com.careerguidance.backend.conversation.PromptBuilder;
 import com.careerguidance.backend.conversation.PromptBuilder.Prompt;
 import com.careerguidance.backend.cvreview.CvReviewChecks;
@@ -56,23 +58,39 @@ public class InterviewFlow implements Flow {
     private static final Set<String> STOP_WORDS = Set.of("stop", "cancel", "exit", "quit", "end", "end the practice",
             "stop the practice");
 
-    /** Decision 69(c), word for word; {@code %s} the career's title, then the number of questions. */
+    /**
+     * Decision 69(c) as changed by Decision 74; {@code %s} the career's title, then the number of questions. The methods are named
+     * with where they come from, as the STAR method always was: they are university careers-service guidance from other countries.
+     */
     static final String OPENING = "Let's practise an interview for the career of %s. I will ask %d questions, one at a time. After each "
-            + "answer I will give you guidance using the STAR method (situation, task, action, result), which comes from UK careers "
-            + "guidance; practice in Kenya may differ. There are no scores or marks. You can stop at any time, and every answer you "
+            + "answer I will give you guidance using a method for that kind of question: STAR, which comes from UK careers guidance, "
+            + "and CAR, Present Past Future and strength, evidence, value, which come from university careers services in the United "
+            + "States; practice in Kenya may differ. There are no scores or marks. You can stop at any time, and every answer you "
             + "have finished is kept.";
+    /** Added to the opening when the student said where their examples would come from. */
+    static final String KIND_NOTE = " I will ask for examples %s.";
     static final String FIRST_QUESTION = "Tell me about a time you used %s, one of the skills this career draws on. What was the "
             + "situation, what did you do, and how did it turn out?";
     static final String NO_SKILL_QUESTION = "Tell me about a time you used one of the skills this career draws on. What was the "
             + "situation, what did you do, and how did it turn out?";
     static final String FALLBACK_QUESTION = "Tell me about another time you used one of the skills this career draws on. What was the "
             + "situation, what did you do, and how did it turn out?";
+    static final String INTRODUCTION_QUESTION = "Tell me about yourself and why the career of %s interests you.";
+    static final String INTRODUCTION_FALLBACK = "Tell me a little about yourself and what draws you to this career.";
+    static final String STRENGTHS_QUESTION = "What strengths would you bring to the career of %s, and how have you shown them?";
+    static final String STRENGTHS_FALLBACK = "Which strengths would you bring to this career, and how have you shown them?";
+
+    /** The button that puts the same example question again, judged by the other method (STAR or CAR). */
+    static final String TRY_OTHER = "Try a different approach";
+    static final String SWITCHED = "Let's look at the same question another way, with the %s method (%s). Answer it again with that in mind.";
+    static final String NO_OTHER = "There is only one method for this kind of question, so there is nothing to switch to. Here is the "
+            + "question again.";
     static final String CLOSING = "That was the last question. Your answers and the guidance are kept in this session, and you can read "
             + "them again from Interview practice.";
     static final String STOPPED = "We can stop here. Your answers and the guidance so far are kept in this session.";
-    static final String WRITES_ANSWER = "I can't write an answer for you, but I can tell you what to add: say the situation, the "
-            + "task, what you did and the result, using your own example.";
-    static final String LOOK_AT = "Look at whether your answer gave the situation, the task, what you did and the result, and add any "
+    static final String WRITES_ANSWER = "I can't write an answer for you, but I can tell you what to add: cover each part of the "
+            + "method for this kind of question, using your own real experience.";
+    static final String LOOK_AT = "Look at whether your answer covered each part of the method for this kind of question, and add any "
             + "part that is missing.";
 
     /** Readiness is a value FR-06 forbids, as a mark is: the review's banned wording and these. */
@@ -119,6 +137,16 @@ public class InterviewFlow implements Flow {
      * @throws InterviewRefusedException when there is no career, or it is unknown or retired (FR-06: no career, no session)
      */
     public Reply begin(String careerId) {
+        return begin(careerId, null);
+    }
+
+    /**
+     * As {@link #begin(String)}, for a student who said where their examples would come from (Decision 74): study or projects,
+     * volunteering, or paid work. The choice is kept on the opening message, and the questions that ask for an example use it.
+     *
+     * @param exampleKind {@code study}, {@code volunteering} or {@code work}; anything else, or null, means no preference
+     */
+    public Reply begin(String careerId, String exampleKind) {
         if (careerId == null || careerId.isBlank()) {
             throw InterviewRefusedException.notSelectable();
         }
@@ -126,10 +154,28 @@ public class InterviewFlow implements Flow {
         String title = (String) facts.get("title");
         @SuppressWarnings("unchecked")
         List<String> skills = (List<String>) facts.get("requiredSkills");
-        String question = skills == null || skills.isEmpty() ? NO_SKILL_QUESTION : FIRST_QUESTION.formatted(skills.get(0));
-        String text = OPENING.formatted(title, settings.interview().questions()) + "\n\nFirst question: " + question;
+        InterviewMethods.Type type = InterviewMethods.typeAt(settings.interview().planTypes(), 1);
+        String question = switch (type) {
+            case INTRODUCTION -> INTRODUCTION_QUESTION.formatted(title);
+            case STRENGTHS -> STRENGTHS_QUESTION.formatted(title);
+            case EXAMPLE -> skills == null || skills.isEmpty() ? NO_SKILL_QUESTION : FIRST_QUESTION.formatted(skills.get(0));
+        };
+        InterviewMethods.ExampleKind kind = InterviewMethods.ExampleKind.of(exampleKind);
+        String text = OPENING.formatted(title, settings.interview().questions())
+                + (kind == null ? "" : KIND_NOTE.formatted(kind.fromPhrase().strip())) + "\n\nFirst question: " + question;
         ConversationState state = new ConversationState(careerId, List.of(), null, NAME, ASKING, null);
-        return fixed(text, question, choices(SKIP, END), state);
+        Reply reply = fixed(text, question, type, choicesFor(type), state);
+        if (kind != null) {
+            Map<String, Object> meta = new LinkedHashMap<>(reply.meta());
+            meta.put(InterviewPrompt.EXAMPLE_KIND, kind.name());
+            return reply.withMeta(meta);
+        }
+        return reply;
+    }
+
+    /** The buttons under a question: skip, end, and for an example question the other approach. */
+    private static List<Map<String, Object>> choicesFor(InterviewMethods.Type type) {
+        return type == InterviewMethods.Type.EXAMPLE ? choices(SKIP, END, TRY_OTHER) : choices(SKIP, END);
     }
 
     @Override
@@ -139,7 +185,11 @@ public class InterviewFlow implements Flow {
             throw InterviewRefusedException.finished();
         }
         if (STOP_WORDS.contains(said.toLowerCase(Locale.ROOT).replaceAll("[\\p{Punct}\\s]+$", ""))) {
-            return fixed(STOPPED, null, List.of(), turn.state().inFlow(NAME, DONE, null)).withMeta(Map.of(InterviewPrompt.STOPPED, true));
+            return fixed(STOPPED, null, null, null, List.of(), turn.state().inFlow(NAME, DONE, null))
+                    .withMeta(Map.of(InterviewPrompt.STOPPED, true));
+        }
+        if (TRY_OTHER.equalsIgnoreCase(said.replaceAll("[\\p{Punct}\\s]+$", ""))) {
+            return reframe(turn);
         }
         int max = settings.interview().maxAnswerChars();
         if (said.length() > max) {
@@ -148,23 +198,21 @@ public class InterviewFlow implements Flow {
         String careerId = careerOf(turn);
         String title = titleOf(careerId);
         int planned = settings.interview().questions();
+        List<InterviewMethods.Type> plan = settings.interview().planTypes();
         int ordinal = InterviewPrompt.ordinal(turn.history(), turn.history().size() - 1) + 1;
         boolean last = ordinal >= planned;
+        // the kind of question being answered and the method it is judged by were stored with it (Decision 74)
+        Message asked = InterviewPrompt.askedBefore(turn.history(), turn.history().size());
+        InterviewMethods.Method method = InterviewPrompt.methodOf(asked, InterviewPrompt.typeOf(asked));
         boolean first = turn.history().stream().noneMatch(m -> m.getGrounding() != null && !m.getGrounding().retrieved().isEmpty());
 
-        List<RetrievedPassage> passages = null;
-        if (first) {
-            turn.listener().status(TurnListener.Step.SEARCHING);
-            passages = retrieval.passagesOfSections(sectionKeys(careerId), turn.searchVectors().get(0));
-            if (passages.isEmpty()) {
-                throw new KnowledgeBaseUnavailableException("none of the interview's passages is in the index");
-            }
-        }
-        Prompt prompt = prompts.composeInterview(new PromptBuilder.Interview(title, planned), passages, said, turn.history(),
+        List<RetrievedPassage> passages = passagesToRead(turn, careerId, method, first);
+        Prompt prompt = prompts.composeInterview(new PromptBuilder.Interview(title, planned, plan), passages, said, turn.history(),
                 turn.studentBlock(), retrieval.passagesByKey(prompts.carriedPassageKeys(turn.history())));
         AnswerCheck.Checked checked = guidance.write(turn, prompt, settings.interview().maxTokens());
 
-        Parts parts = split(checked.text(), last);
+        InterviewMethods.Type nextType = last ? null : InterviewMethods.typeAt(plan, ordinal + 1);
+        Parts parts = split(checked.text(), last, nextType == null ? FALLBACK_QUESTION : fallbackFor(nextType));
         Map<String, Object> notes = new LinkedHashMap<>();
         String advice = parts.guidance();
         if (CvReviewChecks.putsNewWordsInQuotes(advice, said)) {
@@ -184,15 +232,75 @@ public class InterviewFlow implements Flow {
         // the markers of the text finally stored; those the first check took out (a number not shown) are still counted
         AnswerCheck.Checked reread = AnswerCheck.markers(text.toString(), guidance.numbersShownIn(prompt));
         AnswerCheck.Checked finalText = new AnswerCheck.Checked(reread.text(), reread.cited(), checked.removed() + reread.removed());
-        Grounding base = first ? Grounding.of(new Retrieval(passages, rules.kbVersion())) : new Grounding(rules.kbVersion(), List.of());
+        Grounding base = passages != null ? Grounding.of(new Retrieval(passages, rules.kbVersion()))
+                : new Grounding(rules.kbVersion(), List.of());
 
         notes.put("flow", NAME);
-        notes.put("actions", last ? List.of() : choices(SKIP, END));
+        notes.put("actions", last ? List.of() : choicesFor(nextType));
         if (!last) {
             notes.put(InterviewPrompt.QUESTION, parts.question());
+            notes.put(InterviewPrompt.TYPE, nextType.name());
+            notes.put(InterviewPrompt.METHOD, InterviewMethods.defaultMethod(nextType).name());
         }
         ConversationState after = turn.state().inFlow(NAME, last ? DONE : ASKING, null);
         return guidance.replyOf(prompt, finalText, base).withMeta(notes).withState(after);
+    }
+
+    /**
+     * The passages to show with this answer: with the first answer, the career's own and the common questions; and, whichever
+     * answer it is, the passages of the method the answered question is judged by if no earlier answer showed them. Passages shown
+     * once are carried with the conversation (Decision 65), so a method's passages are read the first time it is used and never
+     * again. Null when there is nothing new to show.
+     */
+    private List<RetrievedPassage> passagesToRead(TurnContext turn, String careerId, InterviewMethods.Method method, boolean first) {
+        List<String> keys = new ArrayList<>(first ? sectionKeys(careerId) : List.of());
+        for (String section : settings.interview().methodSections(method)) {
+            if (!shownBefore(turn.history(), section)) {
+                keys.add(section);
+            }
+        }
+        if (keys.isEmpty()) {
+            return null;
+        }
+        turn.listener().status(TurnListener.Step.SEARCHING);
+        List<RetrievedPassage> found = retrieval.passagesOfSections(keys, turn.searchVectors().get(0));
+        if (found.isEmpty()) {
+            throw new KnowledgeBaseUnavailableException("none of the interview's passages is in the index");
+        }
+        return found;
+    }
+
+    /** Whether an earlier answer of the conversation already showed a passage of this section. */
+    private static boolean shownBefore(List<Message> history, String section) {
+        String prefix = section + "#";
+        return history.stream().filter(m -> m.getGrounding() != null).flatMap(m -> m.getGrounding().retrieved().stream())
+                .anyMatch(p -> p.passageId().startsWith(prefix));
+    }
+
+    /**
+     * The student asked for a different approach (Decision 74): the same example question is put again, to be judged by the other
+     * method (STAR or CAR). No model is called and no question is used up: the reply is marked so that the interview does not count
+     * it as an answered turn. For a kind of question with one method it says so and puts the question again.
+     */
+    private Reply reframe(TurnContext turn) {
+        Message asked = InterviewPrompt.askedBefore(turn.history(), turn.history().size());
+        String question = asked == null ? FALLBACK_QUESTION : (String) asked.getMeta().get(InterviewPrompt.QUESTION);
+        InterviewMethods.Type type = InterviewPrompt.typeOf(asked);
+        InterviewMethods.Method method = InterviewPrompt.methodOf(asked, type);
+        InterviewMethods.Method other = type == InterviewMethods.Type.EXAMPLE ? method.alternative() : null;
+        String text = (other == null ? NO_OTHER : SWITCHED.formatted(other.label(), other.parts())) + "\n\nQuestion: " + question;
+        Reply reply = fixed(text, question, type, other == null ? method : other, choicesFor(type), turn.state());
+        Map<String, Object> meta = new LinkedHashMap<>(reply.meta());
+        meta.put(InterviewPrompt.REFRAMED, true);
+        return reply.withMeta(meta);
+    }
+
+    private static String fallbackFor(InterviewMethods.Type type) {
+        return switch (type) {
+            case INTRODUCTION -> INTRODUCTION_FALLBACK;
+            case STRENGTHS -> STRENGTHS_FALLBACK;
+            case EXAMPLE -> FALLBACK_QUESTION;
+        };
     }
 
     // ---- the reply, split ------------------------------------------------------------------------------------------------
@@ -212,6 +320,11 @@ public class InterviewFlow implements Flow {
      * after a "Next question:" line is dropped.
      */
     static Parts split(String model, boolean last) {
+        return split(model, last, FALLBACK_QUESTION);
+    }
+
+    /** As {@link #split(String, boolean)}, with the fixed question to use (the one for the kind of question that comes next). */
+    static Parts split(String model, boolean last, String fallback) {
         String reply = model.replace("\r", "");
         String[] lines = reply.split("\n", -1);
         int found = -1;
@@ -237,16 +350,16 @@ public class InterviewFlow implements Flow {
             if (!asked.isEmpty()) {
                 return new Parts(before, asked, "label");
             }
-            return fromSentence(before);
+            return fromSentence(before, fallback);
         }
-        return last ? new Parts(reply.strip(), null, "none") : fromSentence(reply.strip());
+        return last ? new Parts(reply.strip(), null, "none") : fromSentence(reply.strip(), fallback);
     }
 
     /** The last sentence of {@code text} that ends in "?" becomes the question; the text before it is the guidance. */
-    private static Parts fromSentence(String text) {
+    private static Parts fromSentence(String text, String fallback) {
         int mark = text.lastIndexOf('?');
         if (mark < 0) {
-            return new Parts(text, FALLBACK_QUESTION, "fallback");
+            return new Parts(text, fallback, "fallback");
         }
         int start = 0;
         for (int i = mark - 1; i >= 0; i--) {
@@ -258,7 +371,7 @@ public class InterviewFlow implements Flow {
         }
         String question = tidyQuestion(LABEL_AT_START.matcher(text.substring(start, mark + 1).strip()).replaceFirst(""));
         if (question.isEmpty()) {
-            return new Parts(text, FALLBACK_QUESTION, "fallback");
+            return new Parts(text, fallback, "fallback");
         }
         return new Parts(text.substring(0, start).strip(), question, "sentence");
     }
@@ -305,13 +418,22 @@ public class InterviewFlow implements Flow {
         return buttons;
     }
 
+    /** The opening's first question, with its kind and that kind's default method. */
+    private Reply fixed(String text, String question, InterviewMethods.Type type, List<Map<String, Object>> actions,
+            ConversationState state) {
+        return fixed(text, question, type, InterviewMethods.defaultMethod(type), actions, state);
+    }
+
     /** A reply the platform wrote: no model, an empty grounding record, the question it asks (if any) stored with it. */
-    private Reply fixed(String text, String question, List<Map<String, Object>> actions, ConversationState state) {
+    private Reply fixed(String text, String question, InterviewMethods.Type type, InterviewMethods.Method method,
+            List<Map<String, Object>> actions, ConversationState state) {
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("covered", true);
         meta.put("flow", NAME);
         if (question != null) {
             meta.put(InterviewPrompt.QUESTION, question);
+            meta.put(InterviewPrompt.TYPE, type.name());
+            meta.put(InterviewPrompt.METHOD, method.name());
         }
         meta.put("actions", actions);
         return new Reply(text, new Grounding(rules.kbVersion(), List.of()), meta, state);

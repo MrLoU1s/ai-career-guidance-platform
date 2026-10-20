@@ -51,10 +51,17 @@ class InterviewFlowTest {
 
     private static final long STUDENT = 7L;
     private static final long CONVERSATION = 1L;
+    /** What the first answer of an example-only session reads: the career and the common questions, then the STAR method's passages. */
     private static final List<String> SECTIONS = List.of("profile-c014#what-this-career-is", "profile-c014#skills-the-work-draws-on",
-            "star-method#what-star-stands-for", "star-method#how-to-use-it",
             "common-interview-questions#questions-about-your-work-history",
-            "common-interview-questions#questions-about-your-strengths");
+            "common-interview-questions#questions-about-your-strengths",
+            "star-method#what-star-stands-for", "star-method#how-to-use-it");
+    private static final List<String> STAR = List.of("star-method#what-star-stands-for", "star-method#how-to-use-it");
+    private static final List<String> CAR = List.of("car-method#what-the-three-parts-mean", "car-method#choosing-and-shaping-examples");
+    private static final List<String> PPF = List.of("present-past-future-method#the-three-parts",
+            "present-past-future-method#length-and-delivery");
+    private static final List<String> STRENGTHS = List.of("strengths-question-method#the-three-steps",
+            "strengths-question-method#mistakes-to-avoid");
 
     /** A model that says what the test told it to, and remembers what it was asked and under which cap. */
     static final class Stub implements GenerationClient {
@@ -87,27 +94,37 @@ class InterviewFlowTest {
     private final PromptBuilder prompts = new PromptBuilder("preparing a CV", 3, new PromptBuilder.Carry(true, 6, 3),
             id -> id.equals("star-method") ? "UK guidance" : null);
     private InterviewFlow flow;
-    private List<RetrievedPassage> passages;
 
-    @BeforeEach
-    void aFlowOverAFakeIndexAndAStubModel() {
+    /** A flow whose session asks the given kinds of question in order; null is the setting's own starting plan. */
+    private InterviewFlow flowWithPlan(List<String> plan) {
         AssistantProperties settings = new AssistantProperties(null, null, null, null, null, null,
                 new AssistantProperties.Prompt(7000, true, 6, 3), null, null, new AssistantProperties.Citations(true), null, null,
-                null, null, null, null, new AssistantProperties.Interview(5, 240, 1200, null));
+                null, null, null, null, new AssistantProperties.Interview(5, 240, 1200, null, plan, null));
         GuidanceFlow guidance = new GuidanceFlow(retrieval, mock(NotCoveredReplies.class), prompts, model, new GenerationGuard(1, 1),
                 settings);
         RetrievalRules rules = RetrievalRules.load(Path.of("../datasets"), JsonMapper.builder().build());
-        flow = new InterviewFlow(guidance, prompts, retrieval, careers, jdbc, settings, rules);
+        return new InterviewFlow(guidance, prompts, retrieval, careers, jdbc, settings, rules);
+    }
 
-        passages = new ArrayList<>();
-        for (int i = 0; i < SECTIONS.size(); i++) {
-            String key = SECTIONS.get(i) + "#0";
-            passages.add(new RetrievedPassage(key, key.substring(0, key.indexOf('#')), "Title " + (i + 1), "Text " + (i + 1) + ".",
-                    i + 1, 0.5 - i / 100.0));
-        }
+    @BeforeEach
+    void aFlowOverAFakeIndexAndAStubModel() {
+        // most tests below are about what every session does, so they ask examples only, as every session did before Decision 74
+        flow = flowWithPlan(List.of("EXAMPLE"));
+
+        // the fake index answers for the sections asked, one passage each, titled by its place in the question, as the real one would
         Map<String, RetrievedPassage> index = new LinkedHashMap<>();
-        passages.forEach(p -> index.put(p.passageKey(), p));
-        when(retrieval.passagesOfSections(any(), any())).thenReturn(passages);
+        when(retrieval.passagesOfSections(any(), any())).thenAnswer(call -> {
+            List<String> asked = call.getArgument(0);
+            List<RetrievedPassage> found = new ArrayList<>();
+            for (int i = 0; i < asked.size(); i++) {
+                String key = asked.get(i) + "#0";
+                RetrievedPassage passage = new RetrievedPassage(key, key.substring(0, key.indexOf('#')), "Title " + (i + 1),
+                        "Text " + (i + 1) + ".", i + 1, 0.5 - i / 100.0);
+                found.add(passage);
+                index.putIfAbsent(key, passage);
+            }
+            return found;
+        });
         when(retrieval.passagesByKey(any())).thenAnswer(call -> {
             Map<String, RetrievedPassage> found = new LinkedHashMap<>();
             for (Object key : (java.util.Collection<?>) call.getArgument(0)) {
@@ -175,16 +192,18 @@ class InterviewFlowTest {
         Reply reply = flow.begin("C014");
 
         assertThat(reply.text()).isEqualTo("Let's practise an interview for the career of Actuary. I will ask 5 questions, one at a time. "
-                + "After each answer I will give you guidance using the STAR method (situation, task, action, result), which comes "
-                + "from UK careers guidance; practice in Kenya may differ. There are no scores or marks. You can stop at any time, "
-                + "and every answer you have finished is kept.\n\nFirst question: Tell me about a time you used Mathematics, one of "
-                + "the skills this career draws on. What was the situation, what did you do, and how did it turn out?");
+                + "After each answer I will give you guidance using a method for that kind of question: STAR, which comes from UK "
+                + "careers guidance, and CAR, Present Past Future and strength, evidence, value, which come from university careers "
+                + "services in the United States; practice in Kenya may differ. There are no scores or marks. You can stop at any "
+                + "time, and every answer you have finished is kept.\n\nFirst question: Tell me about a time you used Mathematics, "
+                + "one of the skills this career draws on. What was the situation, what did you do, and how did it turn out?");
         assertThat(reply.meta()).containsEntry("flow", "interview").containsEntry("question", "Tell me about a time you used "
-                + "Mathematics, one of the skills this career draws on. What was the situation, what did you do, and how did it turn out?");
+                + "Mathematics, one of the skills this career draws on. What was the situation, what did you do, and how did it turn out?")
+                .containsEntry("question_type", "EXAMPLE").containsEntry("method", "STAR").doesNotContainKey("example_kind");
         assertThat(reply.state().flow()).isEqualTo("interview");
         assertThat(reply.state().step()).isEqualTo("ASKING");
         assertThat(reply.state().focusCareerId()).isEqualTo("C014");
-        assertThat(labels(reply)).containsExactly(InterviewFlow.SKIP, InterviewFlow.END);
+        assertThat(labels(reply)).containsExactly(InterviewFlow.SKIP, InterviewFlow.END, InterviewFlow.TRY_OTHER);
         assertThat(reply.grounding().passages()).isEmpty();
         assertThat(model.asked).isEmpty();
     }
@@ -227,21 +246,24 @@ class InterviewFlowTest {
         assertThat(sent).extracting(ChatMessage::role).containsExactly("system", "user");
         assertThat(sent.get(0).content()).contains("practice interview for the career of Actuary").contains("Programme: BBIT.");
         assertThat(sent.get(1).content()).startsWith("Passages:\n\n[1] Title 1\nText 1.\n\n[2] Title 2")
-                .contains("[3] Title 3 (UK guidance)\nText 3.")
+                .contains("[5] Title 5 (UK guidance)\nText 5.")
                 .endsWith("Interview question: " + history.get(0).getMeta().get("question")
-                        + "\nStudent's answer: I tutored maths for two years.\n(This answers question 1 of 5. Give your guidance, "
-                        + "then the next question.)");
+                        + "\nStudent's answer: I tutored maths for two years.\n(This answers question 1 of 5, an example question. "
+                        + "Judge it by the STAR method: say which of the situation, task, action and result the answer gave and which "
+                        + "it left out. Give your guidance, then the next question: ask for a real example from the student's own "
+                        + "studies, work, volunteering or life that would show what the passages say this work involves or the skills "
+                        + "it draws on, a different one each time.)");
 
         assertThat(reply.text()).isEqualTo("You gave the situation and your action [1]. Add the result, so the listener hears how it turned "
                 + "out [2].\n\nNext question: Tell me about a time you worked with a team. What was your part?");
         assertThat(reply.meta()).containsEntry("flow", "interview").containsEntry("first_passage", 1)
                 .containsEntry("question", "Tell me about a time you worked with a team. What was your part?")
-                .containsEntry("question_by", "label");
+                .containsEntry("question_by", "label").containsEntry("question_type", "EXAMPLE").containsEntry("method", "STAR");
         assertThat(reply.grounding().passages()).hasSize(6).extracting(Grounding.Passage::rank).containsExactly(1, 2, 3, 4, 5, 6);
         assertThat(reply.grounding().passages()).noneMatch(Grounding.Passage::carried);
         assertThat(reply.meta().get("citations").toString()).contains("n=1", "n=2", "current");
         assertThat(reply.state().step()).isEqualTo("ASKING");
-        assertThat(labels(reply)).containsExactly(InterviewFlow.SKIP, InterviewFlow.END);
+        assertThat(labels(reply)).containsExactly(InterviewFlow.SKIP, InterviewFlow.END, InterviewFlow.TRY_OTHER);
     }
 
     @Test
@@ -257,7 +279,7 @@ class InterviewFlowTest {
         assertThat(sent.get(first.size())).isEqualTo(new ChatMessage("assistant", history.get(2).getContent()));
         assertThat(sent).hasSize(first.size() + 2);
         assertThat(sent.getLast().content()).startsWith("Interview question: Tell me about a time you worked with a team. What was your "
-                + "part?\nStudent's answer: Answer 2\n(This answers question 2 of 5.");
+                + "part?\nStudent's answer: Answer 2\n(This answers question 2 of 5, an example question.");
         assertThat(second.meta()).doesNotContainKey("first_passage");
         // it cites passages shown with the first answer, which the record marks as carried
         assertThat(second.grounding().passages()).isNotEmpty().allMatch(Grounding.Passage::carried);
@@ -266,7 +288,7 @@ class InterviewFlowTest {
 
     @Test
     void theTurnsPassagesAreMissingFromTheIndexMeansNoModelCallAndATryAgainMessage() {
-        when(retrieval.passagesOfSections(any(), any())).thenReturn(List.of());
+        org.mockito.Mockito.doReturn(List.of()).when(retrieval).passagesOfSections(any(), any());
 
         assertThatThrownBy(() -> flow.handle(turn("Answer 1", List.of(stored(flow.begin("C014"))))))
                 .isInstanceOf(KnowledgeBaseUnavailableException.class);
@@ -292,8 +314,9 @@ class InterviewFlowTest {
 
         Reply last = flow.handle(turn("Answer 5", history));
 
-        assertThat(model.asked.get(4).getLast().content()).endsWith("(This answers question 5 of 5, the last: the interview is over. Give "
-                + "your guidance only, and do not ask another question.)");
+        assertThat(model.asked.get(4).getLast().content()).endsWith("(This answers question 5 of 5, the last, an example question: "
+                + "the interview is over. Judge it by the STAR method: say which of the situation, task, action and result the "
+                + "answer gave and which it left out. Give your guidance only, and do not ask another question.)");
         assertThat(last.text()).isEqualTo("You gave the situation and your action [1]. Add the result, so the listener hears how it turned "
                 + "out [2].\n\n" + InterviewFlow.CLOSING).doesNotContain("Next question");
         assertThat(last.state().step()).isEqualTo("DONE");
@@ -486,8 +509,7 @@ class InterviewFlowTest {
 
         Reply reply = flow.handle(turn("I helped with a project.", List.of(stored(flow.begin("C014")))));
 
-        assertThat(reply.text()).isEqualTo("I can't write an answer for you, but I can tell you what to add: say the situation, the task, "
-                + "what you did and the result, using your own example.\n\nNext question: What else have you done?");
+        assertThat(reply.text()).isEqualTo(InterviewFlow.WRITES_ANSWER + "\n\nNext question: What else have you done?");
         assertThat(reply.meta()).containsEntry("answer_written_dropped", true);
     }
 
@@ -509,8 +531,7 @@ class InterviewFlowTest {
 
             Reply reply = flow.handle(turn("I led the club.", List.of(stored(flow.begin("C014")))));
 
-            assertThat(reply.text()).as(bad).isEqualTo("Look at whether your answer gave the situation, the task, what you did and the "
-                    + "result, and add any part that is missing.\n\nNext question: What was the result?");
+            assertThat(reply.text()).as(bad).isEqualTo(InterviewFlow.LOOK_AT + "\n\nNext question: What was the result?");
             assertThat(reply.meta()).containsEntry("wording_dropped", true);
         }
     }
@@ -534,25 +555,204 @@ class InterviewFlowTest {
         assertThat(reply.meta()).containsEntry("citations_removed", 1);
     }
 
+    // ---- Decision 74: kinds of question, each judged by its own method -----------------------------------------------------------
+
+    private static final String QUESTION_REPLY = "Good start [1].\nNext question: Tell me about a time you used Statistics. What was your "
+            + "part?";
+
+    /** The keys of every call to the index so far, in order. */
+    private List<List<String>> keysAsked(int calls) {
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        ArgumentCaptor<List<String>> keys = (ArgumentCaptor) ArgumentCaptor.forClass(List.class);
+        verify(retrieval, times(calls)).passagesOfSections(keys.capture(), any());
+        return keys.getAllValues();
+    }
+
+    @Test
+    void theStartingPlanOpensWithAnIntroductionJudgedByPresentPastFutureAndOffersNoOtherApproach() {
+        flow = flowWithPlan(null);
+
+        Reply reply = flow.begin("C014");
+
+        assertThat(reply.text()).endsWith("First question: Tell me about yourself and why the career of Actuary interests you.");
+        assertThat(reply.meta()).containsEntry("question_type", "INTRODUCTION").containsEntry("method", "PRESENT_PAST_FUTURE");
+        assertThat(labels(reply)).containsExactly(InterviewFlow.SKIP, InterviewFlow.END);
+    }
+
+    @Test
+    void anIntroductionAnswerIsJudgedByPresentPastFutureAndReadsThatMethodsPassagesWithTheCommonOnes() {
+        flow = flowWithPlan(null);
+        model.reply = QUESTION_REPLY;
+        List<Message> history = List.of(stored(flow.begin("C014")));
+
+        Reply reply = flow.handle(turn("I study actuarial science and tutor maths.", history));
+
+        assertThat(keysAsked(1).get(0)).containsExactlyElementsOf(java.util.stream.Stream.concat(SECTIONS.subList(0, 4).stream(),
+                PPF.stream()).toList());
+        assertThat(model.asked.get(0).getLast().content()).contains("(This answers question 1 of 5, an introduction question. Judge it "
+                + "by the Present, Past, Future method: say whether the answer covered what the student is doing now")
+                .contains("Give your guidance, then the next question: ask for a real example from the student's own studies, work, "
+                        + "volunteering or life that");
+        assertThat(reply.meta()).containsEntry("question_type", "EXAMPLE").containsEntry("method", "STAR");
+        assertThat(labels(reply)).containsExactly(InterviewFlow.SKIP, InterviewFlow.END, InterviewFlow.TRY_OTHER);
+    }
+
+    @Test
+    void eachMethodsPassagesAreReadTheFirstTimeItIsUsedAndNeverAgain() {
+        flow = flowWithPlan(null);
+        model.reply = QUESTION_REPLY;
+        List<Message> history = new ArrayList<>(List.of(stored(flow.begin("C014"))));
+        for (int i = 1; i <= 5; i++) {
+            Reply reply = flow.handle(turn("Answer " + i, new ArrayList<>(history)));
+            history.add(said("Answer " + i));
+            history.add(stored(reply));
+        }
+
+        // introduction (with the common ones), then an example (STAR), then strengths; the two later examples read nothing
+        List<List<String>> asked = keysAsked(3);
+        assertThat(asked.get(0)).endsWith(PPF.get(0), PPF.get(1));
+        assertThat(asked.get(1)).containsExactlyElementsOf(STAR);
+        assertThat(asked.get(2)).containsExactlyElementsOf(STRENGTHS);
+        assertThat(model.asked.get(2).getLast().content()).contains("a strengths question. Judge it by the strength, evidence, value method");
+        assertThat(model.asked.get(3).getLast().content()).contains("an example question. Judge it by the STAR method");
+        assertThat(model.asked.get(4).getLast().content()).contains("the last, an example question: the interview is over");
+    }
+
+    @Test
+    void theKindOfEachQuestionFollowsThePlanAndTheModelsMissingQuestionIsReplacedByTheFixedOneForItsKind() {
+        flow = flowWithPlan(List.of("INTRODUCTION", "STRENGTHS", "EXAMPLE"));
+        model.reply = "Fine.";
+        List<Message> history = new ArrayList<>(List.of(stored(flow.begin("C014"))));
+
+        Reply second = flow.handle(turn("Answer 1", new ArrayList<>(history)));
+        history.add(said("Answer 1"));
+        history.add(stored(second));
+        Reply third = flow.handle(turn("Answer 2", new ArrayList<>(history)));
+
+        assertThat(second.text()).isEqualTo("Fine.\n\nNext question: " + InterviewFlow.STRENGTHS_FALLBACK);
+        assertThat(second.meta()).containsEntry("question_type", "STRENGTHS").containsEntry("method", "STRENGTH_EVIDENCE_VALUE");
+        assertThat(labels(second)).containsExactly(InterviewFlow.SKIP, InterviewFlow.END);
+        assertThat(third.text()).isEqualTo("Fine.\n\nNext question: " + InterviewFlow.FALLBACK_QUESTION);
+        assertThat(third.meta()).containsEntry("question_type", "EXAMPLE").containsEntry("method", "STAR");
+    }
+
+    @Test
+    void askingForADifferentApproachPutsTheSameExampleQuestionAgainJudgedByCarWithNoModelCallAndNoQuestionUsedUp() {
+        List<Message> history = new ArrayList<>(List.of(stored(flow.begin("C014"))));
+        int calls = model.asked.size();
+
+        Reply reply = flow.handle(turn("Try a different approach", history));
+
+        String question = (String) history.get(0).getMeta().get("question");
+        assertThat(reply.text()).isEqualTo("Let's look at the same question another way, with the CAR method (context, action, result). "
+                + "Answer it again with that in mind.\n\nQuestion: " + question);
+        assertThat(reply.meta()).containsEntry("question", question).containsEntry("question_type", "EXAMPLE")
+                .containsEntry("method", "CAR").containsEntry("reframed", true);
+        assertThat(labels(reply)).containsExactly(InterviewFlow.SKIP, InterviewFlow.END, InterviewFlow.TRY_OTHER);
+        assertThat(reply.state().step()).isEqualTo("ASKING");
+        assertThat(model.asked).hasSize(calls);
+        // the switch uses up no question: the next answer is still the first
+        history.add(said("Try a different approach"));
+        history.add(stored(reply));
+        assertThat(com.careerguidance.backend.conversation.InterviewPrompt.ordinal(history, history.size() - 1)).isZero();
+    }
+
+    @Test
+    void theAnswerAfterADifferentApproachIsJudgedByCarAndReadsTheCarPassages() {
+        model.reply = QUESTION_REPLY;
+        List<Message> history = new ArrayList<>(List.of(stored(flow.begin("C014"))));
+        Reply switched = flow.handle(turn("Try a different approach", new ArrayList<>(history)));
+        history.add(said("Try a different approach"));
+        history.add(stored(switched));
+
+        flow.handle(turn("I ran the club's accounts.", new ArrayList<>(history)));
+
+        assertThat(keysAsked(1).get(0)).containsAll(CAR).doesNotContainAnyElementsOf(STAR);
+        String sent = model.asked.get(0).getLast().content();
+        assertThat(sent).contains("(This answers question 1 of 5, an example question. Judge it by the CAR method: say which of the "
+                + "context, action and result the answer gave");
+        // asking again switches back
+        history.add(said("I ran the club's accounts."));
+        history.add(stored(flow.handle(turn("I ran the club's accounts.", new ArrayList<>(history.subList(0, 4))))));
+        Reply back = flow.handle(turn("try a different approach.", new ArrayList<>(history.subList(0, 4))));
+        assertThat(back.meta()).containsEntry("method", "STAR");
+    }
+
+    @Test
+    void aKindOfQuestionWithOneMethodSaysSoAndPutsTheQuestionAgain() {
+        flow = flowWithPlan(null);
+        List<Message> history = List.of(stored(flow.begin("C014")));
+
+        Reply reply = flow.handle(turn("Try a different approach", history));
+
+        assertThat(reply.text()).isEqualTo(InterviewFlow.NO_OTHER + "\n\nQuestion: " + history.get(0).getMeta().get("question"));
+        assertThat(reply.meta()).containsEntry("method", "PRESENT_PAST_FUTURE").containsEntry("reframed", true);
+        assertThat(labels(reply)).containsExactly(InterviewFlow.SKIP, InterviewFlow.END);
+    }
+
+    @Test
+    void theKindOfExampleTheStudentChoseIsKeptOnTheOpeningAndAsksForExamplesFromIt() {
+        flow = flowWithPlan(null);
+        model.reply = QUESTION_REPLY;
+
+        Reply opening = flow.begin("C014", "volunteering");
+        Reply none = flow.begin("C014", "anything else");
+
+        assertThat(opening.text()).contains(" I will ask for examples from the student's volunteering.");
+        assertThat(opening.meta()).containsEntry("example_kind", "VOLUNTEERING");
+        assertThat(none.meta()).doesNotContainKey("example_kind");
+        assertThat(none.text()).doesNotContain("I will ask for examples");
+        flow.handle(turn("I study actuarial science.", List.of(stored(opening))));
+        assertThat(model.asked.get(0).getLast().content()).contains("the next question: ask for a real example from the student's "
+                + "volunteering that would show");
+    }
+
+    @Test
+    void aSessionBegunBeforeKindsExistedIsStillJudgedByStar() {
+        // an opening that stored only its question, as every session did before Decision 74
+        Message old = MessageTestSupport.answer(CONVERSATION, "Let's practise.\n\nFirst question: Tell me about a time.", new Grounding("v", List.of()),
+                Map.of("flow", "interview", "question", "Tell me about a time."), Instant.now());
+        model.reply = GOOD;
+
+        flow.handle(turn("I led a team.", List.of(old)));
+
+        assertThat(model.asked.get(0).getLast().content()).contains("an example question. Judge it by the STAR method");
+    }
+
     @Test
     void aSettingThatLetsASessionOutgrowThePromptWindowFailsAsTheBackendStarts() {
         AssistantProperties.Prompt prompt = new AssistantProperties.Prompt(7000, true, 6, 3);
 
         assertThatThrownBy(() -> new AssistantProperties(null, null, null, null, null, null, prompt, null, null, null, null, null, null,
-                null, null, null, new AssistantProperties.Interview(7, 240, 1200, null)))
+                null, null, null, new AssistantProperties.Interview(7, 240, 1200, null, null, null)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("carried-exchanges");
         assertThatThrownBy(() -> new AssistantProperties(null, null, null, null, null, null,
                 new AssistantProperties.Prompt(7000, false, 6, 3), null, null, null, null, null, null, null, null, null,
-                new AssistantProperties.Interview(5, 240, 1200, null)))
+                new AssistantProperties.Interview(5, 240, 1200, null, null, null)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("carry-passages");
-        assertThat(new AssistantProperties.Interview(5, 240, 1200, null).sections()).hasSize(6).first()
+        assertThat(new AssistantProperties.Interview(5, 240, 1200, null, null, null).sections()).hasSize(4).first()
                 .isEqualTo("{profile}#what-this-career-is");
     }
 
     @Test
     void thePromptCarriesNothingEmployerSpecificBecauseThoseSectionsAreNotAmongTheStartingPassages() {
-        assertThat(new AssistantProperties.Interview(5, 240, 1200, null).sections())
-                .noneMatch(s -> s.contains("employer") || s.contains("public-service") || s.contains("last-job")
-                        || s.contains("illustration"));
+        AssistantProperties.Interview starting = new AssistantProperties.Interview(5, 240, 1200, null, null, null);
+        java.util.stream.Stream<String> every = java.util.stream.Stream.concat(starting.sections().stream(),
+                starting.methods().values().stream().flatMap(List::stream));
+        assertThat(every).noneMatch(s -> s.contains("employer") || s.contains("public-service") || s.contains("last-job")
+                || s.contains("illustration"));
+    }
+
+    @Test
+    void theStartingPlanAsksAnIntroductionThenExamplesAndAStrengthsQuestionAndEveryMethodHasPassages() {
+        AssistantProperties.Interview starting = new AssistantProperties.Interview(5, 240, 1200, null, null, null);
+
+        assertThat(starting.plan()).containsExactly("INTRODUCTION", "EXAMPLE", "STRENGTHS", "EXAMPLE", "EXAMPLE");
+        for (com.careerguidance.backend.conversation.InterviewMethods.Method method
+                : com.careerguidance.backend.conversation.InterviewMethods.Method.values()) {
+            assertThat(starting.methodSections(method)).as(method.name()).hasSize(2);
+        }
+        assertThatThrownBy(() -> new AssistantProperties.Interview(5, 240, 1200, null, List.of("EXAMPLE", "RIDDLE"), null))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("RIDDLE");
     }
 }

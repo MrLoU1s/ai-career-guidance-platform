@@ -71,7 +71,7 @@ public class AssistantFlows {
      *
      * @throws InterviewRefusedException when there is no career, or it is unknown or retired
      */
-    public Reply interviewOpening(String careerId) {
-        return interview.begin(careerId);
+    public Reply interviewOpening(String careerId, String exampleKind) {
+        return interview.begin(careerId, exampleKind);
     }
 }

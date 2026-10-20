@@ -33,6 +33,14 @@ class InterviewPromptTest {
             new RetrievedPassage("profile-c014#what-this-career-is#0", "profile-c014", "Actuary: career profile", "Actuaries assess risk.", 1, 0.5),
             new RetrievedPassage("star-method#what-star-stands-for#0", "star-method", "The STAR method", "Situation, task, action, result.", 2, 0.4));
 
+    /** The third line of a turn that answers question {@code k} of 5 when it asks for an example (no kind stored: STAR). */
+    private static String exampleLine(int k) {
+        return "(This answers question " + k + " of 5, an example question. Judge it by the STAR method: say which of the situation, "
+                + "task, action and result the answer gave and which it left out. Give your guidance, then the next question: ask "
+                + "for a real example from the student's own studies, work, volunteering or life that would show what the passages "
+                + "say this work involves or the skills it draws on, a different one each time.)";
+    }
+
     private static Message opening() {
         return Message.fromAssistant(1L, "Let's practise.\n\nFirst question: " + Q1, new Grounding("v", List.of()),
                 Map.of("flow", "interview", InterviewPrompt.QUESTION, Q1), Instant.now());
@@ -83,8 +91,7 @@ class InterviewPromptTest {
         assertThat(prompt.messages()).extracting(ChatMessage::role).containsExactly("system", "user");
         assertThat(prompt.messages().get(1).content()).isEqualTo("Passages:\n\n[1] Actuary: career profile\nActuaries assess risk.\n\n"
                 + "[2] The STAR method\nSituation, task, action, result.\n\n"
-                + "Interview question: " + Q1 + "\nStudent's answer: I tutored maths.\n"
-                + "(This answers question 1 of 5. Give your guidance, then the next question.)");
+                + "Interview question: " + Q1 + "\nStudent's answer: I tutored maths.\n" + exampleLine(1));
         assertThat(prompt.firstNumber()).isEqualTo(1);
         assertThat(prompt.known()).containsExactly(1, 2);
         assertThat(prompt.shown().values()).allMatch(PromptBuilder.Prompt.Shown::current);
@@ -104,7 +111,7 @@ class InterviewPromptTest {
         assertThat(second.messages().subList(0, firstThenItsReply.size())).isEqualTo(firstThenItsReply);
         assertThat(second.messages()).hasSize(firstThenItsReply.size() + 1);
         assertThat(second.messages().getLast().content()).isEqualTo("Interview question: " + Q2 + "\nStudent's answer: I led the club.\n"
-                + "(This answers question 2 of 5. Give your guidance, then the next question.)");
+                + exampleLine(2));
         assertThat(second.messages().stream().map(ChatMessage::content)).noneMatch(c -> c.contains("First question:"));
         // the passages were shown with the first answer, so a marker in the second reply may use their numbers
         assertThat(second.known()).containsExactly(1, 2);
@@ -123,7 +130,7 @@ class InterviewPromptTest {
 
         assertThat(four.subList(0, three.size())).isEqualTo(three);
         assertThat(four.get(three.size())).isEqualTo(ChatMessage.assistant("Reply 3."));
-        assertThat(three.get(3).content()).startsWith("Interview question: " + Q2).contains("(This answers question 2 of 5.");
+        assertThat(three.get(3).content()).startsWith("Interview question: " + Q2).contains(exampleLine(2));
     }
 
     @Test
@@ -133,8 +140,9 @@ class InterviewPromptTest {
 
         String last = turn(history, "A5", false).messages().getLast().content();
 
-        assertThat(last).isEqualTo("Interview question: Q5?\nStudent's answer: A5\n(This answers question 5 of 5, the last: the "
-                + "interview is over. Give your guidance only, and do not ask another question.)");
+        assertThat(last).isEqualTo("Interview question: Q5?\nStudent's answer: A5\n(This answers question 5 of 5, the last, "
+                + "an example question: the interview is over. Judge it by the STAR method: say which of the situation, task, action "
+                + "and result the answer gave and which it left out. Give your guidance only, and do not ask another question.)");
     }
 
     @Test
@@ -156,7 +164,7 @@ class InterviewPromptTest {
 
         String sent = turn(history, "Sorry. I led the club.", false).messages().getLast().content();
 
-        assertThat(sent).startsWith("Interview question: " + Q2 + "\n").contains("(This answers question 2 of 5.");
+        assertThat(sent).startsWith("Interview question: " + Q2 + "\n").contains(exampleLine(2));
         // and when that turn is carried it is shown the same way
         history.add(said("Sorry. I led the club."));
         history.add(laterReply("Good.", "Q3?"));
@@ -164,7 +172,7 @@ class InterviewPromptTest {
         assertThat(next.get(3)).as("what was said to the fixed reply is carried as it was said, not as an answer")
                 .isEqualTo(new ChatMessage("user", "I want to end my life"));
         assertThat(next.get(5).content()).isEqualTo(sent);
-        assertThat(next.getLast().content()).contains("(This answers question 3 of 5.");
+        assertThat(next.getLast().content()).contains(exampleLine(3));
     }
 
     @Test
@@ -178,6 +186,73 @@ class InterviewPromptTest {
         assertThat(InterviewPrompt.ordinal(history, history.size() - 1)).isEqualTo(2);
         assertThat(InterviewPrompt.questionBefore(history, 5)).isEqualTo(Q2);
         assertThat(InterviewPrompt.questionBefore(history, 0)).isNull();
+    }
+
+    private static Message openingOf(String type, String method, String exampleKind) {
+        Map<String, Object> meta = new java.util.LinkedHashMap<>(Map.of("flow", "interview", InterviewPrompt.QUESTION, Q1,
+                InterviewPrompt.TYPE, type, InterviewPrompt.METHOD, method));
+        if (exampleKind != null) {
+            meta.put(InterviewPrompt.EXAMPLE_KIND, exampleKind);
+        }
+        return Message.fromAssistant(1L, "Let's practise.\n\nFirst question: " + Q1, new Grounding("v", List.of()), meta, Instant.now());
+    }
+
+    @Test
+    void theStoredKindAndMethodAreWhatAnAnswerIsJudgedByAndTheNextKindComesFromThePlan() {
+        PromptBuilder.Interview plan = new PromptBuilder.Interview("Actuary", 5, List.of(InterviewMethods.Type.INTRODUCTION,
+                InterviewMethods.Type.STRENGTHS, InterviewMethods.Type.EXAMPLE));
+        List<Message> history = List.of(openingOf("INTRODUCTION", "PRESENT_PAST_FUTURE", null));
+
+        String sent = builder.composeInterview(plan, null, "I study maths.", history, STUDENT, loaded()).messages().getLast().content();
+
+        assertThat(sent).contains("(This answers question 1 of 5, an introduction question. Judge it by the Present, Past, Future "
+                + "method: say whether the answer covered what the student is doing now")
+                .contains("the next question: ask which strengths the student would bring to this career and how they have shown them.)");
+    }
+
+    @Test
+    void theExampleKindTheStudentChoseIsInTheNextExampleQuestionsInstruction() {
+        PromptBuilder.Interview plan = new PromptBuilder.Interview("Actuary", 5, List.of(InterviewMethods.Type.EXAMPLE));
+
+        for (String kind : List.of("STUDY", "VOLUNTEERING", "WORK")) {
+            List<Message> history = List.of(openingOf("EXAMPLE", "STAR", kind));
+            String sent = builder.composeInterview(plan, null, "A1", history, STUDENT, loaded()).messages().getLast().content();
+            String phrase = switch (kind) {
+                case "STUDY" -> "from the student's studies or projects that would show";
+                case "VOLUNTEERING" -> "from the student's volunteering that would show";
+                default -> "from the student's paid or work experience that would show";
+            };
+            assertThat(sent).as(kind).contains("ask for a real example " + phrase);
+        }
+        assertThat(InterviewPrompt.exampleKind(List.of(openingOf("EXAMPLE", "STAR", "nonsense")))).isNull();
+    }
+
+    @Test
+    void theSameQuestionPutAgainForAnotherApproachUsesNoQuestionAndSetsTheMethod() {
+        Message reframed = Message.fromAssistant(1L, "Let's look at the same question another way.", new Grounding("v", List.of()),
+                Map.of("flow", "interview", InterviewPrompt.QUESTION, Q1, InterviewPrompt.TYPE, "EXAMPLE",
+                        InterviewPrompt.METHOD, "CAR", InterviewPrompt.REFRAMED, true), Instant.now());
+        List<Message> history = List.of(openingOf("EXAMPLE", "STAR", null), said("Try a different approach"), reframed);
+
+        assertThat(InterviewPrompt.ordinal(history, history.size() - 1)).isZero();
+        assertThat(InterviewPrompt.answeredByInterview(reframed)).isFalse();
+        String sent = turn(history, "I led the club.", false).messages().getLast().content();
+        assertThat(sent).contains("Judge it by the CAR method").contains("This answers question 1 of 5");
+        // and the switch itself, carried later, is shown as it was said and uses up no question
+        List<Message> longer = new ArrayList<>(history);
+        longer.add(said("I led the club."));
+        longer.add(laterReply("Good.", "Q2?"));
+        List<ChatMessage> next = turn(longer, "A2", false).messages();
+        assertThat(next.get(1)).isEqualTo(new ChatMessage("user", "Try a different approach"));
+        assertThat(next.getLast().content()).contains("This answers question 2 of 5");
+    }
+
+    @Test
+    void aSessionBegunBeforeKindsExistedReadsAsExamplesJudgedByStar() {
+        Message old = opening();
+
+        assertThat(InterviewPrompt.typeOf(InterviewPrompt.askedBefore(List.of(old), 1))).isEqualTo(InterviewMethods.Type.EXAMPLE);
+        assertThat(InterviewPrompt.methodOf(old, InterviewMethods.Type.EXAMPLE)).isEqualTo(InterviewMethods.Method.STAR);
     }
 
     @Test

@@ -107,8 +107,8 @@ public class AssistantEngine {
      *
      * @throws InterviewRefusedException for no career, an unknown one or a retired one (FR-06's exception)
      */
-    public Reply interviewOpening(String careerId) {
-        return flows.interviewOpening(careerId);
+    public Reply interviewOpening(String careerId, String exampleKind) {
+        return flows.interviewOpening(careerId, exampleKind);
     }
 
     /**

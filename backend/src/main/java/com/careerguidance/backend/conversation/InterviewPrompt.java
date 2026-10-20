@@ -23,6 +23,16 @@ public final class InterviewPrompt {
     /** The key in {@code messages.meta} that marks the reply to ending the session: it answers nothing, so it uses no question. */
     public static final String STOPPED = "stopped";
 
+    /** The keys in {@code messages.meta} of an assistant message that asked a question: its kind and the method it is judged by. */
+    public static final String TYPE = "question_type";
+    public static final String METHOD = "method";
+
+    /** On the opening message: where the student chose their examples to come from, when they chose (Decision 74). */
+    public static final String EXAMPLE_KIND = "example_kind";
+
+    /** Marks the reply that put the same question again for another approach: it answers nothing, so it uses no question. */
+    public static final String REFRAMED = "reframed";
+
     /** Words that skip a question, with a trailing full stop or space ignored; the same as the other flows' skip words. */
     public static final Set<String> SKIP_WORDS = Set.of("skip", "pass", "skip this question", "next");
 
@@ -38,29 +48,71 @@ public final class InterviewPrompt {
     }
 
     /**
-     * One answer with the question it answers, Decision 69(c) word for word. {@code k} is that question's number and {@code n}
-     * the planned number; the last question's third line tells the model the interview is over.
+     * One answer with the question it answers (Decision 69(c), extended by Decision 74). {@code k} is that question's number and
+     * {@code n} the planned number. The third line names the kind of question and the method to judge it by, and says what kind of
+     * question to ask next; on the last question it tells the model the interview is over.
+     *
+     * @param plan the setting's kinds of question, in order; the next question's kind is the plan's {@code k + 1}th
+     * @param kind where the student chose their examples to come from, or null
      */
-    public static String turn(String question, String answer, int k, int n) {
-        String closing = k >= n
-                ? "(This answers question " + n + " of " + n + ", the last: the interview is over. Give your guidance only, "
-                        + "and do not ask another question.)"
-                : "(This answers question " + k + " of " + n + ". Give your guidance, then the next question.)";
+    public static String turn(List<Message> history, int index, String answer, int k, int n, List<InterviewMethods.Type> plan) {
+        Message asked = askedBefore(history, index);
+        InterviewMethods.Type type = typeOf(asked);
+        InterviewMethods.Method method = methodOf(asked, type);
+        String question = asked == null ? null : (String) asked.getMeta().get(QUESTION);
+        String closing;
+        if (k >= n) {
+            closing = "(This answers question " + n + " of " + n + ", the last, " + type.label() + ": the interview is over. Judge it "
+                    + "by " + method.judgedBy() + ". Give your guidance only, and do not ask another question.)";
+        } else {
+            InterviewMethods.Type next = InterviewMethods.typeAt(plan, k + 1);
+            closing = "(This answers question " + k + " of " + n + ", " + type.label() + ". Judge it by " + method.judgedBy()
+                    + ". Give your guidance, then the next question: " + InterviewMethods.ask(next, exampleKind(history)) + ".)";
+        }
         return "Interview question: " + (question == null ? "" : question) + "\nStudent's answer: "
                 + (isSkip(answer) ? SKIPPED : answer) + "\n" + closing;
     }
 
     /**
-     * The question the student's message at {@code index} answers (pass the history's size for a message not yet stored): the one
-     * stored with the nearest assistant message before it that asked one, or null if none did. The nearest, because a reply that
-     * asked nothing, such as the fixed reply to a student in distress, leaves the question to answer where it was.
+     * The assistant message that asked the question the student's message at {@code index} answers (pass the history's size for a
+     * message not yet stored): the nearest one before it that stored a question, or null if none did. The nearest, because a reply
+     * that asked nothing, such as the fixed reply to a student in distress, leaves the question to answer where it was.
      */
-    public static String questionBefore(List<Message> history, int index) {
+    public static Message askedBefore(List<Message> history, int index) {
         for (int i = Math.min(index, history.size()) - 1; i >= 0; i--) {
             Message before = history.get(i);
             if (before.getSender() == Message.Sender.ASSISTANT && before.getMeta() != null
-                    && before.getMeta().get(QUESTION) instanceof String question) {
-                return question;
+                    && before.getMeta().get(QUESTION) instanceof String) {
+                return before;
+            }
+        }
+        return null;
+    }
+
+    /** The question the student's message at {@code index} answers, or null. */
+    public static String questionBefore(List<Message> history, int index) {
+        Message asked = askedBefore(history, index);
+        return asked == null ? null : (String) asked.getMeta().get(QUESTION);
+    }
+
+    /** The kind of a stored question; a session begun before kinds existed asked examples. */
+    public static InterviewMethods.Type typeOf(Message asked) {
+        return asked == null || asked.getMeta() == null ? InterviewMethods.Type.EXAMPLE
+                : InterviewMethods.Type.of((String) asked.getMeta().get(TYPE), InterviewMethods.Type.EXAMPLE);
+    }
+
+    /** The method a stored question is judged by; a session begun before methods existed used STAR. */
+    public static InterviewMethods.Method methodOf(Message asked, InterviewMethods.Type type) {
+        return asked == null || asked.getMeta() == null ? InterviewMethods.defaultMethod(type)
+                : InterviewMethods.Method.of((String) asked.getMeta().get(METHOD), InterviewMethods.defaultMethod(type));
+    }
+
+    /** Where the student chose their examples to come from at the start of the session, or null: it is on the opening message. */
+    public static InterviewMethods.ExampleKind exampleKind(List<Message> history) {
+        for (Message message : history) {
+            if (message.getSender() == Message.Sender.ASSISTANT && message.getMeta() != null
+                    && message.getMeta().get(EXAMPLE_KIND) instanceof String kind) {
+                return InterviewMethods.ExampleKind.of(kind);
             }
         }
         return null;
@@ -84,10 +136,12 @@ public final class InterviewPrompt {
 
     /**
      * Whether an assistant message answered a student's message as an answer in the interview: it was written by the interview
-     * flow, as against a fixed reply the engine chose, and it was not the reply to ending the session.
+     * flow, as against a fixed reply the engine chose, and it was neither the reply to ending the session nor the same question put
+     * again for another approach.
      */
     public static boolean answeredByInterview(Message reply) {
         return reply.getSender() == Message.Sender.ASSISTANT && reply.getMeta() != null
-                && FLOW.equals(reply.getMeta().get("flow")) && !Boolean.TRUE.equals(reply.getMeta().get(STOPPED));
+                && FLOW.equals(reply.getMeta().get("flow")) && !Boolean.TRUE.equals(reply.getMeta().get(STOPPED))
+                && !Boolean.TRUE.equals(reply.getMeta().get(REFRAMED));
     }
 }
