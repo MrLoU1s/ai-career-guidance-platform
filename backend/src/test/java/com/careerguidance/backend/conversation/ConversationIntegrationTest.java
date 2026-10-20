@@ -870,48 +870,30 @@ class ConversationIntegrationTest {
                         + "your review, and I will explain it."));
     }
 
-    private static final String SELF_CONCEPT = "career-capability-and-reflection#building-and-developing-your-self-concept";
-    private static final String RIGHT = "career-capability-and-reflection#recognising-you-have-a-right-to-a-career";
-    private static final String AGENCY = "career-power-and-strategy#exercising-agency-and-mobility";
-    private static final String DECENT = "career-structures-and-opportunities#understanding-the-possibilities-for-decent-work-and-entrepreneurship";
-    private static final String FAMILY = "career-context-and-culture#being-part-of-a-family";
-
     @Test
-    void anExplorationChoosesOnePassagePerAnswerByRuleSendsTheFixedRequestAndEndsWithTheSentenceThenTheCards() throws Exception {
-        for (String section : List.of(SELF_CONCEPT, RIGHT, AGENCY, DECENT, FAMILY)) {
-            plant(section + "#0", section.substring(0, section.indexOf('#')), 0.5);
-        }
-        generation.behaviour = messages -> new Generation("You enjoy drawing and want a steady income. A small step is to talk to "
-                + "someone who draws for a living.", "stop", 1200, 40);
+    void anExplorationSaysTheAnswersBackInTheStudentsWordsWithNoModelCallThenTheSentenceTheCardsAndTheFlowEnds() throws Exception {
         long id = startIn(amara, "{\"flow\": \"exploration\"}");
 
         ask(amara, id, "drawing, football").andExpect(status().isOk());
         ask(amara, id, "maths").andExpect(status().isOk());
         ask(amara, id, "a steady income").andExpect(status().isOk());
-        assertThat(generation.calls.get()).as("the first three answers make no model call").isZero();
-        String last = ask(amara, id, "I must stay in Nairobi").andExpect(status().isOk())
+        ask(amara, id, "I must stay in Nairobi").andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value(org.hamcrest.Matchers.startsWith("Here is what you told me, in your own words.\n"
+                        + "What you enjoy: drawing, football\nWhat you feel confident doing: maths\n"
+                        + "What you want a career to give you: a steady income\nWhat limits your choices: I must stay in Nairobi\n\n")))
                 .andExpect(jsonPath("$.content").value(org.hamcrest.Matchers.endsWith("To see careers ranked from your profile, add what "
                         + "you want to keep below, then press Show me my career recommendations.")))
                 .andExpect(jsonPath("$.cards[0].action").value("ADD_INTERESTS"))
                 .andExpect(jsonPath("$.actions[0].label").value("Show me my career recommendations"))
-                .andReturn().getResponse().getContentAsString();
+                .andExpect(jsonPath("$.retrievedFrom").isEmpty());
 
-        assertThat(generation.calls.get()).as("one model call for the reflection").isEqualTo(1);
-        List<ChatMessage> prompt = generation.prompts.getLast();
-        assertThat(prompt).as("the rules and one request: the flow's own questions are not carried").hasSize(2);
-        assertThat(prompt.get(1).content()).startsWith("Passages:").contains("Student's answers to four questions about what they want "
-                + "from a career:").contains("What I enjoy: drawing, football (passage [1])")
-                .contains("What I want a career to give me: a steady income (passage [3])")
-                .contains("What limits my choices: I must stay in Nairobi (passage [4])").doesNotContain("Student's question:");
-        assertThat(JsonPath.<List<String>>read(last, "$.retrievedFrom[*].documentId")).as("four passages chosen, from their documents")
-                .contains("career-capability-and-reflection", "career-structures-and-opportunities");
-        assertThat(jdbc.queryForObject("SELECT jsonb_array_length(grounding->'passages') FROM messages WHERE conversation_id = ? "
-                + "AND sender = 'ASSISTANT' ORDER BY message_id DESC LIMIT 1", Integer.class, id)).isEqualTo(4);
+        assertThat(generation.calls.get()).as("the exploration makes no model call (Decision 72)").isZero();
         assertThat(jdbc.queryForObject("SELECT state->>'flow' FROM conversations WHERE conversation_id = ?", String.class, id))
                 .as("the flow ends").isEqualTo("guidance");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM student_profiles", Integer.class))
                 .as("nothing is saved without the student's press").isZero();
     }
+
 
     // --- helpers -------------------------------------------------------------------------------------------------
 
