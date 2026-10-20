@@ -2,7 +2,7 @@ package com.careerguidance.backend.assistant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -99,7 +99,7 @@ class OnboardingFlowTest {
 
     @Test
     void theSkillsTheStudentNamedAreOfferedAsOneCardWithTheRoomTheProfileHas() {
-        when(skills.suggest("coding, maths", List.of(), 8)).thenReturn(List.of("Programming", "Mathematics"));
+        when(skills.candidates("coding, maths", List.of(), true)).thenReturn(List.of("Programming", "Mathematics"));
 
         Reply reply = flow.handle(turn("coding, maths", "SKILLS"));
 
@@ -109,8 +109,19 @@ class OnboardingFlowTest {
     }
 
     @Test
+    void theTypedWordIsKeptBesideItsNearestSkillAndOnlyTheRoomIsOffered() {
+        when(profiles.view(STUDENT)).thenReturn(new ProfileView(List.of("A", "B", "C", "D", "E", "F"), List.of(), null, List.of()));
+        when(skills.candidates("Biology, maths", List.of("A", "B", "C", "D", "E", "F"), true))
+                .thenReturn(List.of("Biology", "Science", "maths", "Mathematics"));
+
+        Reply reply = flow.handle(turn("Biology, maths", "SKILLS"));
+
+        assertThat(cards(reply).get(0)).containsEntry("skills", List.of("Biology", "Science"));
+    }
+
+    @Test
     void ifNoSkillCanBePickedOutTheQuestionIsAskedAgain() {
-        when(skills.suggest(any(), anyList(), anyInt())).thenReturn(List.of());
+        when(skills.candidates(any(), anyList(), anyBoolean())).thenReturn(List.of());
 
         Reply reply = flow.handle(turn("hmm", "SKILLS"));
 

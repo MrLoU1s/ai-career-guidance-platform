@@ -125,8 +125,10 @@ public class OnboardingFlow implements Flow {
         List<Card> cards = new ArrayList<>();
         String lead = "No problem. ";
         if (!skip) {
-            List<String> offered = skills.suggest(said, profile.declaredSkills(),
-                    ProfileLimits.MAX_SKILLS - profile.declaredSkills().size());
+            // what the student typed stays beside the nearest skill of the dataset (Decision 70(d)), cut to the room left
+            List<String> named = skills.candidates(said, profile.declaredSkills(), true);
+            int room = Math.max(ProfileLimits.MAX_SKILLS - profile.declaredSkills().size(), 0);
+            List<String> offered = named.subList(0, Math.min(named.size(), room));
             if (offered.isEmpty()) {
                 return reply(NO_SKILLS, List.of(), choices(SKIP, STOP), turn.state());
             }
