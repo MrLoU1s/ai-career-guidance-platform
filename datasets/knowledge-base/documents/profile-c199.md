@@ -1,0 +1,34 @@
+# Tour Operator: career profile
+
+> Scope: generated from careers record C199 (dataset version 0.6.0). It states only what that record holds.
+
+## What this career is
+
+Tour Operator: Other Business Service Agents sell business services such as, transport, credit and other information; arranges contracts for athletes, entertainers and artists; publication of books, production of plays, recording, performing and sale of music, sell property and goods by auction and who design and organize package and group tours.
+
+## Skills the work draws on
+
+The work of a Tour Operator draws on these skills:
+
+- Active Listening
+- Service Orientation
+- Reading Comprehension
+- Speaking
+- Social Perceptiveness
+
+## Related fields of study
+
+Fields of study related to the work of a Tour Operator:
+
+- Travel and Tours Operations Management
+- Tourism Management
+
+## Classification
+
+Tour Operator is KeSCO-2022 occupational title 3335-18. Its KeSCO sub-major group is "Business and Administration Associate Professionals".
+
+## How people enter this career
+
+Training in Travel and Tours Operations Management or Tourism Management; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
+
+*Generated from careers record C199 (dataset version 0.6.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*

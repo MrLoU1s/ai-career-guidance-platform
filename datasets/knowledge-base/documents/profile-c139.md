@@ -1,0 +1,33 @@
+# Occupational Therapist: career profile
+
+> Scope: generated from careers record C139 (dataset version 0.6.0). It states only what that record holds.
+
+## What this career is
+
+Occupational Therapist: Physiotherapists assess, plan and implement rehabilitative programs that improve or restore human motor functions, maximize movement ability, relieve pain syndromes, and treat disorders of bone, muscles and parts of circulatory or the nervous system by manipulative methods and ultrasound, heating, laser or similar techniques.
+
+## Skills the work draws on
+
+The work of a Occupational Therapist draws on these skills:
+
+- Active Listening
+- Monitoring
+- Service Orientation
+- Critical Thinking
+- Instructing
+
+## Related fields of study
+
+Fields of study related to the work of a Occupational Therapist:
+
+- Occupational Therapy
+
+## Classification
+
+Occupational Therapist is KeSCO-2022 occupational title 2291-12. Its KeSCO sub-major group is "Health Professionals".
+
+## How people enter this career
+
+Training in Occupational Therapy; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). KeSCO notes that registration with a professional body may be required. Confirm current requirements with KUCCPS.
+
+*Generated from careers record C139 (dataset version 0.6.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*

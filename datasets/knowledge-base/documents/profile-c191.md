@@ -1,0 +1,34 @@
+# Marketing Specialist: career profile
+
+> Scope: generated from careers record C191 (dataset version 0.6.0). It states only what that record holds.
+
+## What this career is
+
+Marketing Specialist: Advertising and Marketing Professionals, Conduct research, determine and advise on existing level of sales for particular products and or services, and assesses potential markets and future trends; devises and co-ordinates advertising campaigns.
+
+## Skills the work draws on
+
+The work of a Marketing Specialist draws on these skills:
+
+- Reading Comprehension
+- Writing
+- Active Listening
+- Critical Thinking
+- Speaking
+
+## Related fields of study
+
+Fields of study related to the work of a Marketing Specialist:
+
+- Business Administration in Marketing
+- Public Relations and Advertising
+
+## Classification
+
+Marketing Specialist is KeSCO-2022 occupational title 2431-12. Its KeSCO sub-major group is "Business and Administration Professionals".
+
+## How people enter this career
+
+Training in Business Administration in Marketing or Public Relations and Advertising; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
+
+*Generated from careers record C191 (dataset version 0.6.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*

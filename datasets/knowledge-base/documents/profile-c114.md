@@ -1,0 +1,35 @@
+# Biochemist: career profile
+
+> Scope: generated from careers record C114 (dataset version 0.6.0). It states only what that record holds.
+
+## What this career is
+
+Biochemist: Biologist, Botanist, Zoologists and Related Professionals conduct research, improve and develop concepts, theories and operational methods.
+
+## Skills the work draws on
+
+The work of a Biochemist draws on these skills:
+
+- Science
+- Reading Comprehension
+- Critical Thinking
+- Writing
+- Active Learning
+
+## Related fields of study
+
+Fields of study related to the work of a Biochemist:
+
+- Biochemistry
+- Biochemistry and Molecular Biology
+- Medical Biochemistry
+
+## Classification
+
+Biochemist is KeSCO-2022 occupational title 2130-33. Its KeSCO sub-major group is "Science and Engineering Professionals".
+
+## How people enter this career
+
+Training in Biochemistry, Biochemistry and Molecular Biology or Medical Biochemistry; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
+
+*Generated from careers record C114 (dataset version 0.6.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*

@@ -1,0 +1,35 @@
+# Applications Programmer: career profile
+
+> Scope: generated from careers record C072 (dataset version 0.6.0). It states only what that record holds.
+
+## What this career is
+
+Applications Programmer: Application Programmer's role is to assist in the definition, development, testing, analysis, and maintenance of new or existing software applications in support of the achievement of business requirements.
+
+## Skills the work draws on
+
+The work of a Applications Programmer draws on these skills:
+
+- Programming
+- Critical Thinking
+- Judgment and Decision Making
+- Reading Comprehension
+- Systems Analysis
+
+## Related fields of study
+
+Fields of study related to the work of a Applications Programmer:
+
+- Software Engineering
+- Computer Science
+- Information Technology
+
+## Classification
+
+Applications Programmer is KeSCO-2022 occupational title 2514-11. Its KeSCO sub-major group is "Information and Communications Technology Professionals".
+
+## How people enter this career
+
+Training in Software Engineering, Computer Science or Information Technology; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
+
+*Generated from careers record C072 (dataset version 0.6.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*

@@ -1,0 +1,35 @@
+# Game Warden: career profile
+
+> Scope: generated from careers record C223 (dataset version 0.6.0). It states only what that record holds.
+
+## What this career is
+
+Game Warden: Other Protective Service Workers include lifeguards, crossing guards and animal control officers.
+
+## Skills the work draws on
+
+The work of a Game Warden draws on these skills:
+
+- Speaking
+- Active Listening
+- Reading Comprehension
+- Critical Thinking
+- Judgment and Decision Making
+
+## Related fields of study
+
+Fields of study related to the work of a Game Warden:
+
+- Wildlife Management
+- Wildlife Management and Conservation
+- Wildlife Enterprise Management
+
+## Classification
+
+Game Warden is KeSCO-2022 occupational title 5415-13. Its KeSCO sub-major group is "Protective Services Workers".
+
+## How people enter this career
+
+Training in Wildlife Management, Wildlife Management and Conservation or Wildlife Enterprise Management; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
+
+*Generated from careers record C223 (dataset version 0.6.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*

@@ -1,0 +1,34 @@
+# Choreographer: career profile
+
+> Scope: generated from careers record C166 (dataset version 0.6.0). It states only what that record holds.
+
+## What this career is
+
+Choreographer: Dancers and Choreographers performs dance as a soloist, with a partner or as a member of a group, to entertain audiences; conceive and create dances which often convey through a story, theme, idea or mood by a pattern of steps; and instruct dancers in their interpretation and performance.
+
+## Skills the work draws on
+
+The work of a Choreographer draws on these skills:
+
+- Instructing
+- Coordination
+- Active Listening
+- Speaking
+- Monitoring
+
+## Related fields of study
+
+Fields of study related to the work of a Choreographer:
+
+- Arts Performing Arts and Film
+- Theater Arts and Film Technology
+
+## Classification
+
+Choreographer is KeSCO-2022 occupational title 2653-11. Its KeSCO sub-major group is "Legal, Social and Cultural Professionals".
+
+## How people enter this career
+
+Training in Arts Performing Arts and Film or Theater Arts and Film Technology; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
+
+*Generated from careers record C166 (dataset version 0.6.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*

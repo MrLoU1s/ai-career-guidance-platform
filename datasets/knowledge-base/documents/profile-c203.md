@@ -1,0 +1,34 @@
+# Civil Engineering Technician: career profile
+
+> Scope: generated from careers record C203 (dataset version 0.6.0). It states only what that record holds.
+
+## What this career is
+
+Civil Engineering Technician: Civil Engineering Technicians perform technical tasks in civil engineering research and in the design, construction, operation, maintenance and repair of buildings and other structures such as water supply and wastewater treatment systems, bridges, roads, dams and airports.
+
+## Skills the work draws on
+
+The work of a Civil Engineering Technician draws on these skills:
+
+- Critical Thinking
+- Reading Comprehension
+- Active Listening
+- Mathematics
+- Speaking
+
+## Related fields of study
+
+Fields of study related to the work of a Civil Engineering Technician:
+
+- Civil Engineering Technology
+- Building and Civil Technology
+
+## Classification
+
+Civil Engineering Technician is KeSCO-2022 occupational title 3112-11. Its KeSCO sub-major group is "Science and Engineering Associate Professionals".
+
+## How people enter this career
+
+Training in Civil Engineering Technology or Building and Civil Technology; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
+
+*Generated from careers record C203 (dataset version 0.6.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*

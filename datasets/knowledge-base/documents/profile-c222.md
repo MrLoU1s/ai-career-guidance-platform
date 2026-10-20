@@ -1,0 +1,34 @@
+# Travel Guide: career profile
+
+> Scope: generated from careers record C222 (dataset version 0.6.0). It states only what that record holds.
+
+## What this career is
+
+Travel Guide: Travel Guides accompany individuals or groups on trips, sightseeing tours and excursions and on tours of places of interest such as historical sites, industrial establishments and theme parks.
+
+## Skills the work draws on
+
+The work of a Travel Guide draws on these skills:
+
+- Service Orientation
+- Speaking
+- Active Listening
+- Social Perceptiveness
+- Coordination
+
+## Related fields of study
+
+Fields of study related to the work of a Travel Guide:
+
+- Tourism and Travel Management
+- Tourism Management
+
+## Classification
+
+Travel Guide is KeSCO-2022 occupational title 5113-26. Its KeSCO sub-major group is "Personal Services Workers".
+
+## How people enter this career
+
+Training in Tourism and Travel Management or Tourism Management; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
+
+*Generated from careers record C222 (dataset version 0.6.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title, description and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya.*
