@@ -129,6 +129,21 @@ class SkillSuggestionsTest {
     }
 
     @Test
+    void aLoneVerbLeftByACutIsNotAnInterestButTheClauseIsCutBeforeThePreposition() {
+        // the experiment personas (Decision 71): "working" and "caring" are what a cut at "on" / "for" left of a whole thought
+        assertThat(SkillSuggestions.interestPhrases("I love working on my family's farm", 40)).isEmpty();
+        assertThat(SkillSuggestions.interestPhrases("I like caring for people when they are sick", 40)).containsExactly("caring for people");
+        assertThat(SkillSuggestions.interestPhrases("learning how to improve soil and irrigation", 40)).containsExactly("improve soil", "irrigation");
+    }
+
+    @Test
+    void whatTheStudentWantsFromACareerIsNotAnInterest() {
+        assertThat(SkillSuggestions.interestPhrases("A career where I travel and meet people, a well paid career, have a stable job", 40))
+                .containsExactly("meet people");
+        assertThat(SkillSuggestions.interestPhrases("noticing how the parks are laid out, to be creative", 40)).isEmpty();
+    }
+
+    @Test
     void theTypedPhraseCanBeKeptBesideItsNearestSkillSoNothingTheStudentSaidIsReplaced() {
         assertThat(suggestions.candidates(WILDLIFE_CONFIDENT, List.of(), true))
                 .containsExactly("Biology", "Science", "build software projects");

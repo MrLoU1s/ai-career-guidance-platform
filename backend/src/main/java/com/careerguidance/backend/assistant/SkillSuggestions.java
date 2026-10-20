@@ -47,15 +47,22 @@ public class SkillSuggestions {
             + "(?:(?:on|in|with)\\s+)?", Pattern.CASE_INSENSITIVE);
     /** "learning about wildlife", "explore biomes": the subject is the phrase. */
     private static final Pattern ACTIVITY = Pattern.compile("^(?:(?:learning|reading|talking|thinking|finding\\s+out)\\s+about"
+            + "|learning\\s+how\\s+to"
             + "|exploring|explore|studying|researching)\\s+", Pattern.CASE_INSENSITIVE);
     private static final Pattern TRAILING = Pattern.compile("\\s+(?:(?:very|really)\\s+)?well$|\\s+a\\s+lot$|\\s+so\\s+much$|\\s+too$",
             Pattern.CASE_INSENSITIVE);
     /** What the student does not want or cannot do is never an interest or a skill (Decision 46 keeps constraints out of the ranker). */
     private static final Pattern NEGATIVE = Pattern.compile("\\b(?:don['’]?t|do\\s+not|doesn['’]?t|can['’]?t|cannot|won['’]?t|dislike|hate|"
             + "avoid|not\\s+(?:want|like|interested|good))\\b", Pattern.CASE_INSENSITIVE);
-    /** Where a piece that is too long is cut: its head is what is kept. */
-    private static final Pattern CUT = Pattern.compile("\\s+(?:to|that|which|who|so|because|when|while|where|for|about|in|on|at|of|with|from|by"
-            + "|than|as)\\s+", Pattern.CASE_INSENSITIVE);
+    /** Where a piece that is too long is cut first: a clause begins, and its head is what is kept. */
+    private static final Pattern CLAUSE = Pattern.compile("\\s+(?:that|which|who|so|because|when|while|where|than|as)\\s+",
+            Pattern.CASE_INSENSITIVE);
+    /** Where it is cut next, if the head is still too long. */
+    private static final Pattern PREPOSITION = Pattern.compile("\\s+(?:to|for|about|in|on|at|of|with|from|by)\\s+", Pattern.CASE_INSENSITIVE);
+    /** A sentence with a verb in it ("the parks are laid out", "have a stable job") is not a topic. */
+    private static final Pattern AUXILIARY = Pattern.compile("\\b(?:is|are|was|were|am|be|been|have|has|had)\\b", Pattern.CASE_INSENSITIVE);
+    /** What the student wants from a career ("a well paid career", "a stable job") is not an interest or a skill. */
+    private static final Pattern FROM_A_CAREER = Pattern.compile("\\b(?:career|careers|job|jobs|income|salary)$", Pattern.CASE_INSENSITIVE);
     private static final Pattern GENERIC = Pattern.compile("^(?:(?:my|your|the|some|any)\\s+)?(?:interests?|skills?|passions?|things?|stuff|"
             + "something|anything|everything|it|them|this|that)$", Pattern.CASE_INSENSITIVE);
     private static final Pattern PRONOUN_TAIL = Pattern.compile("\\b(?:it|them|this|that|these|those|him|her|me|us)$", Pattern.CASE_INSENSITIVE);
@@ -163,14 +170,26 @@ public class SkillSuggestions {
         phrase = ACTIVITY.matcher(SPENDING.matcher(phrase).replaceFirst("")).replaceFirst("");
         phrase = TRAILING.matcher(phrase).replaceFirst("").strip();
         if (words(phrase) > MAX_WORDS) {
-            var cut = CUT.matcher(phrase);
-            phrase = cut.find() ? phrase.substring(0, cut.start()).strip() : phrase;
+            phrase = head(phrase, CLAUSE);
+        }
+        if (words(phrase) > MAX_WORDS) {
+            phrase = head(phrase, PREPOSITION);
+            // "working on my family's farm" cut at "on" leaves a verb with no object, which is not a topic
+            if (words(phrase) == 1 && phrase.toLowerCase(Locale.ROOT).endsWith("ing")) {
+                return null;
+            }
         }
         if (phrase.isEmpty() || words(phrase) > MAX_WORDS || phrase.length() > maxLength || GENERIC.matcher(phrase).matches()
-                || PRONOUN_TAIL.matcher(phrase).find()) {
+                || PRONOUN_TAIL.matcher(phrase).find() || AUXILIARY.matcher(phrase).find() || FROM_A_CAREER.matcher(phrase).find()) {
             return null;
         }
         return phrase;
+    }
+
+    /** The part of {@code phrase} before the first match of {@code boundary}, or the whole phrase if there is none. */
+    private static String head(String phrase, Pattern boundary) {
+        var cut = boundary.matcher(phrase);
+        return cut.find() ? phrase.substring(0, cut.start()).strip() : phrase;
     }
 
     private static int words(String phrase) {
