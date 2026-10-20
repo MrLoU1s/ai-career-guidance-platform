@@ -22,15 +22,43 @@ import com.careerguidance.backend.profile.ProfileLimits;
  * same embedding the rest of the assistant uses, in milliseconds and with no model call; any other short phrase is kept as the
  * student typed it, under the profile's own caps. The student sees the result as a card and presses Add; nothing is saved here.
  * The embeddings of the skills are kept, so a turn embeds only what was typed.
+ *
+ * <p>A reply is cut into phrases before anything is counted (W3, 2026-10-20: "I like spending my time learning about wildlife"
+ * has nine words and gave no interest, because the check came before the lead-in was removed). Each piece loses its lead-in
+ * ("I like", "I am interested in", "I want to"), its filler ("spending my time", "learning about", "explore") and a trailing
+ * "well"; a piece still over {@link #MAX_WORDS} words is cut at its first preposition or clause word and kept only if the head is
+ * short, so a whole sentence is still not a skill. A piece that says what the student does not want or cannot do is never
+ * offered, as an interest or as a skill.
  */
 @Component
 public class SkillSuggestions {
 
     private static final Logger log = LoggerFactory.getLogger(SkillSuggestions.class);
-    private static final Pattern SPLIT = Pattern.compile("\\s*(?:,|;|\\n|&|\\band\\b)\\s*", Pattern.CASE_INSENSITIVE);
-    /** "I like coding", "good at maths": the lead-in is not part of the skill. */
-    private static final Pattern LEAD_IN = Pattern.compile("^(?:i\\s+(?:really\\s+)?(?:like|love|enjoy|know|can do|can|do)|i\\s*am\\s+good\\s+at|i['’]m\\s+good\\s+at"
-            + "|good\\s+at|my\\s+skills\\s+are|skilled\\s+(?:at|in))\\s+", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SPLIT = Pattern.compile("\\s*(?:,|;|\\n|&|\\band\\b|[.!?]+(?=\\s|$))\\s*", Pattern.CASE_INSENSITIVE);
+    /** "I like coding", "good at maths", "I want to explore": the lead-in is not part of the phrase. */
+    private static final Pattern LEAD_IN = Pattern.compile("^(?:i\\s+(?:really\\s+)?(?:like|love|enjoy|know|can do|can|do)"
+            + "|i\\s*am\\s+good\\s+at|i['’]m\\s+good\\s+at|good\\s+at|my\\s+skills\\s+are|skilled\\s+(?:at|in)"
+            + "|i(?:\\s+am|['’]m)\\s+(?:really\\s+|also\\s+)?(?:interested\\s+in|into|passionate\\s+about|fascinated\\s+by)"
+            + "|(?:interested\\s+in|passionate\\s+about)"
+            + "|i\\s+(?:would\\s+)?want\\s+(?:a\\s+career\\s+to\\s+help\\s+me|to)"
+            + "|i\\s+would\\s+(?:really\\s+)?like\\s+to|i['’]d\\s+(?:really\\s+)?like\\s+to)\\s+", Pattern.CASE_INSENSITIVE);
+    /** "spending my time on ...": what the time is spent on is the phrase. */
+    private static final Pattern SPENDING = Pattern.compile("^spending\\s+(?:(?:my|some|most\\s+of\\s+my)\\s+)?(?:free\\s+)?time\\s+"
+            + "(?:(?:on|in|with)\\s+)?", Pattern.CASE_INSENSITIVE);
+    /** "learning about wildlife", "explore biomes": the subject is the phrase. */
+    private static final Pattern ACTIVITY = Pattern.compile("^(?:(?:learning|reading|talking|thinking|finding\\s+out)\\s+about"
+            + "|exploring|explore|studying|researching)\\s+", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TRAILING = Pattern.compile("\\s+(?:(?:very|really)\\s+)?well$|\\s+a\\s+lot$|\\s+so\\s+much$|\\s+too$",
+            Pattern.CASE_INSENSITIVE);
+    /** What the student does not want or cannot do is never an interest or a skill (Decision 46 keeps constraints out of the ranker). */
+    private static final Pattern NEGATIVE = Pattern.compile("\\b(?:don['’]?t|do\\s+not|doesn['’]?t|can['’]?t|cannot|won['’]?t|dislike|hate|"
+            + "avoid|not\\s+(?:want|like|interested|good))\\b", Pattern.CASE_INSENSITIVE);
+    /** Where a piece that is too long is cut: its head is what is kept. */
+    private static final Pattern CUT = Pattern.compile("\\s+(?:to|that|which|who|so|because|when|while|where|for|about|in|on|at|of|with|from|by"
+            + "|than|as)\\s+", Pattern.CASE_INSENSITIVE);
+    private static final Pattern GENERIC = Pattern.compile("^(?:(?:my|your|the|some|any)\\s+)?(?:interests?|skills?|passions?|things?|stuff|"
+            + "something|anything|everything|it|them|this|that)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PRONOUN_TAIL = Pattern.compile("\\b(?:it|them|this|that|these|those|him|her|me|us)$", Pattern.CASE_INSENSITIVE);
     private static final int MAX_PHRASES = 8;
     private static final int MAX_WORDS = 4;
 
@@ -57,10 +85,20 @@ public class SkillSuggestions {
      * @return the skills to offer, in the order typed, at most {@code room}
      */
     public List<String> suggest(String text, Collection<String> have, int room) {
+        List<String> offered = candidates(text, have, false);
+        return offered.size() <= Math.max(room, 0) ? offered : offered.subList(0, Math.max(room, 0));
+    }
+
+    /**
+     * Every skill the text names, in the order typed, none the profile has and none twice; the caller cuts it to the room it has
+     * and can count what did not fit.
+     *
+     * @param keepTyped when a phrase is matched to a different skill of the dataset, offer what the student typed first and the
+     *        skill beside it, so a word the dataset lacks ("Biology", nearest "Science") is not replaced by a broader one
+     */
+    public List<String> candidates(String text, Collection<String> have, boolean keepTyped) {
         List<String> known = vocabulary.current().linker().skills();
-        List<String> phrases = phrases(text, ProfileLimits.MAX_SKILL_LENGTH + 20).stream()
-                .map(p -> LEAD_IN.matcher(p).replaceFirst("").strip()).filter(p -> !p.isEmpty() && p.length() <= ProfileLimits.MAX_SKILL_LENGTH)
-                .distinct().toList();
+        List<String> phrases = phrases(text, ProfileLimits.MAX_SKILL_LENGTH);
         Map<String, String> exact = new ConcurrentHashMap<>();
         known.forEach(skill -> exact.put(skill.toLowerCase(Locale.ROOT), skill));
         List<String> unmatched = phrases.stream().filter(p -> !exact.containsKey(p.toLowerCase(Locale.ROOT))).toList();
@@ -70,27 +108,40 @@ public class SkillSuggestions {
         List<String> taken = new ArrayList<>(have.stream().map(s -> s.toLowerCase(Locale.ROOT)).toList());
         for (String phrase : phrases) {
             String skill = exact.getOrDefault(phrase.toLowerCase(Locale.ROOT), nearest.getOrDefault(phrase, phrase));
-            if (!taken.contains(skill.toLowerCase(Locale.ROOT))) {
-                taken.add(skill.toLowerCase(Locale.ROOT));
-                offered.add(skill);
+            List<String> wanted = keepTyped && !skill.equalsIgnoreCase(phrase) ? List.of(phrase, skill) : List.of(skill);
+            for (String entry : wanted) {
+                if (!taken.contains(entry.toLowerCase(Locale.ROOT))) {
+                    taken.add(entry.toLowerCase(Locale.ROOT));
+                    offered.add(entry);
+                }
             }
         }
-        return offered.size() <= Math.max(room, 0) ? offered : offered.subList(0, Math.max(room, 0));
+        return offered;
     }
 
     /** The interests named in a reply: its short phrases without a lead-in such as "I enjoy". */
     static List<String> interestPhrases(String text, int maxLength) {
-        return phrases(text, maxLength + 20).stream().map(p -> LEAD_IN.matcher(p).replaceFirst("").strip())
-                .filter(p -> !p.isEmpty() && p.length() <= maxLength).distinct().toList();
+        return phrases(text, maxLength, null);
     }
 
-    /** The short phrases of a reply: split at commas, semicolons, "and" and new lines; a long sentence is not one. */
+    /** As {@link #interestPhrases(String, int)}, but a piece of the reply that {@code skip} finds in it is passed over whole. */
+    static List<String> interestPhrases(String text, int maxLength, Pattern skip) {
+        return phrases(text, maxLength, skip);
+    }
+
     static List<String> phrases(String text, int maxLength) {
+        return phrases(text, maxLength, null);
+    }
+
+    /**
+     * The short phrases of a reply: split at commas, semicolons, "and", sentence ends and new lines, each cleaned as the class
+     * comment says and kept only if it then fits {@code maxLength} characters and {@link #MAX_WORDS} words.
+     */
+    private static List<String> phrases(String text, int maxLength, Pattern skip) {
         List<String> out = new ArrayList<>();
         for (String piece : SPLIT.split(text.strip())) {
-            String phrase = piece.replaceAll("^[\\p{Punct}\\s]+|[\\p{Punct}\\s]+$", "").replaceAll("\\s+", " ");
-            if (!phrase.isEmpty() && phrase.length() <= maxLength && phrase.split(" ").length <= MAX_WORDS
-                    && !out.contains(phrase)) {
+            String phrase = skip != null && skip.matcher(piece).find() ? null : tidy(piece, maxLength);
+            if (phrase != null && out.stream().noneMatch(phrase::equalsIgnoreCase)) {
                 out.add(phrase);
             }
             if (out.size() == MAX_PHRASES) {
@@ -98,6 +149,32 @@ public class SkillSuggestions {
             }
         }
         return out;
+    }
+
+    /** One piece of a reply as a phrase, or null if it is not one. */
+    private static String tidy(String piece, int maxLength) {
+        String phrase = piece.replaceAll("^[\\p{Punct}\\s]+|[\\p{Punct}\\s]+$", "").replaceAll("\\s+", " ");
+        if (phrase.isEmpty() || NEGATIVE.matcher(phrase).find()) {
+            return null;
+        }
+        for (int i = 0; i < 3 && LEAD_IN.matcher(phrase).find(); i++) {
+            phrase = LEAD_IN.matcher(phrase).replaceFirst("");
+        }
+        phrase = ACTIVITY.matcher(SPENDING.matcher(phrase).replaceFirst("")).replaceFirst("");
+        phrase = TRAILING.matcher(phrase).replaceFirst("").strip();
+        if (words(phrase) > MAX_WORDS) {
+            var cut = CUT.matcher(phrase);
+            phrase = cut.find() ? phrase.substring(0, cut.start()).strip() : phrase;
+        }
+        if (phrase.isEmpty() || words(phrase) > MAX_WORDS || phrase.length() > maxLength || GENERIC.matcher(phrase).matches()
+                || PRONOUN_TAIL.matcher(phrase).find()) {
+            return null;
+        }
+        return phrase;
+    }
+
+    private static int words(String phrase) {
+        return phrase.isEmpty() ? 0 : phrase.split(" ").length;
     }
 
     /** For each phrase near enough to a skill of the dataset, that skill; a phrase with no near skill is absent. */

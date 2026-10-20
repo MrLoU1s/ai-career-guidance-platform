@@ -3,7 +3,7 @@ package com.careerguidance.backend.assistant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -58,15 +58,19 @@ class ExplorationFlowTest {
             new PromptBuilder.Carry(true, 6, 3), id -> id.equals("career-power-and-strategy") ? "international guidance" : null);
     private ExplorationFlow flow;
 
-    @BeforeEach
-    void aFlowWhoseGuidanceAnswersWithAReflection() {
+    private ExplorationFlow flowReading(SkillSuggestions reader) {
         AssistantProperties settings = new AssistantProperties(null, null, null, null, null, null, null, null, null, null, null,
                 null, null, null, null, new AssistantProperties.Exploration(null), null);
-        flow = new ExplorationFlow(guidance, texts -> {
+        return new ExplorationFlow(guidance, texts -> {
             embedded.add(texts);
             return texts.stream().map(t -> new float[] {1f}).toList();
-        }, RetrievalRules.load(Path.of("../datasets"), JsonMapper.builder().build()), retrieval, prompts, skills, profiles,
+        }, RetrievalRules.load(Path.of("../datasets"), JsonMapper.builder().build()), retrieval, prompts, reader, profiles,
                 settings);
+    }
+
+    @BeforeEach
+    void aFlowWhoseGuidanceAnswersWithAReflection() {
+        flow = flowReading(skills);
         when(guidance.answerTo(any(), any(), any(), any())).thenReturn(new Reply("A reflection [1].", new Grounding("v", List.of())));
         when(profiles.view(7L)).thenReturn(new ProfileView(List.of("Writing"), List.of(), null, List.of()));
         // each section holds one passage, so the choice among a step's sections is by similarity
@@ -198,12 +202,13 @@ class ExplorationFlowTest {
                 new Grounding.Passage("star-method#c#0", "star-method", 3, 0.6))), Map.of("first_passage", 1), Instant.now()));
         history.addAll(fourAnswers("drawing", "maths", "income"));
 
-        flow.handle(turn("nothing", "LIMITS", history));
+        flow.handle(turn("I must stay in Nairobi", "LIMITS", history));
 
         Prompt prompt = promptSent();
         assertThat(prompt.firstNumber()).isEqualTo(4);
         assertThat(prompt.shown().keySet()).containsExactly(4, 5, 6, 7);
-        assertThat(lastMessage(prompt)).contains("What I enjoy: drawing (passage [4])").contains("What limits my choices: nothing (passage [7])");
+        assertThat(lastMessage(prompt)).contains("What I enjoy: drawing (passage [4])")
+                .contains("What limits my choices: I must stay in Nairobi (passage [7])");
     }
 
     @Test
@@ -216,12 +221,13 @@ class ExplorationFlowTest {
 
     @Test
     void aSkippedQuestionHasNoLineAndNoPassageAndAPassageIsNotTakenTwice() {
-        flow.handle(turn("nothing", "LIMITS", fourAnswers("skip", "maths", "Skip this question")));
+        flow.handle(turn("I must stay in Nairobi", "LIMITS", fourAnswers("skip", "maths", "Skip this question")));
 
         Prompt prompt = promptSent();
         String sent = lastMessage(prompt);
         assertThat(sent).doesNotContain("What I enjoy").doesNotContain("What I want a career to give me")
-                .contains("What I feel confident doing: maths (passage [1])").contains("What limits my choices: nothing (passage [2])");
+                .contains("What I feel confident doing: maths (passage [1])")
+                .contains("What limits my choices: I must stay in Nairobi (passage [2])");
         assertThat(prompt.shown().values().stream().map(s -> s.passage().passageId()).toList()).containsExactly(AGENCY + "#0",
                 FAMILY + "#0");
     }
@@ -237,7 +243,7 @@ class ExplorationFlowTest {
 
     @Test
     void theReflectionIsFollowedByTheFixedSentenceAsItsOwnParagraphThenCardsAndButtonsAndTheFlowEnds() {
-        when(skills.suggest(eq("maths"), anyList(), anyInt())).thenReturn(List.of("Mathematics"));
+        when(skills.candidates(eq("maths"), anyList(), eq(true))).thenReturn(List.of("Mathematics"));
 
         Reply reply = flow.handle(turn("nothing", "LIMITS", fourAnswers("drawing, football", "maths", "income")));
 
@@ -251,17 +257,18 @@ class ExplorationFlowTest {
     }
 
     @Test
-    void theSkillsCardIsReadFromTheConfidenceAnswerOnlyAndForTheRoomTheProfileHas() {
+    void theSkillsCardIsReadFromTheConfidenceAnswerOnlyKeepingWhatWasTyped() {
         flow.handle(turn("nothing", "LIMITS", fourAnswers("drawing", "maths and writing", "income")));
 
-        verify(skills).suggest(eq("maths and writing"), eq(List.of("Writing")), eq(7));
+        verify(skills).candidates(eq("maths and writing"), eq(List.of("Writing")), eq(true));
+        verify(skills, never()).candidates(eq("nothing"), any(), anyBoolean());
     }
 
     @Test
     void aSkippedConfidenceQuestionOffersNoSkillsAndNothingIsSavedByTheFlow() {
         Reply reply = flow.handle(turn("nothing", "LIMITS", fourAnswers("drawing", "skip", "income")));
 
-        verify(skills, never()).suggest(any(), any(), anyInt());
+        verify(skills, never()).candidates(any(), any(), anyBoolean());
         assertThat(cards(reply)).extracting(c -> c.get("action")).containsExactly("ADD_INTERESTS");
         verify(profiles, never()).save(any(), any());
     }
@@ -283,6 +290,108 @@ class ExplorationFlowTest {
         assertThatThrownBy(() -> flow.handle(turn("nothing", "LIMITS", fourAnswers("drawing", "maths", "income"))))
                 .isInstanceOf(KnowledgeBaseUnavailableException.class);
         verify(guidance, never()).answerTo(any(), any(), any(), any());
+    }
+
+    // --- W3 (2026-10-20): the wildlife conversation, with the student's exact words ----------------------------------
+
+    private static final String ENJOY = "I like spending my time learning about wildlife";
+    private static final String CONFIDENT = "Biology, I can build software projects well.";
+    private static final String EXPECT = "I would want a career to help me explore my interests, field study and office work. "
+            + "I am interested in wildlife, I want to explore biomes and collect data, analyse them to get meaningful insights.";
+    private static final String NO_LIMITS = "nothings really.";
+
+    /** The real reader of skills, with a stand-in encoder that knows Biology is near Science. */
+    private static SkillSuggestions realReader() {
+        EntityVocabulary vocabulary = mock(EntityVocabulary.class);
+        when(vocabulary.current()).thenReturn(new EntityVocabulary.Snapshot(
+                new EntityLinker(List.of(), List.of("Programming", "Science")), Map.of()));
+        Map<String, float[]> vectors = Map.of("programming", new float[] {1f, 0f}, "science", new float[] {0.6f, 0.8f},
+                "biology", new float[] {0.6f, 0.8f});
+        return new SkillSuggestions(vocabulary,
+                texts -> texts.stream().map(t -> vectors.getOrDefault(t.toLowerCase(), new float[] {0f, 0f})).toList(), 0.70);
+    }
+
+    @Test
+    void theWildlifeConversationGivesAnInterestsCardFromAnswersOneAndThreeAndASkillsCardKeepingBiology() {
+        Reply reply = flowReading(realReader()).handle(turn(NO_LIMITS, "LIMITS", fourAnswers(ENJOY, CONFIDENT, EXPECT)));
+
+        assertThat(cards(reply)).hasSize(2);
+        assertThat(cards(reply).get(0)).containsEntry("action", "ADD_INTERESTS")
+                .containsEntry("interests", List.of("wildlife", "field study", "office work", "biomes", "collect data"));
+        assertThat(cards(reply).get(1)).containsEntry("action", "ADD_SKILLS")
+                .containsEntry("skills", List.of("Biology", "Science", "build software projects"));
+        assertThat(reply.text()).endsWith(ExplorationFlow.TO_SEE_CAREERS).doesNotContain("left out");
+    }
+
+    @Test
+    void aNothingAnswerToTheLimitsQuestionGetsNoPassageAndNoLineInTheRequest() {
+        flowReading(realReader()).handle(turn(NO_LIMITS, "LIMITS", fourAnswers(ENJOY, CONFIDENT, EXPECT)));
+
+        assertThat(embedded.get(0)).hasSize(3);
+        Prompt prompt = promptSent();
+        assertThat(prompt.shown().keySet()).containsExactly(1, 2, 3);
+        assertThat(lastMessage(prompt)).doesNotContain("What limits my choices").contains("What I enjoy: " + ENJOY + " (passage [1])");
+    }
+
+    @Test
+    void whatCountsAsNothingForTheLimitsQuestion() {
+        for (String nothing : List.of("nothing", "Nothing.", "nothings really.", "None", "no", "No!", "Not really", "nope",
+                "nothing at all", "nothing much", "n/a", "No limits")) {
+            assertThat(ExplorationFlow.isNothing(nothing)).as(nothing).isTrue();
+        }
+        for (String something : List.of("nothing but Nairobi is possible", "I must stay in Nairobi", "money", "I don't want to travel",
+                "no travel")) {
+            assertThat(ExplorationFlow.isNothing(something)).as(something).isFalse();
+        }
+    }
+
+    @Test
+    void ifEveryOtherQuestionWasSkippedAndTheLimitsAnswerIsNothingThereIsNothingToReflect() {
+        Reply reply = flow.handle(turn("nothing", "LIMITS", fourAnswers("skip", "skip", "skip")));
+
+        assertThat(reply.text()).isEqualTo(ExplorationFlow.NOTHING_TO_REFLECT);
+        verify(guidance, never()).answerTo(any(), any(), any(), any());
+    }
+
+    @Test
+    void theLimitsAnswerAndAnythingTheStudentDoesNotWantIsNeverAnInputToACardOrTheSkillReader() {
+        Reply reply = flow.handle(turn("I don't want to do accounting or sales", "LIMITS",
+                fourAnswers("I like drawing, I don't want to do cooking", "maths", "a challenge")));
+
+        ArgumentCaptor<String> read = ArgumentCaptor.forClass(String.class);
+        verify(skills).candidates(read.capture(), any(), anyBoolean());
+        assertThat(read.getAllValues()).containsExactly("maths");
+        assertThat(cards(reply)).hasSize(1);
+        assertThat(cards(reply).get(0)).containsEntry("action", "ADD_INTERESTS").containsEntry("interests", List.of("drawing"));
+        assertThat(cards(reply).toString()).doesNotContain("accounting").doesNotContain("cooking").doesNotContain("sales");
+    }
+
+    @Test
+    void whatTheQuestionItselfOffersAsExamplesIsNotAnInterest() {
+        Reply reply = flow.handle(turn("nothing", "LIMITS", fourAnswers("skip", "skip", "a steady income, creativity and a way to help people")));
+
+        assertThat(cards(reply)).isEmpty();
+    }
+
+    @Test
+    void interestsTheProfileHasAreNotOfferedAgainAndOnlyTheRoomIsOfferedWithTheRestCountedAsLeftOut() {
+        when(profiles.view(7L)).thenReturn(new ProfileView(List.of("A", "B", "C", "D", "E", "F"), List.of("Wildlife", "Chess", "Maps"),
+                null, List.of()));
+        when(skills.candidates(eq("maths"), anyList(), eq(true))).thenReturn(List.of("Biology", "Science", "Mathematics"));
+
+        Reply reply = flow.handle(turn("nothing", "LIMITS",
+                fourAnswers("wildlife, football, drawing", "maths", "field study and office work")));
+
+        assertThat(cards(reply).get(0)).containsEntry("action", "ADD_INTERESTS").containsEntry("interests", List.of("football", "drawing"));
+        assertThat(cards(reply).get(1)).containsEntry("action", "ADD_SKILLS").containsEntry("skills", List.of("Biology", "Science"));
+        // two interests and one skill did not fit; the sentence comes before the one about seeing careers, which stays last
+        assertThat(reply.text()).isEqualTo("A reflection [1].\n\n" + ExplorationFlow.leftOut(3) + "\n\n" + ExplorationFlow.TO_SEE_CAREERS);
+    }
+
+    @Test
+    void theLeftOutSentenceCountsWhatDidNotFitAndNamesTheProfilesCaps() {
+        assertThat(ExplorationFlow.leftOut(1)).isEqualTo("I left out 1 suggestion that did not fit on your profile, which holds at most 5 interests and 8 skills.");
+        assertThat(ExplorationFlow.leftOut(3)).startsWith("I left out 3 suggestions that did not fit");
     }
 
     @Test

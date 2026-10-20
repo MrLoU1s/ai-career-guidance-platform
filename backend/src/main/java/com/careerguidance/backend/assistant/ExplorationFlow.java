@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Component;
 
@@ -71,7 +72,17 @@ public class ExplorationFlow implements Flow {
     static final String TO_SEE_CAREERS = "To see careers ranked from your profile, add what you want to keep below, then press Show me "
             + "my career recommendations.";
 
-    private static final String[] LABELS = {"What I enjoy: ", "What I feel confident doing: ", "What I want a career to give me: ",
+    /** The limits answers that mean there is none ("nothing", "nothings really", "none", "not really", "no limits"). */
+    private static final Pattern NOTHING = Pattern.compile("(?:nothings?|none|no|nope|nah|n/a|not\\s+really|no\\s+(?:limits?|constraints?)"
+            + "|nothing\\s+limits\\s+(?:me|my\\s+choices))(?:\\s+(?:really|much|at\\s+all|for\\s+now))?", Pattern.CASE_INSENSITIVE);
+    /**
+     * What the third question itself gives as examples ("a way to help people, a steady income, creativity, a challenge"): an answer
+     * that echoes one is what the student wants from a career, not an interest, so it is not offered as one.
+     */
+    private static final Pattern EXAMPLES_OF_THE_QUESTION = Pattern.compile("\\b(?:income|salary|money|pay|creativity|challenge)\\b"
+            + "|\\bhelp(?:ing)?\\s+(?:other\\s+)?people\\b|\\btime\\s+for\\b", Pattern.CASE_INSENSITIVE);
+
+    private static final String[] LABELS ={"What I enjoy: ", "What I feel confident doing: ", "What I want a career to give me: ",
             "What limits my choices: "};
     private static final String[] QUESTIONS = {INTERESTS_Q, CONFIDENCE_Q, EXPECTATIONS_Q, LIMITS_Q};
 
@@ -140,6 +151,28 @@ public class ExplorationFlow implements Flow {
         };
     }
 
+    /**
+     * Whether an answer to the limits question says there is nothing limiting the student ("nothing", "nothings really."). Such an
+     * answer is no answer to reflect on: W3 (2026-10-20) showed a "nothing" given a passage and a reflection about household
+     * responsibilities. A blank answer is not "nothing" here; it is a skip.
+     */
+    static boolean isNothing(String answer) {
+        return NOTHING.matcher(answer.strip().replaceAll("^[\\p{Punct}\\s]+|[\\p{Punct}\\s]+$", "")).matches();
+    }
+
+    /**
+     * The sentence that says how many suggestions the profile had no room for, so the student is not left to wonder why a card
+     * is shorter than what they said (W3). The caps are the profile's own ({@link ProfileLimits}).
+     */
+    static String leftOut(int count) {
+        return "I left out " + count + (count == 1 ? " suggestion that did" : " suggestions that did") + " not fit on your profile, "
+                + "which holds at most " + ProfileLimits.MAX_INTERESTS + " interests and " + ProfileLimits.MAX_SKILLS + " skills.";
+    }
+
+    private static <T> List<T> first(List<T> list, int room) {
+        return list.subList(0, Math.min(list.size(), Math.max(room, 0)));
+    }
+
     private Reply next(TurnContext turn, String text, Step step) {
         return fixed(text, List.of(), choices(SKIP, STOP), turn.state().inFlow(NAME, step.name(), null));
     }
@@ -150,7 +183,7 @@ public class ExplorationFlow implements Flow {
      */
     private Reply reflect(TurnContext turn, String lastAnswer, boolean lastSkipped) {
         List<String> answers = answers(turn.history(), Step.LIMITS.ordinal());
-        answers.add(lastSkipped ? "" : lastAnswer);
+        answers.add(lastSkipped || isNothing(lastAnswer) ? "" : lastAnswer);
         ConversationState after = turn.state().leaveFlow();
         if (answers.stream().allMatch(String::isBlank)) {
             return fixed(NOTHING_TO_REFLECT, List.of(), choices(RECOMMEND), after);
@@ -166,17 +199,29 @@ public class ExplorationFlow implements Flow {
         Prompt prompt = prompts.composeFixedRequest(request(answers, passageOf, first), chosen, first, turn.studentBlock());
         Reply reflection = guidance.answerTo(turn, prompt, Grounding.of(new Retrieval(chosen, rules.kbVersion())), null);
 
+        // The cards read the first and third answers (interests) and the second (skills), never the fourth: what limits the
+        // student, and anything they say they do not want, is no input to a card or to the ranking (Decision 46).
         List<Card> cards = new ArrayList<>();
         ProfileView profile = profiles.view(turn.userId());
-        List<String> interests = SkillSuggestions.interestPhrases(answers.get(0), ProfileLimits.MAX_INTEREST_LENGTH);
-        if (!interests.isEmpty()) {
-            cards.add(Proposals.interests(interests));
+        List<String> haveInterests = profile.interests().stream().map(i -> i.toLowerCase(Locale.ROOT)).toList();
+        List<String> interests = new ArrayList<>();
+        List<String> said = new ArrayList<>(SkillSuggestions.interestPhrases(answers.get(0), ProfileLimits.MAX_INTEREST_LENGTH));
+        said.addAll(SkillSuggestions.interestPhrases(answers.get(2), ProfileLimits.MAX_INTEREST_LENGTH, EXAMPLES_OF_THE_QUESTION));
+        for (String phrase : said) {
+            if (!haveInterests.contains(phrase.toLowerCase(Locale.ROOT)) && interests.stream().noneMatch(phrase::equalsIgnoreCase)) {
+                interests.add(phrase);
+            }
         }
-        List<String> offered = answers.get(1).isBlank() ? List.of()
-                : skills.suggest(answers.get(1), profile.declaredSkills(), ProfileLimits.MAX_SKILLS - profile.declaredSkills().size());
+        List<String> offeredInterests = first(interests, ProfileLimits.MAX_INTERESTS - profile.interests().size());
+        if (!offeredInterests.isEmpty()) {
+            cards.add(Proposals.interests(offeredInterests));
+        }
+        List<String> named = answers.get(1).isBlank() ? List.of() : skills.candidates(answers.get(1), profile.declaredSkills(), true);
+        List<String> offered = first(named, ProfileLimits.MAX_SKILLS - profile.declaredSkills().size());
         if (!offered.isEmpty()) {
             cards.add(Proposals.skills(offered));
         }
+        int notOffered = interests.size() - offeredInterests.size() + named.size() - offered.size();
         Map<String, Object> more = new LinkedHashMap<>();
         more.put("flow", NAME);
         if (!cards.isEmpty()) {
@@ -185,7 +230,8 @@ public class ExplorationFlow implements Flow {
         List<Map<String, Object>> buttons = new ArrayList<>(choices(RECOMMEND));
         buttons.add(NextStep.open(NextStep.PROFILE, "Open my profile", null).toMap());
         more.put("actions", buttons);
-        return reflection.withText(reflection.text() + "\n\n" + TO_SEE_CAREERS).withMeta(more).withState(after);
+        String notice = notOffered > 0 ? "\n\n" + leftOut(notOffered) : "";
+        return reflection.withText(reflection.text() + notice + "\n\n" + TO_SEE_CAREERS).withMeta(more).withState(after);
     }
 
     /**

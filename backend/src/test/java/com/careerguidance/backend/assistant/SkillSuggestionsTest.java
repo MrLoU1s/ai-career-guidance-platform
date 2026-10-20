@@ -19,7 +19,9 @@ class SkillSuggestionsTest {
             "programming", new float[] {1f, 0f},
             "mathematics", new float[] {0f, 1f},
             "coding", new float[] {0.95f, 0.1f},
-            "origami", new float[] {-1f, -1f});
+            "origami", new float[] {-1f, -1f},
+            "science", new float[] {0.6f, 0.8f},
+            "biology", new float[] {0.6f, 0.8f});
 
     private SkillSuggestions suggestions;
     private boolean encoderDown;
@@ -28,7 +30,7 @@ class SkillSuggestionsTest {
     void suggestions() {
         EntityVocabulary vocabulary = mock(EntityVocabulary.class);
         when(vocabulary.current()).thenReturn(new EntityVocabulary.Snapshot(
-                new EntityLinker(List.of(), List.of("Programming", "Mathematics")), Map.of()));
+                new EntityLinker(List.of(), List.of("Programming", "Mathematics", "Science")), Map.of()));
         EmbeddingClient encoder = texts -> {
             if (encoderDown) {
                 throw new IllegalStateException("model server down");
@@ -75,6 +77,70 @@ class SkillSuggestionsTest {
     @Test
     void aSentenceIsNotASkill() {
         assertThat(suggestions.suggest("I would really like to find out what I am good at", List.of(), 8)).isEmpty();
+    }
+
+    // --- W3 (2026-10-20): the wildlife conversation, with the students' exact words ----------------------------------
+
+    private static final String WILDLIFE_ENJOY = "I like spending my time learning about wildlife";
+    private static final String WILDLIFE_CONFIDENT = "Biology, I can build software projects well.";
+    private static final String WILDLIFE_EXPECT = "I would want a career to help me explore my interests, field study and office work. "
+            + "I am interested in wildlife, I want to explore biomes and collect data, analyse them to get meaningful insights.";
+
+    @Test
+    void theLeadInAndTheFillerAreStrippedBeforeTheWordsAreCounted() {
+        assertThat(SkillSuggestions.interestPhrases(WILDLIFE_ENJOY, 40)).containsExactly("wildlife");
+        assertThat(SkillSuggestions.interestPhrases("I enjoy reading about space", 40)).containsExactly("space");
+        assertThat(SkillSuggestions.interestPhrases("I love studying history and spending time with animals", 40))
+                .containsExactly("history", "animals");
+    }
+
+    @Test
+    void aLongRichAnswerGivesItsTopicsNotNothing() {
+        assertThat(SkillSuggestions.interestPhrases(WILDLIFE_EXPECT, 40))
+                .containsExactly("field study", "office work", "wildlife", "biomes", "collect data");
+    }
+
+    @Test
+    void theSecondHalfOfBiologyICanBuildSoftwareProjectsWellIsNotDropped() {
+        assertThat(suggestions.suggest(WILDLIFE_CONFIDENT, List.of(), 8)).containsExactly("Science", "build software projects");
+    }
+
+    @Test
+    void aLongPhraseKeepsItsHeadUpToTheFirstPrepositionOrClauseAndAnythingElseStaysASentence() {
+        assertThat(SkillSuggestions.interestPhrases("watching documentaries about animals in Africa", 40))
+                .containsExactly("watching documentaries");
+        assertThat(suggestions.suggest("I am good at writing reports to meet deadlines", List.of(), 8)).containsExactly("writing reports");
+        assertThat(SkillSuggestions.interestPhrases("analyse them to get meaningful insights", 40)).isEmpty();
+        assertThat(SkillSuggestions.interestPhrases("I want to find out what I am good at", 40)).isEmpty();
+    }
+
+    @Test
+    void aPieceThatSaysWhatTheStudentDoesNotWantOrCannotDoIsNeverAnInterestOrASkill() {
+        assertThat(SkillSuggestions.interestPhrases("I like drawing, I don't want to do accounting and I hate sales", 40))
+                .containsExactly("drawing");
+        assertThat(SkillSuggestions.interestPhrases("football, I do not like crowds; I would avoid office work", 40))
+                .containsExactly("football");
+        assertThat(suggestions.suggest("coding, I can't do maths", List.of(), 8)).containsExactly("Programming");
+    }
+
+    @Test
+    void aWordWithNothingLeftButAPronounOrAGenericNounIsNotOffered() {
+        assertThat(SkillSuggestions.interestPhrases("I want to explore my interests, things and stuff", 40)).isEmpty();
+    }
+
+    @Test
+    void theTypedPhraseCanBeKeptBesideItsNearestSkillSoNothingTheStudentSaidIsReplaced() {
+        assertThat(suggestions.candidates(WILDLIFE_CONFIDENT, List.of(), true))
+                .containsExactly("Biology", "Science", "build software projects");
+        assertThat(suggestions.candidates("coding, mathematics", List.of(), true)).containsExactly("coding", "Programming", "Mathematics");
+        assertThat(suggestions.candidates("Biology", List.of("science"), true)).containsExactly("Biology");
+        assertThat(suggestions.candidates("Biology", List.of(), false)).containsExactly("Science");
+    }
+
+    @Test
+    void candidatesAreNotCutToTheRoomSoTheCallerCanCountWhatDidNotFit() {
+        assertThat(suggestions.candidates("coding, mathematics, origami", List.of(), false)).hasSize(3);
+        assertThat(suggestions.suggest("coding, mathematics, origami", List.of(), 1)).hasSize(1);
     }
 
     @Test
