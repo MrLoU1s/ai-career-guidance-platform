@@ -641,7 +641,7 @@ class RecommendationEndpointIntegrationTest {
         List<RankRequest> sent = recommender.ranks.subList(recommender.ranks.size() - 2, recommender.ranks.size());
         assertThat(sent.get(1)).isEqualTo(sent.get(0));
         assertThat(Arrays.stream(RankRequest.class.getRecordComponents()).map(RecordComponent::getName))
-                .containsExactly("datasetVersion", "topN", "profile");
+                .containsExactly("datasetVersion", "topN", "profile", "aspiration"); // one or the other; neither is a preference
         assertThat(Arrays.stream(ProfileAttributes.class.getRecordComponents()).map(RecordComponent::getName))
                 .containsExactly("programme", "courses", "declaredSkills", "interests");
         // Stored in the same order too.

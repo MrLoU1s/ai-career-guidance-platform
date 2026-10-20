@@ -248,7 +248,9 @@ class ProfileIntegrationTest {
         save(amara, "{\"declaredSkills\": [\"SQL\"], \"grades\": {\"Database Systems\": \"A\"}, "
                 + "\"courseHistory\": {\"programme\": \"BCom\", \"marks\": [72, 68]}}")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(4))
+                // the four groups of FR-02 and the student's own note (Decision 73), which is null until they keep one
+                .andExpect(jsonPath("$.length()").value(5))
+                .andExpect(jsonPath("$.aspiration").isEmpty())
                 .andExpect(jsonPath("$.courseHistory.length()").value(2))
                 .andExpect(jsonPath("$.grades").doesNotExist())
                 .andExpect(jsonPath("$.courseHistory.marks").doesNotExist());
