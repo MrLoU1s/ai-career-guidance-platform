@@ -99,7 +99,7 @@ public class GuidanceFlow implements Flow {
     }
 
     private Reply generateAnswer(TurnContext turn, Retrieval found, String reviewBlock) {
-        Prompt prompt = prompts.compose(turn.question(), found.passages(), turn.history(), turn.studentBlock(),
+        Prompt prompt = prompts.composeWith(turn.question(), found.passages(), turn.history(), turn.stable(),
                 retrieval.passagesByKey(prompts.carriedPassageKeys(turn.history())), reviewBlock);
         return answerTo(turn, prompt, Grounding.of(found), null);
     }
@@ -197,9 +197,10 @@ public class GuidanceFlow implements Flow {
      * be loaded, so the caller can say so instead of letting the model answer from nothing.
      *
      * @param history the whole conversation; its latest message is the answer to extend, already checked by the caller
+     * @param stable the student block, memory block and summary the conversation's turns carry (items P1, M3, M1)
      */
-    Reply more(long userId, List<Message> history, String studentBlock, TurnListener listener) {
-        Prompt prompt = prompts.composeMore(history, studentBlock, retrieval.passagesByKey(prompts.moreSourceKeys(history)));
+    Reply more(long userId, List<Message> history, PromptBuilder.Stable stable, TurnListener listener) {
+        Prompt prompt = prompts.composeMoreWith(history, stable, retrieval.passagesByKey(prompts.moreSourceKeys(history)));
         if (prompt == null) {
             return null;
         }

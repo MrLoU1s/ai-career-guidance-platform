@@ -50,7 +50,7 @@ class AssistantStorageTest {
     }
 
     @Test
-    void aNewConversationIsGuidanceWithAnEmptyStateAndNoSummary() {
+    void aNewConversationIsGuidanceWithAnEmptyState() {
         Conversation saved = conversations.save(new Conversation(userId, Instant.now()));
 
         Conversation read = conversations.findById(saved.getId()).orElseThrow();
@@ -58,19 +58,17 @@ class AssistantStorageTest {
         assertThat(read.getKind()).isEqualTo(Kind.GUIDANCE);
         assertThat(read.getCareerId()).isNull();
         assertThat(read.getState()).isEmpty();
-        assertThat(read.getSummary()).isNull();
     }
 
     @Test
-    void aConversationsStateAndSummaryAreReadBackFromTheDatabase() {
+    void aConversationsStateIsReadBackFromTheDatabase() {
         Conversation saved = conversations.save(new Conversation(userId, Instant.now()));
 
-        jdbc.update("UPDATE conversations SET state = '{\"focus\": \"C001\", \"listed\": [\"C001\", \"C002\"]}'::jsonb, "
-                + "summary = 'Asked about actuaries.' WHERE conversation_id = ?", saved.getId());
+        jdbc.update("UPDATE conversations SET state = '{\"focus\": \"C001\", \"listed\": [\"C001\", \"C002\"]}'::jsonb "
+                + "WHERE conversation_id = ?", saved.getId());
         Conversation read = conversations.findById(saved.getId()).orElseThrow();
 
         assertThat(read.getState()).containsEntry("focus", "C001").containsEntry("listed", List.of("C001", "C002"));
-        assertThat(read.getSummary()).isEqualTo("Asked about actuaries.");
     }
 
     @Test

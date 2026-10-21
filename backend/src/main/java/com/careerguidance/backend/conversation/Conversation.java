@@ -17,8 +17,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * One conversation (Figure 4.8). It also holds what the assistant knows about it (Decision 64): its state, a rolling
- * summary and its kind. An interview-practice session is a conversation of kind {@link Kind#INTERVIEW}.
+ * One conversation (Figure 4.8). It also holds what the assistant knows about it (Decision 64): its state and its kind;
+ * its rolling summaries are rows of their own (item M1; Decision 80(c)). An interview-practice session is a conversation of kind {@link Kind#INTERVIEW}.
  */
 @Entity
 @Table(name = "conversations")
@@ -52,9 +52,6 @@ public class Conversation {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false)
     private Map<String, Object> state = new HashMap<>();
-
-    @Column(columnDefinition = "text")
-    private String summary;
 
     protected Conversation() {
         // for JPA
@@ -95,10 +92,6 @@ public class Conversation {
 
     public Map<String, Object> getState() {
         return state;
-    }
-
-    public String getSummary() {
-        return summary;
     }
 
     /** Replaces the state; the assistant does this when it stores a turn (item U3). */

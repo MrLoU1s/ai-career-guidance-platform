@@ -12,8 +12,10 @@ import com.careerguidance.backend.conversation.Message;
 import com.careerguidance.backend.conversation.MoreNotAvailableException;
 import com.careerguidance.backend.conversation.MoreRequest;
 import com.careerguidance.backend.conversation.MessageRepository;
+import com.careerguidance.backend.conversation.PromptBuilder;
 import com.careerguidance.backend.knowledge.EmbeddingClient;
 import com.careerguidance.backend.knowledge.RetrievalService;
+import com.careerguidance.backend.memory.MemoryStore;
 
 /**
  * Runs one turn of the assistant (design record 3.1): understand, decide, act, answer. Understanding is the entities
@@ -24,6 +26,10 @@ import com.careerguidance.backend.knowledge.RetrievalService;
  *
  * <p>The turn runs inside the generation guard (NFR-11): one in flight per student, a small bounded queue, a fast
  * refusal when full. The conversation's history is read inside it, so a turn sees every answer before it.
+ *
+ * <p>Memory (items M1 and M3; Decision 80): at a conversation's first turn with memory on, the notes its prompt will carry are
+ * chosen and recorded in its state; every turn carries those notes and the summary of the turns its prompt drops. A career
+ * that takes the focus is remembered for later conversations, and "remember that ..." is offered back for the student's click.
  */
 @Service
 public class AssistantEngine {
@@ -39,10 +45,15 @@ public class AssistantEngine {
     private final AssistantTools tools;
     private final AssistantFlows flows;
     private final AssistantProperties settings;
+    private final MemoryContext memoryContext;
+    private final RollingSummary summaries;
+    private final RememberRule remember;
+    private final MemoryStore memory;
 
     public AssistantEngine(GenerationGuard guard, MessageRepository messages, EmbeddingClient embeddings,
             EntityVocabulary vocabulary, StudentContext student, IntentRouter router, FixedReplies fixed, GuidanceFlow guidance,
-            AssistantTools tools, AssistantFlows flows, AssistantProperties settings) {
+            AssistantTools tools, AssistantFlows flows, AssistantProperties settings, MemoryContext memoryContext,
+            RollingSummary summaries, RememberRule remember, MemoryStore memory) {
         this.guard = guard;
         this.messages = messages;
         this.embeddings = embeddings;
@@ -54,6 +65,10 @@ public class AssistantEngine {
         this.tools = tools;
         this.flows = flows;
         this.settings = settings;
+        this.memoryContext = memoryContext;
+        this.summaries = summaries;
+        this.remember = remember;
+        this.memory = memory;
     }
 
     /**
@@ -72,7 +87,8 @@ public class AssistantEngine {
         return guard.forStudent(userId, () -> {
             List<Message> history = messages.findByConversationIdOrderByIdAsc(conversationId);
             listener.status(TurnListener.Step.UNDERSTANDING);
-            TurnContext turn = understand(userId, conversationId, state, question, history, listener);
+            TurnContext turn = understand(userId, conversationId, memoryContext.choose(userId, state), question, history,
+                    listener);
             Reply reply = decide(turn);
             Map<String, Object> notes = new java.util.LinkedHashMap<>();
             notes.put("intent", turn.detection().intent().name());
@@ -82,6 +98,9 @@ public class AssistantEngine {
                     turn.detection().intent());
             if (next.focusCareerId() != null) {
                 notes.put("focus", next.focusCareerId());
+                if (!next.focusCareerId().equals(turn.state().focusCareerId())) {
+                    memory.noteCareer(userId, MemoryStore.Topic.LOOKED_AT, next.focusCareerId());
+                }
             }
             // a tool that offers its own buttons (or none) has chosen them; otherwise the rules of item A2 do
             if (!reply.meta().containsKey("actions")) {
@@ -127,7 +146,9 @@ public class AssistantEngine {
             if (student.enabled()) {
                 listener.status(TurnListener.Step.READING_PROFILE);
             }
-            Reply reply = guidance.more(userId, history, student.blockFor(userId), listener);
+            PromptBuilder.Stable stable = new PromptBuilder.Stable(student.blockFor(userId),
+                    memoryContext.blockFor(userId, state), summaries.forPrompt(conversationId, history));
+            Reply reply = guidance.more(userId, history, stable, listener);
             if (reply == null) {
                 return fixed.cannotAddMore();
             }
@@ -172,7 +193,8 @@ public class AssistantEngine {
             listener.status(TurnListener.Step.READING_PROFILE);
         }
         return new TurnContext(userId, conversationId, question, history, state, vectors, detection, entities,
-                student.blockFor(userId), names.titles(), listener);
+                student.blockFor(userId), names.titles(), listener, memoryContext.blockFor(userId, state),
+                summaries.forPrompt(conversationId, history));
     }
 
     /** The career a message with no career named in words is about: the one it points to, else the one in focus. */
@@ -197,6 +219,11 @@ public class AssistantEngine {
         if (turn.detection().intent() == Intent.PAY_DEMAND && turn.detection().by() == Detection.Source.RULE
                 && (active == null || !active.ownsPayWords())) {
             return fixed.payAndDemand();
+        }
+        // "remember that ..." is offered back for a click, with no model call; a flow keeps its step for the next message
+        Reply remembered = remember.offer(turn.userId(), turn.question(), turn.state());
+        if (remembered != null) {
+            return remembered;
         }
         // a conversation in a flow gives the flow its messages until the flow leaves; a message can also call a flow in
         if (active != null) {

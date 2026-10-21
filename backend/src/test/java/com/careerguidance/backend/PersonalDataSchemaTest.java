@@ -92,7 +92,7 @@ class PersonalDataSchemaTest {
         // recommendation tables Sprint 2 adds (task 5.3), which hang from the profile, not from users directly, and
         // the CV reviews of Sprint 3 (task 5.4), whose key to career_records does not cascade and is allowed to.
         assertThat(covered(edges)).contains("users", "student_profiles", "password_tokens", "conversations", "messages",
-                "recommendations", "recommendation_items", "cv_reviews");
+                "recommendations", "recommendation_items", "cv_reviews", "student_memory", "conversation_summaries");
         assertThat(tables).contains("users", "kb_passages", "messages", "career_records", "recommendations",
                 "recommendation_items", "cv_reviews");
 
@@ -100,8 +100,8 @@ class PersonalDataSchemaTest {
     }
 
     /**
-     * The assistant's state, summary, interview career and message meta live on rows that are already covered, so the
-     * deletion removes them with the row (Decision 64, item B5). Naming them here means a column dropped or moved to a
+     * The assistant's state, interview career and message meta live on rows that are already covered, and its memory and
+     * rolling summaries on tables that are (Decision 80), so the deletion removes them with the student (Decision 64, item B5). Naming them here means a column dropped or moved to a
      * table outside the cascade fails this test instead of quietly outliving a student.
      */
     @Test
@@ -112,8 +112,9 @@ class PersonalDataSchemaTest {
                 (row, i) -> new Edge(row.getString("child"), row.getString("parent"), row.getBoolean("cascades")));
         Set<String> covered = covered(edges);
 
-        for (String column : List.of("conversations.state", "conversations.summary", "conversations.kind",
-                "conversations.career_id", "messages.meta", "messages.helpful", "messages.grounding")) {
+        for (String column : List.of("conversations.state", "conversations.kind", "conversations.career_id", "messages.meta",
+                "messages.helpful", "messages.grounding", "student_memory.content", "conversation_summaries.content",
+                "users.memory_enabled")) {
             String[] parts = column.split("\\.");
             Integer found = jdbc.queryForObject("SELECT count(*) FROM information_schema.columns "
                     + "WHERE table_schema = 'public' AND table_name = ? AND column_name = ?", Integer.class, parts[0],

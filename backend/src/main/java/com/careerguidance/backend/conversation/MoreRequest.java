@@ -31,7 +31,7 @@ public final class MoreRequest {
         return Map.of(MARK, true);
     }
 
-    static boolean isMoreMessage(Message message) {
+    public static boolean isMoreMessage(Message message) {
         return message != null && message.getMeta() != null && Boolean.TRUE.equals(message.getMeta().get(MARK));
     }
 

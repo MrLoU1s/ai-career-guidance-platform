@@ -44,9 +44,10 @@ class CvReviewConfig {
     CvReviewService cvReviewService(CvReviewProperties review, JsonMapper json, CvReviewModel model,
             GenerationGuard guard, EmbeddingClient embeddings, RetrievalService retrieval, DocumentRegister register,
             RecommenderRules careerRules, CvReviewRepository reviews, JdbcTemplate jdbc,
-            PlatformTransactionManager transactions, Clock clock) {
+            PlatformTransactionManager transactions, Clock clock, com.careerguidance.backend.memory.MemoryStore memory) {
         return new CvReviewService(new CvText(review), new CvReviewPrompt(review.maxSuggestionsPerPanel()),
                 new CvReviewChecks(json, review.maxSuggestionsPerPanel()), model, guard, embeddings, retrieval,
-                register, careerRules, reviews, jdbc, new TransactionTemplate(transactions), clock, review.guidanceDocuments());
+                register, careerRules, reviews, jdbc, new TransactionTemplate(transactions), clock, review.guidanceDocuments(),
+                memory);
     }
 }

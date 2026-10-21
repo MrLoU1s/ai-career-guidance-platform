@@ -17,9 +17,16 @@ export function stubFetch(...responses) {
     }
     return Promise.resolve(queue.shift())
   })
-  vi.stubGlobal('fetch', fetchMock)
+  // The Profile screen's memory panel (item M3) loads its own notes. It is answered here, outside the queue and the mock's
+  // record, so a test that is not about memory keeps its responses and call numbers as they were.
+  vi.stubGlobal('fetch', (url, init = {}) =>
+    url === '/api/memory' && (init.method ?? 'GET') === 'GET' ? Promise.resolve(respond(200, NO_NOTES)) : fetchMock(url, init),
+  )
   return fetchMock
 }
+
+/** What the memory panel is told when a test is not about memory: memory on, no notes. */
+export const NO_NOTES = { available: true, enabled: true, notes: [] }
 
 /** The JSON body of the nth fetch call. */
 export function bodyOf(fetchMock, call = 0) {
@@ -71,6 +78,8 @@ export function stubApi(given) {
   const routes = {
     'GET /api/conversations/starters': reply(200, { questions: [] }),
     'GET /api/assistant/next-step': reply(200, { step: null }),
+    // The Profile screen's memory panel (item M3) loads its notes; a test that is not about memory gets none.
+    'GET /api/memory': reply(200, NO_NOTES),
     ...given,
   }
   const used = {}

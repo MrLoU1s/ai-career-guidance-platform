@@ -6,6 +6,7 @@ import java.util.Locale;
 
 import org.springframework.stereotype.Component;
 
+import com.careerguidance.backend.memory.MemoryStore;
 import com.careerguidance.backend.profile.ProfileService;
 
 /**
@@ -24,10 +25,29 @@ public class StarterQuestions {
 
     private final ProfileService profiles;
     private final StudentContext context;
+    private final MemoryStore memory;
 
-    public StarterQuestions(ProfileService profiles, StudentContext context) {
+    public StarterQuestions(ProfileService profiles, StudentContext context, MemoryStore memory) {
         this.profiles = profiles;
         this.context = context;
+        this.memory = memory;
+    }
+
+    /**
+     * "Welcome back" (item M3): a fixed greeting from the student's latest note about a career, with no model call. Null when
+     * memory is off for them or they have no such note.
+     */
+    public String welcome(long userId) {
+        return memory.latestCareerNote(userId).map(StarterQuestions::welcome).orElse(null);
+    }
+
+    static String welcome(MemoryStore.CareerNote note) {
+        String title = StudentContext.clean(note.careerTitle());
+        return switch (note.topic()) {
+            case LOOKED_AT -> "Welcome back. Last time you were looking at " + title + ".";
+            case CV_REVIEWED -> "Welcome back. Last time you reviewed your CV for " + title + ".";
+            case INTERVIEW_PRACTISED -> "Welcome back. Last time you practised an interview for " + title + ".";
+        };
     }
 
     public List<String> forUser(long userId) {

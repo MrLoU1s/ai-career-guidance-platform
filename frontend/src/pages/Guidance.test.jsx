@@ -396,9 +396,10 @@ describe('leaving and coming back while an answer is on its way', () => {
     expect(send()).toBeDisabled()
     expect(screen.queryByText(PROGRESS)).not.toBeInTheDocument()
 
-    // Back to the conversation itself: the progress is there again, and the answer arrives.
+    // Back to the conversation itself: the progress is there again, and the answer arrives. The Profile screen also loads the
+    // memory panel (item M3), so the shortened 400 ms "slow" mark may pass while away; either wording is the progress.
     await userEvent.click(await screen.findByRole('link', { name: /Conversation of|What goes in a CV\?/ }))
-    expect(await screen.findByText(PROGRESS)).toBeInTheDocument()
+    expect(await screen.findByText((text) => text === PROGRESS || text === SLOW)).toBeInTheDocument()
     gate.resolve(reply(200, answer))
     expect(await screen.findByText('Start with your contact details.')).toBeInTheDocument()
     expect(box()).toBeEnabled()

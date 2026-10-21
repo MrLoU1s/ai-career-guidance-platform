@@ -2,10 +2,20 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus, SendHorizontal } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
-import { getAnswerStatus, getMessages, getProfile, getStarters, listConversations, saveProfile, startConversation } from '../api.js'
+import {
+  getAnswerStatus,
+  getMessages,
+  getProfile,
+  getStarters,
+  listConversations,
+  rememberNote,
+  saveProfile,
+  startConversation,
+} from '../api.js'
 import { AnswerProgress } from '../components/AnswerProgress.jsx'
 import { Message } from '../components/Message.jsx'
-import { ErrorMessage, PrimaryButton, inputClass } from '../components/ui.jsx'
+import { ErrorMessage, PrimaryButton, TextLink, inputClass } from '../components/ui.jsx'
+import { MEMORY_LINK } from '../memoryText.js'
 import { describe } from '../errors.js'
 import { useChat } from '../chat/ChatContext.jsx'
 import { FLOWS } from '../chat/flows.js'
@@ -62,6 +72,8 @@ export function Guidance() {
   // Three questions for a new conversation (item P3), from the student's own profile and recommendations. A failure
   // shows none: they are a convenience and nothing depends on them.
   const [starters, setStarters] = useState([])
+  // "Welcome back" (item M3): fixed text from the student's latest note, shown on an empty conversation; none when memory is off.
+  const [welcome, setWelcome] = useState(null)
   const loadedFor = useRef(conversationId)
   const bottom = useRef(null)
 
@@ -112,11 +124,17 @@ export function Guidance() {
   useEffect(() => {
     if (conversationId !== null) {
       setStarters([])
+      setWelcome(null)
       return undefined
     }
     let current = true
     getStarters()
-      .then((found) => current && setStarters(Array.isArray(found?.questions) ? found.questions : []))
+      .then((found) => {
+        if (current) {
+          setStarters(Array.isArray(found?.questions) ? found.questions : [])
+          setWelcome(typeof found?.welcome === 'string' && found.welcome !== '' ? found.welcome : null)
+        }
+      })
       .catch(() => current && setStarters([]))
     return () => {
       current = false
@@ -209,6 +227,11 @@ export function Guidance() {
   // A profile change the assistant offered (item A1e). It is made only here, on the student's press, through the Profile
   // screen's own endpoint, so FR-02's caps and messages apply; the assistant itself never saves anything.
   const confirmChange = useCallback(async (card) => {
+    // "Remember that ..." (item M3): the note is kept only now, on the student's press, through the memory endpoint
+    if (card?.action === 'REMEMBER') {
+      await rememberNote(card.note)
+      return 'added'
+    }
     const { changed, request } = applyChange(await getProfile(), card)
     if (!changed) {
       return 'already'
@@ -282,6 +305,7 @@ export function Guidance() {
             })}
           </ul>
         </div>
+        <TextLink to="/profile#memory">{MEMORY_LINK}</TextLink>
       </aside>
 
       <section aria-label="Conversation" className="flex flex-col gap-6 lg:col-span-3">
@@ -294,6 +318,7 @@ export function Guidance() {
         {view === 'failed' && <ErrorMessage>{thread.error}</ErrorMessage>}
         {view === 'ready' && (
           <>
+            {!hasMessages && welcome && <p className="text-lg">{welcome}</p>}
             {!hasMessages && <p className="text-muted-ink">{EMPTY_THREAD}</p>}
             {!hasMessages && starters.length > 0 && (
               <div className="flex flex-col gap-2">

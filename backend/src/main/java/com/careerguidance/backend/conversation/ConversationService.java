@@ -10,7 +10,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.careerguidance.backend.assistant.AssistantEngine;
 import com.careerguidance.backend.assistant.ConversationState;
+import com.careerguidance.backend.assistant.MemoryExtraction;
 import com.careerguidance.backend.assistant.Reply;
+import com.careerguidance.backend.assistant.RollingSummary;
 import com.careerguidance.backend.assistant.TurnListener;
 import com.careerguidance.backend.knowledge.DocumentRegister;
 
@@ -30,19 +32,27 @@ public class ConversationService {
     private final AssistantEngine assistant;
     private final GenerationGuard guard;
     private final TransactionTemplate tx;
+    private final RollingSummary summaries;
+    private final MemoryExtraction extraction;
 
     public ConversationService(ConversationRepository conversations, MessageRepository messages,
-            DocumentRegister register, AssistantEngine assistant, GenerationGuard guard, TransactionTemplate tx) {
+            DocumentRegister register, AssistantEngine assistant, GenerationGuard guard, TransactionTemplate tx,
+            RollingSummary summaries, MemoryExtraction extraction) {
         this.conversations = conversations;
         this.messages = messages;
         this.register = register;
         this.assistant = assistant;
         this.guard = guard;
         this.tx = tx;
+        this.summaries = summaries;
+        this.extraction = extraction;
     }
 
+    /** A new conversation; the student's previous one is now finished, so its notes may be proposed in idle time (item M2). */
     public ConversationView start(long userId) {
-        return ConversationView.of(conversations.save(new Conversation(userId, Instant.now())), null);
+        Conversation saved = conversations.save(new Conversation(userId, Instant.now()));
+        extraction.afterNewConversation(userId, saved.getId());
+        return ConversationView.of(saved, null);
     }
 
     /**
@@ -56,13 +66,15 @@ public class ConversationService {
             return start(userId);
         }
         Reply opening = assistant.opening(request.flow(), userId, request.cvReviewId());
-        return tx.execute(status -> {
+        ConversationView started = tx.execute(status -> {
             Conversation conversation = new Conversation(userId, Instant.now());
             conversation.changeState(opening.state().toMap());
             Conversation saved = conversations.save(conversation);
             messages.save(Message.fromAssistant(saved.getId(), opening.text(), opening.grounding(), opening.meta(), Instant.now()));
             return ConversationView.of(saved, null);
         });
+        extraction.afterNewConversation(userId, started.conversationId());
+        return started;
     }
 
     public List<ConversationView> list(long userId) {
@@ -125,7 +137,7 @@ public class ConversationService {
 
     private MessageView store(Conversation conversation, String question, Map<String, Object> questionMeta,
             Instant askedAt, Reply reply) {
-        return tx.execute(status -> {
+        MessageView view = tx.execute(status -> {
             messages.save(Message.fromStudent(conversation.getId(), question, questionMeta, askedAt));
             Message stored = messages.save(Message.fromAssistant(conversation.getId(), reply.text(), reply.grounding(),
                     reply.meta(), Instant.now()));
@@ -134,6 +146,9 @@ public class ConversationService {
             }
             return MessageView.of(stored, register);
         });
+        // the summary the conversation's next drop will need is written while the model is idle (item M1)
+        summaries.afterTurn(conversation);
+        return view;
     }
 
     /** Throws {@link ConversationNotFoundException} unless the conversation is the caller's own. */

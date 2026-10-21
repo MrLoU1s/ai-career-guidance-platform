@@ -93,18 +93,45 @@ public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultV
     }
 
     /**
+     * @param enabled off, nothing is remembered across conversations and the panel says memory is unavailable; on, each student
+     *        still has their own switch (Decision 80(b))
+     * @param maxTokens the memory block's cap in the prompt, in estimated tokens (about 1.7 a word)
      * @param extraction {@code off} on this server (M2 costs a model call); {@code idle} runs it in idle time
      */
     public record Memory(@DefaultValue("true") boolean enabled, @DefaultValue("80") int maxTokens,
             @DefaultValue("off") String extraction) {
+
+        public Memory {
+            if (!"off".equals(extraction) && !"idle".equals(extraction)) {
+                throw new IllegalStateException("app.assistant.memory.extraction must be off or idle.");
+            }
+        }
+
+        /** Whether extracted notes are proposed in idle time (item M2). */
+        public boolean extracting() {
+            return enabled && "idle".equals(extraction);
+        }
     }
 
     /**
      * @param mode {@code idle} (a background job) or {@code off} (the state carries the context)
-     * @param verbatimExchanges how many recent exchanges stay word for word beside the summary
+     * @param maxTokens the summary's cap, in tokens: the most the summariser may write
+     * @param verbatimExchanges how many recent exchanges stay word for word beside the summary when earlier turns are not carried
+     *        with their passages; with {@code prompt.carry-passages} on, Decision 65's sawtooth decides, and the summary covers
+     *        the turns it drops (Decision 80(c))
      */
     public record Summary(@DefaultValue("idle") String mode, @DefaultValue("120") int maxTokens,
             @DefaultValue("2") int verbatimExchanges) {
+
+        public Summary {
+            if (!"off".equals(mode) && !"idle".equals(mode)) {
+                throw new IllegalStateException("app.assistant.summary.mode must be off or idle.");
+            }
+        }
+
+        public boolean on() {
+            return "idle".equals(mode);
+        }
     }
 
     /**
@@ -139,7 +166,11 @@ public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultV
     public record Tools(@DefaultValue("false") boolean nativeCalling) {
     }
 
-    public record Background(@DefaultValue("true") boolean enabled) {
+    /**
+     * @param enabled off, no idle-time job runs: no summary is written and no note is extracted
+     * @param pause how long the worker waits before looking again when the model is busy
+     */
+    public record Background(@DefaultValue("true") boolean enabled, @DefaultValue("5s") java.time.Duration pause) {
     }
 
     /**

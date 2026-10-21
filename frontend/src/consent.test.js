@@ -47,4 +47,13 @@ describe('the consent statement (DR-06; Decision 53, D9)', () => {
       'I have read this statement and agree to my data being stored and used as described.',
     )
   })
+
+  it('describes the memory the assistant keeps, where it is seen, and that switching it off deletes it (Decision 80(a))', () => {
+    expect(fullText).toContain('Short notes the assistant keeps so it can pick up where you left off')
+    expect(fullText).toContain('switching them off deletes them')
+    expect(fullText).toContain('the summary is kept with that conversation')
+    expect(fullText).toContain('You do not need to withdraw to delete your notes.')
+    // nothing is described that is not stored: the system keeps no goal in the student's own words
+    expect(fullText).not.toMatch(/goal you gave/i)
+  })
 })

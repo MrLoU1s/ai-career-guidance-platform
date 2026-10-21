@@ -24,6 +24,8 @@ import com.careerguidance.backend.conversation.MessageRepository;
 import com.careerguidance.backend.knowledge.EmbeddingClient;
 import com.careerguidance.backend.knowledge.NotCoveredReply;
 import com.careerguidance.backend.knowledge.RetrievalRules;
+import com.careerguidance.backend.memory.Memory;
+import com.careerguidance.backend.memory.MemoryStore;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -45,6 +47,7 @@ class AssistantEngineTest {
     private JdbcTemplate jdbc;
     private EntityVocabulary vocabulary;
     private StudentContext student;
+    private final MemoryStore memory = mock(MemoryStore.class);
     private static final ConversationState NEW = ConversationState.empty();
 
     @BeforeEach
@@ -71,10 +74,14 @@ class AssistantEngineTest {
         AssistantTools tools = new AssistantTools(mock(com.careerguidance.backend.recommendation.RecommendationService.class),
                 mock(CareerFacts.class), mock(com.careerguidance.backend.profile.ProfileService.class), jdbc,
                 RetrievalRules.load(DATASETS, json));
+        AssistantProperties memorySettings = new AssistantProperties(null, null, null, null,
+                new AssistantProperties.Memory(true, 80, "off"), null, null, null, null, null, null, null, null, null, null, null,
+                null);
         engine = new AssistantEngine(new GenerationGuard(1, 1), messages, embeddings, vocabulary, student, router, fixed,
                 guidance, tools, new AssistantFlows(new OnboardingFlow(mock(SkillSuggestions.class),
                         mock(com.careerguidance.backend.profile.ProfileService.class), RetrievalRules.load(DATASETS, json)),
-                exploration, mock(CvCoachingFlow.class), interview), settings);
+                exploration, mock(CvCoachingFlow.class), interview), settings, new MemoryContext(memory, memorySettings),
+                mock(RollingSummary.class), new RememberRule(memory, RetrievalRules.load(DATASETS, json), memorySettings), memory);
         when(messages.findByConversationIdOrderByIdAsc(1L)).thenReturn(List.of());
         when(guidance.handle(any())).thenReturn(new Reply("From the guidance flow.", new Grounding("v", List.of())));
     }
@@ -331,7 +338,8 @@ class AssistantEngineTest {
         assertThat(reply.state()).as("the conversation's state is left as it was").isNull();
         assertThat(embedded).isEmpty();
         verify(guidance, never()).handle(any());
-        verify(guidance).more(7L, history, "Programme: BBIT.", TurnListener.NONE);
+        verify(guidance).more(7L, history, new com.careerguidance.backend.conversation.PromptBuilder.Stable("Programme: BBIT.", null, null),
+                TurnListener.NONE);
     }
 
     @Test
@@ -376,5 +384,62 @@ class AssistantEngineTest {
                 java.util.Map.of("kind", "OPEN", "target", "INTERVIEW",
                         "label", "Practise an interview for Actuary", "career_id", "C014")));
         assertThat(engine.run(7L, 1L, NEW, "What is the STAR method?").meta()).doesNotContainKey("actions");
+    }
+
+    // ---- memory (items M1 and M3; Decision 80) --------------------------------------------------------------------------------
+
+    @Test
+    void rememberThatIsOfferedBackAsACardWithNoModelCallAndNothingIsKeptUntilTheClick() {
+        when(memory.enabled(7L)).thenReturn(true);
+
+        Reply reply = engine.run(7L, 1L, NEW, "Please remember that I want to work in Mombasa.");
+
+        assertThat(reply.text()).isEqualTo(RememberRule.OFFER);
+        assertThat(reply.meta().get("cards")).isEqualTo(List.of(java.util.Map.of("type", "CONFIRM", "action", "REMEMBER",
+                "note", "I want to work in Mombasa", "prompt", "Remember \u201cI want to work in Mombasa\u201d?")));
+        verify(guidance, never()).handle(any());
+        verify(memory, never()).remember(anyLong(), any());
+    }
+
+    @Test
+    void rememberThatWithMemorySwitchedOffSaysSoAndOffersTheProfile() {
+        when(memory.enabled(7L)).thenReturn(false);
+
+        Reply reply = engine.run(7L, 1L, NEW, "remember that I am worried about maths");
+
+        assertThat(reply.text()).isEqualTo(RememberRule.SWITCHED_OFF);
+        assertThat(reply.meta()).doesNotContainKey("cards");
+        verify(guidance, never()).handle(any());
+    }
+
+    @Test
+    void theNotesAreChosenAtTheFirstTurnForTheCallerOnlyAndKeptInTheStateAfterwards() {
+        when(memory.enabled(7L)).thenReturn(true);
+        Instant now = Instant.now();
+        Memory looked = new Memory(11L, Memory.Kind.DERIVED, "focus:C014", "Looked at Actuary", true, now, now);
+        Memory said = new Memory(12L, Memory.Kind.STATED, null, "I want to work in Mombasa", true, now, now);
+        when(memory.usable(7L)).thenReturn(List.of(said, looked));
+        when(memory.usableByIds(7L, List.of(12L, 11L))).thenReturn(List.of(said, looked));
+
+        Reply reply = engine.run(7L, 1L, NEW, "What is the STAR method?");
+
+        assertThat(reply.state().memoryIds()).containsExactly(12L, 11L);
+        ArgumentCaptor<TurnContext> turn = ArgumentCaptor.forClass(TurnContext.class);
+        verify(guidance).handle(turn.capture());
+        assertThat(turn.getValue().memoryBlock())
+                .isEqualTo("- The student said: I want to work in Mombasa\n- Looked at Actuary");
+        verify(memory, never()).usable(8L);
+
+        // a later turn renders the chosen notes and never chooses again, so the prompt's start does not change
+        engine.run(7L, 1L, reply.state(), "And the CAR method?");
+        verify(memory, org.mockito.Mockito.times(1)).usable(7L);
+    }
+
+    @Test
+    void aCareerThatTakesTheFocusIsRememberedOnceForTheCaller() {
+        engine.run(7L, 1L, NEW, "What does an actuary do?");
+        engine.run(7L, 1L, new ConversationState("C014", List.of(), null, null, null, "ASK"), "What should I study for it?");
+
+        verify(memory, org.mockito.Mockito.times(1)).noteCareer(7L, MemoryStore.Topic.LOOKED_AT, "C014");
     }
 }

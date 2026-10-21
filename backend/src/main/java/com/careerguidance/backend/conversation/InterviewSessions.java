@@ -11,6 +11,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.careerguidance.backend.assistant.AssistantEngine;
 import com.careerguidance.backend.assistant.AssistantProperties;
 import com.careerguidance.backend.assistant.Reply;
+import com.careerguidance.backend.memory.MemoryStore;
 
 /**
  * Practice-interview sessions (item G3; FR-06; UC-06): conversations of kind {@code INTERVIEW}, each for one active career. A
@@ -30,15 +31,17 @@ public class InterviewSessions {
     private final AssistantProperties settings;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
+    private final MemoryStore memory;
 
     public InterviewSessions(ConversationRepository conversations, MessageRepository messages, AssistantEngine assistant,
-            AssistantProperties settings, JdbcTemplate jdbc, TransactionTemplate tx) {
+            AssistantProperties settings, JdbcTemplate jdbc, TransactionTemplate tx, MemoryStore memory) {
         this.conversations = conversations;
         this.messages = messages;
         this.assistant = assistant;
         this.settings = settings;
         this.jdbc = jdbc;
         this.tx = tx;
+        this.memory = memory;
     }
 
     /**
@@ -48,13 +51,16 @@ public class InterviewSessions {
      */
     public InterviewView start(long userId, String careerId, String exampleKind) {
         Reply opening = assistant.interviewOpening(careerId, exampleKind);
-        return tx.execute(status -> {
+        InterviewView started = tx.execute(status -> {
             Conversation conversation = Conversation.interview(userId, careerId, Instant.now());
             conversation.changeState(opening.state().toMap());
             Conversation saved = conversations.save(conversation);
             messages.save(Message.fromAssistant(saved.getId(), opening.text(), opening.grounding(), opening.meta(), Instant.now()));
             return describe(saved, titleOf(careerId));
         });
+        // remembered for later conversations, when the student's memory is on (item M3)
+        memory.noteCareer(userId, MemoryStore.Topic.INTERVIEW_PRACTISED, opening.state().focusCareerId());
+        return started;
     }
 
     /** The caller's sessions, newest first. A session of a career that has since been retired is still listed. */

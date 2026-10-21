@@ -28,6 +28,7 @@ import com.careerguidance.backend.knowledge.KnowledgeBaseUnavailableException;
 import com.careerguidance.backend.knowledge.ModelUnavailableException;
 import com.careerguidance.backend.knowledge.RetrievalService;
 import com.careerguidance.backend.knowledge.RetrievalService.RetrievedPassage;
+import com.careerguidance.backend.memory.MemoryStore;
 import com.careerguidance.backend.recommendation.RecommenderRules;
 
 /**
@@ -56,11 +57,12 @@ public class CvReviewService {
     private final TransactionTemplate tx;
     private final Clock clock;
     private final List<String> guidanceDocuments;
+    private final MemoryStore memory;
 
     public CvReviewService(CvText reader, CvReviewPrompt prompt, CvReviewChecks checks, CvReviewModel model,
             GenerationGuard guard, EmbeddingClient embeddings, RetrievalService retrieval, DocumentRegister register,
             RecommenderRules careerRules, CvReviewRepository reviews, JdbcTemplate jdbc, TransactionTemplate tx,
-            Clock clock, List<String> guidanceDocuments) {
+            Clock clock, List<String> guidanceDocuments, MemoryStore memory) {
         this.reader = reader;
         this.prompt = prompt;
         this.checks = checks;
@@ -75,6 +77,7 @@ public class CvReviewService {
         this.tx = tx;
         this.clock = clock;
         this.guidanceDocuments = List.copyOf(guidanceDocuments);
+        this.memory = memory;
     }
 
     /**
@@ -151,6 +154,10 @@ public class CvReviewService {
         try {
             CvReview saved = tx.execute(status -> reviews.saveAndFlush(new CvReview(userId,
                     career == null ? null : career.careerId(), text, feedback, grounding, Instant.now(clock))));
+            if (career != null) {
+                // remembered for later conversations, when the student's memory is on (item M3)
+                memory.noteCareer(userId, MemoryStore.Topic.CV_REVIEWED, career.careerId());
+            }
             return view(saved, careerTitles());
         } catch (DataIntegrityViolationException e) {
             // The student was deleted while the review ran (FR-10; administrator specification A9): the key refuses it.

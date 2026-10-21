@@ -49,13 +49,17 @@ public class ConversationController {
         this.starters = starters;
     }
 
-    /** Three questions for an empty conversation (item P3), from the caller's own profile and recommendations. */
-    public record StartersView(List<String> questions) {
+    /**
+     * Three questions for an empty conversation (item P3), from the caller's own profile and recommendations, and the fixed
+     * "Welcome back" greeting from their latest note (item M3), or null for none.
+     */
+    public record StartersView(List<String> questions, String welcome) {
     }
 
     @GetMapping("/starters")
     public StartersView starters(@AuthenticationPrincipal Jwt token) {
-        return new StartersView(starters.forUser(ownerOf(token)));
+        long userId = ownerOf(token);
+        return new StartersView(starters.forUser(userId), starters.welcome(userId));
     }
 
     @PostMapping

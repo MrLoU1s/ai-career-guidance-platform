@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { getProfile, saveProfile } from '../api.js'
 import { EntryGroup } from '../components/EntryGroup.jsx'
+import { MemoryPanel } from '../components/MemoryPanel.jsx'
 import { ErrorMessage, FieldError, PrimaryButton, inputClass } from '../components/ui.jsx'
 import { ASPIRATION_CONSENT, ASPIRATION_HINT, ASPIRATION_TITLE } from '../aspiration.js'
 import { describe } from '../errors.js'
@@ -155,128 +156,132 @@ export function Profile() {
   )
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex max-w-2xl flex-col gap-2">
-          <h1 className="text-3xl">Your profile</h1>
-          <p className="text-muted-ink">
-            Write these in your own words. Recommendations need at least a programme and one skill {'—'} less than
-            that still saves.
-          </p>
+    <div className="flex flex-col gap-6">
+      <form noValidate onSubmit={submit} className="flex flex-col gap-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex max-w-2xl flex-col gap-2">
+            <h1 className="text-3xl">Your profile</h1>
+            <p className="text-muted-ink">
+              Write these in your own words. Recommendations need at least a programme and one skill {'—'} less than
+              that still saves.
+            </p>
+          </div>
+          <PrimaryButton type="submit" disabled={busy}>
+            {busy ? 'Saving…' : 'Save profile'}
+          </PrimaryButton>
         </div>
-        <PrimaryButton type="submit" disabled={busy}>
-          {busy ? 'Saving…' : 'Save profile'}
-        </PrimaryButton>
-      </div>
-      <div aria-live="polite" className="flex flex-col gap-2">
-        <ErrorMessage>{error}</ErrorMessage>
-        {saved && <p role="status" className="rounded-lg bg-muted-bg px-4 py-2">Profile saved.</p>}
-        {elsewhere.map(([field, message]) => (
-          <FieldError key={field}>{`${field}: ${message}`}</FieldError>
-        ))}
-      </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <EntryGroup
-          id="skills"
-          title="Declared skills"
-          entries={draft.declaredSkills}
-          onChange={(entries) => edit({ declaredSkills: entries }, 'declaredSkills')}
-          addLabel="Add a skill"
-          hint={`One skill per entry, up to ${LIMITS.maxSkillLength} characters. Up to ${LIMITS.maxSkills} skills.`}
-          error={skills.list}
-          entryErrors={skills.entries}
-        />
-        <EntryGroup
-          id="interests"
-          title="Interests"
-          entries={draft.interests}
-          onChange={(entries) => edit({ interests: entries }, 'interests')}
-          addLabel="Add an interest"
-          hint={`One interest per entry, up to ${LIMITS.maxInterestLength} characters. Up to ${LIMITS.maxInterests} interests.`}
-          error={interests.list}
-          entryErrors={interests.entries}
-        />
-        <EntryGroup
-          id="courses"
-          title="Course history"
-          entries={draft.courses}
-          onChange={(entries) => edit({ courses: entries }, 'courseHistory.courses')}
-          addLabel="Add a course name"
-          hint={`Course names are optional, up to ${LIMITS.maxCourseLength} characters each. Up to ${LIMITS.maxCourses} courses.`}
-          error={courses.list}
-          entryErrors={courses.entries}
-        >
-          <div className="flex flex-col gap-2">
-            <label htmlFor="programme" className="font-semibold">
-              Programme
-            </label>
-            <input
-              id="programme"
-              type="text"
-              value={draft.programme}
-              onChange={(event) => edit({ programme: event.target.value }, 'courseHistory.programme')}
-              aria-invalid={Boolean(fieldErrors['courseHistory.programme'])}
-              aria-describedby={`programme-hint${fieldErrors['courseHistory.programme'] ? ' programme-error' : ''}`}
+        <div aria-live="polite" className="flex flex-col gap-2">
+          <ErrorMessage>{error}</ErrorMessage>
+          {saved && <p role="status" className="rounded-lg bg-muted-bg px-4 py-2">Profile saved.</p>}
+          {elsewhere.map(([field, message]) => (
+            <FieldError key={field}>{`${field}: ${message}`}</FieldError>
+          ))}
+        </div>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <EntryGroup
+            id="skills"
+            title="Declared skills"
+            entries={draft.declaredSkills}
+            onChange={(entries) => edit({ declaredSkills: entries }, 'declaredSkills')}
+            addLabel="Add a skill"
+            hint={`One skill per entry, up to ${LIMITS.maxSkillLength} characters. Up to ${LIMITS.maxSkills} skills.`}
+            error={skills.list}
+            entryErrors={skills.entries}
+          />
+          <EntryGroup
+            id="interests"
+            title="Interests"
+            entries={draft.interests}
+            onChange={(entries) => edit({ interests: entries }, 'interests')}
+            addLabel="Add an interest"
+            hint={`One interest per entry, up to ${LIMITS.maxInterestLength} characters. Up to ${LIMITS.maxInterests} interests.`}
+            error={interests.list}
+            entryErrors={interests.entries}
+          />
+          <EntryGroup
+            id="courses"
+            title="Course history"
+            entries={draft.courses}
+            onChange={(entries) => edit({ courses: entries }, 'courseHistory.courses')}
+            addLabel="Add a course name"
+            hint={`Course names are optional, up to ${LIMITS.maxCourseLength} characters each. Up to ${LIMITS.maxCourses} courses.`}
+            error={courses.list}
+            entryErrors={courses.entries}
+          >
+            <div className="flex flex-col gap-2">
+              <label htmlFor="programme" className="font-semibold">
+                Programme
+              </label>
+              <input
+                id="programme"
+                type="text"
+                value={draft.programme}
+                onChange={(event) => edit({ programme: event.target.value }, 'courseHistory.programme')}
+                aria-invalid={Boolean(fieldErrors['courseHistory.programme'])}
+                aria-describedby={`programme-hint${fieldErrors['courseHistory.programme'] ? ' programme-error' : ''}`}
+                className={inputClass}
+              />
+              <p id="programme-hint" className="text-muted-ink">
+                Programme needed for recommendations. Up to {LIMITS.maxProgrammeLength} characters.
+              </p>
+              <FieldError id="programme-error">{fieldErrors['courseHistory.programme']}</FieldError>
+            </div>
+          </EntryGroup>
+          <section
+            aria-labelledby="constraints-title"
+            className="flex flex-col gap-4 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft"
+          >
+            <h2 id="constraints-title" className="text-xl">
+              Personal constraints
+            </h2>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="sr-only">Route preferences</legend>
+              {ROUTE_PREFERENCES.map((preference) => (
+                <label key={preference.id} htmlFor={`preference-${preference.id}`} className="flex items-start gap-2">
+                  <input
+                    id={`preference-${preference.id}`}
+                    type="checkbox"
+                    checked={draft.personalConstraints.includes(preference.id)}
+                    onChange={(event) => togglePreference(preference.id, event.target.checked)}
+                    className="mt-1 size-4 shrink-0 accent-primary"
+                  />
+                  {preference.label}
+                </label>
+              ))}
+            </fieldset>
+            <p className="text-muted-ink">{PROFILE_NOTICE}</p>
+            <div aria-live="polite" className="flex flex-col gap-2">
+              <FieldError>{preferences.list}</FieldError>
+              {Object.entries(preferences.entries).map(([index, message]) => (
+                <FieldError key={index}>{message}</FieldError>
+              ))}
+            </div>
+          </section>
+          <section className="flex flex-col gap-3 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft lg:col-span-2">
+            <h2 className="text-xl">
+              <label htmlFor="aspiration">{ASPIRATION_TITLE}</label>
+            </h2>
+            <textarea
+              id="aspiration"
+              rows={4}
+              value={draft.aspiration}
+              onChange={(event) => edit({ aspiration: event.target.value }, 'aspiration')}
+              aria-invalid={Boolean(aspirationError)}
+              aria-describedby={`aspiration-hint aspiration-consent${aspirationError ? ' aspiration-error' : ''}`}
               className={inputClass}
             />
-            <p id="programme-hint" className="text-muted-ink">
-              Programme needed for recommendations. Up to {LIMITS.maxProgrammeLength} characters.
+            <p id="aspiration-hint" className="text-muted-ink">
+              {ASPIRATION_HINT} Up to {LIMITS.maxAspirationLength} characters; {draft.aspiration.length} so far.
             </p>
-            <FieldError id="programme-error">{fieldErrors['courseHistory.programme']}</FieldError>
-          </div>
-        </EntryGroup>
-        <section
-          aria-labelledby="constraints-title"
-          className="flex flex-col gap-4 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft"
-        >
-          <h2 id="constraints-title" className="text-xl">
-            Personal constraints
-          </h2>
-          <fieldset className="flex flex-col gap-2">
-            <legend className="sr-only">Route preferences</legend>
-            {ROUTE_PREFERENCES.map((preference) => (
-              <label key={preference.id} htmlFor={`preference-${preference.id}`} className="flex items-start gap-2">
-                <input
-                  id={`preference-${preference.id}`}
-                  type="checkbox"
-                  checked={draft.personalConstraints.includes(preference.id)}
-                  onChange={(event) => togglePreference(preference.id, event.target.checked)}
-                  className="mt-1 size-4 shrink-0 accent-primary"
-                />
-                {preference.label}
-              </label>
-            ))}
-          </fieldset>
-          <p className="text-muted-ink">{PROFILE_NOTICE}</p>
-          <div aria-live="polite" className="flex flex-col gap-2">
-            <FieldError>{preferences.list}</FieldError>
-            {Object.entries(preferences.entries).map(([index, message]) => (
-              <FieldError key={index}>{message}</FieldError>
-            ))}
-          </div>
-        </section>
-        <section className="flex flex-col gap-3 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft lg:col-span-2">
-          <h2 className="text-xl">
-            <label htmlFor="aspiration">{ASPIRATION_TITLE}</label>
-          </h2>
-          <textarea
-            id="aspiration"
-            rows={4}
-            value={draft.aspiration}
-            onChange={(event) => edit({ aspiration: event.target.value }, 'aspiration')}
-            aria-invalid={Boolean(aspirationError)}
-            aria-describedby={`aspiration-hint aspiration-consent${aspirationError ? ' aspiration-error' : ''}`}
-            className={inputClass}
-          />
-          <p id="aspiration-hint" className="text-muted-ink">
-            {ASPIRATION_HINT} Up to {LIMITS.maxAspirationLength} characters; {draft.aspiration.length} so far.
-          </p>
-          <p id="aspiration-consent" className="text-muted-ink">
-            {ASPIRATION_CONSENT}
-          </p>
-          <FieldError id="aspiration-error">{aspirationError}</FieldError>
-        </section>
-      </div>
-    </form>
+            <p id="aspiration-consent" className="text-muted-ink">
+              {ASPIRATION_CONSENT}
+            </p>
+            <FieldError id="aspiration-error">{aspirationError}</FieldError>
+          </section>
+        </div>
+      </form>
+      {/* Outside the form: its buttons act at once and are never part of saving the profile (item M3). */}
+      <MemoryPanel />
+    </div>
   )
 }

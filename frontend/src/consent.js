@@ -1,4 +1,5 @@
-// The consent statement shown at registration (DR-06; FR-12 rule 4; Decision 41(c); Decision 53, D9).
+// The consent statement shown at registration (DR-06; FR-12 rule 4; Decision 41(c); Decision 53, D9). The memory sentences
+// are Decision 80(a)'s, added with the memory they describe (design record item M3, Part 14 O2).
 //
 // A DRAFT, built now and refactored after the supervisor's Friday review (Decision 41(c)). Every sentence
 // comes from a project file (the source is named in the specification's D9); nothing is invented. Where the
@@ -21,7 +22,12 @@ export const CONSENT_SECTIONS = [
       'and the route preferences you tick. Your conversations with the careers assistant, together with a ' +
       'record of which passages each answer was based on. As further parts of the platform open, your career ' +
       'recommendations, the text of CVs you submit for review with the feedback given, and your ' +
-      'interview-practice sessions. A CV file you upload is read and not kept.',
+      'interview-practice sessions. A CV file you upload is read and not kept. Short notes the assistant keeps so it ' +
+      'can pick up where you left off: the careers you looked at, that you reviewed a CV or practised an interview for ' +
+      'a career, and anything you ask it to remember. You can see these notes on your Profile screen, delete any of ' +
+      'them, or switch them off; switching them off deletes them. In a long conversation the assistant also writes a ' +
+      'short summary of the earlier part, so it can follow what you have discussed; the summary is kept with that ' +
+      'conversation.',
   },
   {
     heading: 'Where it is kept.',
@@ -49,19 +55,23 @@ export const CONSENT_SECTIONS = [
     heading: 'How it is used.',
     text:
       'Only to give you career guidance. It is never used to train any model. Only anonymised results ' +
-      '(usability scores, technical measurements and de-identified feedback) are reported.',
+      '(usability scores, technical measurements and de-identified feedback) are reported. Your notes are used only ' +
+      'to greet you when you return and to help the assistant answer you; the most recent ones are added to what the ' +
+      "language model reads, on the same server. A conversation's summary is used only within that conversation.",
   },
   {
     heading: 'How long it is kept.',
     text:
       "Until you withdraw, and for everyone until after the project's final defence, when it is deleted " +
-      "[retention terms awaiting the supervisor's confirmation].",
+      "[retention terms awaiting the supervisor's confirmation]. Notes are kept until you delete them or switch them " +
+      'off, and otherwise for as long as the rest of your data.',
   },
   {
     heading: 'Withdrawing.',
     text:
       'You may withdraw at any time and have your data deleted [how to withdraw to be stated before the ' +
-      'evaluation].',
+      'evaluation]. You do not need to withdraw to delete your notes. Withdrawing deletes them, and your summaries, ' +
+      'with everything else.',
   },
 ]
 
