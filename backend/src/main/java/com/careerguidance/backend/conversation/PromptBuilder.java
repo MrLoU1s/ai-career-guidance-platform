@@ -79,8 +79,7 @@ public final class PromptBuilder {
 
     /**
      * The memory section (item M3; Decision 80(e)), after the student section: the notes chosen at the conversation's first turn,
-     * one a line. Draft wording (Opus 5.5, 2026-10-21), awaiting Muiyuro's approval with the summary section. {@code %s} is the
-     * notes.
+     * one a line. Decision 80(g) word for word (drafted by Opus 5.5, approved by Muiyuro 2026-10-21). {@code %s} is the notes.
      */
     static final String MEMORY_SECTION = """
 
@@ -95,7 +94,8 @@ public final class PromptBuilder {
 
     /**
      * The summary section (item M1; Decision 80(c)), after the memory section: the earlier part of this conversation that the
-     * prompt no longer shows. Draft wording (Opus 5.5, 2026-10-21), awaiting Muiyuro's approval. {@code %s} is the summary.
+     * prompt no longer shows. Decision 80(g) word for word (drafted by Opus 5.5, approved by Muiyuro 2026-10-21). {@code %s} is the
+     * summary.
      */
     static final String SUMMARY_SECTION = """
 

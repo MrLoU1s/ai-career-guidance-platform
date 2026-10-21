@@ -40,8 +40,7 @@ public class RollingSummary {
     static final int MAX_MESSAGES = 9;
 
     /**
-     * The summariser's instructions. Draft wording (Opus 5.5, 2026-10-21), awaiting Muiyuro's approval with the prompt's summary
-     * section (Decision 80(g)).
+     * The summariser's instructions, Decision 80(g) word for word (drafted by Opus 5.5, approved by Muiyuro 2026-10-21).
      */
     static final String INSTRUCTIONS = """
             You keep a short note of a careers conversation, so that a careers assistant can follow the conversation after its \

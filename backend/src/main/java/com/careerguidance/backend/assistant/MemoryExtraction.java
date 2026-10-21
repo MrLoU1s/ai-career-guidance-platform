@@ -42,7 +42,7 @@ public class MemoryExtraction {
     static final String DONE = "extracted";
 
     /**
-     * The extractor's instructions. Draft wording (Opus 5.5, 2026-10-21), awaiting Muiyuro's approval (Decision 80(g)).
+     * The extractor's instructions, Decision 80(g) word for word (drafted by Opus 5.5, approved by Muiyuro 2026-10-21).
      */
     static final String INSTRUCTIONS = """
             You read what a student wrote to a careers assistant and pick out at most three lasting facts about the student \
