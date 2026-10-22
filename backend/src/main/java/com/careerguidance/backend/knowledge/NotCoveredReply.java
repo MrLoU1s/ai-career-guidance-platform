@@ -28,7 +28,8 @@ public final class NotCoveredReply {
             "interview-practice", "interview practice",
             "sector-overview", "overviews of economic sectors and occupational fields",
             "career-planning", "career planning",
-            "career-profile", "profiles of %d careers");
+            "career-profile", "profiles of %d careers",
+            "platform-guide", "how this platform works");
 
     private final String topics;
 

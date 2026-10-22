@@ -19,7 +19,7 @@ class NotCoveredReplyTest {
 
         assertThat(reply.text()).isEqualTo("The knowledge base doesn't cover that question yet. It covers: "
                 + "preparing a CV, interview practice, overviews of economic sectors and occupational fields, "
-                + "career planning, and profiles of " + RealDatasets.CAREERS + " careers.");
+                + "career planning, profiles of " + RealDatasets.CAREERS + " careers, and how this platform works.");
     }
 
     @Test

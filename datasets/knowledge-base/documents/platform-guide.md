@@ -1,0 +1,105 @@
+# About this platform: what each part does and how to use it
+
+> Scope: describes this platform's own screens and features, for the students who use it. It is not career guidance, and it says nothing about any employer or university.
+
+## What this platform is
+
+This platform is a careers service for university students in Kenya, built as a final-year research project at Strathmore University. It has four parts, each reached from the Dashboard and the menu at the top of every screen: Career Guidance (a chat with a careers assistant), Career Recommendations (careers ranked from your profile), CV Review (suggestions on a CV you upload) and Interview Practice (practice questions for a career, with written guidance on each answer). A fifth screen, Profile, holds what you write about yourself, which the other parts use. The careers assistant runs on the platform's own server. Your questions are not sent to any outside AI service. The platform gives information and practice. It does not decide for you, and it does not replace a careers adviser or counsellor.
+
+## Where to start
+
+If you are new, a good order is: fill in your profile (or let the assistant set it up with you in a few questions), look at your career recommendations, open a career that interests you to read what the work involves and how to enter it, review your CV for that career, then practise an interview for it. The Dashboard shows one suggested next step, chosen from what you have already done: setting up your profile first, then seeing your recommendations, then reviewing your CV for your top career, then practising an interview for it. When you have done all four, it shows no suggestion. You can also go straight to any part from the menu, and you can ask the assistant a careers question at any time.
+
+## The Dashboard
+
+The Dashboard is the first screen after you sign in. It shows your programme if you have saved one, a suggested next step, and the four parts of the platform: Career Guidance, Career Recommendations, CV Review and Interview Practice. When your profile is not set up yet, the suggested step is "Set up your profile by answering a few questions", which opens a short conversation with the assistant; "Fill in the form instead" opens the Profile screen. The Dashboard does not show your name, because the platform does not store one.
+
+## Your profile: what to fill in
+
+The Profile screen has four groups, written in your own words. Declared skills: up to 8, each up to 30 characters. Interests: up to 5, each up to 40 characters. Course history: your programme (up to 80 characters) and, optionally, up to 6 course names of up to 40 characters each. Personal constraints: two route preferences you can tick. Recommendations need at least a programme and one skill; a profile with less still saves. Press "Save profile" to keep your changes; "Profile saved." confirms it. If something is too long or a list is too full, the screen says which entry and why. There is no place for grades or marks, and none is asked for.
+
+## Route preferences on your profile
+
+Under Personal constraints you can tick "Avoid a compulsory internship or pupillage after my degree" and "Avoid extra professional or licensure exams after my degree". These are checked against what each career's recorded entry route states. They add a note to a recommended career whose route includes the thing you want to avoid; they never change the order of the careers. Location, working hours and pay cannot be checked, so confirm those with institutions and employers.
+
+## The note about what you enjoy
+
+At the bottom of the Profile screen is an optional box, "What you enjoy, in your own words", of up to 400 characters. Write a few sentences about what you enjoy or want from a career. When you have saved one, the Recommendations screen also shows a second list, "Careers close to what you said you enjoy", ranked from that note alone, not from your skills or course history. The note stays on your profile, only you can see it, you can edit or delete it on the Profile screen, and it is erased if your account is deleted.
+
+## Setting up your profile in a conversation
+
+Instead of the form, the assistant can set up your profile with you. It asks four questions, one at a time: your degree programme, what you are good at, what you enjoy, and whether you want to avoid a compulsory internship or extra professional exams. After each answer it shows a card with what it picked out. Nothing is saved until you press Add on a card; "No thanks" changes nothing. You can press "Skip this question" or "Stop setting up my profile" at any time. Start it from the Dashboard's suggested step, or by asking the assistant to help set up your profile. When it is done, ask for your career recommendations.
+
+## Career recommendations: what you see
+
+The Recommendations screen ranks careers from your profile each time you open it. It shows your top five careers in rank order. Each career opens to show what the work involves, its required skills, its Kenyan entry routes, and a note if its route includes something you asked to avoid. Under an open career are three links: "Practise an interview", "Review my CV for this career" and "Ask in chat", which puts a question about that career into the chat box for you to send. If you saved a note about what you enjoy, a second list follows. "Edit profile" takes you to your profile; after changing it, open Recommendations again for a new ranking. There is no save button or history: each visit is a new ranking.
+
+## How recommendations are made
+
+The recommender compares the words of your profile (your skills, interests, programme and courses) with each career's description and required skills, and lists the careers whose text is closest to yours. It measures how close the wording is. It does not measure your ability or how well you would do, and that is why the screen shows no score, percentage or "fit" label. At most two careers from the same occupational group appear in one list, so the list is not filled with near-identical jobs. Route preferences add notes but never reorder the list. A career that is not recommended is not ruled out: you can ask the assistant about any career in the platform.
+
+## The careers assistant: asking questions
+
+On the Career Guidance screen you chat with the careers assistant. Type a question of up to 2,000 characters, or pick one of the "Questions to start with" in a new conversation. Each answer is written from passages found in the platform's knowledge base, and a "Retrieved from:" line names the documents used. Some answers carry buttons, such as "Tell me more" for a longer answer from the same passages, or links into CV Review or Interview Practice for the career you are discussing. Your conversations are listed on the screen, and you can return to any of them. There is no control to rename or delete a conversation.
+
+## What the assistant can and cannot answer
+
+The assistant answers from its knowledge base: career profiles and overviews of economic sectors and occupational fields, preparing a CV, interview practice, and career planning, including Kenya's qualifications framework and some Kenyan application requirements. When nothing in the knowledge base is close enough to your question, it says so and lists what it does cover, instead of guessing. It holds no sourced data on pay, on how much demand there is for a job, or on anyone's prospects of a job, so it will not estimate any of them. It does not know about job vacancies or specific employers. If you tell it you are feeling very low, it will point you to people who can help, such as your university's counselling service.
+
+## Things you can ask the assistant to do
+
+Besides answering questions, the assistant can:
+
+- show your recommended careers ("Which career suits me?");
+- compare two careers side by side ("Compare data analyst and accountant");
+- show a career's skills, entry routes and related fields of study when you ask about it;
+- offer to add skills you mention to your profile, saved only when you press Add;
+- show your last CV review when you ask about your CV;
+- remember something for next time ("Please remember that I want to work in Mombasa"), kept only when you press Remember;
+- explore careers with you when you are unsure what you want;
+- suggest a good next step when you ask "What now?", from what you have already done;
+- give a longer answer when you press "Tell me more".
+
+It will never save anything to your profile or memory without your click.
+
+## Exploring careers when you are not sure what you want
+
+If you tell the assistant you do not know what you want to do, it offers a short exploration. It asks four questions: what activities you enjoy, which subjects or tasks you feel confident doing, what you would want a career to give you, and whether anything limits your choices. Then it shows your answers back in your own words, picks out interests and skills you can add to your profile, and offers "Show me my career recommendations". You can skip any question or press "Stop exploring". What limits your choices does not change which careers are ranked; it is yours to weigh when you look at them.
+
+## Waiting for an answer
+
+An answer usually takes about half a minute, and the screen says what the assistant is doing ("Searching the knowledge base…", "Writing your answer…"). It can take up to three minutes when the server is busy. The server answers one question at a time for each student, so if your question in another conversation is still being answered, wait for it to finish. If the server is answering someone else, your question waits its turn ("Your question is next in line."). If no answer arrives, try again.
+
+## CV Review: how to use it
+
+On the CV Review screen, choose your CV file and, optionally, a target career, then press "Review this CV". The file must be a text-based PDF or Word (.docx) file, up to 5 MB and 4 pages. A scanned CV cannot be read. Your file is read and not kept; the text and the feedback are kept so you can read the review again. With a target career, the review adds a section on that career's required skills. A review usually takes two to four minutes, and can take up to ten.
+
+## What a CV review gives you
+
+A review has suggestions in three panels, Content, Structure and Presentation, each pointing to a line in your CV where it can, with the change to consider. Two further sections are read straight from your CV's text without a model: "What your CV shows" and "Things to look at". With a target career, it lists each required skill as shown (with the line that shows it) or not clearly shown. A review gives no grade, score or verdict, and does not rewrite your CV. Some guidance comes from the UK and other countries, and practice in Kenya may differ. Past reviews are listed on the CV Review screen. "Discuss this review" opens a conversation where the assistant explains its suggestions.
+
+## Interview practice: how a session works
+
+On the Interview Practice screen, choose a career and, optionally, where your examples will come from (study or projects, volunteering, or paid work), then press "Start practice". A session has five questions, one at a time: first an introduction ("Tell me about yourself"), then three questions asking for a time you used a skill the career draws on, and one about the strengths you would bring. Answers can be up to 1,200 characters. After each answer you get written guidance using a method for that kind of question: STAR, from UK careers guidance; or CAR, Present Past Future, or strength, evidence, value, from university careers services in the United States. Practice in Kenya may differ. You can skip a question, press "Try a different approach" for another method, or press "End the practice". Your sessions are listed, and a finished one can be read again.
+
+## What interview guidance does and does not do
+
+The guidance looks at whether your answer covered each part of the method for that kind of question, and says what to add or strengthen. It gives no score, mark, grade or readiness rating. It does not write an answer for you, because a good interview answer has to come from your own real experience; if you ask, it tells you what to add instead. The questions are general practice for the career you chose, not questions from any real employer's interview.
+
+## What the assistant remembers about you
+
+The assistant keeps short notes so it can pick up where you left off: the careers you looked at, that you reviewed a CV or practised an interview for a career, and anything you asked it to remember. It uses them to greet you when you return ("Welcome back...") and to help it answer you. You can see the notes in "What I remember about you" on the Profile screen, delete any of them, delete them all, or switch memory off; switching it off deletes your notes. In a long conversation the assistant also writes a short summary of what you said earlier, kept with that conversation and used only there. Notes are never used to train any model.
+
+## Your data and privacy
+
+The platform stores your email address, your profile, your conversations with a record of which passages each answer used, your recommendations, the text of CVs you submit for review with the feedback, your interview practice sessions, and the assistant's notes. A CV file you upload is read and not kept. Your data is kept on one server under the researcher's control and is seen only by you and the platform's administrator. It is used only to give you career guidance and is never used to train any model. The consent statement you accepted when you created your account gives the full terms.
+
+## Your account
+
+You create an account with your email address and accept the consent statement. The platform emails you a link to set your password; the link works for 30 minutes. If you forget your password, use "Forgot password?" on the sign-in screen to get a new link. "Sign out" is at the end of the menu. An administrator manages accounts and the platform's data.
+
+## Where the information comes from
+
+The knowledge base holds career profiles built from the platform's careers dataset, overviews of sectors and fields of study, and guidance documents on CVs, interviews and career planning. Each guidance document names its source. Some come from Kenyan sources such as Kenyan law and the Kenya National Qualifications Framework; others are UK or international guidance, and the assistant says so when it uses them, because practice in Kenya may differ. The "Sources and credits" screen, linked under every answer and every CV review, lists every source and credits it as its licence requires.
+
+*Written for this knowledge base by the platform's developer from this platform's own specification and its screens, 2026-10-22. It describes the platform itself and is not career guidance.*

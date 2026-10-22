@@ -173,6 +173,12 @@ reproducibility claim (known issue K10). Fix it here, commit, pull there.
    Chapter 5 must record material deviations and justify them.
 5. Any new environment variable is in `.env.example` **by name** and in the
    runbook.
+6. A change a student can see updates the platform guide,
+   `datasets/knowledge-base/documents/platform-guide.md`, in the same change
+   (Decision 81(d)): the assistant answers questions about the platform from
+   it, so a stale section tells students something false. The guide then needs
+   the documentation repository's `Resources/Datasets/tools/validate_kb.py` to
+   pass and a new knowledge-base version.
 
 ## 10. Regenerate the frontend lockfile
 

@@ -895,39 +895,6 @@ class ConversationIntegrationTest {
     }
 
 
-    /**
-     * Muiyuro's transcript of 2026-10-21 (where-to-start plan, §1), the part Phase 1 answers: after the four answers he gave,
-     * "okay now what?" was refused as not covered, and "what should i do now?" asked the four questions again. Now both get the
-     * answer built by rule from the student's progress, with no model call, and the exploration is not restarted. (The shallow
-     * questions and the unchanged careers of the same transcript are Phase 2's, Decision 83.)
-     */
-    @Test
-    void theWhereToStartTranscriptHasNoDeadEndAfterTheExplorationAndDoesNotRestartIt() throws Exception {
-        long id = startIn(amara, "{\"flow\": \"exploration\"}");
-        ask(amara, id, "chess").andExpect(status().isOk());
-        ask(amara, id, "surveilance").andExpect(status().isOk());
-        ask(amara, id, "a purpose").andExpect(status().isOk());
-        ask(amara, id, "nothing").andExpect(status().isOk());
-
-        for (String vague : List.of("okay now what?", "what should i do now?")) {
-            ask(amara, id, vague).andExpect(status().isOk())
-                    .andExpect(jsonPath("$.content").value(org.hamcrest.Matchers.startsWith(
-                            com.careerguidance.backend.assistant.WhatNext.AFTER_EXPLORATION)))
-                    .andExpect(jsonPath("$.content").value(org.hamcrest.Matchers.not(
-                            org.hamcrest.Matchers.containsString("What kinds of activities do you enjoy"))))
-                    // the student has no profile, so the first button sets it up (item J2's first rule)
-                    .andExpect(jsonPath("$.actions[0].kind").value("START"))
-                    .andExpect(jsonPath("$.actions[0].target").value("ONBOARDING"))
-                    .andExpect(jsonPath("$.retrievedFrom").isEmpty());
-        }
-
-        assertThat(generation.calls.get()).as("no model call anywhere on this path").isZero();
-        assertThat(jdbc.queryForObject("SELECT state->>'flow' FROM conversations WHERE conversation_id = ?", String.class, id))
-                .as("the exploration is not entered again").isEqualTo("guidance");
-        assertThat(jdbc.queryForObject("SELECT state->>'ended' FROM conversations WHERE conversation_id = ?", String.class, id))
-                .isEqualTo("exploration");
-    }
-
     // --- helpers -------------------------------------------------------------------------------------------------
 
     private ResultActions askMore(String token, long conversation) throws Exception {

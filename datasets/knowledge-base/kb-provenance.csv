@@ -170,3 +170,25 @@ strengths-question-method,The three steps,STRAYER-QUESTIONS,'What are your great
 strengths-question-method,Tone,UIC-STRENGTHS,'Don't brag but don't undersell your strengths - be confident!',paraphrased,true,"Claude Sonnet 5.5 (automated gate, Decision 68)",2026-10-20
 strengths-question-method,Mistakes to avoid,UIC-STRENGTHS,"Strengths advice: relevant to the position; briefly name each, not detailed stories; value in the role",paraphrased,true,"Claude Sonnet 5.5 (automated gate, Decision 68)",2026-10-20
 strengths-question-method,Mistakes to avoid,STRAYER-QUESTIONS,Strengths advice: do not just list; illustrate with stories,paraphrased,true,"Claude Sonnet 5.5 (automated gate, Decision 68)",2026-10-20
+platform-guide,What this platform is,PLATFORM,"Chapter 4 §4.2, FR-01 to FR-06 and NFR-06; the Dashboard and the menu",compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,Where to start,PLATFORM,Design record item J2 and NextStepSuggestion (the Dashboard's suggested step),compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,The Dashboard,PLATFORM,Design record item J1; the Dashboard screen,compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,Your profile: what to fill in,PLATFORM,FR-02; ProfileLimits; the Profile screen,compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,Route preferences on your profile,PLATFORM,FR-02 and FR-04; Decision 46; the Profile screen,compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,The note about what you enjoy,PLATFORM,Decision 73 and its addendum; ProfileLimits; the Profile and Recommendations screens,compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,Setting up your profile in a conversation,PLATFORM,Design record item G1; OnboardingFlow,compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,Career recommendations: what you see,PLATFORM,FR-04; Decision 53; the Recommendations screen,compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,How recommendations are made,PLATFORM,"FR-04; Decisions 46, 56 and 78",compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,The careers assistant: asking questions,PLATFORM,"FR-03; Decisions 53, 66 and 67; the Guidance screen",compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,What the assistant can and cannot answer,PLATFORM,"FR-03; design record items T2, T4 and T5; NotCoveredReply",compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,Things you can ask the assistant to do,PLATFORM,"Design record items A1a to A1e, G2, M3 and X2; Decision 83 and the where-to-start plan, Phase 1 (what now)",compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,Exploring careers when you are not sure what you want,PLATFORM,Design record item G2; Decisions 70 and 72,compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,Waiting for an answer,PLATFORM,"NFR-11; Decisions 38, 50 and 61; design record item B4",compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,CV Review: how to use it,PLATFORM,FR-05; Decision 58; the CV Review screen,compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,What a CV review gives you,PLATFORM,FR-05; Decisions 58 and 75,compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,Interview practice: how a session works,PLATFORM,FR-06; Decisions 69(c) and 74; the Interview Practice screen,compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,What interview guidance does and does not do,PLATFORM,FR-06; Decision 74(h),compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,What the assistant remembers about you,PLATFORM,Decision 80; design record items M1 and M3; the Profile screen's panel,compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,Your data and privacy,PLATFORM,DR-06; the consent statement (frontend/src/consent.js),compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,Your account,PLATFORM,"FR-01; the registration, sign-in and password screens",compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,Where the information comes from,PLATFORM,"Decisions 28, 60 and 69(e); the Sources and credits screen",compiled,true,Claude Opus 5.5,2026-10-22

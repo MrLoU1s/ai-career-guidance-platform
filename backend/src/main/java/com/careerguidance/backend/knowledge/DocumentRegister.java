@@ -56,21 +56,26 @@ public final class DocumentRegister {
         return titles.getOrDefault(documentId, documentId);
     }
 
-    /** Where the document's guidance comes from ({@code uk}, {@code international}, {@code kenya} or {@code dataset}), or null. */
+    /**
+     * Where the document's guidance comes from ({@code uk}, {@code international}, {@code kenya}, {@code dataset} or, for the
+     * platform guide, {@code platform}), or null.
+     */
     public String origin(String documentId) {
         return origins.get(documentId);
     }
 
     /**
      * The words a passage's heading carries in the prompt (Decision 69(e)): the words of prompt rule 4, so the model can name
-     * where international guidance comes from. Nothing for a generated document, whose origin is the platform's own data,
-     * and nothing for a document the register does not give an origin.
+     * where international guidance comes from. A passage of the platform guide is labelled as being about this platform, so
+     * the model never takes it for career guidance (Decision 81(d)). Nothing for a generated document, whose origin is the
+     * platform's own data, and nothing for a document the register does not give an origin.
      */
     public String originLabel(String documentId) {
         return switch (origin(documentId) == null ? "" : origin(documentId)) {
             case "uk" -> "UK guidance";
             case "international" -> "international guidance";
             case "kenya" -> "Kenyan source";
+            case "platform" -> "about this platform";
             default -> null;
         };
     }

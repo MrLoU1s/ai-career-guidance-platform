@@ -37,6 +37,9 @@ class DocumentRegisterTest {
         assertThat(REGISTER.origin("profile-c001")).isEqualTo("dataset");
         assertThat(REGISTER.originLabel("profile-c001")).isNull();
         assertThat(REGISTER.originLabel("sector-a")).isNull();
+        // the platform guide (Decision 81(d)) says it is about the platform, so it never passes as career guidance
+        assertThat(REGISTER.origin("platform-guide")).isEqualTo("platform");
+        assertThat(REGISTER.originLabel("platform-guide")).isEqualTo("about this platform");
     }
 
     @Test
@@ -48,9 +51,11 @@ class DocumentRegisterTest {
     @Test
     void everyRegisteredDocumentHasAnOriginFromTheRuleFile() throws Exception {
         for (var row : Csv.read(java.nio.file.Files.readString(Path.of("../datasets/knowledge-base/documents.csv")))) {
-            assertThat(row.get("origin")).as(row.get("document_id")).isIn("uk", "international", "kenya", "dataset");
+            assertThat(row.get("origin")).as(row.get("document_id")).isIn("uk", "international", "kenya", "dataset", "platform");
             assertThat(row.get("origin").equals("dataset")).as(row.get("document_id") + " is dataset only if generated")
                     .isEqualTo(row.get("kind").equals("generated"));
+            assertThat(row.get("origin").equals("platform")).as(row.get("document_id") + " is platform only if the platform guide")
+                    .isEqualTo(row.get("category").equals("platform-guide"));
         }
     }
 
