@@ -147,7 +147,7 @@ public class AssistantEngine {
                 listener.status(TurnListener.Step.READING_PROFILE);
             }
             PromptBuilder.Stable stable = new PromptBuilder.Stable(student.blockFor(userId),
-                    memoryContext.blockFor(userId, state), summaries.forPrompt(conversationId, history));
+                    memoryContext.blockFor(userId, state), summaries.forPrompt(userId, conversationId, history));
             Reply reply = guidance.more(userId, history, stable, listener);
             if (reply == null) {
                 return fixed.cannotAddMore();
@@ -194,7 +194,7 @@ public class AssistantEngine {
         }
         return new TurnContext(userId, conversationId, question, history, state, vectors, detection, entities,
                 student.blockFor(userId), names.titles(), listener, memoryContext.blockFor(userId, state),
-                summaries.forPrompt(conversationId, history));
+                summaries.forPrompt(userId, conversationId, history));
     }
 
     /** The career a message with no career named in words is about: the one it points to, else the one in focus. */

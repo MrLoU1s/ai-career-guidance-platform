@@ -19,7 +19,7 @@ public interface MemoryStore {
     /** The most notes a student may keep in their own words. */
     int MAX_STATED = 20;
 
-    /** The most careers in focus remembered; older ones are forgotten first. */
+    /** The most careers in focus remembered; older ones are forgotten first. The consent statement names this number (S1). */
     int MAX_CAREERS_LOOKED_AT = 5;
 
     /** The most suggestions waiting for the student at once (item M2). */

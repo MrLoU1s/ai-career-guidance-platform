@@ -44,8 +44,9 @@ import com.jayway.jsonpath.JsonPath;
 /**
  * Memory end to end (items M1 to M3; Decision 80), through the real filter chain and the real database, with the encoder and
  * the model stubbed. It proves the cases that protect real people (design record Part 11): a student's notes are theirs alone,
- * in the panel and in the prompt; nothing is kept without their click; switching memory off deletes it; FR-10's deletion removes
- * notes and summaries and leaves the curated data; an extracted note is used only once kept. And it walks M1 and M2 once each.
+ * in the panel and in the prompt, and the administrator is refused the panel; nothing is kept without their click; switching
+ * memory off deletes it; FR-10's deletion removes notes and summaries and leaves the curated data; an extracted note is used
+ * only once kept; a student with memory off gets no summary (S1). And it walks M1 and M2 once each.
  */
 @SpringBootTest(properties = "app.assistant.intent.enabled=false")
 @AutoConfigureMockMvc
@@ -185,6 +186,18 @@ class MemoryIntegrationTest {
     }
 
     @Test
+    void theAdministratorIsRefusedThePanelAndCanNeitherReadNorDeleteAStudentsNotes() throws Exception {
+        memory.remember(amaraId, "I want to work in Mombasa");
+        String admin = signIn("admin@test.local", "test-admin-password");
+
+        mvc.perform(get("/api/memory").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/memory").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/memory/" + memory.list(amaraId).get(0).id()).header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
+                .andExpect(status().isForbidden());
+        assertThat(memory.list(amaraId)).hasSize(1);
+    }
+
+    @Test
     void switchingMemoryOffDeletesEveryNoteAndNothingIsWrittenOrKeptWhileItIsOff() throws Exception {
         memory.noteCareer(amaraId, MemoryStore.Topic.LOOKED_AT, "C001");
         memory.remember(amaraId, "I prefer fieldwork");
@@ -278,7 +291,7 @@ class MemoryIntegrationTest {
             ask(amara, conversation, "Question " + turn + " about CVs, I live in Kisumu");
         }
 
-        summaries.summarise(conversation, 3, () -> false);
+        summaries.summarise(amaraId, conversation, 3, () -> false);
 
         List<ChatMessage> summariser = generation.prompts.stream()
                 .filter(p -> p.get(0).content().equals(RollingSummary.INSTRUCTIONS)).findFirst().orElseThrow();
@@ -291,6 +304,27 @@ class MemoryIntegrationTest {
         ask(amara, conversation, "Question 8 about CVs");
         assertThat(generation.lastChatSystem())
                 .contains("[summary]\nThe student asked about CVs and said they live in Kisumu.\n[/summary]");
+    }
+
+    @Test
+    void aStudentWithMemoryOffGetsNoSummaryWrittenOrShownAsAnAccountFromBeforeV10Would() throws Exception {
+        jdbc.update("UPDATE users SET memory_enabled = FALSE WHERE user_id = ?", amaraId);
+        long conversation = start(amara);
+        for (int turn = 1; turn <= 3; turn++) {
+            ask(amara, conversation, "Question " + turn + " about CVs, I live in Kisumu");
+        }
+
+        summaries.summarise(amaraId, conversation, 3, () -> false);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM conversation_summaries", Integer.class)).isZero();
+        assertThat(generation.prompts).noneMatch(p -> p.get(0).content().equals(RollingSummary.INSTRUCTIONS));
+
+        // a summary left from before the switch went off stays with the conversation but is not read
+        jdbc.update("INSERT INTO conversation_summaries (conversation_id, through, content, created_at) VALUES (?, 3, ?, now())",
+                conversation, "The student said they live in Kisumu.");
+        for (int turn = 4; turn <= 8; turn++) {
+            ask(amara, conversation, "Question " + turn + " about CVs");
+        }
+        assertThat(generation.lastChatSystem()).doesNotContain("[summary]").doesNotContain("Kisumu.");
     }
 
     // ---- M2: an extracted note is pending, unused until the student keeps it ---------------------------------------------------
@@ -348,8 +382,12 @@ class MemoryIntegrationTest {
         User student = User.newStudent(email, Instant.now());
         student.changePassword(passwordEncoder.encode("student-password"));
         users.save(student);
+        return signIn(email, "student-password");
+    }
+
+    private String signIn(String email, String password) throws Exception {
         String body = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + email + "\",\"password\":\"student-password\"}"))
+                .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.accessToken");
     }

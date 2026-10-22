@@ -19,6 +19,7 @@ import {
   MEMORY_SWITCH,
   MEMORY_TITLE,
   MEMORY_UNAVAILABLE,
+  MEMORY_UNAVAILABLE_KEPT,
   kindLabel,
 } from '../memoryText.js'
 import { ErrorMessage, destructiveButtonClass, secondaryButtonClass } from './ui.jsx'
@@ -26,7 +27,8 @@ import { ErrorMessage, destructiveButtonClass, secondaryButtonClass } from './ui
 /**
  * "What I remember about you" (item M3; Decision 80), on the Profile screen and linked from the chat as /profile#memory. It
  * lists the student's own notes, deletes one, keeps a pending suggestion, deletes them all, and switches memory off, which
- * deletes them. Each permanent step asks once more on the panel itself, never in a browser dialog.
+ * deletes them. Each permanent step asks once more on the panel itself, never in a browser dialog. With memory off on the
+ * server, the switch is hidden but the notes kept before stay listed and deletable, as the consent statement promises (S1).
  */
 export function MemoryPanel() {
   const location = useLocation()
@@ -98,21 +100,28 @@ export function MemoryPanel() {
           {MEMORY_LOADING}
         </p>
       )}
-      {memory.state === 'ready' && !memory.available && <p>{MEMORY_UNAVAILABLE}</p>}
-      {memory.state === 'ready' && memory.available && (
+      {memory.state === 'ready' && !memory.available && (
+        <p>
+          {MEMORY_UNAVAILABLE}
+          {memory.notes.length > 0 && ` ${MEMORY_UNAVAILABLE_KEPT}`}
+        </p>
+      )}
+      {memory.state === 'ready' && (
         <>
-          <label htmlFor="memory-switch" className="flex items-start gap-2 font-semibold">
-            <input
-              id="memory-switch"
-              type="checkbox"
-              checked={memory.enabled}
-              disabled={busy}
-              onChange={(event) => toggle(event.target.checked)}
-              className="mt-1 size-4 shrink-0 accent-primary"
-            />
-            {MEMORY_SWITCH}
-          </label>
-          {confirming === 'off' && (
+          {memory.available && (
+            <label htmlFor="memory-switch" className="flex items-start gap-2 font-semibold">
+              <input
+                id="memory-switch"
+                type="checkbox"
+                checked={memory.enabled}
+                disabled={busy}
+                onChange={(event) => toggle(event.target.checked)}
+                className="mt-1 size-4 shrink-0 accent-primary"
+              />
+              {MEMORY_SWITCH}
+            </label>
+          )}
+          {memory.available && confirming === 'off' && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted-bg px-4 py-2">
               <p className="grow">{MEMORY_OFF_WARNING}</p>
               <button type="button" disabled={busy} onClick={() => act(() => setMemorySwitch(false))} className={destructiveButtonClass}>
@@ -123,7 +132,9 @@ export function MemoryPanel() {
               </button>
             </div>
           )}
-          {memory.notes.length === 0 && <p className="text-muted-ink">{memory.enabled ? MEMORY_EMPTY : MEMORY_OFF_EMPTY}</p>}
+          {memory.available && memory.notes.length === 0 && (
+            <p className="text-muted-ink">{memory.enabled ? MEMORY_EMPTY : MEMORY_OFF_EMPTY}</p>
+          )}
           {memory.notes.length > 0 && (
             <ul aria-label={MEMORY_TITLE} className="flex flex-col gap-2">
               {memory.notes.map((note) => (

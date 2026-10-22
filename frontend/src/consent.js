@@ -64,7 +64,8 @@ export const CONSENT_SECTIONS = [
     text:
       "Until you withdraw, and for everyone until after the project's final defence, when it is deleted " +
       "[retention terms awaiting the supervisor's confirmation]. Notes are kept until you delete them or switch them " +
-      'off, and otherwise for as long as the rest of your data.',
+      'off, and otherwise for as long as the rest of your data; of the careers you looked at, only the last five are ' +
+      'kept.',
   },
   {
     heading: 'Withdrawing.',

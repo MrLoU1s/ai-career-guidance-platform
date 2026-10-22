@@ -1,7 +1,14 @@
 package com.careerguidance.backend.assistant;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.List;
@@ -9,6 +16,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import com.careerguidance.backend.conversation.BackgroundWork;
+import com.careerguidance.backend.conversation.Conversation;
 import com.careerguidance.backend.conversation.ConversationSummaries;
 import com.careerguidance.backend.conversation.GenerationClient;
 import com.careerguidance.backend.conversation.Grounding;
@@ -87,6 +95,32 @@ class MemoryRulesTest {
     }
 
     @Test
+    void withTheStudentsMemorySwitchOffNoSummaryIsQueuedWrittenOrPutInAPrompt() {
+        MemoryStore memory = mock(MemoryStore.class);
+        BackgroundWork background = mock(BackgroundWork.class);
+        ConversationSummaries stored = mock(ConversationSummaries.class);
+        when(memory.switchedOn(7L)).thenReturn(false);
+        when(stored.covering(anyLong(), anyInt())).thenReturn(java.util.Optional.of("A summary."));
+        RollingSummary summary = summary(new PromptBuilder("preparing a CV", 2, new PromptBuilder.Carry(true, 6, 3)), memory,
+                background, stored);
+        List<Message> sevenExchanges = new java.util.ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            sevenExchanges.add(MessageTestSupport.student(1L, "Question " + i, Instant.now()));
+            sevenExchanges.add(MessageTestSupport.answer(1L, "Answer.", new Grounding("v", List.of()), java.util.Map.of(),
+                    Instant.now()));
+        }
+
+        summary.afterTurn(new Conversation(7L, Instant.now()));
+        summary.summarise(7L, 1L, 3, () -> false);
+
+        verify(background, never()).submit(anyString(), any());
+        verify(stored, never()).write(anyLong(), anyInt(), anyString());
+        assertThat(summary.forPrompt(7L, 1L, sevenExchanges)).isNull();
+        when(memory.switchedOn(7L)).thenReturn(true);
+        assertThat(summary.forPrompt(7L, 1L, sevenExchanges)).as("the same history with the switch on").isEqualTo("A summary.");
+    }
+
+    @Test
     void theSummariserReadsOnlyTheStudentsOwnMessagesNeverTheAnswersOrTheButton() {
         List<Message> part = List.of(MessageTestSupport.student(1L, "What does an actuary do?", Instant.now()),
                 MessageTestSupport.answer(1L, "Actuaries assess risk [1].", new Grounding("v", List.of()), java.util.Map.of(),
@@ -132,10 +166,15 @@ class MemoryRulesTest {
     }
 
     private static RollingSummary summary(PromptBuilder prompts) {
+        return summary(prompts, mock(MemoryStore.class), mock(BackgroundWork.class), mock(ConversationSummaries.class));
+    }
+
+    private static RollingSummary summary(PromptBuilder prompts, MemoryStore memory, BackgroundWork background,
+            ConversationSummaries stored) {
         AssistantProperties settings = new AssistantProperties(null, null, null, null, null,
                 new AssistantProperties.Summary("idle", 120, 2), new AssistantProperties.Prompt(7000, true, 6, 3), null, null,
                 null, null, null, null, null, null, null, null);
-        return new RollingSummary(prompts, mock(MessageRepository.class), mock(ConversationSummaries.class),
-                mock(BackgroundWork.class), mock(GenerationClient.class), settings);
+        return new RollingSummary(prompts, mock(MessageRepository.class), stored, background, mock(GenerationClient.class), memory,
+                settings);
     }
 }

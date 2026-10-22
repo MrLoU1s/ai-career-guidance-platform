@@ -53,6 +53,8 @@ describe('the consent statement (DR-06; Decision 53, D9)', () => {
     expect(fullText).toContain('switching them off deletes them')
     expect(fullText).toContain('the summary is kept with that conversation')
     expect(fullText).toContain('You do not need to withdraw to delete your notes.')
+    // the store forgets all but the last five careers looked at, so the statement says so (S1)
+    expect(fullText).toContain('of the careers you looked at, only the last five are kept.')
     // nothing is described that is not stored: the system keeps no goal in the student's own words
     expect(fullText).not.toMatch(/goal you gave/i)
   })

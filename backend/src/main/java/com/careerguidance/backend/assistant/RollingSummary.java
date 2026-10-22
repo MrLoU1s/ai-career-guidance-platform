@@ -29,6 +29,10 @@ import com.careerguidance.backend.memory.MemoryStore;
  * and wanted and carries no facts about careers. When none is ready at the drop, that window goes without one and the
  * conversation state carries the context. A practice interview never needs one: its questions never exceed the carried turns.
  *
+ * <p>A summary is written and used only while the student's memory switch is on (S1): an account that existed before V10
+ * consented to a statement that did not mention summaries, so its switch is off, and a student who switches memory off gets no
+ * new summary and no summary in a prompt. Summaries already written stay with their conversation, as the statement says.
+ *
  * <p>Nothing about the conversation is logged.
  */
 @Component
@@ -55,27 +59,35 @@ public class RollingSummary {
     private final ConversationSummaries summaries;
     private final BackgroundWork background;
     private final GenerationClient generation;
+    private final MemoryStore memory;
     private final AssistantProperties.Summary settings;
     private final AssistantProperties.Prompt window;
 
     public RollingSummary(PromptBuilder prompts, MessageRepository messages, ConversationSummaries summaries,
-            BackgroundWork background, GenerationClient generation, AssistantProperties settings) {
+            BackgroundWork background, GenerationClient generation, MemoryStore memory, AssistantProperties settings) {
         this.prompts = prompts;
         this.messages = messages;
         this.summaries = summaries;
         this.background = background;
         this.generation = generation;
+        this.memory = memory;
         this.settings = settings.summary();
         this.window = settings.prompt();
     }
 
-    /** The summary a prompt built on {@code history} carries: the one covering exactly the turns it drops, or null. */
-    public String forPrompt(long conversationId, List<Message> history) {
+    /**
+     * The summary a prompt built on {@code history} carries: the one covering exactly the turns it drops, or null, also when the
+     * student's memory switch is off.
+     */
+    public String forPrompt(long userId, long conversationId, List<Message> history) {
         if (!settings.on()) {
             return null;
         }
         int dropped = prompts.droppedExchanges(history);
-        return dropped == 0 ? null : summaries.covering(conversationId, dropped).orElse(null);
+        if (dropped == 0 || !memory.switchedOn(userId)) {
+            return null;
+        }
+        return summaries.covering(conversationId, dropped).orElse(null);
     }
 
     /** After a turn of a guidance conversation is stored: queues the summary its next drop will need, once its turns exist. */
@@ -83,10 +95,14 @@ public class RollingSummary {
         if (!settings.on() || conversation.getKind() != Conversation.Kind.GUIDANCE) {
             return;
         }
+        long userId = conversation.getUserId();
+        if (!memory.switchedOn(userId)) {
+            return;
+        }
         long id = conversation.getId();
         int through = nextTarget(messages.findByConversationIdOrderByIdAsc(id).size() / 2);
         if (through > 0 && !summaries.exists(id, through)) {
-            background.submit("summary:" + id + ":" + through, cancelled -> summarise(id, through, cancelled));
+            background.submit("summary:" + id + ":" + through, cancelled -> summarise(userId, id, through, cancelled));
         }
     }
 
@@ -106,8 +122,14 @@ public class RollingSummary {
         return 0;
     }
 
-    /** Writes the summary of the first {@code through} exchanges; nothing if the job is cancelled or the model gives nothing. */
-    void summarise(long conversationId, int through, BooleanSupplier cancelled) {
+    /**
+     * Writes the summary of the first {@code through} exchanges; nothing if the job is cancelled, the model gives nothing, or the
+     * student switched memory off after the job was queued.
+     */
+    void summarise(long userId, long conversationId, int through, BooleanSupplier cancelled) {
+        if (!memory.switchedOn(userId)) {
+            return;
+        }
         List<Message> history = messages.findByConversationIdOrderByIdAsc(conversationId);
         if (history.size() / 2 < through || summaries.exists(conversationId, through)) {
             return;
