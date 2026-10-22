@@ -16,6 +16,9 @@ public final class RealDatasets {
     public static final Path DIR = Path.of("../datasets");
     public static final String DATASET_VERSION = rule("$.dataset_version");
     public static final int CAREERS = (int) rows("careers.csv").stream().filter(r -> "active".equals(r.get("status"))).count();
+    /** The highest career identifier. Not "C" + CAREERS: identifiers are never reissued, so the sequence has gaps (Decision 85). */
+    public static final String LAST_CAREER_ID = rows("careers.csv").stream().map(r -> r.get("career_id"))
+            .max(java.util.Comparator.comparingInt(id -> Integer.parseInt(id.substring(1)))).orElseThrow();
     public static final int DOCUMENTS = rows("knowledge-base/documents.csv").size();
 
     private RealDatasets() {

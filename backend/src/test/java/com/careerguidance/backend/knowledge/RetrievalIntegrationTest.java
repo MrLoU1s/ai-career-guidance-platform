@@ -53,6 +53,33 @@ class RetrievalIntegrationTest {
                 key, "text of " + key, KnowledgeBaseImporter.vectorLiteral(embedding));
     }
 
+    private void insertGuide(String key, float[] embedding) {
+        jdbc.update("INSERT INTO kb_passages (passage_key, document_id, source_text, provenance, embedding) "
+                + "VALUES (?, 'platform-guide', ?, '{\"document_title\": \"Guide\", \"category\": \"platform-guide\"}'::jsonb, "
+                + "CAST(? AS vector))", key, "text of " + key, KnowledgeBaseImporter.vectorLiteral(embedding));
+    }
+
+    /**
+     * Decision 85, on real pgvector: the guide's passages are ranked apart from the rest and join only when the guide's best
+     * passage beats the best other passage by the rule file's margin. A guide passage that is nearest by less is left out, and the
+     * other documents fill the list as they ranked before the guide existed.
+     */
+    @Test
+    void theGuideJoinsOnlyWhenItClearlyLeadsAndOtherwiseTheOtherDocumentsRankAlone() {
+        assertThat(rules.platformGuide()).isNotNull();
+        double margin = rules.platformGuide().margin();
+        insert("a", atCosine(0.80));
+        insert("b", atCosine(0.70));
+        insertGuide("guide-close", atCosine(0.80 + margin / 2));
+
+        assertThat(askingAtFirstAxis().rank("any question")).extracting(RetrievedPassage::passageKey).containsExactly("a", "b");
+
+        insertGuide("guide-clear", atCosine(0.80 + margin * 1.5));
+        List<RetrievedPassage> ranked = askingAtFirstAxis().rank("any question");
+        assertThat(ranked).extracting(RetrievedPassage::passageKey).containsExactly("guide-clear", "guide-close", "a", "b");
+        assertThat(ranked).extracting(RetrievedPassage::rank).containsExactly(1, 2, 3, 4);
+    }
+
     private RetrievalService askingAtFirstAxis() {
         return new RetrievalService(rules, texts -> List.of(atCosine(1.0)), jdbc);
     }

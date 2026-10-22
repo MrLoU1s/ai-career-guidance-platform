@@ -127,6 +127,11 @@ C126,17-2071.00,Electrical Engineers,Engineering and Technology; Computers and E
 C127,19-3051.00,Urban and Regional Planners,Law and Government; English Language; Geography; Transportation; Communications and Media,Autodesk AutoCAD; Bentley MicroStation; Dassault Systemes SolidWorks; ESRI ArcGIS software; Extensible markup language XML; Hypertext markup language HTML; Microsoft Access; Microsoft Project
 C128,17-1022.00,Surveyors,Mathematics; Engineering and Technology; Geography; Computers and Electronics; Design,Autodesk AutoCAD; Autodesk AutoCAD Civil 3D; Bentley MicroStation; ESRI ArcGIS software
 C129,17-1021.00,Cartographers and Photogrammetrists,Geography; Computers and Electronics; English Language; Design; Mathematics,Autodesk AutoCAD; Bentley MicroStation; C; ESRI ArcGIS software; Extensible markup language XML; JavaScript Object Notation JSON; Microsoft Access; Microsoft Visual Basic
+C130,29-1221.00,"Pediatricians, General",Medicine and Dentistry; Therapy and Counseling; Biology; Psychology; Customer and Personal Service,
+C131,29-1223.00,Psychiatrists,Medicine and Dentistry; Therapy and Counseling; Psychology; Biology; English Language,
+C132,29-1224.00,Radiologists,Medicine and Dentistry; Biology; English Language; Computers and Electronics; Education and Training,
+C133,29-1211.00,Anesthesiologists,English Language; Biology; Psychology; Mathematics; Customer and Personal Service,
+C134,19-1041.00,Epidemiologists,Mathematics; Biology; English Language; Medicine and Dentistry; Computers and Electronics,ESRI ArcGIS software; Facebook; IBM SPSS Statistics; Microsoft Access; Python; R; SAS; Structured query language SQL
 C135,29-1161.00,Nurse Midwives,Medicine and Dentistry; Psychology; Customer and Personal Service; English Language; Biology,
 C136,29-1071.00,Physician Assistants,Medicine and Dentistry; Biology; English Language; Psychology; Therapy and Counseling,
 C137,51-9081.00,Dental Laboratory Technicians,Design; Administration and Management; English Language; Medicine and Dentistry; Production and Processing,
@@ -218,11 +223,6 @@ C222,39-7012.00,Travel Guides,Customer and Personal Service; English Language; S
 C223,33-3031.00,Fish and Game Wardens,Public Safety and Security; Law and Government; Customer and Personal Service; English Language; Telecommunications,
 C224,33-3051.00,Police and Sheriff's Patrol Officers,Public Safety and Security; Law and Government; Customer and Personal Service; English Language; Psychology,
 C225,33-3012.00,Correctional Officers and Jailers,Public Safety and Security; English Language; Law and Government; Customer and Personal Service; Administration and Management,
-C226,29-1221.00,"Pediatricians, General",Medicine and Dentistry; Therapy and Counseling; Biology; Psychology; Customer and Personal Service,
-C227,29-1223.00,Psychiatrists,Medicine and Dentistry; Therapy and Counseling; Psychology; Biology; English Language,
-C228,29-1224.00,Radiologists,Medicine and Dentistry; Biology; English Language; Computers and Electronics; Education and Training,
-C229,29-1211.00,Anesthesiologists,English Language; Biology; Psychology; Mathematics; Customer and Personal Service,
 C230,29-1216.00,General Internal Medicine Physicians,Medicine and Dentistry; Biology; Therapy and Counseling; Psychology; Education and Training,
-C231,19-1041.00,Epidemiologists,Mathematics; Biology; English Language; Medicine and Dentistry; Computers and Electronics,ESRI ArcGIS software; Facebook; IBM SPSS Statistics; Microsoft Access; Python; R; SAS; Structured query language SQL
 C232,13-2099.01,Financial Quantitative Analysts,Mathematics; Economics and Accounting; Computers and Electronics; English Language; Engineering and Technology,
 C233,41-3041.00,Travel Agents,Customer and Personal Service; English Language; Sales and Marketing; Geography; Computers and Electronics,

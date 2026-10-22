@@ -22,9 +22,18 @@ import tools.jackson.databind.json.JsonMapper;
  * @param chunkOverlap {@code evaluation.chunking.chunk_overlap}, in words
  * @param k {@code evaluation.retrieval_k}
  * @param similarityThreshold {@code evaluation.similarity_threshold.value}, cosine similarity
+ * @param platformGuide {@code knowledge_base.platform_guide}: when the guide's passages may join a retrieval (Decision 85); null
+ *        when the rule file has none, and then every passage is ranked together
  */
 public record RetrievalRules(String kbVersion, String encoder, int dimensions, int chunkSize, int chunkOverlap, int k,
-        double similarityThreshold) {
+        double similarityThreshold, PlatformGuide platformGuide) {
+
+    /**
+     * @param category the knowledge-base category of the platform guide
+     * @param margin how much its best passage must beat the best passage of every other document by, in cosine similarity
+     */
+    public record PlatformGuide(String category, double margin) {
+    }
 
     static final String RULES_FILE = "curation-rules.json";
 
@@ -52,6 +61,14 @@ public record RetrievalRules(String kbVersion, String encoder, int dimensions, i
                 chunking.required("chunk_size").asInt(),
                 chunking.required("chunk_overlap").asInt(),
                 evaluation.required("retrieval_k").asInt(),
-                threshold.required("value").asDouble());
+                threshold.required("value").asDouble(),
+                platformGuide(root.required("knowledge_base").get("platform_guide")));
+    }
+
+    private static PlatformGuide platformGuide(JsonNode node) {
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        return new PlatformGuide(node.required("category").asString(), node.required("margin").asDouble());
     }
 }

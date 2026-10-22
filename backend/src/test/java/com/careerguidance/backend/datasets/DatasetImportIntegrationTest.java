@@ -277,7 +277,7 @@ class DatasetImportIntegrationTest {
         assertThat(JsonPath.<Object>read(body, "$.careers.versionBefore")).isNull();
         assertThat(JsonPath.<String>read(body, "$.careers.versionAfter")).isEqualTo(DATASET_VERSION);
         assertThat(JsonPath.<Integer>read(body, "$.careers.active")).isEqualTo(CAREERS);
-        assertThat(JsonPath.<List<String>>read(body, "$.careers.added")).hasSize(CAREERS).contains("C001", String.format("C%03d", CAREERS));
+        assertThat(JsonPath.<List<String>>read(body, "$.careers.added")).hasSize(CAREERS).contains("C001", com.careerguidance.backend.RealDatasets.LAST_CAREER_ID);
         assertThat(JsonPath.<Object>read(body, "$.knowledgeBase.versionBefore")).isNull();
         assertThat(JsonPath.<String>read(body, "$.knowledgeBase.versionAfter")).isEqualTo(repositoryVersionOfKnowledgeBase());
         assertThat(JsonPath.<Integer>read(body, "$.knowledgeBase.documents")).isEqualTo(DOCUMENTS);

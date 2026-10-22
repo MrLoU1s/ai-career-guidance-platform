@@ -29,6 +29,24 @@ public class RetrievalService {
             ORDER BY cosine_distance(embedding, CAST(? AS vector))
             LIMIT ?""";
 
+    /** The same ranking over one category's passages only (Decision 85: the platform guide). */
+    static final String RANK_IN_CATEGORY_SQL = """
+            SELECT passage_key, document_id, provenance->>'document_title' AS document_title, source_text,
+                   1 - cosine_distance(embedding, CAST(? AS vector)) AS similarity
+            FROM kb_passages
+            WHERE provenance->>'category' = ?
+            ORDER BY cosine_distance(embedding, CAST(? AS vector))
+            LIMIT ?""";
+
+    /** The same ranking over every passage outside one category. */
+    static final String RANK_OUTSIDE_CATEGORY_SQL = """
+            SELECT passage_key, document_id, provenance->>'document_title' AS document_title, source_text,
+                   1 - cosine_distance(embedding, CAST(? AS vector)) AS similarity
+            FROM kb_passages
+            WHERE provenance->>'category' IS DISTINCT FROM ?
+            ORDER BY cosine_distance(embedding, CAST(? AS vector))
+            LIMIT ?""";
+
     private final RetrievalRules rules;
     private final EmbeddingClient embeddings;
     private final JdbcTemplate jdbc;
@@ -151,16 +169,46 @@ public class RetrievalService {
 
     List<RetrievedPassage> rank(float[] questionVector) {
         String vector = KnowledgeBaseImporter.vectorLiteral(questionVector);
-        int[] rank = {0};
-        List<RetrievedPassage> ranked = jdbc.query(RANK_SQL, (rs, row) -> new RetrievedPassage(
-                rs.getString("passage_key"), rs.getString("document_id"), rs.getString("document_title"),
-                rs.getString("source_text"), ++rank[0], rs.getDouble("similarity")), vector, vector, rules.k());
+        RetrievalRules.PlatformGuide guide = rules.platformGuide();
+        List<RetrievedPassage> ranked;
+        if (guide == null) {
+            ranked = query(RANK_SQL, vector, vector, rules.k());
+        } else {
+            ranked = withPlatformGuide(query(RANK_OUTSIDE_CATEGORY_SQL, vector, guide.category(), vector, rules.k()),
+                    query(RANK_IN_CATEGORY_SQL, vector, guide.category(), vector, rules.k()), guide.margin(), rules.k());
+        }
         if (ranked.isEmpty()) {
             // An empty table is not "not covered": the knowledge base was never loaded, and saying it covers
             // nothing would be false. FR-03's exception path (a retry message) applies instead.
             throw new KnowledgeBaseUnavailableException("kb_passages is empty; the knowledge base has not been loaded");
         }
         return ranked;
+    }
+
+    private List<RetrievedPassage> query(String sql, Object... arguments) {
+        int[] rank = {0};
+        return jdbc.query(sql, (rs, row) -> new RetrievedPassage(rs.getString("passage_key"), rs.getString("document_id"),
+                rs.getString("document_title"), rs.getString("source_text"), ++rank[0], rs.getDouble("similarity")), arguments);
+    }
+
+    /**
+     * Decision 85: the platform guide's passages join only when the guide is clearly what the question is about, that is when its
+     * best passage beats the best passage of every other document by at least {@code margin}; then the two lists are ranked
+     * together. Otherwise the other documents' top k stand alone, exactly as they ranked before the guide existed, so a question
+     * about writing a CV gets CV guidance and not the guide's account of the CV Review screen.
+     *
+     * @param others the top k outside the guide, ranked
+     * @param guide the guide's own top k, ranked
+     */
+    static List<RetrievedPassage> withPlatformGuide(List<RetrievedPassage> others, List<RetrievedPassage> guide, double margin,
+            int k) {
+        if (guide.isEmpty()) {
+            return others;
+        }
+        if (!others.isEmpty() && guide.get(0).similarity() - others.get(0).similarity() < margin) {
+            return others;
+        }
+        return merge(List.of(others, guide), k);
     }
 
     /**
