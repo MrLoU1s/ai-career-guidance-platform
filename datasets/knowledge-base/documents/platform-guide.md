@@ -6,6 +6,10 @@
 
 This platform is a careers service for university students in Kenya, built as a final-year research project at Strathmore University. It has four parts, each reached from the Dashboard and the menu at the top of every screen: Career Guidance (a chat with a careers assistant), Career Recommendations (careers ranked from your profile), CV Review (suggestions on a CV you upload) and Interview Practice (practice questions for a career, with written guidance on each answer). A fifth screen, Profile, holds what you write about yourself, which the other parts use. The careers assistant runs on the platform's own server. Your questions are not sent to any outside AI service. The platform gives information and practice. It does not decide for you, and it does not replace a careers adviser or counsellor.
 
+## What each part of the platform does
+
+This platform has four parts, and each part of this platform does something different. The parts of this platform are Career Guidance, Career Recommendations, CV Review and Interview Practice. Career Guidance is a chat where you ask the careers assistant questions and get answers written from the platform's knowledge base. Career Recommendations ranks careers from your profile and shows what each involves and how to enter it. CV Review reads a CV you upload and suggests changes to its content, structure and presentation. Interview Practice gives you practice questions for one career and written guidance on each of your answers. The Profile screen holds what you write about yourself, which the other parts use, and the Dashboard shows a suggested next step. The interest check is a separate screen whose result is used to list careers linked to your interests.
+
 ## Where to start
 
 If you are new, a good order is: fill in your profile (or let the assistant set it up with you in a few questions), look at your career recommendations, open a career that interests you to read what the work involves and how to enter it, review your CV for that career, then practise an interview for it. The Dashboard shows one suggested next step, chosen from what you have already done: setting up your profile first, then seeing your recommendations, then reviewing your CV for your top career, then practising an interview for it. When you have done all four, it shows no suggestion. You can also go straight to any part from the menu, and you can ask the assistant a careers question at any time.
@@ -44,7 +48,7 @@ The recommender compares the words of your profile (your skills, interests, prog
 
 ## How the careers linked to your interests are chosen
 
-The careers linked to your interests are chosen from your interest check result, and only from it. Your six interest totals are compared with O*NET's interest ratings for each career's closest occupation, and a career is listed only when the pattern of its ratings points the same way as yours. The reason shown under each career names your strongest kinds of work and the occupation's. At most two careers from the same occupational group appear in the list, as in the main list. The platform shows no score, percentage or "fit" label for them. This list does not change the order of your main recommendations, and the language model never reads your interest result. To get a different list, take the interest check again; your new result replaces the old one.
+This is how the careers linked to your interests are chosen. They are chosen from your interest check result, and only from it. Your six interest totals are compared with the interest ratings in the O*NET database for each career's closest occupation, and a career is listed only when the pattern of its ratings points the same way as yours. The reason shown under each career names your strongest kinds of work and the occupation's. At most two careers from the same occupational group appear in the list, as in the main list. The platform shows no score, percentage or "fit" label for them. This list does not change the order of your main recommendations, and the language model never reads your interest result. To get a different list, take the interest check again; your new result replaces the old one.
 
 ## The careers assistant: asking questions
 
@@ -92,11 +96,15 @@ Interview Practice is this platform's own mock interview: a practice session for
 
 ## What interview guidance does and does not do
 
-The guidance looks at whether your answer covered each part of the method for that kind of question, and says what to add or strengthen. It gives no score, mark, grade or readiness rating. It does not write an answer for you, because a good interview answer has to come from your own real experience; if you ask, it tells you what to add instead. The one thing it will write is a stronger version of your own answer, on request; the next section explains it. The questions are general practice for the career you chose, not questions from any real employer's interview.
+The guidance looks at whether your answer covered each part of the method for that kind of question, and says what to add or strengthen. It gives no score, mark, grade or readiness rating. It does not write an answer for you; the next section explains that. The questions are general practice for the career you chose, not questions from any real employer's interview.
+
+## Will interview practice write my answer for me?
+
+No. Interview practice will not write an answer for you. A good interview answer has to come from your own real experience, so if you ask it to write one, it tells you what to add to your own answer instead. What it does give you is written guidance on each answer you type, using the method for that kind of question. The one thing it will write is a stronger version of your own answer, on request, using only what you said; the section after this one explains it.
 
 ## Getting a stronger version of your interview answer
 
-You can get a stronger version of your interview answer. Under the guidance on an answer of 20 words or more, press "Show me a stronger version". The assistant rearranges what you said by the method for that question, keeps your own words where it can, and puts a short instruction in square brackets where a part is missing, such as [Add what the result was]. It adds no name, number or event you did not mention. If it cannot keep to that, it says so, and whatever you type next is taken as your answer to the question you are on. You can ask once for each answer, and it does not use up one of your questions. It never writes an answer from nothing: a good interview answer has to come from your own experience.
+You can get a stronger version of your interview answer. Under the guidance on an answer of 20 words or more, press "Show me a stronger version". The assistant rearranges what you said by the method for that question, keeps your own words where it can, and puts a short instruction in square brackets where a part is missing, such as [Add what the result was]. Expect a tidier arrangement of your own words with the gaps marked, not a better answer written for you: anything new has to come from you. It adds no name, number or event you did not mention. If it cannot keep to that, it says so, and whatever you type next is taken as your answer to the question you are on. You can ask once for each answer, and it does not use up one of your questions. It never writes an answer from nothing: a good interview answer has to come from your own experience.
 
 ## What the assistant remembers about you
 

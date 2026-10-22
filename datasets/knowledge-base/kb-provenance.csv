@@ -171,6 +171,7 @@ strengths-question-method,Tone,UIC-STRENGTHS,'Don't brag but don't undersell you
 strengths-question-method,Mistakes to avoid,UIC-STRENGTHS,"Strengths advice: relevant to the position; briefly name each, not detailed stories; value in the role",paraphrased,true,"Claude Sonnet 5.5 (automated gate, Decision 68)",2026-10-20
 strengths-question-method,Mistakes to avoid,STRAYER-QUESTIONS,Strengths advice: do not just list; illustrate with stories,paraphrased,true,"Claude Sonnet 5.5 (automated gate, Decision 68)",2026-10-20
 platform-guide,What this platform is,PLATFORM,"Chapter 4 §4.2, FR-01 to FR-06 and NFR-06; the Dashboard and the menu",compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,What each part of the platform does,PLATFORM,"Chapter 4 §4.2, FR-01 to FR-06; the Dashboard and the menu; the where-to-start plan, C-4",compiled,true,Claude Sonnet 5.5,2026-10-23
 platform-guide,Where to start,PLATFORM,Design record item J2 and NextStepSuggestion (the Dashboard's suggested step),compiled,true,Claude Opus 5.5,2026-10-22
 platform-guide,The Dashboard,PLATFORM,"Design record item J1; Decision 83(d); the Dashboard screen",compiled,true,Claude Opus 5.5,2026-10-22
 platform-guide,Your profile: what to fill in,PLATFORM,"FR-02; ProfileLimits; Decision 83(c); the Profile screen",compiled,true,Claude Opus 5.5,2026-10-22
@@ -190,6 +191,7 @@ platform-guide,CV Review: how to use it,PLATFORM,FR-05; Decision 58; the CV Revi
 platform-guide,What a CV review gives you,PLATFORM,FR-05; Decisions 58 and 75,compiled,true,Claude Opus 5.5,2026-10-22
 platform-guide,Interview practice: how a session works,PLATFORM,FR-06; Decisions 69(c) and 74; the Interview Practice screen,compiled,true,Claude Opus 5.5,2026-10-22
 platform-guide,What interview guidance does and does not do,PLATFORM,"FR-06; Decisions 74(h), 81(e) and 83(e), (g)(8)",compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,Will interview practice write my answer for me?,PLATFORM,"FR-06 non-outputs; Decisions 74(h), 81(e) and 83(e); the where-to-start plan, C-4",compiled,true,Claude Sonnet 5.5,2026-10-23
 platform-guide,Getting a stronger version of your interview answer,PLATFORM,"Decisions 81(e), 83(e), (g)(8) and 87; the where-to-start plan, P2-2; the Interview Practice screen",compiled,true,Claude Sonnet 5.5,2026-10-22
 platform-guide,What the assistant remembers about you,PLATFORM,"Decisions 80 and 83(c); design record items M1 and M3; the Profile screen's panel",compiled,true,Claude Opus 5.5,2026-10-22
 platform-guide,Your data and privacy,PLATFORM,"DR-06; Decision 83(c), (g)(6); the consent statement (frontend/src/consent.js)",compiled,true,Claude Opus 5.5,2026-10-22

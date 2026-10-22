@@ -538,7 +538,7 @@ describe('"Ask in chat" (UC-04 link; G-c point 7 and acceptance test 8)', () => 
 // ===== Decision 83: Careers linked to your interests ================================================================
 
 const REASON = (soc) =>
-  `Why it is listed: your strongest interests are investigating: studying and working out answers to problems (Investigative) and organising information, records and procedures (Conventional). O*NET, a United States database, rates the closest occupation it describes (${soc}) highest on investigating: studying and working out answers to problems (Investigative) and organising information, records and procedures (Conventional).`
+  `Why it is listed: your strongest interests are investigating: studying and working out answers to problems (Investigative) and organising information, records and procedures (Conventional). The O*NET database, from the United States, rates the closest occupation it describes (${soc}) highest on investigating: studying and working out answers to problems (Investigative) and organising information, records and procedures (Conventional).`
 
 const LINKED = [
   career(1, 'Data Analyst', { careerId: 'C330', reason: REASON('Data Scientists') }),
@@ -566,7 +566,7 @@ describe('Careers linked to your interests (Decision 83(b), (g)(5))', () => {
 
     expect(await screen.findByRole('heading', { level: 2, name: LIST_HEADING })).toBeInTheDocument()
     expect(
-      screen.getByText("From your interest check of 22 October 2026, compared with O*NET's interest ratings for each career's closest occupation."),
+      screen.getByText("From your interest check of 22 October 2026, compared with the interest ratings in the O*NET database for each career's closest occupation."),
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Take it again' })).toHaveAttribute('href', '/interests')
     const list = await screen.findByRole('list', { name: LIST_HEADING })

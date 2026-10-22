@@ -263,7 +263,7 @@ class InterestIntegrationTest {
                     "description", "requiredSkills", "entryRoutes", "routeNotes", "reason");
             assertThat((String) result.get("reason")).startsWith("Why it is listed: your strongest interests are investigating: "
                     + "studying and working out answers to problems (Investigative) and organising information, records and "
-                    + "procedures (Conventional). O*NET, a United States database, rates the closest occupation it describes (");
+                    + "procedures (Conventional). The O*NET database, from the United States, rates the closest occupation it describes (");
         });
         assertThat(JsonPath.<List<Integer>>read(body, "$.results[*].rank")).isEqualTo(
                 java.util.stream.IntStream.rangeClosed(1, results.size()).boxed().toList());

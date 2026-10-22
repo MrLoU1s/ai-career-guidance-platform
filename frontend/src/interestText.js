@@ -49,7 +49,7 @@ export const takenOn = (date) => `Taken on ${date}`
 // Decision 83(g)(5): the third list of the Recommendations screen.
 export const LIST_HEADING = 'Careers linked to your interests'
 export const listSubtitle = (date) =>
-  `From your interest check of ${date}, compared with O*NET's interest ratings for each career's closest occupation.`
+  `From your interest check of ${date}, compared with the interest ratings in the O*NET database for each career's closest occupation.`
 export const LIST_LOADING = 'Looking for careers linked to your interests…'
 export const LIST_NONE = 'Everything linked to your interests is already in the lists above.'
 export const LIST_INVITATION = 'Take the interest check to see careers linked to your interests.'

@@ -24,8 +24,8 @@ class InterestReasonTest {
 
         assertThat(InterestReason.of(INVESTIGATIVE_THEN_CONVENTIONAL, developer)).isEqualTo(
                 "Why it is listed: your strongest interests are investigating: studying and working out answers to problems "
-                        + "(Investigative) and organising information, records and procedures (Conventional). O*NET, a United "
-                        + "States database, rates the closest occupation it describes (Software Developers) highest on "
+                        + "(Investigative) and organising information, records and procedures (Conventional). The O*NET database, "
+                        + "from the United States, rates the closest occupation it describes (Software Developers) highest on "
                         + "investigating: studying and working out answers to problems (Investigative) and organising "
                         + "information, records and procedures (Conventional).");
     }
