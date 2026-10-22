@@ -6,6 +6,7 @@ import java.util.List;
 
 import com.careerguidance.backend.assistant.NextStep;
 import com.careerguidance.backend.knowledge.DocumentRegister;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * One message as the student sees it. An answer carries its "Retrieved from:" documents, by title, in rank order, then
@@ -15,13 +16,23 @@ import com.careerguidance.backend.knowledge.DocumentRegister;
  * Ranks, similarities and passage identifiers stay in the stored grounding record:
  * they are for the audit, not the student.
  *
+ * <p>A step of a flow can end with a line that belongs below its buttons ({@code afterActions}: Decision 83(g)(1) and (4) give "Or tell
+ * me in your own words." and the counselling pointer there); the platform wrote it, and it is null for every other message.
+ *
  * <p>The text keeps the model's own passage numbers. {@code citations} tells the screen where each one points: the number
  * a marker shows is the position of its passage's document in {@code retrievedFrom}, counted from 1 (item T1;
  * Decision 66(f)). A number not listed is not a marker the platform checked, and is shown as the text has it.
  */
 public record MessageView(Long messageId, String sender, String content, Instant createdAt,
         List<RetrievedFrom> retrievedFrom, List<NextStep> actions, List<Citation> citations,
-        List<java.util.Map<String, Object>> cards) {
+        List<java.util.Map<String, Object>> cards, @JsonInclude(JsonInclude.Include.NON_NULL) String afterActions) {
+
+    /** A message with no line below its buttons. */
+    public MessageView(Long messageId, String sender, String content, Instant createdAt,
+            List<RetrievedFrom> retrievedFrom, List<NextStep> actions, List<Citation> citations,
+            List<java.util.Map<String, Object>> cards) {
+        this(messageId, sender, content, createdAt, retrievedFrom, actions, citations, cards, null);
+    }
 
     /** A message with no buttons, markers or cards. */
     public MessageView(Long messageId, String sender, String content, Instant createdAt,
@@ -57,8 +68,16 @@ public record MessageView(Long messageId, String sender, String content, Instant
         List<NextStep> actions = message.getMeta() != null && message.getMeta().get("actions") instanceof List<?> stored
                 ? stored.stream().map(NextStep::from).filter(java.util.Objects::nonNull).toList() : List.of();
         return new MessageView(message.getId(), message.getSender().name(), message.getContent(),
-                message.getCreatedAt(), sources, actions, citationsOf(message, documents), cardsOf(message));
+                message.getCreatedAt(), sources, actions, citationsOf(message, documents), cardsOf(message), afterActionsOf(message));
     }
+
+    /** The line the platform put below the answer's buttons, or null. */
+    private static String afterActionsOf(Message message) {
+        return message.getMeta() != null && message.getMeta().get(AFTER_ACTIONS) instanceof String line && !line.isBlank() ? line : null;
+    }
+
+    /** The key in {@code messages.meta} of the line shown below a step's buttons. */
+    public static final String AFTER_ACTIONS = "after_actions";
 
     /** The cards the platform stored with the answer; an entry without a type is not shown. */
     private static List<java.util.Map<String, Object>> cardsOf(Message message) {

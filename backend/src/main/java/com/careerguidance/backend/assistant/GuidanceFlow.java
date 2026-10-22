@@ -127,6 +127,14 @@ public class GuidanceFlow implements Flow {
         return answer;
     }
 
+    /**
+     * The model's reply to a prompt a flow composed, checked with the markers it may use (none, and every marker goes) and generated for
+     * a student outside any turn context: a stronger version of an interview answer (Decision 83(e)) is neither a question nor a turn.
+     */
+    AnswerCheck.Checked writeFor(long userId, TurnListener listener, Prompt prompt, Integer maxTokens, Set<Integer> known) {
+        return AnswerCheck.check(generate(userId, listener, prompt.messages(), maxTokens), known);
+    }
+
     /** A checked answer as the reply to store: its notes (the first passage number, the markers it kept) and its grounding. */
     Reply replyOf(Prompt prompt, AnswerCheck.Checked answer, Grounding retrieved) {
         Map<String, Object> meta = new LinkedHashMap<>();

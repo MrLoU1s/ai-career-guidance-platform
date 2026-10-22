@@ -99,7 +99,7 @@ class InterviewFlowTest {
     private InterviewFlow flowWithPlan(List<String> plan) {
         AssistantProperties settings = new AssistantProperties(null, null, null, null, null, null,
                 new AssistantProperties.Prompt(7000, true, 6, 3), null, null, new AssistantProperties.Citations(true), null, null,
-                null, null, null, null, new AssistantProperties.Interview(5, 240, 1200, null, plan, null));
+                null, null, null, new AssistantProperties.Interview(5, 240, 1200, null, plan, null));
         GuidanceFlow guidance = new GuidanceFlow(retrieval, mock(NotCoveredReplies.class), prompts, model, new GenerationGuard(1, 1),
                 settings);
         RetrievalRules rules = RetrievalRules.load(Path.of("../datasets"), JsonMapper.builder().build());
@@ -752,10 +752,10 @@ class InterviewFlowTest {
         AssistantProperties.Prompt prompt = new AssistantProperties.Prompt(7000, true, 6, 3);
 
         assertThatThrownBy(() -> new AssistantProperties(null, null, null, null, null, null, prompt, null, null, null, null, null, null,
-                null, null, null, new AssistantProperties.Interview(7, 240, 1200, null, null, null)))
+                null, null, new AssistantProperties.Interview(7, 240, 1200, null, null, null)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("carried-exchanges");
         assertThatThrownBy(() -> new AssistantProperties(null, null, null, null, null, null,
-                new AssistantProperties.Prompt(7000, false, 6, 3), null, null, null, null, null, null, null, null, null,
+                new AssistantProperties.Prompt(7000, false, 6, 3), null, null, null, null, null, null, null, null,
                 new AssistantProperties.Interview(5, 240, 1200, null, null, null)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("carry-passages");
         assertThat(new AssistantProperties.Interview(5, 240, 1200, null, null, null).sections()).hasSize(4).first()
@@ -782,5 +782,197 @@ class InterviewFlowTest {
         }
         assertThatThrownBy(() -> new AssistantProperties.Interview(5, 240, 1200, null, List.of("EXAMPLE", "RIDDLE"), null))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("RIDDLE");
+    }
+
+    // ---- "Show me a stronger version": Decision 83(e), (g)(8) --------------------------------------------------------------
+
+    private static final String LONG_ANSWER = "In my second year I led a group project where we built a small inventory tracker for a "
+            + "campus shop. I split the work between four of us, wrote the data model myself, and presented the finished tool to our "
+            + "lecturer at the end of the term.";
+    private static final String STRONGER = "In my second year I led a group project where we built a small inventory tracker for a campus "
+            + "shop. I split the work between four of us and wrote the data model myself. [Add what the result was]";
+
+    /** The session after its opening and one long answer, which the model answered with {@link #GOOD}. */
+    private List<Message> afterALongAnswer() {
+        List<Message> history = new ArrayList<>(List.of(stored(flow.begin("C014"))));
+        model.reply = GOOD;
+        Reply reply = flow.handle(turn(LONG_ANSWER, new ArrayList<>(history)));
+        history.add(said(LONG_ANSWER));
+        history.add(stored(reply));
+        return history;
+    }
+
+    private Reply stronger(List<Message> history, String modelReply) {
+        model.reply = modelReply;
+        return flow.stronger(STUDENT, CONVERSATION, history, "Programme: BBIT.", TurnListener.NONE);
+    }
+
+    @Test
+    void theGuidanceOnAnAnswerOfTwentyWordsOrMoreOffersAStrongerVersionFirstAndAShorterOneDoesNot() {
+        model.reply = GOOD;
+        List<Message> opening = List.of(stored(flow.begin("C014")));
+
+        Reply long_ = flow.handle(turn(LONG_ANSWER, opening));
+        Reply short_ = flow.handle(turn("I used Mathematics once at school.", opening));
+
+        assertThat(labels(long_)).containsExactly("Show me a stronger version", InterviewFlow.SKIP, InterviewFlow.END, InterviewFlow.TRY_OTHER);
+        assertThat(buttons(long_).get(0)).containsEntry("kind", "REWRITE");
+        assertThat(labels(short_)).doesNotContain("Show me a stronger version");
+    }
+
+    @Test
+    void aSkippedQuestionIsOfferedNoStrongerVersion() {
+        model.reply = GOOD;
+
+        Reply reply = flow.handle(turn("Skip this question", List.of(stored(flow.begin("C014")))));
+
+        assertThat(labels(reply)).doesNotContain("Show me a stronger version");
+    }
+
+    @Test
+    void theClosingGuidanceOffersOnlyTheStrongerVersion() {
+        List<Message> history = new ArrayList<>(List.of(stored(flow.begin("C014"))));
+        model.reply = GOOD;
+        for (int i = 1; i <= 4; i++) {
+            Reply reply = flow.handle(turn("Answer " + i, new ArrayList<>(history)));
+            history.add(said("Answer " + i));
+            history.add(stored(reply));
+        }
+        model.reply = "You gave the situation and your action [1]. Add the result [2].";
+
+        Reply last = flow.handle(turn(LONG_ANSWER, new ArrayList<>(history),
+                new ConversationState("C014", List.of(), null, "interview", "ASKING", null)));
+
+        assertThat(labels(last)).containsExactly("Show me a stronger version");
+    }
+
+    @Test
+    void aStrongerVersionCanFollowOnlyTheGuidanceOnALongAnswerAndOnlyOnce() {
+        List<Message> history = afterALongAnswer();
+
+        assertThat(flow.canRewrite(history)).isTrue();
+        // not after the opening, not after a short answer, not after a skip
+        assertThat(flow.canRewrite(List.of(stored(flow.begin("C014"))))).isFalse();
+        List<Message> shortAnswer = new ArrayList<>(List.of(stored(flow.begin("C014"))));
+        shortAnswer.add(said("A short answer."));
+        shortAnswer.add(stored(flow.handle(turn("A short answer.", new ArrayList<>(shortAnswer.subList(0, 1))))));
+        assertThat(flow.canRewrite(shortAnswer)).isFalse();
+
+        // and not again, once its reply is the latest message
+        Reply rewrite = stronger(history, STRONGER);
+        history.add(MessageTestSupport.student(CONVERSATION, "Show me a stronger version",
+                Map.of("rewrite", true, "rewrite_request", "(request)"), Instant.now()));
+        history.add(stored(rewrite));
+        assertThat(flow.canRewrite(history)).isFalse();
+        assertThatThrownBy(() -> flow.stronger(STUDENT, CONVERSATION, history, "Programme: BBIT.", TurnListener.NONE))
+                .isInstanceOf(com.careerguidance.backend.conversation.RewriteNotAvailableException.class);
+    }
+
+    @Test
+    void aRewriteThatKeepsToWhatTheStudentSaidIsShownUnderTheFixedHeadingWithNoNewRetrievalAndNoQuestionUsedUp() {
+        List<Message> history = afterALongAnswer();
+
+        Reply reply = stronger(history, STRONGER);
+
+        assertThat(reply.text()).isEqualTo("A stronger version of your answer, using only what you said:\n\n" + STRONGER);
+        assertThat(reply.meta()).containsEntry("rewrite", true).containsEntry("flow", "interview").doesNotContainKey("rewrite_refused");
+        assertThat(reply.state()).as("the conversation's state is left as it was").isNull();
+        assertThat(reply.grounding().passages()).isEmpty();
+        assertThat(model.caps.getLast()).isEqualTo(360);
+        // the choices under the guidance stay, without the stronger-version button itself
+        assertThat(labels(reply)).containsExactly(InterviewFlow.SKIP, InterviewFlow.END, InterviewFlow.TRY_OTHER);
+        // the passages were shown with the first answer and are carried: nothing is searched again
+        verify(retrieval, times(1)).passagesOfSections(any(), any());
+    }
+
+    @Test
+    void theRequestIsTheLastMessageAndTheRulesCarryTheExceptionForIt() {
+        List<Message> history = afterALongAnswer();
+
+        Reply reply = stronger(history, STRONGER);
+
+        List<ChatMessage> sent = model.asked.getLast();
+        ChatMessage last = sent.getLast();
+        assertThat(last.role()).isEqualTo("user");
+        assertThat(last.content()).startsWith("(Write a stronger version of the student's answer to question 1, as the student would say "
+                + "it, in the first person.").contains("Arrange it by the STAR method: situation, task, action, result.")
+                .contains("in no more than 87 words.");
+        assertThat(sent.getFirst().content()).contains("The one exception is a request for a stronger version of the student's own "
+                + "answer: then rewrite only that answer, as the request says.");
+        // the answer and its guidance are carried as the turn that gave them was shown, so the prompt extends it
+        assertThat(sent).extracting(ChatMessage::content).anyMatch(content -> content.contains("Student's answer: " + LONG_ANSWER));
+        assertThat(reply.meta()).containsEntry("rewrite_request", last.content());
+    }
+
+    @Test
+    void aRewriteThatBreaksTheCheckIsNotShownAndTheStudentIsToldItCouldNotBeWritten() {
+        List<Message> history = afterALongAnswer();
+
+        Reply reply = stronger(history, "I led a team of 12 at Safaricom and we won an award.");
+
+        assertThat(reply.text()).isEqualTo("I couldn't write a stronger version using only what you said. The guidance above shows which "
+                + "parts to add next time. Whatever you type next is taken as your answer to the question above.");
+        assertThat(reply.meta()).containsEntry("rewrite", true).containsKey("rewrite_refused");
+        assertThat(reply.text()).doesNotContain("Safaricom");
+    }
+
+    @Test
+    void theRewriteIsNeverStreamedSoADraftTheCheckThenWithdrawsIsNeverSeen() {
+        List<Message> history = afterALongAnswer();
+        List<String> steps = new ArrayList<>();
+        List<String> pieces = new ArrayList<>();
+        TurnListener watcher = new TurnListener() {
+            @Override
+            public void status(Step step) {
+                steps.add(step.wire());
+            }
+
+            @Override
+            public void delta(String text) {
+                pieces.add(text);
+            }
+        };
+        model.reply = "I led a team of 12 at Safaricom and we won an award.";
+
+        Reply refused = flow.stronger(STUDENT, CONVERSATION, history, "Programme: BBIT.", watcher);
+
+        // the screen is told the status step, and no piece of the draft; the stored message alone carries the outcome
+        assertThat(steps).contains("writing");
+        assertThat(pieces).isEmpty();
+        assertThat(refused.text()).doesNotContain("Safaricom");
+
+        model.reply = STRONGER;
+        Reply shown = flow.stronger(STUDENT, CONVERSATION, history, "Programme: BBIT.", watcher);
+        assertThat(pieces).as("a rewrite that passes is not streamed either").isEmpty();
+        assertThat(shown.text()).endsWith(STRONGER);
+    }
+
+    @Test
+    void passageNumbersAreTakenOutOfARewriteButABracketedInstructionStays() {
+        List<Message> history = afterALongAnswer();
+
+        Reply reply = stronger(history, "I led a group project [1] and wrote the data model myself [2]. [Add what the result was]");
+
+        assertThat(reply.text()).contains("[Add what the result was]").doesNotContain("[1]").doesNotContain("[2]");
+    }
+
+    @Test
+    void theNextAnswerAfterARewriteIsStillTheNextQuestionAndTheRewriteIsCarriedAsItWasSent() {
+        List<Message> history = afterALongAnswer();
+        Reply rewrite = stronger(history, STRONGER);
+        String request = (String) rewrite.meta().get("rewrite_request");
+        history.add(MessageTestSupport.student(CONVERSATION, "Show me a stronger version",
+                Map.of("rewrite", true, "rewrite_request", request), Instant.now()));
+        history.add(stored(rewrite));
+        model.reply = GOOD;
+
+        flow.handle(turn("Another answer.", new ArrayList<>(history)));
+
+        List<ChatMessage> sent = model.asked.getLast();
+        assertThat(sent.getLast().content()).contains("This answers question 2 of 5");
+        // the earlier prompt, the rewrite's request exactly as it was sent, and the reply, come before the new answer
+        assertThat(sent.get(sent.size() - 3).content()).isEqualTo(request);
+        assertThat(sent.get(sent.size() - 2).content()).startsWith("A stronger version of your answer, using only what you said:");
+        assertThat(com.careerguidance.backend.conversation.InterviewPrompt.ordinal(history, history.size() - 1)).isEqualTo(1);
     }
 }

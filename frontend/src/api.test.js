@@ -300,3 +300,40 @@ describe('the answer as a stream of events (item B4)', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })
+
+describe('the interest check and the stronger version (Decision 83)', () => {
+  beforeEach(() => saveSession({ accessToken: 'abc', expiresAt: future, role: 'STUDENT' }, false))
+
+  it('reads the check, the result and the list through relative paths with the token, and sends only the answers given', async () => {
+    fetchMock.mockImplementation(() => reply(200, {}))
+
+    await api.getInterestCheck()
+    await api.getInterestResult()
+    await api.saveInterestResult([0, 1, 2])
+    await api.deleteInterestResult()
+    await api.recommendLinkedToInterests()
+    await api.continueAfterInterestCheck(12, 'done')
+
+    const calls = fetchMock.mock.calls.map(([url, init]) => `${init.method ?? 'GET'} ${url}`)
+    expect(calls).toEqual([
+      'GET /api/interests/check',
+      'GET /api/interests',
+      'PUT /api/interests',
+      'DELETE /api/interests',
+      'POST /api/recommendations/interests',
+      'POST /api/conversations/12/interest-check',
+    ])
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({ answers: [0, 1, 2] })
+    expect(JSON.parse(fetchMock.mock.calls[5][1].body)).toEqual({ outcome: 'done' })
+    expect(fetchMock.mock.calls.every(([, init]) => init.headers.Authorization === 'Bearer abc')).toBe(true)
+  })
+
+  it('asks for a stronger version with its own flag and the usual stream', async () => {
+    fetchMock.mockReturnValue(reply(200, { messageId: 9 }))
+
+    await api.askStreaming(7, 'Show me a stronger version', { rewrite: true })
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ question: 'Show me a stronger version', rewrite: true })
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/conversations/7/messages')
+  })
+})

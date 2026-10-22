@@ -48,6 +48,9 @@ public class ConversationService {
         this.extraction = extraction;
     }
 
+    /** The words stored for the student's press of "Show me a stronger version": the server's own, whatever the client sent. */
+    static final String REWRITE_QUESTION = "Show me a stronger version";
+
     /** A new conversation; the student's previous one is now finished, so its notes may be proposed in idle time (item M2). */
     public ConversationView start(long userId) {
         Conversation saved = conversations.save(new Conversation(userId, Instant.now()));
@@ -75,6 +78,25 @@ public class ConversationService {
         });
         extraction.afterNewConversation(userId, started.conversationId());
         return started;
+    }
+
+    /**
+     * The student came back from the interest check, finished or declined (Decision 83(d)): the exploration they opened it from goes on
+     * with its first question, stored as the conversation's next message, with no message of the student's and no model call.
+     *
+     * @param done the check was finished and its result stored; otherwise the student pressed Not now
+     * @throws com.careerguidance.backend.assistant.InterestCheckNotWaitingException when the conversation is not at the triage of an
+     *         exploration (it is the caller's own, or the call is a 404 first)
+     */
+    public MessageView afterInterestCheck(long userId, long conversationId, boolean done) {
+        Conversation conversation = owned(userId, conversationId);
+        Reply reply = assistant.afterInterestCheck(userId, ConversationState.from(conversation.getState()), done);
+        return tx.execute(status -> {
+            Message stored = messages.save(Message.fromAssistant(conversation.getId(), reply.text(), reply.grounding(), reply.meta(),
+                    Instant.now()));
+            conversations.findById(conversation.getId()).ifPresent(c -> c.changeState(reply.state().toMap()));
+            return MessageView.of(stored, register);
+        });
     }
 
     public List<ConversationView> list(long userId) {
@@ -119,9 +141,33 @@ public class ConversationService {
      *        {@code question} says, and the answer extends the latest one with no new retrieval
      */
     public MessageView ask(long userId, long conversationId, String question, boolean more, TurnListener listener) {
+        return ask(userId, conversationId, question, more, false, listener);
+    }
+
+    /**
+     * @param rewrite the student pressed "Show me a stronger version" under the guidance of a practice interview answer (Decision
+     *        83(e)): the message stored is the button's fixed words, with the request the model was sent, and the reply is the rewrite
+     *        of the student's latest answer
+     */
+    public MessageView ask(long userId, long conversationId, String question, boolean more, boolean rewrite, TurnListener listener) {
         Conversation conversation = owned(userId, conversationId);
         Instant askedAt = Instant.now();
         ConversationState state = ConversationState.from(conversation.getState());
+        if (rewrite) {
+            // only a practice interview has one; its message is the button's words and holds the request, which a later prompt shows
+            // again exactly as it was sent
+            if (conversation.getKind() != Conversation.Kind.INTERVIEW) {
+                throw new RewriteNotAvailableException();
+            }
+            Reply reply = assistant.runRewrite(userId, conversation.getId(), listener);
+            Map<String, Object> replyMeta = new java.util.LinkedHashMap<>(reply.meta());
+            Object request = replyMeta.remove(com.careerguidance.backend.conversation.InterviewPrompt.REWRITE_REQUEST);
+            Map<String, Object> askedMeta = new java.util.LinkedHashMap<>();
+            askedMeta.put(com.careerguidance.backend.conversation.InterviewPrompt.REWRITE, true);
+            askedMeta.put(com.careerguidance.backend.conversation.InterviewPrompt.REWRITE_REQUEST, request);
+            return store(conversation, REWRITE_QUESTION, askedMeta, askedAt,
+                    new Reply(reply.text(), reply.grounding(), replyMeta, reply.state()));
+        }
         if (more) {
             // a practice interview has no "Tell me more": its guidance is part of the session's fixed shape (FR-06)
             if (conversation.getKind() == Conversation.Kind.INTERVIEW) {

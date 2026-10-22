@@ -410,6 +410,123 @@ class InterviewIntegrationTest {
         mvc.perform(get("/api/interviews")).andExpect(status().isUnauthorized());
     }
 
+    // --- "Show me a stronger version" (Decision 83(e), (g)(8)) ----------------------------------------------------------------
+
+    private static final String LONG_ANSWER = "In my second year I led a group project where we built a small inventory tracker for a "
+            + "campus shop. I split the work between four of us, wrote the data model myself, and presented the finished tool to our "
+            + "lecturer at the end of the term.";
+    private static final String STRONGER = "In my second year I led a group project where we built a small inventory tracker for a campus "
+            + "shop. I split the work between four of us and wrote the data model myself. [Add what the result was]";
+
+    private ResultActions rewrite(String token, long conversation) throws Exception {
+        return mvc.perform(post("/api/conversations/" + conversation + "/messages")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"question\": \"Show me a stronger version\", \"rewrite\": true}"));
+    }
+
+    @Test
+    void aStrongerVersionOfALongAnswerIsOfferedOnceWrittenByOneCallStoredAndUsesNoQuestion() throws Exception {
+        long id = start(amara, "C014");
+        String guidance = answer(amara, id, LONG_ANSWER).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(guidance, "$.actions[*].kind")).startsWith("REWRITE");
+        assertThat(JsonPath.<String>read(guidance, "$.actions[0].label")).isEqualTo("Show me a stronger version");
+        int calls = generation.calls.get();
+        generation.behaviour = messages -> new Generation(STRONGER, "stop", 1500, 60);
+
+        rewrite(amara, id).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("A stronger version of your answer, using only what you said:\n\n" + STRONGER))
+                .andExpect(jsonPath("$.retrievedFrom").isEmpty());
+
+        // one model call, at the rewrite's own cap, and the request was the last message of its prompt
+        assertThat(generation.calls.get()).isEqualTo(calls + 1);
+        assertThat(generation.caps.getLast()).isEqualTo(360);
+        assertThat(generation.prompts.getLast().getLast().content()).startsWith("(Write a stronger version of the student's answer to "
+                + "question 1,").contains("Arrange it by the Present, Past, Future method: present, past, future.");
+        // stored with the server's own words and the request, and no question used up
+        assertThat(jdbc.queryForObject("SELECT content FROM messages WHERE conversation_id = ? AND sender = 'STUDENT' ORDER BY message_id "
+                + "DESC LIMIT 1", String.class, id)).isEqualTo("Show me a stronger version");
+        assertThat(jdbc.queryForObject("SELECT meta->>'rewrite_request' FROM messages WHERE conversation_id = ? AND sender = 'STUDENT' "
+                + "ORDER BY message_id DESC LIMIT 1", String.class, id)).startsWith("(Write a stronger version");
+        mvc.perform(get("/api/interviews/" + id).header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.answered").value(1));
+
+        // once for the answer: the latest message is now the rewrite
+        rewrite(amara, id).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("There is no answer here to write a stronger version of."));
+        assertThat(generation.calls.get()).isEqualTo(calls + 1);
+
+        // and the session goes on as before: the next answer is question 2, and the rewrite is carried as it was sent
+        generation.behaviour = messages -> new Generation(GOOD, "stop", 1500, 60);
+        answer(amara, id, "Second answer.").andExpect(status().isOk());
+        List<ChatMessage> next = generation.prompts.getLast();
+        assertThat(next.getLast().content()).contains("This answers question 2 of 5");
+        assertThat(next).extracting(ChatMessage::content).anyMatch(content -> content.startsWith("(Write a stronger version of the student's"))
+                .anyMatch(content -> content.startsWith("A stronger version of your answer, using only what you said:"));
+    }
+
+    @Test
+    void aRewriteThatInventsANameOrANumberIsRefusedInTheFixedWordsAndStillUsesItsOneTurn() throws Exception {
+        long id = start(amara, "C014");
+        answer(amara, id, LONG_ANSWER).andExpect(status().isOk());
+        generation.behaviour = messages -> new Generation("I led a team of 12 at Safaricom and we won an award.", "stop", 1500, 60);
+
+        rewrite(amara, id).andExpect(status().isOk()).andExpect(jsonPath("$.content").value("I couldn't write a stronger version using "
+                + "only what you said. The guidance above shows which parts to add next time. Whatever you type next is taken as your "
+                + "answer to the question above."));
+
+        assertThat(jdbc.queryForObject("SELECT meta->>'rewrite_refused' FROM messages WHERE conversation_id = ? AND sender = 'ASSISTANT' "
+                + "ORDER BY message_id DESC LIMIT 1", String.class, id)).isNotBlank();
+        rewrite(amara, id).andExpect(status().isConflict());
+    }
+
+    @Test
+    void theBrowsersStreamedRewriteCarriesTheStatusStepAndTheStoredMessageButNeverAPieceOfTheDraft() throws Exception {
+        String longest = ("I tutored first-year students in Mathematics every week, and I kept a notebook of the questions they found hardest "
+                + "so that I could prepare a short example for each of them before the next session. ").repeat(5).strip();
+        long id = start(amara, "C014");
+        answer(amara, id, longest).andExpect(status().isOk());
+        // a full-length answer is asked for its own length plus 40 words, so a rewrite as long as the answer passes the check
+        generation.behaviour = messages -> new Generation(longest + " [Add what the result was]", "stop", 1500, 260);
+
+        String passed = streamedRewrite(amara, id);
+
+        assertThat(passed).contains("event: status\ndata: {\"step\":\"writing\"}").contains("event: done\ndata: {\"messageId\":")
+                .doesNotContain("event: delta").contains("A stronger version of your answer, using only what you said:");
+        assertThat(generation.caps.getLast()).isEqualTo(360);
+
+        // and a draft the check withdraws is never seen: the student gets the status step, then the fixed sentence in the stored message
+        generation.behaviour = messages -> new Generation(GOOD, "stop", 1500, 60);
+        answer(amara, id, LONG_ANSWER).andExpect(status().isOk());
+        generation.behaviour = messages -> new Generation("I led a team of 12 at Safaricom and we won an award.", "stop", 1500, 60);
+
+        String refused = streamedRewrite(amara, id);
+
+        assertThat(refused).doesNotContain("event: delta").doesNotContain("Safaricom").contains("event: done")
+                .contains("Whatever you type next is taken as your answer to the question above.");
+    }
+
+    private String streamedRewrite(String token, long conversation) throws Exception {
+        return mvc.perform(post("/api/conversations/" + conversation + "/messages").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .accept(MediaType.TEXT_EVENT_STREAM).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"question\": \"Show me a stronger version\", \"rewrite\": true}")).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void noStrongerVersionForAShortAnswerASkipTheOpeningAPlainChatOrAnotherStudentsSession() throws Exception {
+        long id = start(amara, "C014");
+        rewrite(amara, id).andExpect(status().isConflict());                       // nothing answered yet
+        answer(amara, id, "A short answer.").andExpect(status().isOk());
+        rewrite(amara, id).andExpect(status().isConflict());                       // too short to rearrange
+        answer(amara, id, "Skip this question").andExpect(status().isOk());
+        rewrite(amara, id).andExpect(status().isConflict());                       // a skip is no answer
+        rewrite(baraka, id).andExpect(status().isNotFound());                      // another student's session
+        rewrite(amara, chat(amara)).andExpect(status().isConflict());               // not a practice interview
+        mvc.perform(post("/api/conversations/" + id + "/messages").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"question\": \"x\", \"rewrite\": true}")).andExpect(status().isUnauthorized());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM messages WHERE meta->>'rewrite' = 'true'", Integer.class)).isZero();
+    }
+
     // --- helpers -------------------------------------------------------------------------------------------------------
 
     private long start(String token, String careerId) throws Exception {

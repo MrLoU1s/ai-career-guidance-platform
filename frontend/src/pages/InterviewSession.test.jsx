@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
-import { deferred, reply, stubApi } from '../test/helpers.js'
+import { deferred, eventStream, frame, reply, stubApi } from '../test/helpers.js'
 
 // The waits are shortened so the tests need not sit through a real minute or a real five seconds.
 vi.mock('../chat/timing.js', () => ({ SLOW_AFTER_MS: 400, STATUS_POLL_MS: 100 }))
@@ -230,5 +230,142 @@ describe('a practice interview session (FR-06; item G3)', () => {
       expect(part.textContent).not.toMatch(/\b(score|scores|grade|rating|readiness|ready|ideal|model answer)\b|%/i)
     }
     expect(screen.queryByRole('button', { name: /record|microphone|voice|video|tell me more|rate|helpful/i })).toBeNull()
+  })
+})
+
+// ===== "Show me a stronger version" (Decision 83(e), (g)(8)) ===================================================================
+
+const rewriteButton = { kind: 'REWRITE', target: 'REWRITE', label: 'Show me a stronger version' }
+const guidanceWithRewrite = { ...guidance1, actions: [rewriteButton, ...buttons] }
+const REWRITE_HEADING = 'A stronger version of your answer, using only what you said:'
+const rewriteReply = {
+  messageId: 5,
+  sender: 'ASSISTANT',
+  content: `${REWRITE_HEADING}\n\nI tutored maths for two years. [Add what the result was]`,
+  createdAt: at,
+  retrievedFrom: [],
+  actions: buttons,
+}
+
+describe('a stronger version of an answer (Decision 83(e))', () => {
+  it('shows the button the server offered under the latest guidance, first, in the stored words', async () => {
+    open({
+      'GET /api/interviews/7': reply(200, view({ answered: 1 })),
+      'GET /api/conversations/7/messages': reply(200, [opening, answer1, guidanceWithRewrite]),
+    })
+    await screen.findByText(/You gave the situation/)
+
+    const next = within(thread()).getByRole('list', { name: 'Next steps' })
+    expect(within(next).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Show me a stronger version',
+      'Skip this question',
+      'End the practice',
+    ])
+  })
+
+  it('offers none when the server offered none (a short answer)', async () => {
+    open({
+      'GET /api/interviews/7': reply(200, view({ answered: 1 })),
+      'GET /api/conversations/7/messages': reply(200, [opening, answer1, guidance1]),
+    })
+    await screen.findByText(/You gave the situation/)
+
+    expect(screen.queryByRole('button', { name: 'Show me a stronger version' })).toBeNull()
+  })
+
+  it('sends the press as its own request, with no answer in the box and no question used up, and shows the reply under its heading', async () => {
+    const user = userEvent.setup()
+    const gate = deferred()
+    let rewritten = false
+    open({
+      'GET /api/interviews/7': () => reply(200, view({ answered: 1 })),
+      'GET /api/conversations/7/messages': () =>
+        reply(200, rewritten ? [opening, answer1, guidanceWithRewrite, { ...answer1, messageId: 4, content: 'Show me a stronger version' }, rewriteReply]
+          : [opening, answer1, guidanceWithRewrite]),
+      'POST /api/conversations/7/messages': () =>
+        gate.promise.then((released) => {
+          rewritten = true
+          return released
+        }),
+      'GET /api/conversations/answer-status': reply(200, { state: 'ANSWERING' }),
+    })
+    await screen.findByText(/You gave the situation/)
+
+    await user.click(screen.getByRole('button', { name: 'Show me a stronger version' }))
+
+    await waitFor(() => expect(api.count('POST /api/conversations/7/messages')).toBe(1))
+    expect(api.bodyOf('POST /api/conversations/7/messages')).toEqual({ question: 'Show me a stronger version', rewrite: true })
+    expect(box()).toHaveValue('')
+    gate.resolve(reply(200, rewriteReply))
+    expect(await screen.findByText(new RegExp(REWRITE_HEADING))).toBeInTheDocument()
+    // once per answer: the latest message is the rewrite, which carries no such button, and the guidance's is gone with it
+    expect(screen.queryByRole('button', { name: 'Show me a stronger version' })).toBeNull()
+    expect(within(thread()).getByRole('list', { name: 'Next steps' })).toBeInTheDocument()
+  })
+
+  it('shows only the status step while it is written, never a draft, and then the stored refusal with its closing sentence (Decision 87)', async () => {
+    const user = userEvent.setup()
+    const feed = eventStream()
+    const refusal = {
+      ...rewriteReply,
+      content:
+        "I couldn't write a stronger version using only what you said. The guidance above shows which parts to add next time. " +
+        'Whatever you type next is taken as your answer to the question above.',
+    }
+    let stored = false
+    open({
+      'GET /api/interviews/7': () => reply(200, view({ answered: 1 })),
+      'GET /api/conversations/7/messages': () =>
+        reply(200, stored ? [opening, answer1, guidanceWithRewrite, { ...answer1, messageId: 4, content: 'Show me a stronger version' }, refusal]
+          : [opening, answer1, guidanceWithRewrite]),
+      'POST /api/conversations/7/messages': () => ({ status: 200, stream: feed.stream }),
+      'GET /api/conversations/answer-status': reply(200, { state: 'ANSWERING' }),
+    })
+    await screen.findByText(/You gave the situation/)
+
+    await user.click(screen.getByRole('button', { name: 'Show me a stronger version' }))
+    await waitFor(() => expect(api.count('POST /api/conversations/7/messages')).toBe(1))
+    feed.send(frame('status', { step: 'writing' }))
+
+    // the progress sentence for the step stands in for the reply, which is one piece, sent at the end
+    expect(await screen.findByText('Writing your answer…')).toBeInTheDocument()
+    expect(screen.queryByText(new RegExp(REWRITE_HEADING))).toBeNull()
+
+    stored = true
+    feed.send(frame('done', { messageId: 5, content: refusal.content }))
+    feed.close()
+    expect(await screen.findByText(/Whatever you type next is taken as your answer to the question above\./)).toBeInTheDocument()
+    expect(box()).toHaveValue('')
+  })
+
+  it("shows the server's reason when it could not be written, and does not put the button's words in the answer box", async () => {
+    const user = userEvent.setup()
+    open({
+      'GET /api/interviews/7': reply(200, view({ answered: 1 })),
+      'GET /api/conversations/7/messages': reply(200, [opening, answer1, guidanceWithRewrite]),
+      'POST /api/conversations/7/messages': reply(409, { status: 409, detail: 'There is no answer here to write a stronger version of.' }),
+    })
+    await screen.findByText(/You gave the situation/)
+
+    await user.click(screen.getByRole('button', { name: 'Show me a stronger version' }))
+
+    expect(await screen.findByText('There is no answer here to write a stronger version of.')).toBeInTheDocument()
+    expect(box()).toHaveValue('')
+  })
+
+  it('keeps the button under the last guidance of a finished session, and nothing else of its choices', async () => {
+    open({
+      'GET /api/interviews/7': reply(200, view({ answered: 5, finished: true })),
+      'GET /api/conversations/7/messages': reply(200, [
+        opening,
+        answer1,
+        { ...guidance1, content: 'You gave the action.\n\nThat was the last question.', actions: [rewriteButton] },
+      ]),
+    })
+
+    expect(await screen.findByText('That was the last question.')).toBeInTheDocument()
+    const next = within(thread()).getByRole('list', { name: 'Next steps' })
+    expect(within(next).getAllByRole('button').map((b) => b.textContent)).toEqual(['Show me a stronger version'])
+    expect(screen.queryByLabelText('Your answer')).toBeNull()
   })
 })

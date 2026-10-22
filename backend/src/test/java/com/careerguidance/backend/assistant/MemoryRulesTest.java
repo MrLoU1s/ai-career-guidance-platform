@@ -173,7 +173,7 @@ class MemoryRulesTest {
             ConversationSummaries stored) {
         AssistantProperties settings = new AssistantProperties(null, null, null, null, null,
                 new AssistantProperties.Summary("idle", 120, 2), new AssistantProperties.Prompt(7000, true, 6, 3), null, null,
-                null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null);
         return new RollingSummary(prompts, mock(MessageRepository.class), stored, background, mock(GenerationClient.class), memory,
                 settings);
     }

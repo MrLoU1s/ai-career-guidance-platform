@@ -10,6 +10,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.careerguidance.backend.interest.InterestItems;
+
+import tools.jackson.databind.json.JsonMapper;
+
 /**
  * The source credits the knowledge base's licences require (Decision 48(f)): the attribution text of every
  * source that asks for one and is used anywhere in the knowledge base. Each "Retrieved from:" line links here,
@@ -46,6 +50,11 @@ public final class SourceCredits {
             }
             for (Map<String, String> row : Csv.read(Files.readString(datasetsDir.resolve("provenance.csv")))) {
                 used.add(row.get("source_id").strip());
+            }
+            // The interest check shows the Mini-IP's items word for word under CC BY-ND 4.0 (Decision 83(a)): its source is used by
+            // the application itself, not by a document or a careers field, and its attribution belongs on this page too.
+            if (Files.exists(datasetsDir.resolve(InterestItems.FILE))) {
+                used.add(InterestItems.load(datasetsDir, JsonMapper.builder().build()).sourceId());
             }
             List<Map<String, String>> sources = Csv.read(Files.readString(datasetsDir.resolve("sources.csv")));
             return build(used, sources);

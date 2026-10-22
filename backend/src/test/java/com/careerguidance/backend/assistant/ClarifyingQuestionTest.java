@@ -39,7 +39,7 @@ class ClarifyingQuestionTest {
     @BeforeEach
     void aFlowThatStopsWhenItReachesThePrompt() {
         AssistantProperties settings = new AssistantProperties(null, null, null, null, null, null, null, null, null, null, null,
-                null, null, new AssistantProperties.Clarify(true, 0.03, 3), null, null, null);
+                null, null, new AssistantProperties.Clarify(true, 0.03, 3), null, null);
         flow = new GuidanceFlow(retrieval, mock(NotCoveredReplies.class), prompts, generation, new GenerationGuard(1, 1), settings);
         when(prompts.composeWith(any(), any(), any(), any(), any(), any())).thenThrow(new IllegalStateException("went to the model"));
     }
@@ -116,7 +116,7 @@ class ClarifyingQuestionTest {
     void atMostTheSettingsManyCareersAreOffered() {
         found(passage("profile-c004", 1, 0.80), passage("profile-c001", 2, 0.80), passage("profile-c014", 3, 0.80));
         AssistantProperties two = new AssistantProperties(null, null, null, null, null, null, null, null, null, null, null, null,
-                null, new AssistantProperties.Clarify(true, 0.03, 2), null, null, null);
+                null, new AssistantProperties.Clarify(true, 0.03, 2), null, null);
         GuidanceFlow limited = new GuidanceFlow(retrieval, mock(NotCoveredReplies.class), prompts, generation,
                 new GenerationGuard(1, 1), two);
 

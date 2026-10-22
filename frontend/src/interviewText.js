@@ -39,6 +39,8 @@ export const ANSWER_PLACEHOLDER = 'Write your answer here…'
 export const SEND_ANSWER = 'Send answer'
 export const FINISHED_NOTE = 'This practice session is finished. Your answers and the guidance are kept here, and you can read them again.'
 export const START_ANOTHER = 'Start another practice'
+// The words stored for the student's press of "Show me a stronger version" (Decision 83(e)); the server stores its own whatever is sent.
+export const REWRITE_QUESTION = 'Show me a stronger version'
 
 /** The count under the box, against the longest answer the server accepts. */
 export function charactersLeft(length, max) {

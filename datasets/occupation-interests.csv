@@ -1,0 +1,228 @@
+career_id,soc,soc_title,oi_r,oi_i,oi_a,oi_s,oi_e,oi_c,ih1,ih2,ih3
+C001,15-1252.00,Software Developers,3.61,6.05,2.37,1.81,1.87,5.62,I,C,
+C002,13-2011.00,Accountants and Auditors,1.14,3.57,1.08,2.13,3.87,7.00,C,E,I
+C003,29-1141.00,Registered Nurses,3.46,4.71,1.34,5.57,2.38,4.75,S,C,I
+C004,17-2051.00,Civil Engineers,6.43,5.15,2.21,1.69,2.66,4.61,R,I,C
+C005,29-1051.00,Pharmacists,2.82,5.67,1.48,4.88,2.62,4.56,I,S,C
+C006,15-1211.00,Computer Systems Analysts,3.27,6.39,1.98,1.91,2.23,5.93,I,C,
+C007,15-1244.00,Network and Computer Systems Administrators,4.19,4.04,1.00,2.22,3.46,6.18,C,R,I
+C008,13-2052.00,Personal Financial Advisors,1.00,3.27,1.69,4.07,5.85,5.61,E,C,S
+C009,27-3031.00,Public Relations Specialists,1.00,2.72,4.68,3.94,5.82,3.45,E,A,S
+C010,23-1011.00,Lawyers,1.12,4.38,2.40,3.48,5.51,4.59,E,C,I
+C011,19-3094.00,Political Scientists,1.00,6.71,3.87,3.42,3.61,3.52,I,A,
+C012,19-3041.00,Sociologists,1.56,6.50,3.99,4.36,3.08,3.60,I,S,A
+C013,17-2071.00,Electrical Engineers,6.02,5.45,2.12,1.72,2.44,4.43,R,I,C
+C014,15-2011.00,Actuaries,1.78,4.45,1.13,2.49,3.33,6.29,C,I,E
+C015,13-1023.00,"Purchasing Agents, Except Wholesale, Retail, and Farm Products",3.50,1.82,1.19,1.93,5.09,5.65,C,E,R
+C016,13-1121.00,"Meeting, Convention, and Event Planners",1.00,1.56,2.49,4.56,7.00,4.96,E,C,S
+C017,43-9111.00,Statistical Assistants,2.37,4.48,1.00,1.40,1.74,7.00,C,I,
+C018,29-1215.00,Family Medicine Physicians,3.75,6.08,1.45,6.21,2.34,3.95,S,I,
+C019,19-2021.00,Atmospheric and Space Scientists,4.77,6.26,2.72,2.49,2.68,4.45,I,R,C
+C020,19-2031.00,Chemists,5.67,6.71,1.52,1.14,1.60,4.81,I,R,C
+C021,17-2141.00,Mechanical Engineers,6.39,5.12,2.02,1.22,1.97,4.83,R,I,C
+C022,17-2041.00,Chemical Engineers,6.27,5.75,1.80,1.02,1.85,4.54,R,I,C
+C023,15-1241.01,Telecommunications Engineering Specialists,4.54,4.29,1.90,2.31,3.07,4.95,C,R,I
+C024,29-1131.00,Veterinarians,5.98,5.98,1.00,3.45,1.70,3.47,I,R,
+C025,29-1031.00,Dietitians and Nutritionists,3.03,4.80,2.40,5.50,3.42,3.35,S,I,
+C026,13-1111.00,Management Analysts,1.37,5.44,1.63,2.82,4.81,6.05,C,I,E
+C027,15-1253.00,Software Quality Assurance Analysts and Testers,3.80,5.76,1.69,1.53,1.57,5.67,I,C,R
+C028,15-1242.00,Database Administrators,2.83,4.83,1.20,2.29,2.94,6.61,C,I,
+C029,25-4011.00,Archivists,2.88,4.72,2.89,2.96,1.83,5.97,C,I,
+C030,25-4022.00,Librarians and Media Collections Specialists,2.32,3.63,2.65,4.04,2.75,5.83,C,S,I
+C031,27-1013.00,"Fine Artists, Including Painters, Sculptors, and Illustrators",4.05,2.68,7.00,2.28,2.37,2.34,A,R,
+C032,29-1141.03,Critical Care Nurses,3.91,5.02,1.70,5.56,2.20,4.23,S,I,C
+C033,19-5011.00,Occupational Health and Safety Specialists,4.45,4.98,1.28,3.45,3.20,4.70,I,C,R
+C034,25-2031.00,"Secondary School Teachers, Except Special and Career/Technical Education",2.73,3.19,3.77,7.00,2.90,3.61,S,,
+C035,25-2021.00,"Elementary School Teachers, Except Special Education",2.64,3.35,3.87,7.00,2.57,3.78,S,,
+C037,19-3011.00,Economists,1.35,7.00,2.43,2.40,3.93,4.53,I,C,E
+C038,27-3043.05,"Poets, Lyricists and Creative Writers",1.17,3.58,7.00,2.83,3.17,2.88,A,I,
+C039,19-2011.00,Astronomers,5.07,7.00,3.28,2.71,1.87,4.04,I,R,
+C040,19-2012.00,Physicists,4.94,7.00,2.75,2.12,1.77,4.80,I,R,C
+C041,15-2021.00,Mathematicians,3.22,7.00,3.23,1.95,1.11,5.03,I,C,
+C042,15-2031.00,Operations Research Analysts,1.90,6.26,2.18,2.02,3.14,5.76,I,C,
+C043,15-2041.00,Statisticians,2.14,6.58,1.77,1.71,1.82,6.03,I,C,
+C044,15-2041.01,Biostatisticians,2.43,7.00,2.80,3.11,1.98,4.40,I,C,
+C045,19-1029.04,Biologists,4.11,7.00,2.40,2.62,2.76,4.45,I,C,R
+C046,19-1011.00,Animal Scientists,5.24,6.93,1.96,1.97,2.40,3.36,I,R,
+C047,19-1032.00,Foresters,5.32,4.48,1.25,2.30,3.78,4.39,R,I,C
+C048,19-1031.00,Conservation Scientists,5.15,5.70,1.97,2.87,3.16,3.98,I,R,C
+C049,17-2081.00,Environmental Engineers,5.17,6.10,1.96,2.22,3.17,4.59,I,R,C
+C050,17-2021.00,Agricultural Engineers,6.65,6.29,2.19,1.73,2.31,3.77,R,I,
+C051,17-2141.02,Automotive Engineers,6.17,5.67,2.55,1.37,2.13,4.06,R,I,C
+C052,17-1011.00,"Architects, Except Landscape and Naval",4.92,3.88,4.13,2.53,3.65,4.44,R,C,A
+C053,17-1012.00,Landscape Architects,5.42,4.73,4.68,2.67,3.65,3.70,R,I,A
+C054,29-1021.00,"Dentists, General",5.23,5.48,1.17,4.41,2.00,3.71,I,R,S
+C055,29-1022.00,Oral and Maxillofacial Surgeons,5.75,5.84,1.17,4.47,2.17,3.60,I,R,S
+C056,29-1023.00,Orthodontists,5.60,5.72,1.57,4.01,1.45,4.58,I,R,C
+C057,29-1024.00,Prosthodontists,6.17,5.54,1.78,4.59,1.43,3.22,R,I,S
+C058,25-2012.00,"Kindergarten Teachers, Except Special Education",2.68,3.11,3.99,7.00,2.48,3.80,S,A,
+C059,13-2061.00,Financial Examiners,1.34,3.60,1.00,2.50,4.63,6.40,C,E,I
+C060,13-2031.00,Budget Analysts,1.00,3.72,1.58,2.25,4.91,7.00,C,E,I
+C061,13-2041.00,Credit Analysts,1.00,3.79,1.00,2.41,4.55,6.85,C,E,I
+C062,13-1071.00,Human Resources Specialists,1.03,2.52,1.35,3.78,5.67,5.52,E,C,S
+C063,15-1251.00,Computer Programmers,3.37,5.10,2.51,1.98,2.09,5.92,C,I,
+C064,15-1212.00,Information Security Analysts,3.56,5.40,1.34,2.11,2.85,6.08,C,I,
+C065,19-3092.00,Geographers,5.11,6.74,3.69,2.72,2.10,3.69,I,R,
+C066,19-3093.00,Historians,2.39,5.32,3.70,3.22,2.35,4.87,I,C,
+C067,21-1015.00,Rehabilitation Counselors,1.23,3.27,2.98,6.80,3.56,3.26,S,,
+C068,15-1221.00,Computer and Information Research Scientists,3.74,7.00,2.95,2.00,2.49,4.80,I,C,
+C069,15-1254.00,Web Developers,2.98,5.01,3.13,2.22,2.96,5.03,C,I,
+C070,15-1252.00,Software Developers,3.61,6.05,2.37,1.81,1.87,5.62,I,C,
+C071,15-1255.00,Web and Digital Interface Designers,2.59,4.88,4.48,2.20,3.13,4.40,I,A,C
+C072,15-1252.00,Software Developers,3.61,6.05,2.37,1.81,1.87,5.62,I,C,
+C073,15-1243.00,Database Architects,2.63,5.63,2.16,1.91,2.68,6.12,C,I,
+C074,15-1244.00,Network and Computer Systems Administrators,4.19,4.04,1.00,2.22,3.46,6.18,C,R,I
+C075,15-1299.08,Computer Systems Engineers/Architects,4.10,5.46,1.88,2.10,3.03,5.76,C,I,R
+C076,15-1299.06,Digital Forensics Analysts,3.20,6.11,1.69,1.65,2.71,6.03,I,C,
+C077,15-1299.05,Information Security Engineers,4.30,5.54,1.33,1.83,2.66,6.06,C,I,R
+C078,15-1299.05,Information Security Engineers,4.30,5.54,1.33,1.83,2.66,6.06,C,I,R
+C079,13-1041.00,Compliance Officers,2.51,3.07,1.00,2.97,4.08,6.33,C,E,
+C080,15-1241.00,Computer Network Architects,4.04,5.28,2.25,2.17,3.20,5.06,I,C,R
+C081,15-1252.00,Software Developers,3.61,6.05,2.37,1.81,1.87,5.62,I,C,
+C082,15-2051.00,Data Scientists,2.17,6.98,2.61,1.66,1.71,5.39,I,C,
+C083,15-1221.00,Computer and Information Research Scientists,3.74,7.00,2.95,2.00,2.49,4.80,I,C,
+C084,15-1243.01,Data Warehousing Specialists,2.93,4.79,1.62,2.03,3.05,6.38,C,I,
+C085,17-2199.08,Robotics Engineers,6.18,5.61,1.79,1.49,1.79,4.48,R,I,C
+C086,15-1221.00,Computer and Information Research Scientists,3.74,7.00,2.95,2.00,2.49,4.80,I,C,
+C087,15-1221.00,Computer and Information Research Scientists,3.74,7.00,2.95,2.00,2.49,4.80,I,C,
+C088,15-1299.08,Computer Systems Engineers/Architects,4.10,5.46,1.88,2.10,3.03,5.76,C,I,R
+C089,15-1212.00,Information Security Analysts,3.56,5.40,1.34,2.11,2.85,6.08,C,I,
+C090,15-1241.00,Computer Network Architects,4.04,5.28,2.25,2.17,3.20,5.06,I,C,R
+C091,15-1244.00,Network and Computer Systems Administrators,4.19,4.04,1.00,2.22,3.46,6.18,C,R,I
+C092,15-1252.00,Software Developers,3.61,6.05,2.37,1.81,1.87,5.62,I,C,
+C093,15-1299.08,Computer Systems Engineers/Architects,4.10,5.46,1.88,2.10,3.03,5.76,C,I,R
+C094,15-1299.07,Blockchain Engineers,3.40,5.28,2.07,1.57,3.39,5.69,C,I,
+C095,13-1151.00,Training and Development Specialists,2.03,4.03,3.19,5.64,3.68,3.76,S,I,
+C096,11-3021.00,Computer and Information Systems Managers,2.68,4.49,1.47,2.35,5.09,5.94,C,E,I
+C097,15-1232.00,Computer User Support Specialists,4.13,3.77,1.00,3.31,2.36,6.02,C,R,I
+C098,15-1231.00,Computer Network Support Specialists,4.38,4.61,1.00,2.28,2.64,5.45,C,I,R
+C099,15-1299.01,Web Administrators,2.45,4.41,2.42,2.27,3.77,5.54,C,I,E
+C100,17-2061.00,Computer Hardware Engineers,5.69,5.56,1.83,1.82,1.98,5.37,R,I,C
+C101,17-2199.05,Mechatronics Engineers,5.68,5.55,2.43,1.58,1.72,4.84,R,I,C
+C102,27-4012.00,Broadcast Technicians,4.80,2.99,2.82,2.13,2.50,5.14,C,R,
+C103,27-4014.00,Sound Engineering Technicians,5.14,2.68,4.45,1.69,2.16,4.22,R,A,C
+C104,17-2031.00,Bioengineers and Biomedical Engineers,5.44,6.75,2.11,2.45,1.84,4.48,I,R,C
+C105,19-1029.01,Bioinformatics Scientists,3.81,7.00,2.51,1.64,1.26,5.04,I,C,R
+C106,19-2042.00,"Geoscientists, Except Hydrologists and Geographers",5.59,7.00,2.72,2.24,1.65,4.16,I,R,C
+C107,19-2043.00,Hydrologists,5.84,6.41,1.63,2.14,2.29,4.31,I,R,C
+C108,19-1023.00,Zoologists and Wildlife Biologists,5.43,6.99,2.31,2.55,2.33,3.70,I,R,
+C109,19-1013.00,Soil and Plant Scientists,6.43,6.71,2.11,1.67,1.71,3.41,I,R,
+C110,19-1023.00,Zoologists and Wildlife Biologists,5.43,6.99,2.31,2.55,2.33,3.70,I,R,
+C111,19-1023.00,Zoologists and Wildlife Biologists,5.43,6.99,2.31,2.55,2.33,3.70,I,R,
+C112,19-1022.00,Microbiologists,5.29,7.00,1.92,1.98,1.07,3.85,I,R,C
+C113,19-1042.00,"Medical Scientists, Except Epidemiologists",4.27,7.00,2.42,3.29,2.22,3.70,I,R,
+C114,19-1021.00,Biochemists and Biophysicists,5.11,7.00,2.61,2.15,1.83,3.64,I,R,
+C115,19-1013.00,Soil and Plant Scientists,6.43,6.71,2.11,1.67,1.71,3.41,I,R,
+C116,19-1013.00,Soil and Plant Scientists,6.43,6.71,2.11,1.67,1.71,3.41,I,R,
+C117,19-2041.00,"Environmental Scientists and Specialists, Including Health",4.76,7.00,1.87,2.75,2.56,4.32,I,R,C
+C118,19-1023.00,Zoologists and Wildlife Biologists,5.43,6.99,2.31,2.55,2.33,3.70,I,R,
+C119,17-2051.00,Civil Engineers,6.43,5.15,2.21,1.69,2.66,4.61,R,I,C
+C120,17-2051.01,Transportation Engineers,5.37,5.08,2.13,1.97,3.09,4.41,R,I,C
+C121,17-2141.00,Mechanical Engineers,6.39,5.12,2.02,1.22,1.97,4.83,R,I,C
+C122,17-2121.00,Marine Engineers and Naval Architects,5.74,5.71,2.62,1.27,3.26,4.31,R,I,C
+C123,17-2151.00,"Mining and Geological Engineers, Including Mining Safety Engineers",6.08,5.58,1.55,1.84,2.75,4.64,R,I,C
+C124,17-2112.03,Manufacturing Engineers,5.27,4.53,2.22,1.60,3.09,4.41,R,I,C
+C125,17-2112.00,Industrial Engineers,4.96,4.99,1.58,1.37,3.29,5.35,C,I,R
+C126,17-2071.00,Electrical Engineers,6.02,5.45,2.12,1.72,2.44,4.43,R,I,C
+C127,19-3051.00,Urban and Regional Planners,3.22,5.31,3.06,3.03,4.46,3.96,I,E,C
+C128,17-1022.00,Surveyors,5.25,4.73,2.12,1.63,1.88,5.29,C,R,I
+C129,17-1021.00,Cartographers and Photogrammetrists,4.62,5.18,3.55,1.78,1.64,5.34,C,I,R
+C130,29-1221.00,"Pediatricians, General",3.64,6.18,1.88,6.64,2.54,3.58,S,I,
+C131,29-1223.00,Psychiatrists,2.30,6.59,2.65,5.83,1.95,3.60,I,S,
+C132,29-1224.00,Radiologists,4.89,6.62,1.37,3.85,2.17,4.47,I,R,C
+C133,29-1211.00,Anesthesiologists,5.18,5.73,1.17,5.25,2.50,3.69,I,S,R
+C134,19-1041.00,Epidemiologists,2.82,7.00,2.19,4.11,2.37,3.63,I,S,
+C135,29-1161.00,Nurse Midwives,3.24,4.25,1.94,5.96,2.97,3.40,S,I,
+C136,29-1071.00,Physician Assistants,4.00,4.94,1.16,5.89,1.98,4.46,S,I,C
+C137,51-9081.00,Dental Laboratory Technicians,6.61,4.46,1.52,2.67,1.00,4.12,R,I,C
+C138,29-1123.00,Physical Therapists,4.33,4.87,2.17,5.91,2.49,3.07,S,I,R
+C139,29-1122.00,Occupational Therapists,3.57,4.23,3.07,6.08,1.83,3.12,S,I,
+C140,29-1041.00,Optometrists,4.80,5.78,1.60,5.02,2.27,3.92,I,S,R
+C141,29-2034.00,Radiologic Technologists and Technicians,5.90,4.88,1.00,3.41,1.00,5.08,R,C,I
+C142,29-2012.00,Medical and Clinical Laboratory Technicians,6.01,5.89,1.00,2.88,1.00,4.85,R,I,C
+C143,29-2056.00,Veterinary Technologists and Technicians,6.71,5.26,1.00,3.02,1.00,4.56,R,I,C
+C144,29-2072.00,Medical Records Specialists,2.86,4.33,1.00,3.41,1.88,6.95,C,I,
+C145,21-1094.00,Community Health Workers,2.00,3.49,2.22,6.58,3.53,3.38,S,,
+C146,19-5011.00,Occupational Health and Safety Specialists,4.45,4.98,1.28,3.45,3.20,4.70,I,C,R
+C147,11-9111.00,Medical and Health Services Managers,2.05,3.75,1.45,4.40,5.95,5.17,E,C,S
+C148,19-3033.00,Clinical and Counseling Psychologists,1.05,5.58,3.06,6.57,2.65,3.49,S,I,
+C149,19-3032.00,Industrial-Organizational Psychologists,1.05,5.34,3.13,3.99,4.71,4.28,I,E,C
+C150,19-3034.00,School Psychologists,1.00,5.00,3.31,6.77,2.82,4.01,S,I,C
+C151,21-1014.00,Mental Health Counselors,1.31,4.42,3.06,6.79,2.96,3.43,S,I,
+C152,21-1021.00,"Child, Family, and School Social Workers",1.70,3.32,2.90,6.85,2.94,3.57,S,,
+C153,21-2011.00,Clergy,2.10,2.11,3.44,5.91,4.17,2.89,S,E,
+C154,21-2011.00,Clergy,2.10,2.11,3.44,5.91,4.17,2.89,S,E,
+C155,25-4012.00,Curators,2.47,3.43,2.98,3.82,3.84,5.36,C,E,S
+C156,27-3043.00,Writers and Authors,1.00,3.25,6.68,2.86,4.75,3.34,A,E,
+C157,27-3041.00,Editors,1.03,2.90,5.39,2.56,4.13,4.68,A,C,E
+C158,27-3023.00,"News Analysts, Reporters, and Journalists",1.47,4.16,5.09,2.80,3.95,3.64,A,I,E
+C159,27-3023.00,"News Analysts, Reporters, and Journalists",1.47,4.16,5.09,2.80,3.95,3.64,A,I,E
+C160,27-3011.00,Broadcast Announcers and Radio Disc Jockeys,1.66,2.01,5.68,3.54,4.38,3.11,A,E,S
+C161,27-3091.00,Interpreters and Translators,1.89,3.19,4.28,3.48,1.90,4.79,C,A,S
+C162,27-3091.00,Interpreters and Translators,1.89,3.19,4.28,3.48,1.90,4.79,C,A,S
+C163,27-1013.00,"Fine Artists, Including Painters, Sculptors, and Illustrators",4.05,2.68,7.00,2.28,2.37,2.34,A,R,
+C164,27-1024.00,Graphic Designers,3.38,2.86,7.00,2.16,3.43,3.92,A,C,
+C165,27-2041.00,Music Directors and Composers,2.07,2.28,7.00,3.04,4.82,2.63,A,E,
+C166,27-2032.00,Choreographers,3.63,2.22,7.00,3.96,3.77,2.13,A,S,
+C167,27-2012.00,Producers and Directors,2.13,2.24,6.14,3.12,5.78,3.56,A,E,
+C168,27-4032.00,Film and Video Editors,3.14,1.91,5.61,1.96,3.08,3.75,A,C,
+C169,27-2012.00,Producers and Directors,2.13,2.24,6.14,3.12,5.78,3.56,A,E,
+C170,25-1194.00,"Career/Technical Education Teachers, Postsecondary",3.75,4.15,3.15,6.61,2.11,3.29,S,I,
+C171,13-1151.00,Training and Development Specialists,2.03,4.03,3.19,5.64,3.68,3.76,S,I,
+C172,11-3031.00,Financial Managers,1.36,2.46,1.59,3.04,7.00,5.56,E,C,
+C173,11-3121.00,Human Resources Managers,1.26,2.31,1.50,3.88,7.00,5.54,E,C,S
+C174,11-2022.00,Sales Managers,1.49,1.67,1.36,3.37,7.00,5.53,E,C,
+C175,11-2021.00,Marketing Managers,1.00,2.90,2.45,2.82,7.00,4.70,E,C,
+C176,11-2032.00,Public Relations Managers,1.00,2.34,3.67,4.18,7.00,4.39,E,C,S
+C177,11-2011.00,Advertising and Promotions Managers,1.00,1.69,3.87,3.14,7.00,4.43,E,C,A
+C178,11-9021.00,Construction Managers,4.68,3.18,1.70,2.35,5.73,4.80,E,C,R
+C179,11-9013.00,"Farmers, Ranchers, and Other Agricultural Managers",5.16,2.74,1.06,2.63,5.52,4.53,E,R,C
+C180,11-9121.00,Natural Sciences Managers,2.74,5.87,2.44,3.09,5.60,4.22,I,E,C
+C181,11-9121.00,Natural Sciences Managers,2.74,5.87,2.44,3.09,5.60,4.22,I,E,C
+C182,11-9013.00,"Farmers, Ranchers, and Other Agricultural Managers",5.16,2.74,1.06,2.63,5.52,4.53,E,R,C
+C183,11-3051.00,Industrial Production Managers,4.00,2.92,1.40,1.85,6.03,5.21,E,C,R
+C184,11-3071.00,"Transportation, Storage, and Distribution Managers",3.60,2.64,1.00,2.39,5.99,5.74,E,C,
+C185,11-9081.00,Lodging Managers,2.69,1.10,1.43,4.31,6.21,5.22,E,C,S
+C186,11-9051.00,Food Service Managers,4.16,1.96,1.63,3.53,5.97,5.06,E,C,R
+C187,11-9141.00,"Property, Real Estate, and Community Association Managers",3.28,2.11,1.69,3.53,6.67,5.26,E,C,
+C188,11-1021.00,General and Operations Managers,2.20,2.37,1.29,3.38,7.00,5.34,E,C,
+C189,13-2011.00,Accountants and Auditors,1.14,3.57,1.08,2.13,3.87,7.00,C,E,I
+C190,13-1161.00,Market Research Analysts and Marketing Specialists,1.08,4.60,2.56,2.47,5.52,4.62,E,C,I
+C191,13-1161.00,Market Research Analysts and Marketing Specialists,1.08,4.60,2.56,2.47,5.52,4.62,E,C,I
+C192,13-1161.00,Market Research Analysts and Marketing Specialists,1.08,4.60,2.56,2.47,5.52,4.62,E,C,I
+C193,41-3031.00,"Securities, Commodities, and Financial Services Sales Agents",1.26,2.53,1.29,3.07,6.08,5.27,E,C,
+C194,13-2072.00,Loan Officers,1.43,2.32,1.00,3.65,4.98,6.08,C,E,S
+C195,43-3031.00,"Bookkeeping, Accounting, and Auditing Clerks",1.63,2.18,1.00,1.49,2.87,7.00,C,E,
+C196,13-2023.00,Appraisers and Assessors of Real Estate,2.70,2.85,1.61,2.63,4.87,5.81,C,E,
+C197,13-2053.00,Insurance Underwriters,1.72,3.64,1.00,2.84,4.50,6.16,C,E,I
+C198,41-9022.00,Real Estate Sales Agents,2.12,1.47,1.92,3.52,6.46,4.94,E,C,S
+C199,41-3041.00,Travel Agents,1.15,1.51,1.90,4.31,5.78,5.77,E,C,S
+C200,43-6011.00,Executive Secretaries and Executive Administrative Assistants,1.32,1.94,1.35,3.94,5.51,6.41,C,E,S
+C201,13-2081.00,"Tax Examiners and Collectors, and Revenue Agents",1.21,2.47,1.00,3.15,4.38,6.85,C,E,
+C202,33-3021.00,Detectives and Criminal Investigators,4.18,4.90,1.20,2.73,4.04,4.83,I,C,R
+C203,17-3022.00,Civil Engineering Technologists and Technicians,5.75,5.37,2.88,1.55,2.00,5.27,R,I,C
+C204,17-3023.00,Electrical and Electronic Engineering Technologists and Technicians,6.26,5.20,1.76,1.78,1.31,5.00,R,I,C
+C205,17-3027.00,Mechanical Engineering Technologists and Technicians,6.26,5.37,2.19,1.19,1.08,4.76,R,I,C
+C206,49-2091.00,Avionics Technicians,7.00,4.31,1.16,1.38,1.06,4.41,R,C,I
+C207,19-4031.00,Chemical Technicians,5.45,5.80,1.51,1.64,1.13,5.25,I,R,C
+C208,17-3011.00,Architectural and Civil Drafters,5.54,4.23,4.48,1.55,1.53,4.89,R,C,A
+C209,19-4092.00,Forensic Science Technicians,5.18,5.94,1.77,1.50,1.59,4.98,I,R,C
+C210,17-3024.01,Robotics Technicians,6.94,3.88,1.00,1.13,1.37,4.67,R,C,I
+C211,53-5031.00,Ship Engineers,6.44,3.54,1.00,1.76,3.73,4.91,R,C,E
+C212,53-5021.00,"Captains, Mates, and Pilots of Water Vessels",5.61,2.64,1.00,1.88,4.22,4.56,R,C,E
+C213,53-2011.00,"Airline Pilots, Copilots, and Flight Engineers",4.74,3.15,1.44,2.50,3.81,4.70,R,C,E
+C214,53-2021.00,Air Traffic Controllers,4.55,2.45,1.00,2.68,4.29,4.99,C,R,E
+C215,27-2022.00,Coaches and Scouts,4.25,2.15,2.43,5.31,5.15,3.45,S,E,R
+C216,39-9031.00,Exercise Trainers and Group Fitness Instructors,5.23,2.71,2.40,5.62,3.51,2.98,S,R,
+C217,27-4021.00,Photographers,5.54,2.18,5.28,1.94,2.28,3.35,R,A,
+C218,27-1025.00,Interior Designers,4.12,3.07,5.56,2.68,3.70,3.82,A,R,
+C219,35-1011.00,Chefs and Head Cooks,4.84,1.68,2.72,2.95,5.13,4.35,E,R,C
+C220,39-7011.00,Tour Guides and Escorts,3.33,2.40,3.46,5.35,3.64,2.85,S,E,
+C221,39-7011.00,Tour Guides and Escorts,3.33,2.40,3.46,5.35,3.64,2.85,S,E,
+C222,39-7012.00,Travel Guides,2.45,2.34,2.45,4.84,4.61,4.30,S,E,C
+C223,33-3031.00,Fish and Game Wardens,6.40,3.91,1.00,2.38,3.02,4.24,R,C,I
+C224,33-3051.00,Police and Sheriff's Patrol Officers,5.36,2.76,1.07,3.45,4.08,4.35,R,C,E
+C225,33-3012.00,Correctional Officers and Jailers,5.33,1.69,1.05,3.86,3.16,4.81,R,C,S
+C230,29-1216.00,General Internal Medicine Physicians,4.43,6.81,1.44,6.08,2.10,3.63,I,S,R
+C232,13-2099.01,Financial Quantitative Analysts,1.63,6.67,1.85,1.58,3.45,5.79,I,C,
+C233,41-3041.00,Travel Agents,1.15,1.51,1.90,4.31,5.78,5.77,E,C,S

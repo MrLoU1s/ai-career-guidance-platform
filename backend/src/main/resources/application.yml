@@ -197,24 +197,8 @@ app:
       max-options: 3
     onboarding: # G1: provisional, set at the freeze
       skill-match: 0.70
-    # G2, Decision 69(b): the sections each answer's passage is chosen from, by step, each a key document#section-slug. Where a
-    # step names several, the passage nearest to its question and the student's answer is taken. The starting lists are from
-    # the real-model look of 2026-10-19; set at the freeze.
-    exploration:
-      sections:
-        interests:
-          - career-capability-and-reflection#building-and-developing-your-self-concept
-        confidence:
-          - career-capability-and-reflection#recognising-you-have-a-right-to-a-career
-          - career-power-and-strategy#exercising-agency-and-mobility
-        expectations:
-          - career-structures-and-opportunities#understanding-the-possibilities-for-decent-work-and-entrepreneurship
-        limits:
-          - career-context-and-culture#being-part-of-a-family
-          - career-context-and-culture#living-in-spaces-and-places
-          - career-context-and-culture#being-part-of-a-community
-          - career-structures-and-opportunities#dealing-with-gendered-expectations-and-inequalities
-          - career-power-and-strategy#exercising-agency-and-mobility
+    # G2 has no setting any more: the exploration makes no model call and reads no passage (Decisions 72 and 83), so the sections its
+    # reflection was chosen from (app.assistant.exploration.sections, Decision 69(b)) are gone.
     # G3, Decision 69(c); FR-06's configured length. All provisional until the freeze.
     # - questions: planned per session, a follow-up counting as one. It must be no more than prompt.carried-exchanges (checked as the
     #   backend starts), so the first answer and its passages never leave the window.

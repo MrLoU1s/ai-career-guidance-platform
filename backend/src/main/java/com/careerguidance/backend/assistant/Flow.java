@@ -19,6 +19,15 @@ public interface Flow {
         return false;
     }
 
+    /**
+     * Whether this flow gives a message back instead of handling it: the conversation then leaves the flow and the message is routed
+     * as any other (a distress rule, a tool, the grounded chat). The exploration's first step does so for anything that is not one of
+     * its own choices, since the triage ends with "Or tell me in your own words" (Decision 83(g)(1)).
+     */
+    default boolean declines(TurnContext turn) {
+        return false;
+    }
+
     /** The model's and retrieval's unavailability exceptions pass through untouched; nothing is stored on a failure. */
     Reply handle(TurnContext turn);
 }

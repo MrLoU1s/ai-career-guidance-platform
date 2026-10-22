@@ -43,4 +43,15 @@ public class RecommendationController {
     public RecommendationView closeToWhatYouSaid(@AuthenticationPrincipal Jwt token) {
         return recommendations.closeToWhatYouEnjoy(Long.valueOf(token.getSubject()));
     }
+
+    /**
+     * "Careers linked to your interests" (Decision 83(b)): the careers whose O*NET occupation has the same shape of interests as the
+     * caller's stored interest result, each with the reason it is listed, or {@code 409} if they have not taken the check. It takes no
+     * body: what is compared is the caller's own stored result, and nothing a client sends can name another student's. No
+     * correlation or score is sent, and nothing is stored.
+     */
+    @PostMapping("/interests")
+    public InterestListView linkedToYourInterests(@AuthenticationPrincipal Jwt token) {
+        return recommendations.linkedToYourInterests(Long.valueOf(token.getSubject()));
+    }
 }

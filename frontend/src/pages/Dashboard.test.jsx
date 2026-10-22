@@ -80,4 +80,14 @@ describe('the dashboard suggested next step (item J2)', () => {
 
     expect(screen.queryByText('Go there')).not.toBeInTheDocument()
   })
+
+  it('offers the interest check beside the four modules, in the first three sentences of its introduction', async () => {
+    open({ 'GET /api/assistant/next-step': reply(200, { step: null }) })
+
+    const link = await screen.findByRole('link', { name: /Interest Check/ })
+
+    expect(link).toHaveAttribute('href', '/interests')
+    expect(link).toHaveTextContent("You'll see 30 work activities. For each, say how much you would like doing it. It takes about five minutes.")
+    expect(link).not.toHaveTextContent('There are no right or wrong answers')
+  })
 })

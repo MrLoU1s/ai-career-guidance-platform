@@ -123,7 +123,7 @@ describe('the navigation (Figures 4.10, 4.11, 4.15; Decision 53, D1)', () => {
     expect(nav.querySelector('[aria-disabled="true"]')).toBeNull()
   })
 
-  it('shows four dashboard tiles, all of them links', () => {
+  it('shows four dashboard tiles and the interest check, all of them links', () => {
     signedInAs('STUDENT')
     renderAt('/dashboard')
     const main = screen.getByRole('main')
@@ -132,6 +132,8 @@ describe('the navigation (Figures 4.10, 4.11, 4.15; Decision 53, D1)', () => {
       '/recommendations',
       '/cv-review',
       '/interview',
+      // Decision 83(d): the interest check is reached from the Dashboard, apart from the four modules
+      '/interests',
     ])
     expect(main.textContent).not.toContain('Not available yet')
     expect(main.querySelector('[aria-disabled="true"]')).toBeNull()

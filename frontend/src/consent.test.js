@@ -58,4 +58,21 @@ describe('the consent statement (DR-06; Decision 53, D9)', () => {
     // nothing is described that is not stored: the system keeps no goal in the student's own words
     expect(fullText).not.toMatch(/goal you gave/i)
   })
+
+  // Decision 83(g)(6): two sentences, word for word, for the accounts created from now on; the check's introduction says the
+  // same at the moment of use for every account.
+  it('says what the interest check stores and what its scores are used for, word for word (Decision 83(g)(6))', () => {
+    const stores = CONSENT_SECTIONS.find((section) => section.heading === 'What we store.').text
+    const uses = CONSENT_SECTIONS.find((section) => section.heading === 'How it is used.').text
+    expect(stores).toContain(
+      'If you take the interest check, your six interest scores and the date you took it, not your answer to each question. ' +
+        'You can see or delete them on your Profile screen; taking the check again replaces them.',
+    )
+    expect(uses).toContain(
+      'Your interest scores are used only to list careers linked to your interests and to say why each one is listed; they are ' +
+        'not given to the language model.',
+    )
+    // the statement keeps its eight headings, so the two sentences join sections that were already there
+    expect(CONSENT_SECTIONS).toHaveLength(8)
+  })
 })

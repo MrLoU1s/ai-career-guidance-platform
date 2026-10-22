@@ -75,20 +75,66 @@ export function Message({
   citations = [],
   actions = [],
   cards = [],
+  afterActions = null,
   onMore,
   onChoose,
   onSay,
   onStart,
   onConfirm,
+  onRewrite,
+  conversationId = null,
   moreDisabled = false,
   pending = false,
 }) {
   const student = sender === 'STUDENT'
-  const buttons = actions.map((action) => ({ action, destination: destinationOf(action) })).filter((b) => b.destination !== null)
-  const more = onMore !== undefined && actions.some((action) => action?.kind === 'MORE')
-  const says = onSay === undefined ? [] : actions.filter((action) => action?.kind === 'SAY' && typeof action.label === 'string')
-  const starts = onStart === undefined ? [] : actions.filter((action) => action?.kind === 'START' && typeof action.label === 'string')
-  const choices = onChoose === undefined ? [] : actions.filter((action) => action?.kind === 'ASK' && typeof action.label === 'string')
+  // The buttons are shown in the order the server gave them: a step of a flow fixes the order of its choices (Decision 83(g)(1), (4)).
+  // Each kind does what its screen can do: `MORE` asks for a fuller answer; `REWRITE` asks for a stronger version of an interview
+  // answer; `SAY` says its own words as the student's next message; `QUESTION` says a fixed question the platform holds for it (the
+  // label is what the button says, the question is what is sent: Decision 83(g)(4)); `START` begins a flow; `ASK` is one of the
+  // careers a question might mean; `OPEN` goes to a module of this application. A kind this screen cannot act on is not shown.
+  const pill =
+    'inline-block rounded-full border border-primary bg-surface px-4 py-1 text-ink transition duration-150 hover:bg-muted-bg disabled:cursor-not-allowed disabled:opacity-60'
+  const press = (key, label, onPress) => (
+    <li key={key}>
+      <button type="button" onClick={onPress} disabled={moreDisabled} className={pill}>
+        {label}
+      </button>
+    </li>
+  )
+  const rendered = actions
+    .map((action, position) => {
+      if (typeof action?.label !== 'string') {
+        return null
+      }
+      const key = `${position}-${action.kind}-${action.label}`
+      switch (action.kind) {
+        case 'MORE':
+          return onMore === undefined ? null : press(key, action.label, onMore)
+        case 'REWRITE':
+          return onRewrite === undefined ? null : press(key, action.label, onRewrite)
+        case 'SAY':
+          return onSay === undefined ? null : press(key, action.label, () => onSay(action.label))
+        case 'QUESTION':
+          return onSay === undefined || typeof action.question !== 'string' ? null : press(key, action.label, () => onSay(action.question))
+        case 'START':
+          return onStart === undefined ? null : press(key, action.label, () => onStart(action))
+        case 'ASK':
+          return onChoose === undefined ? null : press(key, action.label, () => onChoose(action))
+        case 'OPEN': {
+          const destination = destinationOf(action, { conversationId })
+          return destination === null ? null : (
+            <li key={key}>
+              <Link {...destination} className={pill}>
+                {action.label}
+              </Link>
+            </li>
+          )
+        }
+        default:
+          return null
+      }
+    })
+    .filter((item) => item !== null)
   const shown = !student && pending ? hideMarkers(content) : content
   const linked = !student && !pending && messageId !== undefined && retrievedFrom.length > 0
   return (
@@ -124,68 +170,13 @@ export function Message({
             <TextLink to="/sources">Sources and credits</TextLink>
           </p>
         )}
-        {(more || buttons.length > 0 || choices.length > 0 || says.length > 0 || starts.length > 0) && (
+        {rendered.length > 0 && (
           <ul aria-label="Next steps" className="flex flex-wrap gap-2">
-            {more && (
-              <li>
-                <button
-                  type="button"
-                  onClick={onMore}
-                  disabled={moreDisabled}
-                  className="inline-block rounded-full border border-primary bg-surface px-4 py-1 text-ink transition duration-150 hover:bg-muted-bg disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {actions.find((action) => action?.kind === 'MORE').label}
-                </button>
-              </li>
-            )}
-            {says.map((action) => (
-              <li key={`say-${action.label}`}>
-                <button
-                  type="button"
-                  onClick={() => onSay(action.label)}
-                  disabled={moreDisabled}
-                  className="inline-block rounded-full border border-primary bg-surface px-4 py-1 text-ink transition duration-150 hover:bg-muted-bg disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {action.label}
-                </button>
-              </li>
-            ))}
-            {starts.map((action) => (
-              <li key={`start-${action.target}`}>
-                <button
-                  type="button"
-                  onClick={() => onStart(action)}
-                  disabled={moreDisabled}
-                  className="inline-block rounded-full border border-primary bg-surface px-4 py-1 text-ink transition duration-150 hover:bg-muted-bg disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {action.label}
-                </button>
-              </li>
-            ))}
-            {choices.map((action) => (
-              <li key={`ask-${action.careerId ?? action.label}`}>
-                <button
-                  type="button"
-                  onClick={() => onChoose(action)}
-                  disabled={moreDisabled}
-                  className="inline-block rounded-full border border-primary bg-surface px-4 py-1 text-ink transition duration-150 hover:bg-muted-bg disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {action.label}
-                </button>
-              </li>
-            ))}
-            {buttons.map(({ action, destination }) => (
-              <li key={`${action.target}-${action.label}`}>
-                <Link
-                  {...destination}
-                  className="inline-block rounded-full border border-primary bg-surface px-4 py-1 text-ink transition duration-150 hover:bg-muted-bg"
-                >
-                  {action.label}
-                </Link>
-              </li>
-            ))}
+            {rendered}
           </ul>
         )}
+        {/* A line the platform put below a step's buttons (Decision 83(g)(1), (4)); it belongs to the buttons, so it goes with them. */}
+        {typeof afterActions === 'string' && afterActions !== '' && rendered.length > 0 && <p>{afterActions}</p>}
       </div>
     </li>
   )

@@ -164,7 +164,8 @@ public class RollingSummary {
     static List<String> studentMessages(List<Message> part) {
         List<String> said = new ArrayList<>();
         for (Message message : part) {
-            if (message.getSender() == Message.Sender.STUDENT && !MoreRequest.isMoreMessage(message)) {
+            if (message.getSender() == Message.Sender.STUDENT && !MoreRequest.isMoreMessage(message)
+                    && !com.careerguidance.backend.conversation.InterviewPrompt.isRewriteRequest(message)) {
                 String text = MemoryStore.clean(message.getContent());
                 if (!text.isEmpty()) {
                     said.add(text);

@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -20,6 +21,7 @@ import com.careerguidance.backend.conversation.InterviewPrompt;
 import com.careerguidance.backend.conversation.Message;
 import com.careerguidance.backend.conversation.PromptBuilder;
 import com.careerguidance.backend.conversation.PromptBuilder.Prompt;
+import com.careerguidance.backend.conversation.RewriteNotAvailableException;
 import com.careerguidance.backend.cvreview.CvReviewChecks;
 import com.careerguidance.backend.knowledge.KnowledgeBaseUnavailableException;
 import com.careerguidance.backend.knowledge.RetrievalRules;
@@ -242,7 +244,15 @@ public class InterviewFlow implements Flow {
                 : new Grounding(rules.kbVersion(), List.of());
 
         notes.put("flow", NAME);
-        notes.put("actions", last ? List.of() : choicesFor(nextType));
+        // under the guidance: "Show me a stronger version" for an answer of 20 words or more (Decision 83(e)), then the usual choices
+        List<Map<String, Object>> actions = new ArrayList<>();
+        if (StrongerVersion.eligible(said)) {
+            actions.add(NextStep.rewrite(StrongerVersion.BUTTON).toMap());
+        }
+        if (!last) {
+            actions.addAll(choicesFor(nextType));
+        }
+        notes.put("actions", actions);
         if (!last) {
             notes.put(InterviewPrompt.QUESTION, parts.question());
             notes.put(InterviewPrompt.TYPE, nextType.name());
@@ -250,6 +260,93 @@ public class InterviewFlow implements Flow {
         }
         ConversationState after = turn.state().inFlow(NAME, last ? DONE : ASKING, null);
         return guidance.replyOf(prompt, finalText, base).withMeta(notes).withState(after);
+    }
+
+    // ---- "Show me a stronger version": Decision 83(e), (g)(8) ---------------------------------------------------------------
+
+    /** What a stronger version is made of: the student's latest answer, the question it answered and the method it was judged by. */
+    private record RewriteTarget(String answer, String question, int k, InterviewMethods.Method method) {
+    }
+
+    /**
+     * The answer a stronger version would rewrite, or null when there is none to offer one for: the latest message must be the guidance
+     * on a real answer of 20 words or more (so a stronger version is pressable once per answer, since its own reply is not that), not
+     * a skipped question, the opening, the end of the session or the same question put again.
+     */
+    private static RewriteTarget rewriteTarget(List<Message> history) {
+        int size = history.size();
+        if (size < 2 || !InterviewPrompt.answeredByInterview(history.get(size - 1))) {
+            return null;
+        }
+        Message answer = history.get(size - 2);
+        if (answer.getSender() != Message.Sender.STUDENT || !StrongerVersion.eligible(answer.getContent())) {
+            return null;
+        }
+        Message asked = InterviewPrompt.askedBefore(history, size - 2);
+        InterviewMethods.Method method = InterviewPrompt.methodOf(asked, InterviewPrompt.typeOf(asked));
+        String question = asked == null ? "" : (String) asked.getMeta().get(InterviewPrompt.QUESTION);
+        return new RewriteTarget(answer.getContent().strip(), question, InterviewPrompt.ordinal(history, size - 2), method);
+    }
+
+    /** Whether the student may be given a stronger version now: the conversation's latest message is guidance on an eligible answer. */
+    public boolean canRewrite(List<Message> history) {
+        return rewriteTarget(history) != null;
+    }
+
+    /**
+     * A stronger version of the student's latest answer (Decision 83(e)): one model call, no new retrieval and no question used up. The
+     * passages the session already showed are carried, so the prompt extends the last one. The rewrite is shown only if it passes the
+     * check of {@link StrongerVersion#problem}; otherwise the student is told it could not be written, and the guidance above stands.
+     * Either way the reply is stored under the heading or the sentence the decision words, marked {@code rewrite}, and the conversation's
+     * state is as it was.
+     *
+     * @param history the whole conversation, whose latest message is the guidance the stronger version follows
+     * @throws RewriteNotAvailableException when there is nothing to rewrite
+     */
+    Reply stronger(long userId, long conversationId, List<Message> history, String studentBlock, TurnListener listener) {
+        RewriteTarget target = rewriteTarget(history);
+        if (target == null) {
+            throw new RewriteNotAvailableException();
+        }
+        String careerId = careerOfConversation(conversationId, userId);
+        String title = titleOf(careerId);
+        int words = StrongerVersion.wordsAsked(target.answer());
+        String request = StrongerVersion.request(target.k(), target.method(), words);
+        Prompt prompt = prompts.composeRewrite(new PromptBuilder.Interview(title, settings.interview().questions(),
+                settings.interview().planTypes()), history, studentBlock, retrieval.passagesByKey(prompts.carriedPassageKeys(history)),
+                request);
+        // Decision 87(c): the check runs on the finished text, so the screen is told the steps but never a piece of the draft, which the
+        // check may then withdraw; the stored message, sent once at the end, is all the student sees of the outcome
+        TurnListener stepsOnly = new TurnListener() {
+            @Override
+            public void status(Step step) {
+                listener.status(step);
+            }
+        };
+        // no passage numbers are asked for, so none is kept: a marker in the rewrite would point at nothing
+        String written = guidance.writeFor(userId, stepsOnly, prompt, StrongerVersion.MAX_TOKENS, Set.of()).text().strip();
+        Optional<String> problem = StrongerVersion.problem(written, target.answer(), target.question(), title, words);
+
+        Map<String, Object> meta = new LinkedHashMap<>();
+        meta.put("covered", true);
+        meta.put("flow", NAME);
+        meta.put(InterviewPrompt.REWRITE, true);
+        meta.put(InterviewPrompt.REWRITE_REQUEST, request);
+        problem.ifPresent(reason -> meta.put("rewrite_refused", reason));
+        // the choices under the guidance stay where the student can use them: the rewrite has its own reply, now the latest message
+        List<Map<String, Object>> actions = new ArrayList<>();
+        if (history.getLast().getMeta() != null && history.getLast().getMeta().get("actions") instanceof List<?> earlier) {
+            for (Object action : earlier) {
+                if (action instanceof Map<?, ?> map && !NextStep.REWRITE.equals(map.get("kind"))) {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> kept = (Map<String, Object>) map;
+                    actions.add(kept);
+                }
+            }
+        }
+        meta.put("actions", actions);
+        String content = problem.isEmpty() ? StrongerVersion.HEADING + "\n\n" + written : StrongerVersion.FAILED;
+        return new Reply(content, new Grounding(rules.kbVersion(), List.of()), meta, null);
     }
 
     /**
@@ -400,8 +497,12 @@ public class InterviewFlow implements Flow {
 
     /** The career the session is for, from the conversation's own row: an answer that names another career changes nothing. */
     private String careerOf(TurnContext turn) {
+        return careerOfConversation(turn.conversationId(), turn.userId());
+    }
+
+    private String careerOfConversation(long conversationId, long userId) {
         List<String> found = jdbc.queryForList("SELECT career_id FROM conversations WHERE conversation_id = ? AND user_id = ? "
-                + "AND kind = 'INTERVIEW'", String.class, turn.conversationId(), turn.userId());
+                + "AND kind = 'INTERVIEW'", String.class, conversationId, userId);
         if (found.isEmpty() || found.get(0) == null) {
             throw new ConversationNotFoundException();
         }

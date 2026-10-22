@@ -19,14 +19,20 @@ export function stubFetch(...responses) {
   })
   // The Profile screen's memory panel (item M3) loads its own notes. It is answered here, outside the queue and the mock's
   // record, so a test that is not about memory keeps its responses and call numbers as they were.
+  // The Profile screen's interest check panel (Decision 83) is answered the same way: a student who has not taken the check.
   vi.stubGlobal('fetch', (url, init = {}) =>
-    url === '/api/memory' && (init.method ?? 'GET') === 'GET' ? Promise.resolve(respond(200, NO_NOTES)) : fetchMock(url, init),
+    (url === '/api/memory' || url === '/api/interests') && (init.method ?? 'GET') === 'GET'
+      ? Promise.resolve(url === '/api/memory' ? respond(200, NO_NOTES) : respond(204))
+      : fetchMock(url, init),
   )
   return fetchMock
 }
 
 /** What the memory panel is told when a test is not about memory: memory on, no notes. */
 export const NO_NOTES = { available: true, enabled: true, notes: [] }
+
+/** The server's own words for a student who has not taken the interest check (Decision 83). */
+export const NO_INTEREST_CHECK = 'You have not taken the interest check yet. Take it to see careers linked to your interests.'
 
 /** The JSON body of the nth fetch call. */
 export function bodyOf(fetchMock, call = 0) {
@@ -80,6 +86,10 @@ export function stubApi(given) {
     'GET /api/assistant/next-step': reply(200, { step: null }),
     // The Profile screen's memory panel (item M3) loads its notes; a test that is not about memory gets none.
     'GET /api/memory': reply(200, NO_NOTES),
+    // The interest check (Decision 83): the Profile screen's panel and the Recommendations screen's third list. A test that is not
+    // about them gets a student who has not taken the check.
+    'GET /api/interests': reply(204),
+    'POST /api/recommendations/interests': reply(409, { status: 409, detail: NO_INTEREST_CHECK }),
     ...given,
   }
   const used = {}

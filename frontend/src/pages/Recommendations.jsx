@@ -2,10 +2,20 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, SquarePen } from 'lucide-react'
 import { Link } from 'react-router'
 
-import { recommend, recommendCloseToNote } from '../api.js'
+import { recommend, recommendCloseToNote, recommendLinkedToInterests } from '../api.js'
 import { CLOSE_HEADING, CLOSE_LOADING, CLOSE_NONE, CLOSE_SUBTITLE } from '../aspiration.js'
 import { ErrorMessage, Notice, TextLink, primaryActionClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
+import {
+  LIST_HEADING,
+  LIST_INVITATION,
+  LIST_LOADING,
+  LIST_NONE,
+  PANEL_TAKE,
+  TAKE_AGAIN,
+  dayOf,
+  listSubtitle,
+} from '../interestText.js'
 import {
   ASK_IN_CHAT,
   EDIT_PROFILE,
@@ -24,13 +34,17 @@ import {
 // stores the result and sends back the careers in rank order. Each card shows the career's own fields and any route
 // notes, exactly as sent. There is no score, percentage, label or explanation to show, because the server sends none
 // (FR-04 Not output), and no save control, history, filter, sort or refresh: no requirement covers one. A new visit is
-// a new request.
+// a new request. Beneath it, in this order and never repeating a career: "Careers linked to your interests" (Decision 83), the
+// careers whose O*NET occupation has the shape of the student's interest check result, each with the reason it is listed and no
+// score, or an invitation to take the check; and "Careers close to what you said you enjoy" (Decision 73).
 export function Recommendations() {
   const [view, setView] = useState({ state: 'loading', results: [], error: null, status: null })
   // The first card is open on arrival, as drawn; each card then opens and closes on its own.
   const [open, setOpen] = useState(() => new Set(['career-1']))
   // Decision 73: careers close to the note the student kept, asked for once the main list is shown. 'none' is a student with no note.
   const [close, setClose] = useState({ state: 'idle', results: [], error: null })
+  // Decision 83: careers linked to the student's interest check result. 'none' is a student who has not taken the check.
+  const [linked, setLinked] = useState({ state: 'idle', results: [], takenAt: null, error: null })
 
   // One request for one visit. React's development mode runs an effect twice on mount, which would rank and store
   // twice; the ref keeps the first request, and its answer reaches the same screen. An answer that arrives after the
@@ -44,6 +58,16 @@ export function Recommendations() {
     recommend()
       .then((body) => {
         setView({ state: 'ready', results: body.results, error: null, status: null })
+        setLinked({ state: 'loading', results: [], takenAt: null, error: null })
+        recommendLinkedToInterests()
+          .then((third) => setLinked({ state: 'ready', results: third.results, takenAt: third.takenAt, error: null }))
+          .catch((failure) =>
+            setLinked(
+              failure?.status === 409
+                ? { state: 'none', results: [], takenAt: null, error: null }
+                : { state: 'failed', results: [], takenAt: null, error: describe(failure) },
+            ),
+          )
         setClose({ state: 'loading', results: [], error: null })
         recommendCloseToNote()
           .then((second) => setClose({ state: 'ready', results: second.results, error: null }))
@@ -72,8 +96,10 @@ export function Recommendations() {
     })
   }
 
-  // The second list adds careers; one the first list already shows is not repeated, and the rest are numbered from 1.
+  // Each later list adds careers; one an earlier list already shows is not repeated, and the rest are numbered from 1.
   const shown = new Set(view.results.map((career) => career.careerId))
+  const linkedHere = linked.results.filter((career) => !shown.has(career.careerId))
+  linkedHere.forEach((career) => shown.add(career.careerId))
   const closer = close.results.filter((career) => !shown.has(career.careerId))
 
   return (
@@ -109,6 +135,48 @@ export function Recommendations() {
         </ol>
       )}
 
+      {/* Decision 83: the third list, after the first. A student who has not taken the check is invited to; nothing else is said. */}
+      {view.state === 'ready' && linked.state !== 'idle' && (
+        <section aria-labelledby="linked-heading" className="flex flex-col gap-4">
+          <div className="flex max-w-2xl flex-col gap-2">
+            <h2 id="linked-heading" className="text-2xl">
+              {LIST_HEADING}
+            </h2>
+            {linked.state === 'ready' && (
+              <div className="flex flex-wrap items-center gap-4">
+                <p className="text-muted-ink">{listSubtitle(dayOf(linked.takenAt))}</p>
+                <Link to="/interests" state={{ back: '/recommendations', done: '/recommendations' }} className={retakeClass}>
+                  {TAKE_AGAIN}
+                </Link>
+              </div>
+            )}
+            {linked.state === 'none' && (
+              <div className="flex flex-wrap items-center gap-4">
+                <p className="text-muted-ink">{LIST_INVITATION}</p>
+                <Link to="/interests" state={{ back: '/recommendations', done: '/recommendations' }} className={retakeClass}>
+                  {PANEL_TAKE}
+                </Link>
+              </div>
+            )}
+          </div>
+          {linked.state === 'loading' && (
+            <p role="status" className="text-muted-ink">
+              {LIST_LOADING}
+            </p>
+          )}
+          {linked.state === 'failed' && <ErrorMessage>{linked.error}</ErrorMessage>}
+          {linked.state === 'ready' && linkedHere.length === 0 && <p className="text-muted-ink">{LIST_NONE}</p>}
+          {linked.state === 'ready' && linkedHere.length > 0 && (
+            <ol aria-label={LIST_HEADING} className="flex flex-col gap-4">
+              {linkedHere.map((career, index) => (
+                <CareerCard key={career.careerId} career={career} position={index + 1} prefix="linked" level="h3"
+                  isOpen={open.has(`linked-${index + 1}`)} onToggle={toggle} />
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
+
       {/* Decision 73: only for a student who kept a note; a student with none sees nothing here, not an empty heading. */}
       {view.state === 'ready' && close.state !== 'idle' && close.state !== 'none' && (
         <section aria-labelledby="close-heading" className="flex flex-col gap-4">
@@ -138,6 +206,8 @@ export function Recommendations() {
     </div>
   )
 }
+
+const retakeClass = 'rounded-lg border border-primary px-4 py-2 text-ink transition duration-200 hover:bg-muted-bg'
 
 function SkillChips({ skills, label }) {
   return (
@@ -195,6 +265,9 @@ function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onT
           )}
         </button>
       </Level>
+
+      {/* Decision 83(g)(5): the reason a career is on the interest list, built by rule; visible whether the card is open or not. */}
+      {career.reason && <p className="px-6 pb-4 text-muted-ink">{career.reason}</p>}
 
       {isOpen && (
         <div id={detailsId} role="region" aria-labelledby={toggleId} className="flex flex-col gap-4 px-6 pb-6">

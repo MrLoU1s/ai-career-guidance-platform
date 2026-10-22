@@ -36,6 +36,12 @@ public record TurnContext(long userId, long conversationId, String question, Lis
                 listener, null, null);
     }
 
+    /** The same turn with the conversation in another state, for a message a flow has given back (see {@link Flow#declines}). */
+    public TurnContext withState(ConversationState newState) {
+        return new TurnContext(userId, conversationId, question, history, newState, searchVectors, detection, entities, studentBlock,
+                careerTitles, listener, memoryBlock, summary);
+    }
+
     /** The blocks the prompt carries right after its rules (design record 3.4). */
     public com.careerguidance.backend.conversation.PromptBuilder.Stable stable() {
         return new com.careerguidance.backend.conversation.PromptBuilder.Stable(studentBlock, memoryBlock, summary);

@@ -146,7 +146,9 @@ export const ask = (conversationId, question) =>
 // need not know which it got. A stream that ends without `done` is a lost connection: the stored messages are the truth.
 // The 800 s limit covers the whole stream, not only the wait for its first byte.
 // `more` is the "Tell me more" button (item X2): the server stores and answers its own fixed words and makes no new search.
-export async function askStreaming(conversationId, question, { onStatus, onDelta, more = false } = {}) {
+// `rewrite` is "Show me a stronger version" under the guidance of a practice interview answer (Decision 83(e)): likewise the server's own
+// words, no new search, and the reply is a rewrite of the student's latest answer.
+export async function askStreaming(conversationId, question, { onStatus, onDelta, more = false, rewrite = false } = {}) {
   const session = loadSession()
   if (session === null) {
     sessionEnded()
@@ -164,7 +166,7 @@ export async function askStreaming(conversationId, question, { onStatus, onDelta
           'Content-Type': 'application/json',
           Authorization: `Bearer ${session.accessToken}`,
         },
-        body: JSON.stringify(more ? { question, more: true } : { question }),
+        body: JSON.stringify(more ? { question, more: true } : rewrite ? { question, rewrite: true } : { question }),
         signal: controller.signal,
       })
     } catch (error) {
@@ -296,6 +298,21 @@ export const recommend = () => request('/recommendations', { method: 'POST', tim
 // The careers closest to the note the student kept about what they enjoy (Decision 73): the same view, or 409 if they kept none.
 export const recommendCloseToNote = () =>
   request('/recommendations/aspiration', { method: 'POST', timeoutMs: RECOMMEND_TIMEOUT_MS })
+
+// The interest check (Decision 83). The check is the same for every student: 30 activities, five answers and the attribution its
+// licence asks for. A result is the caller's own: its six sums and the date, never an answer to an activity (the server keeps none).
+// `getInterestResult` is null when the student has none. `saveInterestResult` sends the 30 choices (0 to 4) in the order shown and
+// the server scores them: `{saved: false}` means a flat profile and nothing was kept.
+export const getInterestCheck = () => request('/interests/check')
+export const getInterestResult = () => request('/interests')
+export const saveInterestResult = (answers) => request('/interests', { method: 'PUT', body: { answers } })
+export const deleteInterestResult = () => request('/interests', { method: 'DELETE' })
+// "Careers linked to your interests" (Decision 83(b)): 409 when the student has not taken the check. Nothing is stored.
+export const recommendLinkedToInterests = () =>
+  request('/recommendations/interests', { method: 'POST', timeoutMs: RECOMMEND_TIMEOUT_MS })
+// A check opened from a conversation tells it how it ended, so the flow goes on (Decision 83(d)): `done` or `declined`.
+export const continueAfterInterestCheck = (conversationId, outcome) =>
+  request(`/conversations/${encodeURIComponent(conversationId)}/interest-check`, { method: 'POST', body: { outcome } })
 
 // FR-07 and FR-08 (UC-07, UC-08), for the administrator (Decision 54; specification AS4): what is loaded and what the
 // repository copy holds, and one operation that loads the copy. There is no call to edit a record or a document, to

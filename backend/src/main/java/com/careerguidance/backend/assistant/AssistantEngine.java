@@ -11,6 +11,7 @@ import com.careerguidance.backend.conversation.GenerationGuard;
 import com.careerguidance.backend.conversation.Message;
 import com.careerguidance.backend.conversation.MoreNotAvailableException;
 import com.careerguidance.backend.conversation.MoreRequest;
+import com.careerguidance.backend.conversation.RewriteNotAvailableException;
 import com.careerguidance.backend.conversation.MessageRepository;
 import com.careerguidance.backend.conversation.PromptBuilder;
 import com.careerguidance.backend.knowledge.EmbeddingClient;
@@ -115,6 +116,17 @@ public class AssistantEngine {
         });
     }
 
+    /**
+     * The conversation's next message after the interest check ended (Decision 83(d)): the exploration goes on with its first question.
+     * No model is called and nothing of the student's is read, so this runs outside the generation guard.
+     *
+     * @param done the student finished the check and its result is stored; otherwise they pressed Not now
+     * @throws InterestCheckNotWaitingException when the conversation is not at the triage of an exploration
+     */
+    public Reply afterInterestCheck(long userId, ConversationState state, boolean done) {
+        return flows.afterInterestCheck(state, userId, done);
+    }
+
     /** The first message of a conversation started in a flow (items G1, G2, G4), with the state it starts in. */
     public Reply opening(String flow, long userId, Long cvReviewId) {
         return flows.opening(flow, userId, cvReviewId);
@@ -163,6 +175,26 @@ public class AssistantEngine {
                 notes.put("actions", steps.stream().map(NextStep::toMap).toList());
             }
             return reply.withMeta(notes);
+        });
+    }
+
+    /**
+     * "Show me a stronger version" (Decision 83(e), (g)(8)): the student pressed the button under the guidance of a practice interview
+     * answer. There is no intent vote, no embedding and no retrieval; the one model call rewrites the student's own answer, and the
+     * conversation's state is left as it was. Runs inside the generation guard like every model call.
+     *
+     * @throws RewriteNotAvailableException if the latest message is not guidance a stronger version can follow
+     */
+    public Reply runRewrite(long userId, long conversationId, TurnListener listener) {
+        return guard.forStudent(userId, () -> {
+            List<Message> history = messages.findByConversationIdOrderByIdAsc(conversationId);
+            if (!flows.canRewrite(history)) {
+                throw new RewriteNotAvailableException();
+            }
+            if (student.enabled()) {
+                listener.status(TurnListener.Step.READING_PROFILE);
+            }
+            return flows.stronger(userId, conversationId, history, student.blockFor(userId), listener);
         });
     }
 
@@ -216,6 +248,21 @@ public class AssistantEngine {
             return fixed.distress();
         }
         Flow active = flows.active(turn.state());
+        // A flow can give a message back (the exploration's triage ends with "Or tell me in your own words"): the conversation then
+        // leaves the flow, never having finished it, and the message is routed as any other would be.
+        if (active != null && active.declines(turn)) {
+            TurnContext left = turn.withState(turn.state().abandonFlow());
+            Reply routed = decideOutsideFlows(left);
+            return routed.state() == null ? routed.withState(left.state()) : routed;
+        }
+        return decideWith(turn, active);
+    }
+
+    private Reply decideOutsideFlows(TurnContext turn) {
+        return decideWith(turn, null);
+    }
+
+    private Reply decideWith(TurnContext turn, Flow active) {
         if (turn.detection().intent() == Intent.PAY_DEMAND && turn.detection().by() == Detection.Source.RULE
                 && (active == null || !active.ownsPayWords())) {
             return fixed.payAndDemand();

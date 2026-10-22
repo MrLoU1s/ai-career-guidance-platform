@@ -12,6 +12,8 @@ import java.util.regex.Pattern;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.careerguidance.backend.interest.InterestResults;
+import com.careerguidance.backend.interest.OccupationInterests;
 import com.careerguidance.backend.profile.CourseHistory;
 import com.careerguidance.backend.profile.StudentProfile;
 import com.careerguidance.backend.profile.StudentProfileRepository;
@@ -40,15 +42,20 @@ public class RecommendationService {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
     private final Clock clock;
+    private final InterestResults interestResults;
+    private final OccupationInterests occupationInterests;
 
     public RecommendationService(StudentProfileRepository profiles, CareerRanking ranking, RouteNotes routeNotes,
-            JdbcTemplate jdbc, TransactionTemplate tx, Clock clock) {
+            JdbcTemplate jdbc, TransactionTemplate tx, Clock clock, InterestResults interestResults,
+            OccupationInterests occupationInterests) {
         this.profiles = profiles;
         this.ranking = ranking;
         this.routeNotes = routeNotes;
         this.jdbc = jdbc;
         this.tx = tx;
         this.clock = clock;
+        this.interestResults = interestResults;
+        this.occupationInterests = occupationInterests;
     }
 
     /** What the card needs from a career record, plus the two flags the notes are checked against. */
@@ -93,6 +100,44 @@ public class RecommendationService {
         }
         Ranking ranked = ranking.rankAspiration(note);
         return viewOf(ranked, shownWhole(ranked), profile.getPersonalConstraints());
+    }
+
+    /**
+     * Decision 83(b): "Careers linked to your interests", ranked by O*NET's own method and apart from the first list, which it never
+     * touches. The student's six interest scores are compared with the six interest ratings of each active career's O*NET
+     * occupation by Pearson's correlation (the shapes, not the levels); a career whose correlation is negative is left out; the
+     * rest are taken in order of correlation, ties by career identifier, and kept to at most {@code maxPerUnitGroup} of one unit
+     * group (Decision 78) and to the same number as the first list. Each carries the reason it is listed, built from the
+     * occupation's own high-point codes. Not stored, needs no profile and no recommender, and shows no correlation.
+     *
+     * @throws InterestResultMissingException the student has not taken the check
+     */
+    public InterestListView linkedToYourInterests(Long userId) {
+        InterestResults.Result result = interestResults.find(userId).orElseThrow(InterestResultMissingException::new);
+        int[] scores = result.scores();
+        Map<String, String> unitGroup = new HashMap<>();
+        jdbc.query("SELECT career_id, kesco_code FROM career_records WHERE status = 'active'",
+                rs -> {
+                    unitGroup.put(rs.getString("career_id"), rs.getString("kesco_code").substring(0, 4));
+                });
+        List<Ranked> chosen = InterestRanking.choose(scores, occupationInterests.all(), unitGroup, ranking.rules().topN(),
+                ranking.rules().maxPerUnitGroup());
+
+        Map<String, Career> careers = activeCareers(chosen);
+        List<String> ticked = profiles.findByUserId(userId).map(StudentProfile::getPersonalConstraints).orElse(List.of());
+        List<InterestListView.Result> results = new ArrayList<>();
+        for (int i = 0; i < chosen.size(); i++) {
+            Career career = careers.get(chosen.get(i).careerId());
+            if (career == null) {
+                continue;
+            }
+            Map<String, Boolean> flags = Map.of("route_internship", career.routeInternship(), "route_exam", career.routeExam());
+            results.add(new InterestListView.Result(results.size() + 1, career.careerId(), career.title(), career.industry(),
+                    career.description(), skillsOf(career.requiredSkills()), career.entryRoutes(),
+                    routeNotes.notesFor(ticked, flags, career.entryRoutes()),
+                    InterestReason.of(scores, occupationInterests.of(career.careerId()))));
+        }
+        return new InterestListView(result.takenAt(), List.copyOf(results));
     }
 
     /** The ranked careers' records, or an exception if any is not an active career or there is none: a ranking is shown whole or not. */

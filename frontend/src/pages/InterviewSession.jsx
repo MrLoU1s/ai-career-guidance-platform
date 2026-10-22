@@ -14,6 +14,7 @@ import {
   ANSWER_LABEL,
   ANSWER_PLACEHOLDER,
   BACK_TO_LIST,
+  REWRITE_QUESTION,
   FINISHED_NOTE,
   SEND_ANSWER,
   SESSION_LOADING,
@@ -73,7 +74,10 @@ export function InterviewSession() {
   // An answer that got no reply comes back into the box, with the reason above it.
   useEffect(() => {
     if (failure !== null && same(failure.conversationId, conversationId)) {
-      setText(failure.question)
+      // A button's words are not the student's answer to edit: a failed "Show me a stronger version" shows the reason and leaves the box alone.
+      if (!failure.rewrite) {
+        setText(failure.question)
+      }
       setAlert(failure.message)
       clearFailure()
     }
@@ -137,6 +141,16 @@ export function InterviewSession() {
     [pending, send, conversationId, thread.messages.length],
   )
 
+  // "Show me a stronger version" (Decision 83(e)): the server offers it under the guidance of a long enough answer and decides when; this
+  // only sends the press. It adds no text to the box and uses no question.
+  const rewrite = useCallback(() => {
+    if (pending !== null) {
+      return
+    }
+    setAlert(null)
+    send({ conversationId, question: REWRITE_QUESTION, knownMessages: thread.messages.length, rewrite: true })
+  }, [pending, send, conversationId, thread.messages.length])
+
   if (session.state === 'notfound') {
     return (
       <div className="flex flex-col gap-4">
@@ -179,9 +193,17 @@ export function InterviewSession() {
                 content={message.content}
                 retrievedFrom={message.retrievedFrom}
                 citations={message.citations}
-                // Skip and end belong to the latest message only: under an older one they would point at a moment that has passed.
-                actions={index === thread.messages.length - 1 && !showingPending && !finished ? message.actions : undefined}
+                // Skip and end belong to the latest message only: under an older one they would point at a moment that has passed. A finished
+                // session keeps only the stronger-version button, which is still the student's to press once under the last guidance.
+                actions={
+                  index === thread.messages.length - 1 && !showingPending
+                    ? finished
+                      ? message.actions?.filter((action) => action.kind === 'REWRITE')
+                      : message.actions
+                    : undefined
+                }
                 onSay={say}
+                onRewrite={rewrite}
                 moreDisabled={pending !== null}
               />
             ))}

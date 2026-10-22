@@ -36,6 +36,14 @@ public final class InterviewPrompt {
     /** Marks the reply that put the same question again for another approach: it answers nothing, so it uses no question. */
     public static final String REFRAMED = "reframed";
 
+    /**
+     * On the student's message that asked for a stronger version of their answer, and on the reply to it (Decision 83(e)): neither
+     * answers a question, so neither uses one up. {@code rewrite_request} on the student's message holds the request the model was sent,
+     * which a later prompt shows again exactly as it was (Decision 65).
+     */
+    public static final String REWRITE = "rewrite";
+    public static final String REWRITE_REQUEST = "rewrite_request";
+
     /** Words that skip a question, with a trailing full stop or space ignored; the same as the other flows' skip words. */
     public static final Set<String> SKIP_WORDS = Set.of("skip", "pass", "skip this question", "next");
 
@@ -173,12 +181,29 @@ public final class InterviewPrompt {
 
     /**
      * Whether an assistant message answered a student's message as an answer in the interview: it was written by the interview
-     * flow, as against a fixed reply the engine chose, and it was neither the reply to ending the session nor the same question put
-     * again for another approach.
+     * flow, as against a fixed reply the engine chose, and it was neither the reply to ending the session, nor the same question put
+     * again for another approach, nor a stronger version of an answer already given.
      */
     public static boolean answeredByInterview(Message reply) {
         return reply.getSender() == Message.Sender.ASSISTANT && reply.getMeta() != null
                 && FLOW.equals(reply.getMeta().get("flow")) && !Boolean.TRUE.equals(reply.getMeta().get(STOPPED))
-                && !Boolean.TRUE.equals(reply.getMeta().get(REFRAMED));
+                && !Boolean.TRUE.equals(reply.getMeta().get(REFRAMED)) && !Boolean.TRUE.equals(reply.getMeta().get(REWRITE));
+    }
+
+    /** Whether a message is the student's press of "Show me a stronger version" (Decision 83(e)). */
+    public static boolean isRewriteRequest(Message message) {
+        return message != null && message.getSender() == Message.Sender.STUDENT && message.getMeta() != null
+                && Boolean.TRUE.equals(message.getMeta().get(REWRITE));
+    }
+
+    /** Whether a message is the reply to that press. */
+    public static boolean isRewriteReply(Message message) {
+        return message != null && message.getSender() == Message.Sender.ASSISTANT && message.getMeta() != null
+                && Boolean.TRUE.equals(message.getMeta().get(REWRITE));
+    }
+
+    /** The request the model was sent for a rewrite, as it was sent; the message's own words if none was kept. */
+    public static String rewriteRequestOf(Message request) {
+        return request.getMeta() != null && request.getMeta().get(REWRITE_REQUEST) instanceof String text ? text : request.getContent();
     }
 }

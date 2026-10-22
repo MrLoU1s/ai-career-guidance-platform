@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
 import { CLOSE_HEADING, CLOSE_LOADING, CLOSE_NONE } from '../aspiration.js'
+import { LIST_HEADING, PANEL_TAKE } from '../interestText.js'
 import { NETWORK_MESSAGE } from '../errors.js'
 import {
   ASK_IN_CHAT,
@@ -83,7 +84,9 @@ function LocationState() {
 }
 
 // The two rankings are POSTs because the first stores its result; neither changes anything the student keeps.
-const READS = ['POST /api/recommendations', 'POST /api/recommendations/aspiration']
+const READS = ['POST /api/recommendations', 'POST /api/recommendations/aspiration', 'POST /api/recommendations/interests']
+// The careers' own headings: the third list's heading (Decision 83) is a heading of its own, with or without careers under it.
+const careerHeadings = () => screen.getAllByRole('heading', { level: 2 }).filter((h) => h.textContent !== LIST_HEADING)
 const ranked = (results = FIVE) => ({ 'POST /api/recommendations': reply(200, { results }) })
 const card = (name) => screen.getByRole('button', { name: new RegExp(name) })
 
@@ -97,7 +100,7 @@ describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })).toBeInTheDocument()
     expect(screen.getByText(SUBTITLE)).toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+    expect(careerHeadings().map((h) => h.textContent)).toEqual([
       '1AccountantIndustry of Accountant',
       '2ActuaryIndustry of ActuarySkill A of ActuarySkill B of Actuary',
       '3Medical PractitionerIndustry of Medical PractitionerSkill A of Medical PractitionerSkill B of Medical Practitioner',
@@ -122,7 +125,8 @@ describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
     for (const title of ['Actuary', 'Medical Practitioner', 'Statistical Assistant', 'Software Engineer']) {
       expect(card(title)).toHaveAttribute('aria-expanded', 'false')
     }
-    expect(screen.getAllByRole('region')).toHaveLength(1)
+    // one card's details are open (the third list's section is a region too, with or without careers under it)
+    expect(screen.getAllByRole('region').filter((region) => region.id.endsWith('-details'))).toHaveLength(1)
   })
 
   it('shows on an open card exactly the listed fields, and on a closed one the title, industry and skills', async () => {
@@ -188,10 +192,12 @@ describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
       Array(5).fill('true'),
     )
     // The only links are the way back to the profile and, per open card, interview practice and the CV review of that career
-    // and "Ask in chat": each opens a module with the career, and none shows a result.
+    // and "Ask in chat": each opens a module with the career, and none shows a result. A student who has not taken the interest
+    // check is also invited to (Decision 83).
     expect(within(main).getAllByRole('link').map((link) => link.textContent)).toEqual([
       EDIT_PROFILE,
       ...Array(5).fill([PRACTISE_AN_INTERVIEW, REVIEW_MY_CV, ASK_IN_CHAT]).flat(),
+      PANEL_TAKE,
     ])
   })
 
@@ -236,7 +242,7 @@ describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
   it('writes "Top 3 careers" when only three are active', async () => {
     open(ranked(FIVE.slice(0, 3)))
     expect(await screen.findByRole('heading', { level: 1, name: 'Top 3 careers in rank order' })).toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(3)
+    expect(careerHeadings()).toHaveLength(3)
   })
 
   it('makes one request even where React runs the effect twice (development)', async () => {
@@ -526,5 +532,95 @@ describe('"Ask in chat" (UC-04 link; G-c point 7 and acceptance test 8)', () => 
 
     expect(document.body.textContent).not.toMatch(/(score|percent|match|fit)|%/i)
     expect(CLOSE_LOADING).not.toMatch(/score|match|fit/i)
+  })
+})
+
+// ===== Decision 83: Careers linked to your interests ================================================================
+
+const REASON = (soc) =>
+  `Why it is listed: your strongest interests are investigating: studying and working out answers to problems (Investigative) and organising information, records and procedures (Conventional). O*NET, a United States database, rates the closest occupation it describes (${soc}) highest on investigating: studying and working out answers to problems (Investigative) and organising information, records and procedures (Conventional).`
+
+const LINKED = [
+  career(1, 'Data Analyst', { careerId: 'C330', reason: REASON('Data Scientists') }),
+  career(2, 'Accountant', { careerId: 'C020', reason: REASON('Accountants and Auditors') }), // already in the first list
+  career(3, 'Statistician', { careerId: 'C340', reason: REASON('Statisticians') }),
+]
+const linkedList = (results = LINKED) => ({
+  'POST /api/recommendations/interests': reply(200, { takenAt: '2026-10-22T08:30:00Z', results }),
+})
+
+describe('Careers linked to your interests (Decision 83(b), (g)(5))', () => {
+  it('invites a student who has not taken the check to take it, and says nothing else about it', async () => {
+    open(ranked())
+
+    const heading = await screen.findByRole('heading', { level: 2, name: LIST_HEADING })
+    expect(heading).toBeInTheDocument()
+    expect(screen.getByText('Take the interest check to see careers linked to your interests.')).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: 'Take the interest check' })
+    expect(link).toHaveAttribute('href', '/interests')
+    expect(screen.queryByRole('list', { name: LIST_HEADING })).not.toBeInTheDocument()
+  })
+
+  it('shows the list after the first, with the subtitle and the date, and the reason under each career', async () => {
+    open({ ...ranked(), ...linkedList() })
+
+    expect(await screen.findByRole('heading', { level: 2, name: LIST_HEADING })).toBeInTheDocument()
+    expect(
+      screen.getByText("From your interest check of 22 October 2026, compared with O*NET's interest ratings for each career's closest occupation."),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Take it again' })).toHaveAttribute('href', '/interests')
+    const list = await screen.findByRole('list', { name: LIST_HEADING })
+    // a career the first list already shows is not repeated; the rest are numbered from 1
+    expect(within(list).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      expect.stringMatching(/^1Data Analyst/),
+      expect.stringMatching(/^2Statistician/),
+    ])
+    // the reason is on the card whether it is open or not, word for word as the server sent it
+    expect(within(list).getByText(REASON('Data Scientists'))).toBeInTheDocument()
+    expect(within(list).getByText(REASON('Statisticians'))).toBeInTheDocument()
+    expect(within(list).queryByText(REASON('Accountants and Auditors'))).not.toBeInTheDocument()
+  })
+
+  it('comes after the first list and before the list close to the note, and no career is in two lists', async () => {
+    open({
+      ...ranked(),
+      ...linkedList(),
+      'POST /api/recommendations/aspiration': reply(200, {
+        results: [career(1, 'Data Analyst', { careerId: 'C330' }), career(2, 'Forester', { careerId: 'C470' })],
+      }),
+    })
+
+    await screen.findByRole('list', { name: CLOSE_HEADING })
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    expect(headings.slice(-2)).toEqual([LIST_HEADING, CLOSE_HEADING])
+    const close = screen.getByRole('list', { name: CLOSE_HEADING })
+    expect(within(close).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([expect.stringMatching(/^1Forester/)])
+  })
+
+  it('says so when everything linked to the interests is already in the lists above', async () => {
+    open({ ...ranked(), ...linkedList([LINKED[1]]) })
+
+    expect(await screen.findByText('Everything linked to your interests is already in the lists above.')).toBeInTheDocument()
+  })
+
+  it("shows a failure of the third list as its own message and leaves the first list alone", async () => {
+    open({ ...ranked(), 'POST /api/recommendations/interests': reply(503, { status: 503, detail: UNAVAILABLE }) })
+
+    expect(await screen.findByText(UNAVAILABLE)).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Careers in rank order' })).toBeInTheDocument()
+  })
+
+  it('does not ask for it when the first list could not be made', async () => {
+    open({ 'POST /api/recommendations': reply(409, { status: 409, detail: INSUFFICIENT }) })
+
+    expect(await screen.findByText(INSUFFICIENT)).toBeInTheDocument()
+    expect(api.count('POST /api/recommendations/interests')).toBe(0)
+  })
+
+  it('names no score, percentage or fit, only the reason the server composed', async () => {
+    open({ ...ranked(), ...linkedList() })
+    await screen.findByRole('list', { name: LIST_HEADING })
+
+    expect(document.body.textContent).not.toMatch(/(score|percent|fit)|%/i)
   })
 })

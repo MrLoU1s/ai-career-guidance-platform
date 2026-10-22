@@ -3,6 +3,8 @@ package com.careerguidance.backend.assistant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 /**
  * One button under an answer (item A2): where it goes and what it says. The words are the server's, so the screen adds
  * none of its own; the destination is a name from a fixed list, never an address, so a message can send a student only
@@ -15,9 +17,16 @@ import java.util.Map;
  * @param target {@code RECOMMENDATIONS}, {@code CV_REVIEW}, {@code INTERVIEW} or {@code PROFILE}; {@code MORE} for the button of
  *        that kind
  * @param careerId the career the module opens with, or null
+ * @param question for a {@code QUESTION} button only, the fixed question the press sends as the student's next message (the label is
+ *        what the button says), or null
  */
-public record NextStep(String kind, String target, String label, String careerId) {
+public record NextStep(String kind, String target, String label, String careerId,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String question) {
 
+    /** A button whose press sends a fixed question to the grounded chat, which is not the button's own words (Decision 83(g)(4)). */
+    public static final String QUESTION = "QUESTION";
+    /** "Show me a stronger version" under an interview answer's guidance (Decision 83(e)); the screen asks for it, with no words of its own. */
+    public static final String REWRITE = "REWRITE";
     public static final String OPEN = "OPEN";
     public static final String MORE = "MORE";
     /** Asks the question again about one career (item U4): the button is a career's title, and the screen sends the question. */
@@ -32,10 +41,27 @@ public record NextStep(String kind, String target, String label, String careerId
     public static final String CV_REVIEW = "CV_REVIEW";
     public static final String INTERVIEW = "INTERVIEW";
     public static final String PROFILE = "PROFILE";
+    /** The interest check, a screen of its own (Decision 83(d)). */
+    public static final String INTERESTS = "INTERESTS";
+
+    /** A button without a fixed question, which is every kind but {@code QUESTION}. */
+    public NextStep(String kind, String target, String label, String careerId) {
+        this(kind, target, label, careerId, null);
+    }
 
     /** The "Tell me more" button (item X2); the words are the server's like every button's. */
     static NextStep more() {
         return new NextStep(MORE, MORE, "Tell me more", null);
+    }
+
+    /** A button that says {@code label} and sends {@code question} as the student's next message (Decision 83(g)(4)). */
+    static NextStep question(String label, String question) {
+        return new NextStep(QUESTION, QUESTION, label, null, question);
+    }
+
+    /** The "Show me a stronger version" button (Decision 83(e)). */
+    static NextStep rewrite(String label) {
+        return new NextStep(REWRITE, REWRITE, label, null, null);
     }
 
     /** A button that starts a conversation in a flow. */
@@ -66,6 +92,9 @@ public record NextStep(String kind, String target, String label, String careerId
         if (careerId != null) {
             map.put("career_id", careerId);
         }
+        if (question != null) {
+            map.put("question", question);
+        }
         return map;
     }
 
@@ -75,6 +104,7 @@ public record NextStep(String kind, String target, String label, String careerId
                 || !(map.get("target") instanceof String target) || !(map.get("label") instanceof String label)) {
             return null;
         }
-        return new NextStep(kind, target, label, map.get("career_id") instanceof String id ? id : null);
+        return new NextStep(kind, target, label, map.get("career_id") instanceof String id ? id : null,
+                map.get("question") instanceof String question ? question : null);
     }
 }

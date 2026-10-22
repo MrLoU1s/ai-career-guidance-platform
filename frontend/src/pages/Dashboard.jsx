@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { ChevronRight, ClipboardList, Compass, FileText, MessageSquare } from 'lucide-react'
+import { ChevronRight, ClipboardList, Compass, FileText, ListChecks, MessageSquare } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 
 import { getNextStep, getProfile, startConversation } from '../api.js'
 import { destinationOf } from '../chat/actions.js'
 import { FLOWS } from '../chat/flows.js'
 import { describe } from '../errors.js'
+import { DASHBOARD_DESCRIPTION, DASHBOARD_TITLE } from '../interestText.js'
 import { ErrorMessage, secondaryButtonClass } from '../components/ui.jsx'
 
 // The student dashboard (Figure 4.10; screen S7): the four modules as four equal entry points. No name is
@@ -38,6 +39,16 @@ const MODULES = [
     path: '/interview',
   },
 ]
+
+// Decision 83(d): the interest check is reached from the Dashboard too. It is a way to a list of careers, not a fifth module of the
+// platform (the four above are), so it sits apart from them. Not now returns here; a finished check goes to the Recommendations.
+const INTEREST_CHECK = {
+  title: DASHBOARD_TITLE,
+  description: DASHBOARD_DESCRIPTION,
+  icon: ListChecks,
+  path: '/interests',
+  state: { back: '/dashboard', done: '/recommendations' },
+}
 
 export function Dashboard() {
   const [programme, setProgramme] = useState(null)
@@ -130,6 +141,16 @@ export function Dashboard() {
           </li>
         ))}
       </ul>
+      <section aria-label={DASHBOARD_TITLE}>
+        <Link
+          to={INTEREST_CHECK.path}
+          state={INTEREST_CHECK.state}
+          className="flex items-center gap-6 rounded-lg px-4 py-6 transition duration-200 hover:bg-surface"
+        >
+          <ModuleBody module={INTEREST_CHECK} />
+          <ChevronRight aria-hidden="true" className="size-6 shrink-0 text-primary" />
+        </Link>
+      </section>
     </div>
   )
 }

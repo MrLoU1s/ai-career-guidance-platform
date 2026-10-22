@@ -29,7 +29,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param background section 3.8: idle-time jobs
  * @param clarify item U4: asking which career a question means
  * @param onboarding item G1: matching a student's own words to the skills careers require
- * @param exploration item G2: the sections each answer's passage is chosen from (Decision 69(b))
  * @param interview item G3: the practice interview's length, caps and passages (Decision 69(c))
  */
 @ConfigurationProperties("app.assistant")
@@ -38,7 +37,7 @@ public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultV
         @DefaultValue Summary summary, @DefaultValue Prompt prompt, @DefaultValue Streaming streaming,
         @DefaultValue Answer answer, @DefaultValue Citations citations, @DefaultValue SupportCheck supportCheck,
         @DefaultValue Tools tools, @DefaultValue Background background, @DefaultValue Clarify clarify,
-        @DefaultValue Onboarding onboarding, @DefaultValue Exploration exploration, @DefaultValue Interview interview) {
+        @DefaultValue Onboarding onboarding, @DefaultValue Interview interview) {
 
     /**
      * Checked as the backend starts, so a setting that would break a session fails at once (Decision 69(c)): the first answer
@@ -188,39 +187,6 @@ public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultV
      *        near the skill's. Provisional; set at the settings freeze
      */
     public record Onboarding(@DefaultValue("0.70") double skillMatch) {
-    }
-
-    /**
-     * @param sections for each step of the exploration ({@code interests}, {@code confidence}, {@code expectations},
-     *        {@code limits}), the sections its passage is chosen from, each a key {@code document#section-slug}. Where a step
-     *        lists several, the passage nearest to its question and the student's answer is taken. The starting lists are
-     *        Decision 69(b)'s, from the real-model look; set at the settings freeze
-     */
-    public record Exploration(Map<String, List<String>> sections) {
-
-        public static final List<String> STEPS = List.of("interests", "confidence", "expectations", "limits");
-
-        static final Map<String, List<String>> STARTING = Map.of(
-                "interests", List.of("career-capability-and-reflection#building-and-developing-your-self-concept"),
-                "confidence", List.of("career-capability-and-reflection#recognising-you-have-a-right-to-a-career",
-                        "career-power-and-strategy#exercising-agency-and-mobility"),
-                "expectations", List.of(
-                        "career-structures-and-opportunities#understanding-the-possibilities-for-decent-work-and-entrepreneurship"),
-                "limits", List.of("career-context-and-culture#being-part-of-a-family",
-                        "career-context-and-culture#living-in-spaces-and-places",
-                        "career-context-and-culture#being-part-of-a-community",
-                        "career-structures-and-opportunities#dealing-with-gendered-expectations-and-inequalities",
-                        "career-power-and-strategy#exercising-agency-and-mobility"));
-
-        public Exploration {
-            sections = sections == null || sections.isEmpty() ? STARTING : Map.copyOf(sections);
-            for (String step : STEPS) {
-                if (sections.get(step) == null || sections.get(step).isEmpty()) {
-                    throw new IllegalStateException("app.assistant.exploration.sections." + step + " must name at least one "
-                            + "section, as document#section-slug.");
-                }
-            }
-        }
     }
 
     /**

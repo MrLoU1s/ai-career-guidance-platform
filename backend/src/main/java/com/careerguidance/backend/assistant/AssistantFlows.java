@@ -60,6 +60,27 @@ public class AssistantFlows {
         return flow != null && flow.equals(state.endedFlow()) && detection.by() == Detection.Source.VOTE;
     }
 
+    /** Whether a practice interview's latest message is guidance a stronger version can follow (Decision 83(e)). */
+    boolean canRewrite(java.util.List<com.careerguidance.backend.conversation.Message> history) {
+        return interview.canRewrite(history);
+    }
+
+    /** A stronger version of the practice interview's latest answer (Decision 83(e)). */
+    Reply stronger(long userId, long conversationId, java.util.List<com.careerguidance.backend.conversation.Message> history,
+            String studentBlock, TurnListener listener) {
+        return interview.stronger(userId, conversationId, history, studentBlock, listener);
+    }
+
+    /**
+     * The conversation's next message after the interest check, finished or declined (Decision 83(d)); no message of the student's goes
+     * with it.
+     *
+     * @throws InterestCheckNotWaitingException when the conversation is not at the triage of an exploration
+     */
+    Reply afterInterestCheck(ConversationState state, long userId, boolean done) {
+        return exploration.afterCheck(state, userId, done);
+    }
+
     /**
      * The first message of a conversation started in {@code flow} (the screen's "Set up my profile" and the rest).
      *

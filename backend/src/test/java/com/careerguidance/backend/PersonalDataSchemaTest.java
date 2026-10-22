@@ -92,7 +92,8 @@ class PersonalDataSchemaTest {
         // recommendation tables Sprint 2 adds (task 5.3), which hang from the profile, not from users directly, and
         // the CV reviews of Sprint 3 (task 5.4), whose key to career_records does not cascade and is allowed to.
         assertThat(covered(edges)).contains("users", "student_profiles", "password_tokens", "conversations", "messages",
-                "recommendations", "recommendation_items", "cv_reviews", "student_memory", "conversation_summaries");
+                "recommendations", "recommendation_items", "cv_reviews", "student_memory", "conversation_summaries",
+                "interest_results");
         assertThat(tables).contains("users", "kb_passages", "messages", "career_records", "recommendations",
                 "recommendation_items", "cv_reviews");
 
@@ -102,7 +103,8 @@ class PersonalDataSchemaTest {
     /**
      * The assistant's state, interview career and message meta live on rows that are already covered, and its memory and
      * rolling summaries on tables that are (Decision 80), so the deletion removes them with the student (Decision 64, item B5). Naming them here means a column dropped or moved to a
-     * table outside the cascade fails this test instead of quietly outliving a student.
+     * table outside the cascade fails this test instead of quietly outliving a student. The same holds for the interest check's
+     * result (Decision 83(c)): six scores, the instrument, its scale and the date, and no column for an answer to an item.
      */
     @Test
     void theAssistantsPersonalColumnsAreOnTablesTheDeletionCovers() {
@@ -114,7 +116,9 @@ class PersonalDataSchemaTest {
 
         for (String column : List.of("conversations.state", "conversations.kind", "conversations.career_id", "messages.meta",
                 "messages.helpful", "messages.grounding", "student_memory.content", "conversation_summaries.content",
-                "users.memory_enabled")) {
+                "users.memory_enabled", "interest_results.score_r", "interest_results.score_i", "interest_results.score_a",
+                "interest_results.score_s", "interest_results.score_e", "interest_results.score_c",
+                "interest_results.instrument", "interest_results.scale", "interest_results.taken_at")) {
             String[] parts = column.split("\\.");
             Integer found = jdbc.queryForObject("SELECT count(*) FROM information_schema.columns "
                     + "WHERE table_schema = 'public' AND table_name = ? AND column_name = ?", Integer.class, parts[0],
@@ -122,6 +126,19 @@ class PersonalDataSchemaTest {
             assertThat(found).as(column + " exists").isEqualTo(1);
             assertThat(covered).as(parts[0] + " is reached from users by cascading keys").contains(parts[0]);
         }
+    }
+
+    /**
+     * Decision 83(c): the interest check keeps six sums and the date, "not your answer to each question", which the consent
+     * statement promises. A column that could hold an answer would break the promise, so the table's columns are exactly these.
+     */
+    @Test
+    void theInterestResultHoldsNoAnswerToAnyItem() {
+        List<String> columns = jdbc.queryForList("SELECT column_name FROM information_schema.columns "
+                + "WHERE table_schema = 'public' AND table_name = 'interest_results' ORDER BY ordinal_position", String.class);
+
+        assertThat(columns).containsExactly("user_id", "score_r", "score_i", "score_a", "score_s", "score_e", "score_c",
+                "instrument", "scale", "taken_at");
     }
 
     // ===== the check itself, on invented schemas ==============================================================

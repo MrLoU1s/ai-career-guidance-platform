@@ -14,6 +14,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 
 import com.careerguidance.backend.careers.CareersImporter;
+import com.careerguidance.backend.interest.InterestResults;
+import com.careerguidance.backend.interest.OccupationInterests;
 import com.careerguidance.backend.knowledge.KnowledgeBaseProperties;
 import com.careerguidance.backend.knowledge.RetrievalRules;
 import com.careerguidance.backend.profile.StudentProfileRepository;
@@ -67,8 +69,9 @@ class RecommendationConfig {
 
     @Bean
     RecommendationService recommendationService(StudentProfileRepository profiles, CareerRanking ranking,
-            RouteNotes routeNotes, JdbcTemplate jdbc, PlatformTransactionManager transactions, Clock clock) {
+            RouteNotes routeNotes, JdbcTemplate jdbc, PlatformTransactionManager transactions, Clock clock,
+            InterestResults interestResults, OccupationInterests occupationInterests) {
         return new RecommendationService(profiles, ranking, routeNotes, jdbc, new TransactionTemplate(transactions),
-                clock);
+                clock, interestResults, occupationInterests);
     }
 }

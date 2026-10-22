@@ -53,7 +53,7 @@ export function ChatProvider({ children }) {
   }, [session])
 
   const send = useCallback(
-    async ({ conversationId, question, knownMessages, more = false }) => {
+    async ({ conversationId, question, knownMessages, more = false, rewrite = false }) => {
       if (busy.current) {
         return
       }
@@ -75,6 +75,7 @@ export function ChatProvider({ children }) {
         }
         await askStreaming(id, question, {
           more,
+          rewrite,
           onStatus: (step) => {
             asking.step = step
             setPending((current) => (current === null ? null : { ...current, step }))
@@ -94,7 +95,7 @@ export function ChatProvider({ children }) {
         if ((error?.kind === 'timeout' || error?.kind === 'network') && id != null && (await answerArrived(id, knownMessages))) {
           // The answer was stored after all; there is nothing to apologise for.
         } else {
-          setFailure({ conversationId: id, question, message: messageFor(error), more })
+          setFailure({ conversationId: id, question, message: messageFor(error), more, rewrite })
         }
       }
       busy.current = false

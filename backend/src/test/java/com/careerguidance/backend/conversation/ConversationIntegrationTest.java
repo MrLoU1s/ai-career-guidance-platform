@@ -612,7 +612,7 @@ class ConversationIntegrationTest {
     void anySignedInUserCanReadTheSourceCredits() throws Exception {
         mvc.perform(get("/api/knowledge-base/credits").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(10))
+                .andExpect(jsonPath("$.length()").value(11))
                 .andExpect(jsonPath("$[?(@.sourceId == 'ONET31')].attribution").value(
                         org.hamcrest.Matchers.hasItem(org.hamcrest.Matchers.containsString("Louis Muiyuro Karanja"))));
         mvc.perform(get("/api/knowledge-base/credits")).andExpect(status().isUnauthorized());
@@ -873,14 +873,16 @@ class ConversationIntegrationTest {
     @Test
     void anExplorationSaysTheAnswersBackInTheStudentsWordsWithNoModelCallThenTheSentenceTheCardsAndTheFlowEnds() throws Exception {
         long id = startIn(amara, "{\"flow\": \"exploration\"}");
+        // the interest check is its own screen; a student who presses Not now there goes on to the three questions (Decision 83(f))
+        mvc.perform(post("/api/conversations/" + id + "/interest-check").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"outcome\": \"declined\"}")).andExpect(status().isOk());
 
-        ask(amara, id, "drawing, football").andExpect(status().isOk());
-        ask(amara, id, "maths").andExpect(status().isOk());
-        ask(amara, id, "a steady income").andExpect(status().isOk());
+        ask(amara, id, "drawing and football").andExpect(status().isOk());
+        ask(amara, id, "maths and writing").andExpect(status().isOk());
         ask(amara, id, "I must stay in Nairobi").andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").value(org.hamcrest.Matchers.startsWith("Here is what you told me, in your own words.\n"
-                        + "What you enjoy: drawing, football\nWhat you feel confident doing: maths\n"
-                        + "What you want a career to give you: a steady income\nWhat limits your choices: I must stay in Nairobi\n\n")))
+                        + "What you enjoy: drawing and football\nWhat you feel confident doing: maths and writing\n"
+                        + "What limits your choices: I must stay in Nairobi\n\n")))
                 .andExpect(jsonPath("$.content").value(org.hamcrest.Matchers.endsWith("To see careers ranked from your profile, add what "
                         + "you want to keep below, then press Show me my career recommendations.")))
                 .andExpect(jsonPath("$.cards[0].action").value("ADD_INTERESTS"))
@@ -893,7 +895,6 @@ class ConversationIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM student_profiles", Integer.class))
                 .as("nothing is saved without the student's press").isZero();
     }
-
 
     // --- helpers -------------------------------------------------------------------------------------------------
 

@@ -16,6 +16,7 @@ import { CvReviewOpened } from './pages/CvReviewOpened.jsx'
 import { Dashboard } from './pages/Dashboard.jsx'
 import { ForgotPassword } from './pages/ForgotPassword.jsx'
 import { Guidance } from './pages/Guidance.jsx'
+import { InterestCheck } from './pages/InterestCheck.jsx'
 import { Interview } from './pages/Interview.jsx'
 import { InterviewSession } from './pages/InterviewSession.jsx'
 import { Profile } from './pages/Profile.jsx'
@@ -96,6 +97,8 @@ export function App() {
               <Route path="/cv-review/:cvReviewId" element={<CvReviewOpened />} />
               <Route path="/interview" element={<Interview />} />
               <Route path="/interview/:conversationId" element={<InterviewSession />} />
+              {/* Decision 83: a screen of its own, not in the navigation; the conversation, Profile, Recommendations and Dashboard open it. */}
+              <Route path="/interests" element={<InterestCheck />} />
               <Route path="/profile" element={<Profile />} />
             </Route>
             <Route path="*" element={<HomeRedirect />} />

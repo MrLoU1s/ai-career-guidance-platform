@@ -119,6 +119,14 @@ public record ConversationState(String focusCareerId, List<String> listedCareerI
                 GUIDANCE.equals(flow) ? endedFlow : flow);
     }
 
+    /**
+     * The state of a conversation that left a flow without finishing it, or being asked to stop: guidance again, and no flow
+     * remembered as finished, so a later "what now?" does not say the student finished what they only began (Decision 83(g)(1)).
+     */
+    public ConversationState abandonFlow() {
+        return new ConversationState(focusCareerId, listedCareerIds, null, GUIDANCE, null, lastIntent, memoryIds, null);
+    }
+
     public ConversationState withListed(List<String> careerIds) {
         return new ConversationState(focusCareerId, careerIds, goal, flow, step, lastIntent, memoryIds, endedFlow);
     }

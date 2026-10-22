@@ -71,14 +71,13 @@ class AssistantEngineTest {
                 new EntityLinker(List.of(new EntityLinker.Career("C014", "Actuary", List.of())), List.of()),
                 java.util.Map.of("C014", "Actuary")));
         AssistantProperties settings = new AssistantProperties(null, new AssistantProperties.EntitySettings(true, "x"),
-                null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         student = mock(StudentContext.class);
         AssistantTools tools = new AssistantTools(mock(com.careerguidance.backend.recommendation.RecommendationService.class),
                 mock(CareerFacts.class), profiles, jdbc,
                 RetrievalRules.load(DATASETS, json));
         AssistantProperties memorySettings = new AssistantProperties(null, null, null, null,
-                new AssistantProperties.Memory(true, 80, "off"), null, null, null, null, null, null, null, null, null, null, null,
-                null);
+                new AssistantProperties.Memory(true, 80, "off"), null, null, null, null, null, null, null, null, null, null, null);
         engine = new AssistantEngine(new GenerationGuard(1, 1), messages, embeddings, vocabulary, student, router, fixed,
                 guidance, tools, new AssistantFlows(new OnboardingFlow(mock(SkillSuggestions.class),
                         mock(com.careerguidance.backend.profile.ProfileService.class), RetrievalRules.load(DATASETS, json)),
@@ -111,6 +110,52 @@ class AssistantEngineTest {
         assertThat(reply.text()).isEqualTo("Next question.");
         assertThat(reply.text()).doesNotStartWith("The platform has no sourced data on pay");
         verify(exploration).handle(any());
+    }
+
+    /**
+     * Decision 83(g)(1): the triage ends with "Or tell me in your own words", so a message the flow gives back is routed as any other
+     * message would be, in a conversation that has left the flow without finishing it.
+     */
+    @Test
+    void aMessageTheFlowGivesBackIsRoutedAsAnyOtherAndTheConversationLeavesTheFlowUnfinished() {
+        ConversationState triage = ConversationState.empty().inFlow("exploration", "TRIAGE", null);
+        when(exploration.declines(any())).thenReturn(true);
+
+        Reply reply = engine.run(7L, 1L, triage, "What is the STAR method?");
+
+        assertThat(reply.text()).isEqualTo("From the guidance flow.");
+        verify(exploration, never()).handle(any());
+        ArgumentCaptor<TurnContext> turn = ArgumentCaptor.forClass(TurnContext.class);
+        verify(guidance).handle(turn.capture());
+        assertThat(turn.getValue().state().flow()).isEqualTo(ConversationState.GUIDANCE);
+        // the conversation is stored as guidance, and remembers no finished exploration: the student never finished one
+        assertThat(reply.state().flow()).isEqualTo(ConversationState.GUIDANCE);
+        assertThat(reply.state().step()).isNull();
+        assertThat(reply.state().endedFlow()).isNull();
+    }
+
+    @Test
+    void aPayQuestionTheFlowGivesBackGetsTheFixedReplyBecauseNoFlowOwnsItsWordsAnyMore() {
+        ConversationState triage = ConversationState.empty().inFlow("exploration", "TRIAGE", null);
+        when(exploration.declines(any())).thenReturn(true);
+        when(exploration.ownsPayWords()).thenReturn(true);
+
+        Reply reply = engine.run(7L, 1L, triage, "How much does a data analyst earn?");
+
+        assertThat(reply.text()).startsWith("The platform has no sourced data on pay");
+        verify(exploration, never()).handle(any());
+    }
+
+    @Test
+    void aMessageTheFlowKeepsIsHandledByTheFlowAsBefore() {
+        ConversationState triage = ConversationState.empty().inFlow("exploration", "TRIAGE", null);
+        when(exploration.declines(any())).thenReturn(false);
+        when(exploration.handle(any())).thenReturn(new Reply("The stuck path.", new Grounding("v", List.of())));
+
+        Reply reply = engine.run(7L, 1L, triage, ExplorationFlow.TRIAGE_STUCK);
+
+        assertThat(reply.text()).isEqualTo("The stuck path.");
+        verify(guidance, never()).handle(any());
     }
 
     @Test

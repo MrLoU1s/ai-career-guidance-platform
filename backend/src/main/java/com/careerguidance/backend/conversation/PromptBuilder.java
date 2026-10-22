@@ -35,6 +35,13 @@ import com.careerguidance.backend.knowledge.RetrievalService.RetrievedPassage;
  */
 public final class PromptBuilder {
 
+    /**
+     * The key in {@code messages.meta} of an answer the platform composed from something the language model must never read: the
+     * student's interest check result (Decision 83(c), because a model that sees it will write match reasons, which Decision 81(a)
+     * forbids). The answer, and the student's message it answers, are left out of every later prompt of the conversation.
+     */
+    public static final String WITHHELD = "withheld";
+
     /** {@code %s} is the covered-topics phrase of the not-covered reply, so the decline names the same topics. */
     static final String SYSTEM_INSTRUCTIONS = """
             You are the careers assistant of a university career-guidance platform used by students in Kenya.
@@ -165,8 +172,9 @@ public final class PromptBuilder {
             it left out its result.
 
             Never write an answer for the student, an example answer, or sentences for them to say, and never invent \
-            experience they have not mentioned. Use quotation marks only for the student's own words. Never give a score, a \
-            mark, a grade or a rating, and never say whether the student is ready, would pass or would be hired. Never name an \
+            experience they have not mentioned. The one exception is a request for a stronger version of the student's own \
+            answer: then rewrite only that answer, as the request says. Use quotation marks only for the student's own words. \
+            Never give a score, a mark, a grade or a rating, and never say whether the student is ready, would pass or would be hired. Never name an \
             employer or ask about a particular employer. The student has been told that these methods come from careers \
             services of universities in other countries, so you need not repeat where they come from.""";
 
@@ -249,7 +257,7 @@ public final class PromptBuilder {
      * these turns enters the prompt when its start is re-read anyway.
      */
     public int droppedExchanges(List<Message> history) {
-        return droppedExchanges(history.size() / 2);
+        return history.size() / 2 - carried(history).size() / 2;
     }
 
     /** As above, for a conversation of {@code exchanges} earlier exchanges. */
@@ -263,11 +271,40 @@ public final class PromptBuilder {
         return history.subList(0, Math.min(history.size(), 2 * exchanges + history.size() % 2));
     }
 
-    /** The earlier messages the prompt will carry, oldest first: the last turns, in whole student-and-answer pairs. */
+    /**
+     * The earlier messages the prompt will carry, oldest first: the last turns, in whole student-and-answer pairs. A practice interview's
+     * "stronger version" and its reply (Decision 83(e)) are carried with the conversation but are not one of the turns the window counts:
+     * the window is sized so that the first answer and its passages never leave it during a session (see {@code AssistantProperties}), and
+     * a rewrite after every answer would push them out.
+     */
     List<Message> carried(List<Message> history) {
-        int exchanges = history.size() / 2;
-        int keep = carry.carryPassages() ? carry.keep(exchanges) : Math.min(historyExchanges, exchanges);
-        return history.subList(history.size() - 2 * keep, history.size());
+        int size = history.size();
+        int pairs = size / 2;
+        int counted = 0;
+        for (int j = 0; j < pairs; j++) {
+            counted += isRewritePair(history, size - 2 * j - 1) ? 0 : 1;
+        }
+        int keep = carry.carryPassages() ? carry.keep(counted) : Math.min(historyExchanges, counted);
+        int from = size;
+        int kept = 0;
+        for (int j = 0; j < pairs; j++) {
+            boolean rewrite = isRewritePair(history, size - 2 * j - 1);
+            if (!rewrite && kept == keep) {
+                break;
+            }
+            kept += rewrite ? 0 : 1;
+            from = size - 2 * (j + 1);
+        }
+        // a rewrite at the old end belongs to an answer the window has dropped
+        while (from < size && isRewritePair(history, from + 1)) {
+            from += 2;
+        }
+        return history.subList(from, size);
+    }
+
+    /** Whether the message at {@code answerIndex} is the reply to a press of "Show me a stronger version". */
+    private static boolean isRewritePair(List<Message> history, int answerIndex) {
+        return InterviewPrompt.isRewriteReply(history.get(answerIndex));
     }
 
     /** The keys of the passages the carried turns were answered from; the caller loads their text for {@code build}. */
@@ -383,6 +420,22 @@ public final class PromptBuilder {
     }
 
     /**
+     * The prompt for a stronger version of the student's latest answer in a practice interview (Decision 83(e), (g)(8)): the conversation
+     * as it stands, with the same rules and student block as the turn that gave the guidance, then the fixed request in place of an
+     * answer, as the "Tell me more" request follows its passages. The passages were shown with the first answer and are carried.
+     *
+     * @param request {@code StrongerVersion.request(...)}, already worded
+     */
+    public Prompt composeRewrite(Interview interview, List<Message> history, String studentBlock,
+            Map<String, RetrievedPassage> carriedPassages, String request) {
+        Map<Integer, Prompt.Shown> shown = new LinkedHashMap<>();
+        List<ChatMessage> messages = opening(history, Stable.of(studentBlock), INTERVIEW_SECTION.formatted(interview.title()),
+                carriedPassages, shown, interview);
+        messages.add(ChatMessage.user(request));
+        return new Prompt(messages, PassageNumbers.next(history), shown);
+    }
+
+    /**
      * What a practice interview adds to the prompt: the career's title, the number of questions planned and the kinds of question
      * in order (Decision 74), from which the kind of each next question is known.
      */
@@ -475,12 +528,17 @@ public final class PromptBuilder {
             Map<String, RetrievedPassage> loaded, Map<Integer, Prompt.Shown> shown, Interview interview) {
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(ChatMessage.system(rulesWith(stable, flowSection)));
-        List<Message> earlier = carried(history);
-        int start = history.size() - earlier.size();
+        List<Message> carriedMessages = carried(history);
+        int start = history.size() - carriedMessages.size();
+        // an answer the platform composed from the student's interest result is never carried into a prompt (Decision 83(c))
+        List<Message> earlier = interview == null ? withoutWithheld(carriedMessages) : carriedMessages;
         for (int i = 0; i < earlier.size(); i++) {
             Message message = earlier.get(i);
             if (message.getSender() != Message.Sender.STUDENT) {
                 messages.add(ChatMessage.assistant(message.getContent()));
+            } else if (interview != null && InterviewPrompt.isRewriteRequest(message)) {
+                // the press of "Show me a stronger version" is carried as the request the model was sent (Decision 83(e); Decision 65)
+                messages.add(ChatMessage.user(InterviewPrompt.rewriteRequestOf(message)));
             } else if (interview != null && i + 1 < earlier.size() && !InterviewPrompt.answeredByInterview(earlier.get(i + 1))) {
                 // answered by something else (the fixed reply to a student in distress): not an answer of the interview, so it is
                 // shown as it was said and uses up no question
@@ -514,6 +572,25 @@ public final class PromptBuilder {
             }
         }
         return messages;
+    }
+
+    /**
+     * The carried turns without those whose answer is marked {@link #WITHHELD}, each with the student's message before it. A turn is a
+     * student message and the answer to it, so the pair goes whole and the alternation of the prompt is kept.
+     */
+    private static List<Message> withoutWithheld(List<Message> messages) {
+        List<Message> kept = new ArrayList<>();
+        for (int i = 0; i < messages.size(); i += 2) {
+            Message answer = i + 1 < messages.size() ? messages.get(i + 1) : null;
+            if (answer != null && answer.getMeta() != null && Boolean.TRUE.equals(answer.getMeta().get(WITHHELD))) {
+                continue;
+            }
+            kept.add(messages.get(i));
+            if (answer != null) {
+                kept.add(answer);
+            }
+        }
+        return kept;
     }
 
     /** The passages an answer was built from, in the order and with the ranks it had; null if any is missing. */

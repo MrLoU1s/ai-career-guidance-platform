@@ -101,10 +101,30 @@ public class ConversationController {
         if (assistant.streaming().enabled() && wantsStream(http)) {
             conversations.requireOwned(userId, conversationId);
             streamer.stream(response, listener -> conversations.ask(userId, conversationId, request.question(),
-                    request.isMore(), listener));
+                    request.isMore(), request.isRewrite(), listener));
             return null;
         }
-        return conversations.ask(userId, conversationId, request.question(), request.isMore(), TurnListener.NONE);
+        return conversations.ask(userId, conversationId, request.question(), request.isMore(), request.isRewrite(), TurnListener.NONE);
+    }
+
+    /** How the interest check ended: {@code done} (a result is stored) or {@code declined} (the student pressed Not now). */
+    public record InterestCheckOutcome(String outcome) {
+    }
+
+    /**
+     * The student came back to this conversation from the interest check (Decision 83(d)): the exploration goes on with its next
+     * message, which is the answer. {@code 409} when the conversation is not waiting for the check; the screen then shows the conversation
+     * as it is. Nothing the client sends can name another student's conversation or result.
+     */
+    @PostMapping("/{conversationId}/interest-check")
+    public MessageView afterInterestCheck(@AuthenticationPrincipal Jwt token, @PathVariable long conversationId,
+            @RequestBody InterestCheckOutcome body) {
+        String outcome = body == null || body.outcome() == null ? "" : body.outcome();
+        if (!outcome.equals("done") && !outcome.equals("declined")) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Say whether the interest check was finished or declined.");
+        }
+        return conversations.afterInterestCheck(ownerOf(token), conversationId, outcome.equals("done"));
     }
 
     private static boolean wantsStream(HttpServletRequest http) {

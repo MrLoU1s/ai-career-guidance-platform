@@ -19,6 +19,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import com.careerguidance.backend.account.AdminRefusedException;
 import com.careerguidance.backend.account.FieldRejectedException;
 import com.careerguidance.backend.account.InvalidLinkException;
+import com.careerguidance.backend.assistant.InterestCheckNotWaitingException;
 import com.careerguidance.backend.assistant.InterviewRefusedException;
 import com.careerguidance.backend.auth.InvalidCredentialsException;
 import com.careerguidance.backend.careers.CareersImporter;
@@ -26,6 +27,7 @@ import com.careerguidance.backend.conversation.AnswerFailure;
 import com.careerguidance.backend.conversation.AnswerUnavailableException;
 import com.careerguidance.backend.conversation.ConversationNotFoundException;
 import com.careerguidance.backend.conversation.MoreNotAvailableException;
+import com.careerguidance.backend.conversation.RewriteNotAvailableException;
 import com.careerguidance.backend.conversation.ServiceBusyException;
 import com.careerguidance.backend.conversation.StudentBusyException;
 import com.careerguidance.backend.cvreview.CvReviewExceptions;
@@ -35,6 +37,7 @@ import com.careerguidance.backend.knowledge.KnowledgeBaseUnavailableException;
 import com.careerguidance.backend.knowledge.ModelUnavailableException;
 import com.careerguidance.backend.recommendation.AspirationMissingException;
 import com.careerguidance.backend.recommendation.CareerRanking;
+import com.careerguidance.backend.recommendation.InterestResultMissingException;
 import com.careerguidance.backend.recommendation.ProfileInsufficientException;
 
 /**
@@ -112,6 +115,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /** Item X2: "Tell me more" after a message it cannot follow; the screen never offers it there, so this is a stale page. */
+    /** Decision 83(e): a stronger version was asked for where there is no answer to rewrite; nothing was generated or stored. */
+    @ExceptionHandler(RewriteNotAvailableException.class)
+    ProblemDetail handleRewriteNotAvailable(RewriteNotAvailableException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, RewriteNotAvailableException.MESSAGE);
+    }
+
     @ExceptionHandler(MoreNotAvailableException.class)
     ProblemDetail handleMoreNotAvailable(MoreNotAvailableException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, MoreNotAvailableException.MESSAGE);
@@ -211,6 +220,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(AspirationMissingException.class)
     ProblemDetail handleAspirationMissing(AspirationMissingException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, AspirationMissingException.MESSAGE);
+    }
+
+    /** Decision 83(d): the conversation is not waiting for the interest check; the screen goes back to it as it is. */
+    @ExceptionHandler(InterestCheckNotWaitingException.class)
+    ProblemDetail handleInterestCheckNotWaiting(InterestCheckNotWaitingException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, InterestCheckNotWaitingException.MESSAGE);
+    }
+
+    /** Decision 83(b): no interest check result, so there is no list of careers linked to interests; the screen offers the check. */
+    @ExceptionHandler(InterestResultMissingException.class)
+    ProblemDetail handleInterestResultMissing(InterestResultMissingException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, InterestResultMissingException.MESSAGE);
     }
 
     /**

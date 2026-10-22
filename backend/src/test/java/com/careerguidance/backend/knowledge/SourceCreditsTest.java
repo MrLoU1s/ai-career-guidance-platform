@@ -14,12 +14,17 @@ import org.junit.jupiter.api.Test;
 class SourceCreditsTest {
 
     @Test
-    void theRealKnowledgeBaseCreditsItsTenAttributionSourcesIncludingThoseReachedThroughTheProfiles() {
+    void theRealKnowledgeBaseCreditsItsElevenAttributionSourcesIncludingThoseReachedThroughTheProfilesAndTheInterestCheck() {
         List<SourceCredits.Credit> credits = SourceCredits.load(Path.of("../datasets")).all();
 
         assertThat(credits).extracting(SourceCredits.Credit::sourceId).containsExactlyInAnyOrder(
                 "NCS-CV", "NCS-INTERVIEW", "NCS-STAR", "NCS-TOP10", "YOUNG2019", "ILO-HANDBOOK-2024", "KESIC",
-                "KESCO2022", "ONET31", "CENTENNIAL-EXPLORE");
+                "KESCO2022", "ONET31", "CENTENNIAL-EXPLORE", "ONET-MINIIP");
+        // Decision 83(a): the interest check shows the Mini-IP's items under CC BY-ND 4.0, and the credits carry its attribution verbatim
+        assertThat(credits).filteredOn(c -> c.sourceId().equals("ONET-MINIIP")).singleElement().satisfies(c -> assertThat(c.attribution())
+                .isEqualTo("This page includes information from the O*NET Career Exploration Tools by the U.S. Department of Labor, "
+                        + "Employment and Training Administration (USDOL/ETA). Used under the CC BY-ND 4.0 license. O*NET® is a trademark "
+                        + "of USDOL/ETA."));
         assertThat(credits).filteredOn(c -> c.sourceId().equals("ONET31")).singleElement()
                 .satisfies(c -> assertThat(c.attribution()).contains("Louis Muiyuro Karanja has modified"));
         assertThat(credits).filteredOn(c -> c.sourceId().equals("ILO-HANDBOOK-2024")).singleElement()
