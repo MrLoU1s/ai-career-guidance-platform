@@ -175,4 +175,20 @@ class IntentRouterTest {
             assertThat(real.matchingRule(question)).as(question).isNull();
         }
     }
+
+    /** Muiyuro's transcript of 2026-10-21: both messages were refused or restarted the exploration (where-to-start plan, §1). */
+    @Test
+    void theRealRulesCatchAVagueWhatNextOnlyWhenItIsTheWholeMessage() {
+        IntentRules real = realRules();
+
+        for (String vague : List.of("okay now what?", "what should i do now?", "Now what", "So what's next?", "what next",
+                "What do I do next?", "ok, what should I do now", "where do I go from here?", "What is my next step?")) {
+            assertThat(real.matchingRule(vague)).as(vague).isEqualTo(Intent.NEXT_STEP);
+        }
+        for (String question : List.of("What should I do next after a BSc in IT?", "What should I study to become one?",
+                "What do I do next in the interview after the introduction?", "I don't know what I want to do")) {
+            assertThat(real.matchingRule(question)).as(question).isNull();
+        }
+        assertThat(real.matchingRule("I feel hopeless, what now?")).as("distress is checked first").isEqualTo(Intent.DISTRESS);
+    }
 }

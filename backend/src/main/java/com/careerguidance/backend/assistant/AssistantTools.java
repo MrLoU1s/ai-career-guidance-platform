@@ -65,6 +65,7 @@ public class AssistantTools {
     private final ProfileService profiles;
     private final JdbcTemplate jdbc;
     private final RetrievalRules retrievalRules;
+    private final NextStepSuggestion suggestion;
 
     public AssistantTools(RecommendationService recommendations, CareerFacts facts, ProfileService profiles,
             JdbcTemplate jdbc, RetrievalRules retrievalRules) {
@@ -73,6 +74,7 @@ public class AssistantTools {
         this.profiles = profiles;
         this.jdbc = jdbc;
         this.retrievalRules = retrievalRules;
+        this.suggestion = new NextStepSuggestion(profiles, jdbc);
     }
 
     /**
@@ -101,10 +103,27 @@ public class AssistantTools {
             case CV_HELP -> {
                 return withCards(guidance.get(), lastCvReviewCard(turn.userId()).stream().toList());
             }
+            case NEXT_STEP -> {
+                return whatNext(turn);
+            }
             default -> {
             }
         }
         return guidance.get();
+    }
+
+    // ---- "okay, now what?" (where-to-start plan, Phase 1) ------------------------------------------------------------------
+
+    /**
+     * What the student could do next, by rule from their progress (item J2), the flow the conversation has just finished and the
+     * career it is about; no retrieval and no model call. Reads only the caller's own data, like every tool.
+     */
+    Reply whatNext(TurnContext turn) {
+        String focus = turn.state().focusCareerId();
+        WhatNext.Composed composed = WhatNext.compose(suggestion.forUser(turn.userId()), turn.state().endedFlow(), focus,
+                focus == null ? null : turn.careerTitles().get(focus));
+        return fixed(composed.text(), "next_step", List.of())
+                .withMeta(Map.of("actions", composed.buttons().stream().map(NextStep::toMap).toList()));
     }
 
     // ---- A1a: my recommendations -----------------------------------------------------------------------------------------

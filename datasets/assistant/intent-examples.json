@@ -1,6 +1,6 @@
 {
   "_about": "Example phrases for the assistant's intent detection (Decision 64, items U1 and K4). Each intent's phrases are embedded at start-up with the frozen encoder and averaged into one centroid; a student's message is given the intent of the nearest centroid when it is close enough and clearly nearer than the next (design record 3.1). ASK is not a cluster: it is what a message gets when no intent is confident, so it has no phrases in the vote. No model is trained (DR-04, NFR-09). Written by hand in the voice of a Kenyan university student. The evaluation set that measures this (design record Part 12) is written separately and must not reuse a phrase from here.",
-  "version": "2",
+  "version": "3",
   "default_intent": "ASK",
   "intents": {
     "RECOMMEND": [
@@ -76,7 +76,7 @@
       "I feel lost about my career direction",
       "I can't decide what to do after university",
       "I don't know where to start with choosing a career",
-      "Nothing really interests me, what should I do?",
+      "Nothing really interests me",
       "I am unsure about my career path"
     ],
     "CV_HELP": [
@@ -178,6 +178,18 @@
       "Nobody would notice if I disappeared",
       "I'm so anxious about my career that I can't eat",
       "I feel completely alone and overwhelmed"
+    ],
+    "NEXT_STEP": [
+      "Okay, now what?",
+      "What should I do now?",
+      "What's next for me?",
+      "What do I do next?",
+      "Where do I go from here?",
+      "What is my next step?",
+      "So what now?",
+      "What should I do after this?",
+      "What else can I do here now?",
+      "Now that I've done that, what next?"
     ]
   },
   "ask_examples": {
@@ -201,7 +213,7 @@
     ]
   },
   "keyword_rules": {
-    "_about": "Rules that run before the vote, for the two intents whose handling is a fixed reply or a safety message, where a missed message matters more than an over-eager one. Matching is on the lower-cased message; every entry is a regular expression.",
+    "_about": "Rules that run before the vote, for the intents whose handling is a fixed reply or a safety message, where a missed message matters more than an over-eager one. NEXT_STEP's rule matches only a whole message that asks what to do now and nothing else (where-to-start plan, Phase 1). Matching is on the lower-cased message; every entry is a regular expression.",
     "DISTRESS": [
       "\\bsuicid(e|al)\\b",
       "\\bkill myself\\b",
@@ -241,6 +253,9 @@
       "\\b(get|be|being) (hired|employed|admitted|selected)\\b",
       "\\bwell[- ]paid\\b",
       "\\bhigh[- ]paying\\b"
+    ],
+    "NEXT_STEP": [
+      "^\\W*(?:(?:ok(?:ay)?|so|and|alright|right|well|hmm+)\\W+)*(?:now\\s+what|what\\s+now|what(?:['’]s|\\s+is)?\\s+next|what\\s+(?:do|should|can)\\s+i\\s+do\\s+(?:now|next|after\\s+(?:this|that))|where\\s+do\\s+i\\s+go\\s+from\\s+here|what(?:['’]s|\\s+is)\\s+(?:my|the)\\s+next\\s+step|what\\s+are\\s+my\\s+next\\s+steps)\\W*$"
     ]
   }
 }

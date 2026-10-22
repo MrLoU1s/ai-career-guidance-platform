@@ -8,7 +8,8 @@ import java.util.Map;
 /**
  * What the assistant carries from one turn of a conversation to the next (design record, item U3): the career in focus,
  * the careers it last listed (so "the second one" means something), the goal, the flow and its step, the last
- * intent, and which of the student's notes this conversation's prompt carries (item M3). Kept in {@code conversations.state},
+ * intent, which of the student's notes this conversation's prompt carries (item M3), and the flow it last finished (so a vague
+ * "what should I do now?" is answered rather than starting that flow again: where-to-start plan, Phase 1). Kept in {@code conversations.state},
  * in PostgreSQL, because losing it at a restart would be a bug (design record 3.6). It holds identifiers and names of the
  * platform's own flows, never the student's words: the notes are named by identifier, never copied (Decision 80(e)).
  *
@@ -20,9 +21,10 @@ import java.util.Map;
  * @param lastIntent the previous message's intent
  * @param memoryIds the notes chosen for this conversation's prompt at its first turn with memory on, in the order they are
  *        shown; null until they are chosen, empty when there were none (Decision 80(e))
+ * @param endedFlow the flow the conversation last left, finished or stopped, until it enters a flow again; null if none
  */
 public record ConversationState(String focusCareerId, List<String> listedCareerIds, String goal, String flow,
-        String step, String lastIntent, List<Long> memoryIds) {
+        String step, String lastIntent, List<Long> memoryIds, String endedFlow) {
 
     public static final String GUIDANCE = "guidance";
 
@@ -32,6 +34,12 @@ public record ConversationState(String focusCareerId, List<String> listedCareerI
         memoryIds = memoryIds == null ? null : List.copyOf(memoryIds);
     }
 
+    /** A state that has finished no flow. */
+    public ConversationState(String focusCareerId, List<String> listedCareerIds, String goal, String flow, String step,
+            String lastIntent, List<Long> memoryIds) {
+        this(focusCareerId, listedCareerIds, goal, flow, step, lastIntent, memoryIds, null);
+    }
+
     /** A state whose notes are not chosen yet. */
     public ConversationState(String focusCareerId, List<String> listedCareerIds, String goal, String flow, String step,
             String lastIntent) {
@@ -39,7 +47,7 @@ public record ConversationState(String focusCareerId, List<String> listedCareerI
     }
 
     public static ConversationState empty() {
-        return new ConversationState(null, List.of(), null, GUIDANCE, null, null, null);
+        return new ConversationState(null, List.of(), null, GUIDANCE, null, null, null, null);
     }
 
     /** Reads the stored map; a missing key, or a stored value of an unexpected kind, reads as empty. */
@@ -61,7 +69,8 @@ public record ConversationState(String focusCareerId, List<String> listedCareerI
             }
         }
         return new ConversationState(text(stored.get("focus")), listed, text(stored.get("goal")),
-                text(stored.get("flow")), text(stored.get("step")), text(stored.get("last_intent")), memory);
+                text(stored.get("flow")), text(stored.get("step")), text(stored.get("last_intent")), memory,
+                text(stored.get("ended")));
     }
 
     /** The map stored in {@code conversations.state}; absent values are left out. */
@@ -86,6 +95,9 @@ public record ConversationState(String focusCareerId, List<String> listedCareerI
         if (memoryIds != null) {
             map.put("memory", memoryIds);
         }
+        if (endedFlow != null) {
+            map.put("ended", endedFlow);
+        }
         return map;
     }
 
@@ -93,26 +105,27 @@ public record ConversationState(String focusCareerId, List<String> listedCareerI
     public ConversationState after(Entities entities, Intent intent) {
         List<String> careers = entities.careerIds();
         return new ConversationState(careers.isEmpty() ? focusCareerId : careers.get(0), listedCareerIds, goal, flow,
-                step, intent.name(), memoryIds);
+                step, intent.name(), memoryIds, endedFlow);
     }
 
     /** The state of a conversation that has entered a flow (items G1, G2, G4) at the given step. */
     public ConversationState inFlow(String newFlow, String newStep, String newGoal) {
-        return new ConversationState(focusCareerId, listedCareerIds, newGoal, newFlow, newStep, lastIntent, memoryIds);
+        return new ConversationState(focusCareerId, listedCareerIds, newGoal, newFlow, newStep, lastIntent, memoryIds, null);
     }
 
-    /** The state of a conversation that has left its flow and is guidance again. */
+    /** The state of a conversation that has left its flow and is guidance again, remembering which flow it left. */
     public ConversationState leaveFlow() {
-        return new ConversationState(focusCareerId, listedCareerIds, null, GUIDANCE, null, lastIntent, memoryIds);
+        return new ConversationState(focusCareerId, listedCareerIds, null, GUIDANCE, null, lastIntent, memoryIds,
+                GUIDANCE.equals(flow) ? endedFlow : flow);
     }
 
     public ConversationState withListed(List<String> careerIds) {
-        return new ConversationState(focusCareerId, careerIds, goal, flow, step, lastIntent, memoryIds);
+        return new ConversationState(focusCareerId, careerIds, goal, flow, step, lastIntent, memoryIds, endedFlow);
     }
 
     /** The state with this conversation's notes chosen (Decision 80(e)). */
     public ConversationState withMemory(List<Long> ids) {
-        return new ConversationState(focusCareerId, listedCareerIds, goal, flow, step, lastIntent, ids);
+        return new ConversationState(focusCareerId, listedCareerIds, goal, flow, step, lastIntent, ids, endedFlow);
     }
 
     private static String text(Object value) {

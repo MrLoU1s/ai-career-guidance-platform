@@ -47,6 +47,20 @@ public class AssistantFlows {
     }
 
     /**
+     * Whether the message would start again, by a vote alone, the flow the conversation has just finished (where-to-start plan,
+     * Phase 1): "what should I do now?" lies near the exploration's phrases, and Muiyuro's transcript got the four questions
+     * again. Such a message is answered with what to do next instead, which offers the flow again on a button.
+     */
+    static boolean wouldRestartEnded(Detection detection, ConversationState state) {
+        String flow = switch (detection.intent()) {
+            case PROFILE_BUILD -> OnboardingFlow.NAME;
+            case EXPLORE -> ExplorationFlow.NAME;
+            default -> null;
+        };
+        return flow != null && flow.equals(state.endedFlow()) && detection.by() == Detection.Source.VOTE;
+    }
+
+    /**
      * The first message of a conversation started in {@code flow} (the screen's "Set up my profile" and the rest).
      *
      * @return the opening reply, carrying the state the conversation starts in

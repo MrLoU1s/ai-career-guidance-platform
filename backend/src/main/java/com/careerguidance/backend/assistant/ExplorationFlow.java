@@ -145,11 +145,14 @@ public class ExplorationFlow implements Flow {
 
     /**
      * The sentence that says how many suggestions the profile had no room for, so the student is not left to wonder why a card
-     * is shorter than what they said (W3). The caps are the profile's own ({@link ProfileLimits}).
+     * is shorter than what they said (W3), and what to do about it. Decision 83(g)(7) words it in the student's terms, replacing
+     * Decision 70(f)'s, which Muiyuro's transcript showed meant nothing to a student. The caps are the profile's own
+     * ({@link ProfileLimits}).
      */
     static String leftOut(int count) {
-        return "I left out " + count + (count == 1 ? " suggestion that did" : " suggestions that did") + " not fit on your profile, "
-                + "which holds at most " + ProfileLimits.MAX_INTERESTS + " interests and " + ProfileLimits.MAX_SKILLS + " skills.";
+        return "Your profile already holds as many as it can (" + ProfileLimits.MAX_INTERESTS + " interests and "
+                + ProfileLimits.MAX_SKILLS + " skills), so I couldn't offer " + count + " of these. To add them, remove some on "
+                + "your Profile screen first.";
     }
 
     /**

@@ -229,6 +229,9 @@ public class AssistantEngine {
         if (active != null) {
             return active.handle(turn);
         }
+        if (AssistantFlows.wouldRestartEnded(turn.detection(), turn.state())) {
+            return tools.whatNext(turn);
+        }
         Reply entered = flows.enteredBy(turn.detection().intent(), turn.state());
         if (entered != null) {
             return entered;

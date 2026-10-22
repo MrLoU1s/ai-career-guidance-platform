@@ -25,8 +25,11 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public record IntentRules(Map<Intent, List<String>> phrases, Map<Intent, List<Pattern>> rules) {
 
-    /** Rules run in this order: a message that is both distressed and about pay is treated as distressed. */
-    static final List<Intent> RULE_ORDER = List.of(Intent.DISTRESS, Intent.PAY_DEMAND);
+    /**
+     * Rules run in this order: a message that is both distressed and about pay is treated as distressed, and a vague "what now?"
+     * comes last, since its rule matches only a whole message that asks nothing else.
+     */
+    static final List<Intent> RULE_ORDER = List.of(Intent.DISTRESS, Intent.PAY_DEMAND, Intent.NEXT_STEP);
 
     public static IntentRules load(Path file, JsonMapper json) {
         JsonNode root;

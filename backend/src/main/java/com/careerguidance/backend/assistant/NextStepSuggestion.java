@@ -19,6 +19,10 @@ import com.careerguidance.backend.profile.ProfileView;
 @Component
 public class NextStepSuggestion {
 
+    /** The start of the two suggestions about the top career; the career's title follows ({@link WhatNext} reads it back). */
+    static final String REVIEW_FOR = "Review your CV for ";
+    static final String PRACTISE_FOR = "Practise an interview for ";
+
     private static final String TOP_RECOMMENDED = """
             SELECT i.career_id, c.title
             FROM recommendation_items i
@@ -55,12 +59,12 @@ public class NextStepSuggestion {
         String careerId = (String) top.get(0).get("career_id");
         Integer reviews = jdbc.queryForObject("SELECT count(*) FROM cv_reviews WHERE user_id = ?", Integer.class, userId);
         if (reviews == null || reviews == 0) {
-            return NextStep.open(NextStep.CV_REVIEW, "Review your CV for " + title, careerId);
+            return NextStep.open(NextStep.CV_REVIEW, REVIEW_FOR + title, careerId);
         }
         Integer sessions = jdbc.queryForObject("SELECT count(*) FROM conversations WHERE user_id = ? AND kind = 'INTERVIEW'",
                 Integer.class, userId);
         if (sessions == null || sessions == 0) {
-            return NextStep.open(NextStep.INTERVIEW, "Practise an interview for " + title, careerId);
+            return NextStep.open(NextStep.INTERVIEW, PRACTISE_FOR + title, careerId);
         }
         return null;
     }

@@ -282,8 +282,9 @@ class ExplorationFlowTest {
 
     @Test
     void theLeftOutSentenceCountsWhatDidNotFitAndNamesTheProfilesCaps() {
-        assertThat(ExplorationFlow.leftOut(1)).isEqualTo("I left out 1 suggestion that did not fit on your profile, which holds at most 5 interests and 8 skills.");
-        assertThat(ExplorationFlow.leftOut(3)).startsWith("I left out 3 suggestions that did not fit");
+        // Decision 83(g)(7): the student's terms, and what to do about it (the plan's cause D)
+        assertThat(ExplorationFlow.leftOut(2)).isEqualTo("Your profile already holds as many as it can (5 interests and 8 skills), "
+                + "so I couldn't offer 2 of these. To add them, remove some on your Profile screen first.");
     }
 
     // --- Decision 73: the note the student may keep about what they enjoy ---------------------------------------------

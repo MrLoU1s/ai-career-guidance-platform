@@ -48,6 +48,8 @@ class AssistantEngineTest {
     private EntityVocabulary vocabulary;
     private StudentContext student;
     private final MemoryStore memory = mock(MemoryStore.class);
+    private final com.careerguidance.backend.profile.ProfileService profiles =
+            mock(com.careerguidance.backend.profile.ProfileService.class);
     private static final ConversationState NEW = ConversationState.empty();
 
     @BeforeEach
@@ -72,7 +74,7 @@ class AssistantEngineTest {
                 null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         student = mock(StudentContext.class);
         AssistantTools tools = new AssistantTools(mock(com.careerguidance.backend.recommendation.RecommendationService.class),
-                mock(CareerFacts.class), mock(com.careerguidance.backend.profile.ProfileService.class), jdbc,
+                mock(CareerFacts.class), profiles, jdbc,
                 RetrievalRules.load(DATASETS, json));
         AssistantProperties memorySettings = new AssistantProperties(null, null, null, null,
                 new AssistantProperties.Memory(true, 80, "off"), null, null, null, null, null, null, null, null, null, null, null,
@@ -141,6 +143,31 @@ class AssistantEngineTest {
         Reply reply = engine.run(7L, 1L, onboarding, "How much does a data analyst earn?");
 
         assertThat(reply.text()).startsWith("The platform has no sourced data on pay");
+    }
+
+    /**
+     * Muiyuro's transcript of 2026-10-21, after the exploration: "okay now what?" was refused as not covered, and "what should i
+     * do now?" started the four questions again. Both now get the answer built by rule, with no retrieval and no model call, and
+     * the conversation stays out of the flow.
+     */
+    @Test
+    void afterTheExplorationAVagueWhatNextGetsTheRuleBuiltAnswerAndNeverTheFlowAgain() {
+        ConversationState explored = ConversationState.empty().inFlow(ExplorationFlow.NAME, "LIMITS", null).leaveFlow();
+        when(profiles.view(7L)).thenReturn(new com.careerguidance.backend.profile.ProfileView(List.of(), List.of(),
+                com.careerguidance.backend.profile.CourseHistory.empty(), List.of()));
+
+        for (String vague : List.of("okay now what?", "what should i do now?")) {
+            Reply reply = engine.run(7L, 1L, explored, vague);
+
+            assertThat(reply.text()).as(vague).startsWith(WhatNext.AFTER_EXPLORATION).contains(WhatNext.SET_UP)
+                    .doesNotContain("doesn't cover");
+            assertThat(reply.meta()).containsEntry("intent", "NEXT_STEP").containsEntry("tool", "next_step");
+            assertThat(reply.state().flow()).isEqualTo(ConversationState.GUIDANCE);
+            assertThat(reply.state().endedFlow()).isEqualTo(ExplorationFlow.NAME);
+        }
+        verify(guidance, never()).handle(any());
+        verify(exploration, never()).handle(any());
+        verify(exploration, never()).begin(any());
     }
 
     @Test
