@@ -1,6 +1,6 @@
 # Real Estate Agency Manager: career profile
 
-> Scope: generated from careers record C187 (dataset version 0.12.0). It states only what that record holds.
+> Scope: generated from careers record C187 (dataset version 0.13.0). It states only what that record holds.
 
 ## What this career is
 
@@ -41,4 +41,4 @@ Real Estate Agency Manager is KeSCO-2022 occupational title 1433-11. Its KeSCO s
 
 Training in Real Estate or Property Management and Real Estate; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Estate Agents Act s. 18: no individual may practise as an estate agent unless registered, and a body corporate's directors who do the work must be. Confirm with the Board and KUCCPS.
 
-*Generated from careers record C187 (dataset version 0.12.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C187 (dataset version 0.13.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*

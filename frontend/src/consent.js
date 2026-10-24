@@ -27,8 +27,9 @@ export const CONSENT_SECTIONS = [
       'a career, and anything you ask it to remember. You can see these notes on your Profile screen, delete any of ' +
       'them, or switch them off; switching them off deletes them. In a long conversation the assistant also writes a ' +
       'short summary of the earlier part, so it can follow what you have discussed; the summary is kept with that ' +
-      'conversation. If you take the interest check, your six interest scores and the date you took it, not your ' +
-      'answer to each question. You can see or delete them on your Profile screen; taking the check again replaces them.',
+      'conversation. If you take the interest check, your six interest scores, your answers to the tasks shown after ' +
+      'it, and the date you took it, not your answer to each of the 30 activities. You can see or delete them on your ' +
+      'Profile screen; taking the check again replaces them.',
   },
   {
     heading: 'Where it is kept.',
@@ -59,8 +60,8 @@ export const CONSENT_SECTIONS = [
       '(usability scores, technical measurements and de-identified feedback) are reported. Your notes are used only ' +
       'to greet you when you return and to help the assistant answer you; the most recent ones are added to what the ' +
       "language model reads, on the same server. A conversation's summary is used only within that conversation. Your " +
-      'interest scores are used only to list careers linked to your interests and to say why each one is listed; they ' +
-      'are not given to the language model.',
+      'interest scores and task answers are used only to list careers linked to your interests and to say why each one ' +
+      'is listed; they are not given to the language model.',
   },
   {
     heading: 'How long it is kept.',

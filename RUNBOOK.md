@@ -180,6 +180,24 @@ stays up. Verify the effect, not the log line (gotcha T24):
     docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
       -c "SELECT count(*), min(provenance->>'kb_version') FROM kb_passages"
 
+## The Strathmore pilot of the interest check (Decision 89)
+
+The interest check has a second part (task cards from KeSCO-2022). Its answers are kept with the student's scores and are deleted with
+them. Separately, the researcher can run an anonymous pilot. It is **off**: `INTEREST_PILOT_ENABLED` in `.env` is unset, so Compose
+passes `false` (`app.interest.pilot.enabled`). To run a cohort, set `INTEREST_PILOT_ENABLED=true` and recreate the backend
+(`docker compose up -d backend`). The end of the check then shows an unticked box, *"Add my answers, without my name or email, to the
+Strathmore pilot of this check. Once added they cannot be withdrawn, because they cannot be linked to me."* A ticked box adds one row to
+`interest_pilot_responses`: a random key, the Monday of the week, the instrument, the 30 answers and the task-card answers, and nothing
+else (no user, no exact time, no career tick). No screen shows the table. When the cohort has finished, turn the setting off again, then
+read the aggregate (alpha per scale with its 95% interval, the correlations of the six scales, cards asked, the Finish-now share and each
+card's Not-sure rate; no row is printed):
+
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance --csv \
+      -c "SELECT array_to_string(item_answers, ' ') AS items, card_answers::text AS cards FROM interest_pilot_responses" \
+      | python -I scripts/interest-pilot-export.py
+
+FR-10's purge of every student empties the table too; deleting one student cannot, because no row says whose it is.
+
 ## Tuning the model for the CPU (task 5.13, item B1)
 
 Decision 50's first option. `docker-compose.yml` sets `OLLAMA_NUM_PARALLEL=1` on the `ollama` service (the backend

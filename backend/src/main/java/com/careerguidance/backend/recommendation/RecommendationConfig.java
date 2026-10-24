@@ -14,8 +14,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 
 import com.careerguidance.backend.careers.CareersImporter;
+import com.careerguidance.backend.interest.InterestCards;
+import com.careerguidance.backend.interest.InterestItems;
+import com.careerguidance.backend.interest.InterestProperties;
 import com.careerguidance.backend.interest.InterestResults;
 import com.careerguidance.backend.interest.OccupationInterests;
+import com.careerguidance.backend.interest.TaskCards;
 import com.careerguidance.backend.knowledge.KnowledgeBaseProperties;
 import com.careerguidance.backend.knowledge.RetrievalRules;
 import com.careerguidance.backend.profile.StudentProfileRepository;
@@ -70,8 +74,16 @@ class RecommendationConfig {
     @Bean
     RecommendationService recommendationService(StudentProfileRepository profiles, CareerRanking ranking,
             RouteNotes routeNotes, JdbcTemplate jdbc, PlatformTransactionManager transactions, Clock clock,
-            InterestResults interestResults, OccupationInterests occupationInterests) {
+            InterestResults interestResults, OccupationInterests occupationInterests, InterestCards interestCards,
+            TaskCards taskCards) {
         return new RecommendationService(profiles, ranking, routeNotes, jdbc, new TransactionTemplate(transactions),
-                clock, interestResults, occupationInterests);
+                clock, interestResults, occupationInterests, interestCards, taskCards);
+    }
+
+    /** The second part of the interest check (Decision 89(b)): which card comes next. Stateless, stores and logs nothing. */
+    @Bean
+    InterestCardService interestCardService(InterestItems instrument, OccupationInterests occupationInterests,
+            TaskCards taskCards, CareerRanking ranking, JdbcTemplate jdbc, InterestProperties properties) {
+        return new InterestCardService(instrument, occupationInterests, taskCards, ranking, jdbc, properties);
     }
 }

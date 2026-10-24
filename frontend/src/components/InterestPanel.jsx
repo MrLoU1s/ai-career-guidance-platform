@@ -11,6 +11,8 @@ import {
   PANEL_EMPTY,
   PANEL_LOADING,
   PANEL_TAKE,
+  PANEL_TASKS_NO,
+  PANEL_TASKS_YES,
   PANEL_TITLE,
   TAKE_AGAIN,
   dayOf,
@@ -21,11 +23,30 @@ import { ErrorMessage, destructiveButtonClass, secondaryButtonClass } from './ui
 const linkClass =
   'rounded-lg border border-primary px-4 py-2 text-ink transition duration-200 hover:bg-muted-bg'
 
+/** The tasks of one answer, under a small heading; nothing at all when the student gave none. */
+function TaskList({ title, tasks }) {
+  if (tasks.length === 0) {
+    return null
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{title}</h3>
+      <ul aria-label={title} className="flex flex-col gap-2">
+        {tasks.map((task) => (
+          <li key={task.cardId} className="rounded-xl border border-border-tint bg-tint px-4 py-2">
+            {task.text}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 /**
- * The student's interest check result on the Profile screen (Decision 83(c), (g)(2)): the six scores, out of 20, and the day they
- * were taken, with a link to take the check again and a control that deletes the result. The scores are the student's own and are
- * shown to them here and nowhere else; the lists the result makes show no score. Deleting asks once more on the panel itself,
- * never in a browser dialog.
+ * The student's interest check result on the Profile screen (Decision 83(c), (g)(2); Decision 89(d)): the six scores, out of 20, and
+ * the day they were taken, then the tasks they said they would enjoy and would not, with a link to take the check again and a control
+ * that deletes the result and the tasks with it. The scores are the student's own and are shown to them here and nowhere else; the
+ * lists the result makes show no score. Deleting asks once more on the panel itself, never in a browser dialog.
  */
 export function InterestPanel() {
   const [result, setResult] = useState({ state: 'loading', data: null })
@@ -100,6 +121,9 @@ export function InterestPanel() {
               </li>
             ))}
           </ul>
+          {/* Decision 89(d): the tasks the student said they would, and would not, enjoy; their delete control below deletes both. */}
+          <TaskList title={PANEL_TASKS_YES} tasks={result.data.tasks?.yes ?? []} />
+          <TaskList title={PANEL_TASKS_NO} tasks={result.data.tasks?.no ?? []} />
           {!confirming && (
             <div className="flex flex-wrap items-center gap-4">
               <Link to="/interests" state={state} className={linkClass}>

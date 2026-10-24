@@ -44,7 +44,7 @@ export function Recommendations() {
   // Decision 73: careers close to the note the student kept, asked for once the main list is shown. 'none' is a student with no note.
   const [close, setClose] = useState({ state: 'idle', results: [], error: null })
   // Decision 83: careers linked to the student's interest check result. 'none' is a student who has not taken the check.
-  const [linked, setLinked] = useState({ state: 'idle', results: [], takenAt: null, error: null })
+  const [linked, setLinked] = useState({ state: 'idle', results: [], takenAt: null, ordered: false, error: null })
 
   // One request for one visit. React's development mode runs an effect twice on mount, which would rank and store
   // twice; the ref keeps the first request, and its answer reaches the same screen. An answer that arrives after the
@@ -58,14 +58,22 @@ export function Recommendations() {
     recommend()
       .then((body) => {
         setView({ state: 'ready', results: body.results, error: null, status: null })
-        setLinked({ state: 'loading', results: [], takenAt: null, error: null })
+        setLinked({ state: 'loading', results: [], takenAt: null, ordered: false, error: null })
         recommendLinkedToInterests()
-          .then((third) => setLinked({ state: 'ready', results: third.results, takenAt: third.takenAt, error: null }))
+          .then((third) =>
+            setLinked({
+              state: 'ready',
+              results: third.results,
+              takenAt: third.takenAt,
+              ordered: third.orderedByTasks === true,
+              error: null,
+            }),
+          )
           .catch((failure) =>
             setLinked(
               failure?.status === 409
-                ? { state: 'none', results: [], takenAt: null, error: null }
-                : { state: 'failed', results: [], takenAt: null, error: describe(failure) },
+                ? { state: 'none', results: [], takenAt: null, ordered: false, error: null }
+                : { state: 'failed', results: [], takenAt: null, ordered: false, error: describe(failure) },
             ),
           )
         setClose({ state: 'loading', results: [], error: null })
@@ -144,7 +152,7 @@ export function Recommendations() {
             </h2>
             {linked.state === 'ready' && (
               <div className="flex flex-wrap items-center gap-4">
-                <p className="text-muted-ink">{listSubtitle(dayOf(linked.takenAt))}</p>
+                <p className="text-muted-ink">{listSubtitle(dayOf(linked.takenAt), linked.ordered)}</p>
                 <Link to="/interests" state={{ back: '/recommendations', done: '/recommendations' }} className={retakeClass}>
                   {TAKE_AGAIN}
                 </Link>

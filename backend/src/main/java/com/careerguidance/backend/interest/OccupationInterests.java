@@ -14,9 +14,9 @@ import com.careerguidance.backend.knowledge.Csv;
 /**
  * What O*NET says each career's occupation is like, in interest terms (Decision 83(b)): the six ratings on the Occupational
  * Interests scale and up to three high-point codes, read at start-up from {@code datasets/occupation-interests.csv}. The file is
- * generated from O*NET 31.0 by {@code tools/occupation_interests.py} for the careers whose skills come from one occupation, so a
- * career without an occupation of its own has no row and is not listed. A student's scores are compared with the ratings and the
- * high-point codes give the reason a career is listed.
+ * generated from O*NET 31.0 by {@code tools/occupation_interests.py} for the careers whose skills come from one occupation, and, since
+ * Decision 89(f), for a career whose skills merge several (today Special Needs Teacher), whose row is the mean of theirs. A student's
+ * scores are compared with the ratings and the high-point codes give the reason a career is listed.
  */
 public final class OccupationInterests {
 
@@ -36,6 +36,14 @@ public final class OccupationInterests {
         @Override
         public double[] ratings() {
             return ratings.clone();
+        }
+
+        /**
+         * Whether the career's skills were merged from several occupations (Decision 89(f)): its {@code soc} then holds their codes
+         * joined by "+", and its ratings are their mean. Such a career is described by "the closest occupations it describes".
+         */
+        public boolean merged() {
+            return soc.contains("+");
         }
     }
 

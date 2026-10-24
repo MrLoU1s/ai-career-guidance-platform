@@ -1,0 +1,822 @@
+{
+  "_about": [
+    "One card for each KeSCO-2022 unit group of an active career (Decision 89(a)): a contiguous run of one task from",
+    "the unit group's own task list, at most 18 words, shown with its first letter capitalised. Written by",
+    "tools/task_cards.py --write (the task least like every other unit group's tasks, by nomic-embed-text; the span",
+    "drafted by the agent) and refused by --gate unless every card is found word for word in the source. No model",
+    "writes or rewords a card. source_page is the PDF page the card begins on, as the dataset's locators quote it."
+  ],
+  "source_id": "KESCO2022",
+  "cards": [
+    {
+      "card_id": "TC1211",
+      "unit_group": "1211",
+      "text": "Assessing the financial situation of the organization",
+      "source_page": 72
+    },
+    {
+      "card_id": "TC1212",
+      "unit_group": "1212",
+      "text": "Overseeing the development and implementation of management information systems",
+      "source_page": 73
+    },
+    {
+      "card_id": "TC1221",
+      "unit_group": "1221",
+      "text": "Planning and coordinating the activities of an export and import trade establishment",
+      "source_page": 74
+    },
+    {
+      "card_id": "TC1222",
+      "unit_group": "1222",
+      "text": "Planning and managing welfare activities for the organization for education",
+      "source_page": 75
+    },
+    {
+      "card_id": "TC1311",
+      "unit_group": "1311",
+      "text": "Contracting farmers or independent owners for production of crops and livestock",
+      "source_page": 78
+    },
+    {
+      "card_id": "TC1312",
+      "unit_group": "1312",
+      "text": "Planning the scope and objectives of programmes and activities",
+      "source_page": 78
+    },
+    {
+      "card_id": "TC1313",
+      "unit_group": "1313",
+      "text": "Coordinating the selection and maintenance of brood stock",
+      "source_page": 79
+    },
+    {
+      "card_id": "TC1321",
+      "unit_group": "1321",
+      "text": "Controlling and coordinating the activities of the different functional sections",
+      "source_page": 79
+    },
+    {
+      "card_id": "TC1323",
+      "unit_group": "1323",
+      "text": "Arranging submission of plans to local authorities",
+      "source_page": 80
+    },
+    {
+      "card_id": "TC1324",
+      "unit_group": "1324",
+      "text": "Operating recording systems to track all movements of goods, and ensuring reordering and restocking at optimal times",
+      "source_page": 81
+    },
+    {
+      "card_id": "TC1330",
+      "unit_group": "1330",
+      "text": "Overseeing the security of ICT systems",
+      "source_page": 82
+    },
+    {
+      "card_id": "TC1342",
+      "unit_group": "1342",
+      "text": "Evaluating the provision of clinical and community health care services",
+      "source_page": 83
+    },
+    {
+      "card_id": "TC1411",
+      "unit_group": "1411",
+      "text": "Directing and overseeing reservation, reception, room service and housekeeping activities",
+      "source_page": 85
+    },
+    {
+      "card_id": "TC1412",
+      "unit_group": "1412",
+      "text": "Arranging the purchasing and pricing of goods according to budget",
+      "source_page": 86
+    },
+    {
+      "card_id": "TC1432",
+      "unit_group": "1432",
+      "text": "Reading Manuscripts of new works",
+      "source_page": 88
+    },
+    {
+      "card_id": "TC1433",
+      "unit_group": "1433",
+      "text": "Establishing standards and targets to ensure market controls",
+      "source_page": 88
+    },
+    {
+      "card_id": "TC2111",
+      "unit_group": "2111",
+      "text": "Ensuring the accurate measurement characterization of physical quantities used in medical applications",
+      "source_page": 90
+    },
+    {
+      "card_id": "TC2112",
+      "unit_group": "2112",
+      "text": "Charting the Earth's magnetic field and applying this and other collected data for broadcasting, navigation and other purposes",
+      "source_page": 91
+    },
+    {
+      "card_id": "TC2113",
+      "unit_group": "2113",
+      "text": "Conducting research into nature of earth including its atmosphere and hydrosphere, to increase scientific knowledge",
+      "source_page": 92
+    },
+    {
+      "card_id": "TC2114",
+      "unit_group": "2114",
+      "text": "Conducting experiments in fog dispersal, cloud seeding, rain enhancement and other types of weather modification programs",
+      "source_page": 92
+    },
+    {
+      "card_id": "TC2115",
+      "unit_group": "2115",
+      "text": "Reproducing and synthesizing naturally occurring substances and creating new artificial substances",
+      "source_page": 93
+    },
+    {
+      "card_id": "TC2120",
+      "unit_group": "2120",
+      "text": "Designing and putting into operation pension schemes and life, health, social and other types of insurance systems",
+      "source_page": 94
+    },
+    {
+      "card_id": "TC2130",
+      "unit_group": "2130",
+      "text": "Designing and carrying out environmental impact assessments to identify changes caused by natural or human factors",
+      "source_page": 95
+    },
+    {
+      "card_id": "TC2141",
+      "unit_group": "2141",
+      "text": "Providing advice and support to governments, organizations and businesses on ecological sustainable development of natural resources",
+      "source_page": 97
+    },
+    {
+      "card_id": "TC2142",
+      "unit_group": "2142",
+      "text": "Providing advice and support to governments, organizations and businesses about ecological sustainable development of natural resources",
+      "source_page": 97
+    },
+    {
+      "card_id": "TC2151",
+      "unit_group": "2151",
+      "text": "Analysing the behaviours of soil",
+      "source_page": 98
+    },
+    {
+      "card_id": "TC2152",
+      "unit_group": "2152",
+      "text": "Advising on and designing machinery and tools for manufacturing, mining, construction, agricultural, and other industrial purposes",
+      "source_page": 99
+    },
+    {
+      "card_id": "TC2153",
+      "unit_group": "2153",
+      "text": "Performing tests throughout stages of production to determine degree of control over variables",
+      "source_page": 100
+    },
+    {
+      "card_id": "TC2154",
+      "unit_group": "2154",
+      "text": "Examining deposits or mines to evaluate profitability",
+      "source_page": 101
+    },
+    {
+      "card_id": "TC2155",
+      "unit_group": "2155",
+      "text": "Establishing work measurement programs and analysing work samples to develop standards for labour utilization",
+      "source_page": 101
+    },
+    {
+      "card_id": "TC2156",
+      "unit_group": "2156",
+      "text": "Applying knowledge of engineering to the design, development, evaluation and maintenance of biological, health systems and products",
+      "source_page": 102
+    },
+    {
+      "card_id": "TC2161",
+      "unit_group": "2161",
+      "text": "Specifying electrical installation and application in industrial and other buildings and objects",
+      "source_page": 103
+    },
+    {
+      "card_id": "TC2162",
+      "unit_group": "2162",
+      "text": "Designing electronic circuits and components for use in fields such as aerospace guidance and propulsion control",
+      "source_page": 104
+    },
+    {
+      "card_id": "TC2163",
+      "unit_group": "2163",
+      "text": "Planning and designing communications networks based on wired, fiber optical and wireless communication media",
+      "source_page": 104
+    },
+    {
+      "card_id": "TC2171",
+      "unit_group": "2171",
+      "text": "Making necessary contacts to ensure feasibility of projects regarding style, cost, timing, and compliance with regulations",
+      "source_page": 106
+    },
+    {
+      "card_id": "TC2172",
+      "unit_group": "2172",
+      "text": "Noting exact position of various features and recording survey data in digital form",
+      "source_page": 106
+    },
+    {
+      "card_id": "TC2211",
+      "unit_group": "2211",
+      "text": "Providing referrals to patients and families for specialized care in hospitals",
+      "source_page": 108
+    },
+    {
+      "card_id": "TC2212",
+      "unit_group": "2212",
+      "text": "Considering medical information provided by a referring doctor or other health care provider",
+      "source_page": 108
+    },
+    {
+      "card_id": "TC2221",
+      "unit_group": "2221",
+      "text": "Planning, providing and evaluating nursing care for patients according to the practice and standards of modern nursing",
+      "source_page": 110
+    },
+    {
+      "card_id": "TC2222",
+      "unit_group": "2222",
+      "text": "Providing patients and family-centred care approach in neonatal, critically ill neonates and paediatric management",
+      "source_page": 110
+    },
+    {
+      "card_id": "TC2223",
+      "unit_group": "2223",
+      "text": "Monitoring the health status of new-borns, managing complications",
+      "source_page": 111
+    },
+    {
+      "card_id": "TC2231",
+      "unit_group": "2231",
+      "text": "Performing basic or more routine medical and surgical procedures",
+      "source_page": 112
+    },
+    {
+      "card_id": "TC2240",
+      "unit_group": "2240",
+      "text": "Performing surgery, dressing wounds and setting broken bones",
+      "source_page": 114
+    },
+    {
+      "card_id": "TC2250",
+      "unit_group": "2250",
+      "text": "Restoring oral function with removable and fixed oral prostheses",
+      "source_page": 115
+    },
+    {
+      "card_id": "TC2260",
+      "unit_group": "2260",
+      "text": "Developing information and risks of particular drugs",
+      "source_page": 116
+    },
+    {
+      "card_id": "TC2280",
+      "unit_group": "2280",
+      "text": "Coordinating arrangements for the compensation, rehabilitation and return to work of injured workers",
+      "source_page": 118
+    },
+    {
+      "card_id": "TC2291",
+      "unit_group": "2291",
+      "text": "Instructing patients and their families in procedures to be continued outside clinical settings",
+      "source_page": 120
+    },
+    {
+      "card_id": "TC2292",
+      "unit_group": "2292",
+      "text": "Compiling and assessing data relating to health and nutritional status of individuals",
+      "source_page": 121
+    },
+    {
+      "card_id": "TC2294",
+      "unit_group": "2294",
+      "text": "Testing visual function using specialized instruments and equipment for measuring visual acuity and refractive error",
+      "source_page": 122
+    },
+    {
+      "card_id": "TC2320",
+      "unit_group": "2320",
+      "text": "Administering oral, written or performance tests to measure progress, evaluate training effectiveness and assess competency",
+      "source_page": 125
+    },
+    {
+      "card_id": "TC2330",
+      "unit_group": "2330",
+      "text": "Establishing clear objectives for all lessons, units, and projects and communicating those objectives to students",
+      "source_page": 126
+    },
+    {
+      "card_id": "TC2341",
+      "unit_group": "2341",
+      "text": "Maintaining discipline in classroom and other areas of the school",
+      "source_page": 127
+    },
+    {
+      "card_id": "TC2342",
+      "unit_group": "2342",
+      "text": "Establishing and maintaining collaborative relationships with other service providers working with young children",
+      "source_page": 127
+    },
+    {
+      "card_id": "TC2352",
+      "unit_group": "2352",
+      "text": "Conferring with other staff members to plan and schedule lessons for special needs students",
+      "source_page": 129
+    },
+    {
+      "card_id": "TC2356",
+      "unit_group": "2356",
+      "text": "Keeping up-to-date with new product version releases, advances in software, and general Information Communication Technology trends",
+      "source_page": 132
+    },
+    {
+      "card_id": "TC2411",
+      "unit_group": "2411",
+      "text": "Preparing tax returns, advising on taxation problems and contesting disputed claims before tax officials",
+      "source_page": 134
+    },
+    {
+      "card_id": "TC2412",
+      "unit_group": "2412",
+      "text": "Building and maintaining a client base",
+      "source_page": 134
+    },
+    {
+      "card_id": "TC2413",
+      "unit_group": "2413",
+      "text": "Evaluating and comparing the relative quality of various securities in a given industry",
+      "source_page": 135
+    },
+    {
+      "card_id": "TC2421",
+      "unit_group": "2421",
+      "text": "Preparing and recommending proposals to revise methods and procedures, alter work flows, redefine job functions",
+      "source_page": 136
+    },
+    {
+      "card_id": "TC2423",
+      "unit_group": "2423",
+      "text": "Ascertaining manpower requirements, undertaking job analysis",
+      "source_page": 136
+    },
+    {
+      "card_id": "TC2424",
+      "unit_group": "2424",
+      "text": "Setting human resource development objectives and evaluating learning outcomes",
+      "source_page": 137
+    },
+    {
+      "card_id": "TC2431",
+      "unit_group": "2431",
+      "text": "Supporting business growth and development through the preparation and execution of marketing objectives, policies and programmes",
+      "source_page": 138
+    },
+    {
+      "card_id": "TC2432",
+      "unit_group": "2432",
+      "text": "Undertaking and commissioning public opinion research, analysing the findings and planning public relations and promotional campaigns",
+      "source_page": 138
+    },
+    {
+      "card_id": "TC2511",
+      "unit_group": "2511",
+      "text": "Researching Information Communication Technology use in business functions",
+      "source_page": 141
+    },
+    {
+      "card_id": "TC2512",
+      "unit_group": "2512",
+      "text": "Consulting with engineering staff to evaluate interfaces between hardware and software",
+      "source_page": 141
+    },
+    {
+      "card_id": "TC2513",
+      "unit_group": "2513",
+      "text": "Designing, developing and integrating computer code with other specialized inputs such as image files",
+      "source_page": 142
+    },
+    {
+      "card_id": "TC2514",
+      "unit_group": "2514",
+      "text": "Writing and maintaining program code outlined in instructions and specifications in accordance with quality accredited standards",
+      "source_page": 142
+    },
+    {
+      "card_id": "TC2515",
+      "unit_group": "2515",
+      "text": "Verifying that programs function according to user requirements and established guidelines",
+      "source_page": 143
+    },
+    {
+      "card_id": "TC2521",
+      "unit_group": "2521",
+      "text": "Defining the detailed database design",
+      "source_page": 144
+    },
+    {
+      "card_id": "TC2522",
+      "unit_group": "2522",
+      "text": "Operating master consoles to monitor the performance of computer systems and networks, and to coordinate computer network access",
+      "source_page": 144
+    },
+    {
+      "card_id": "TC2523",
+      "unit_group": "2523",
+      "text": "Monitoring network traffic and activity, capacity and usage to ensure continued integrity and optimal network performance",
+      "source_page": 145
+    },
+    {
+      "card_id": "TC2531",
+      "unit_group": "2531",
+      "text": "Encrypting data transmissions and erecting firewalls to conceal confidential information as it is being transmitted",
+      "source_page": 146
+    },
+    {
+      "card_id": "TC2532",
+      "unit_group": "2532",
+      "text": "Researching the latest software security trends and developing security standards and best practices for the organization",
+      "source_page": 146
+    },
+    {
+      "card_id": "TC2541",
+      "unit_group": "2541",
+      "text": "Researching, creating, testing and documenting IoT solutions with integrated systems and devices",
+      "source_page": 147
+    },
+    {
+      "card_id": "TC2542",
+      "unit_group": "2542",
+      "text": "Simulating human intelligence in machines programmed to think like humans",
+      "source_page": 147
+    },
+    {
+      "card_id": "TC2543",
+      "unit_group": "2543",
+      "text": "Developing end-to-end lifecycle of a cloud environment",
+      "source_page": 148
+    },
+    {
+      "card_id": "TC2611",
+      "unit_group": "2611",
+      "text": "Accepting briefs and pleading in the higher court",
+      "source_page": 149
+    },
+    {
+      "card_id": "TC2621",
+      "unit_group": "2621",
+      "text": "Planning and implementing the computerized management of archives and electronic records",
+      "source_page": 151
+    },
+    {
+      "card_id": "TC2622",
+      "unit_group": "2622",
+      "text": "Conducting research and analysing or modifying library and information services in accordance with changes in users’ needs",
+      "source_page": 151
+    },
+    {
+      "card_id": "TC2631",
+      "unit_group": "2631",
+      "text": "Analysing factors that determine labour force participation, employment, wages, unemployment and other labour market outcomes",
+      "source_page": 152
+    },
+    {
+      "card_id": "TC2632",
+      "unit_group": "2632",
+      "text": "Analysing and evaluating social data",
+      "source_page": 153
+    },
+    {
+      "card_id": "TC2633",
+      "unit_group": "2633",
+      "text": "Consulting and comparing primary sources such as original or contemporary records of past events",
+      "source_page": 153
+    },
+    {
+      "card_id": "TC2634",
+      "unit_group": "2634",
+      "text": "Analyzing the effect of heredity, social, occupational and other factors on individual thought and behaviour",
+      "source_page": 154
+    },
+    {
+      "card_id": "TC2635",
+      "unit_group": "2635",
+      "text": "Providing advice to prison governors",
+      "source_page": 155
+    },
+    {
+      "card_id": "TC2636",
+      "unit_group": "2636",
+      "text": "Perpetuating sacred traditions, practices and beliefs",
+      "source_page": 155
+    },
+    {
+      "card_id": "TC2641",
+      "unit_group": "2641",
+      "text": "Writing brochures, handbooks and similar technical publications",
+      "source_page": 156
+    },
+    {
+      "card_id": "TC2642",
+      "unit_group": "2642",
+      "text": "Writing critical reviews of literary, musical and other artistic works based on knowledge, judgement and experience for newspapers",
+      "source_page": 157
+    },
+    {
+      "card_id": "TC2643",
+      "unit_group": "2643",
+      "text": "Translating from one language into another and ensuring that the correct meaning of the original is retained",
+      "source_page": 158
+    },
+    {
+      "card_id": "TC2651",
+      "unit_group": "2651",
+      "text": "Creating cartoons to depict persons and events, often in caricature",
+      "source_page": 159
+    },
+    {
+      "card_id": "TC2652",
+      "unit_group": "2652",
+      "text": "Conducting instrumental or vocal groups",
+      "source_page": 159
+    },
+    {
+      "card_id": "TC2653",
+      "unit_group": "2653",
+      "text": "Conceiving and creating dances, which often convey a story, theme, idea or mood, by a pattern of steps",
+      "source_page": 160
+    },
+    {
+      "card_id": "TC2654",
+      "unit_group": "2654",
+      "text": "Maintaining production archives and negotiating royalties",
+      "source_page": 160
+    },
+    {
+      "card_id": "TC2656",
+      "unit_group": "2656",
+      "text": "Commenting on music and other matters, such as weather or traffic conditions",
+      "source_page": 161
+    },
+    {
+      "card_id": "TC3112",
+      "unit_group": "3112",
+      "text": "Inspecting industrial plant, hotels, cinemas and other buildings and structures to detect fire hazards",
+      "source_page": 164
+    },
+    {
+      "card_id": "TC3114",
+      "unit_group": "3114",
+      "text": "Conducting tests of electronic systems, collecting and analyzing data, and assembling circuitry in support of electronics engineers",
+      "source_page": 165
+    },
+    {
+      "card_id": "TC3115",
+      "unit_group": "3115",
+      "text": "Developing and monitoring the implementation of safety standards",
+      "source_page": 166
+    },
+    {
+      "card_id": "TC3116",
+      "unit_group": "3116",
+      "text": "Assisting in research on and development of industrial chemical processes, plant and equipment, or testing prototypes",
+      "source_page": 166
+    },
+    {
+      "card_id": "TC3118",
+      "unit_group": "3118",
+      "text": "Operating digitizing table or similar equipment to transfer hard-copy representation of working drawings",
+      "source_page": 168
+    },
+    {
+      "card_id": "TC3119",
+      "unit_group": "3119",
+      "text": "Assisting in the development of environmental pollution remediation devices under the direction of an engineer",
+      "source_page": 169
+    },
+    {
+      "card_id": "TC3151",
+      "unit_group": "3151",
+      "text": "Ordering fuel and other engine-room department stores and maintaining records of operations",
+      "source_page": 178
+    },
+    {
+      "card_id": "TC3152",
+      "unit_group": "3152",
+      "text": "Transmitting and receiving routine and emergency information with shore stations and other ships",
+      "source_page": 178
+    },
+    {
+      "card_id": "TC3153",
+      "unit_group": "3153",
+      "text": "Signing necessary certificates and maintaining official records of flight",
+      "source_page": 179
+    },
+    {
+      "card_id": "TC3154",
+      "unit_group": "3154",
+      "text": "Directing activities of all aircraft and service vehicles on or near airport runways",
+      "source_page": 180
+    },
+    {
+      "card_id": "TC3211",
+      "unit_group": "3211",
+      "text": "Recording and disposing of radioactive materials and storing radiopharmaceuticals, following radiation safety procedures",
+      "source_page": 182
+    },
+    {
+      "card_id": "TC3212",
+      "unit_group": "3212",
+      "text": "Examining cells stained with dye to locate abnormalities",
+      "source_page": 182
+    },
+    {
+      "card_id": "TC3240",
+      "unit_group": "3240",
+      "text": "Placing animals in cages for recovery from operations and monitoring their condition",
+      "source_page": 186
+    },
+    {
+      "card_id": "TC3252",
+      "unit_group": "3252",
+      "text": "Translating narrative descriptions and numeric information from medical records",
+      "source_page": 188
+    },
+    {
+      "card_id": "TC3253",
+      "unit_group": "3253",
+      "text": "Collecting data from households and communities who do not usually access medical establishments for purposes of patient monitoring",
+      "source_page": 189
+    },
+    {
+      "card_id": "TC3257",
+      "unit_group": "3257",
+      "text": "Issuing fines and suspend business licenses",
+      "source_page": 191
+    },
+    {
+      "card_id": "TC3311",
+      "unit_group": "3311",
+      "text": "Analysing market trends for securities, stocks and other financial instruments and advising prospective customers about market conditions",
+      "source_page": 194
+    },
+    {
+      "card_id": "TC3312",
+      "unit_group": "3312",
+      "text": "Approving or rejecting loan applications within authorized limits ensuring that credit standards of the institution are respected",
+      "source_page": 195
+    },
+    {
+      "card_id": "TC3313",
+      "unit_group": "3313",
+      "text": "Maintaining complete records of all financial transactions of an undertaking according to general bookkeeping principles",
+      "source_page": 195
+    },
+    {
+      "card_id": "TC3314",
+      "unit_group": "3314",
+      "text": "Performing technical tasks connected with establishing, maintaining and using registers and sampling frames for census and survey operations",
+      "source_page": 196
+    },
+    {
+      "card_id": "TC3315",
+      "unit_group": "3315",
+      "text": "Developing safety programmes compatible with the needs",
+      "source_page": 196
+    },
+    {
+      "card_id": "TC3321",
+      "unit_group": "3321",
+      "text": "Negotiating and placing reinsurance contracts",
+      "source_page": 197
+    },
+    {
+      "card_id": "TC3323",
+      "unit_group": "3323",
+      "text": "Selecting the merchandise or products that best fit the establishment’s requirements",
+      "source_page": 199
+    },
+    {
+      "card_id": "TC3332",
+      "unit_group": "3332",
+      "text": "Organizing registration of participants",
+      "source_page": 200
+    },
+    {
+      "card_id": "TC3334",
+      "unit_group": "3334",
+      "text": "Collecting rent and bond monies on behalf of owners and inspecting properties before, during and after tenancies",
+      "source_page": 201
+    },
+    {
+      "card_id": "TC3335",
+      "unit_group": "3335",
+      "text": "Selling advertising services, materials and space in the media",
+      "source_page": 202
+    },
+    {
+      "card_id": "TC3343",
+      "unit_group": "3343",
+      "text": "Obtaining, proposing and monitoring deadlines and follow-up dates",
+      "source_page": 204
+    },
+    {
+      "card_id": "TC3352",
+      "unit_group": "3352",
+      "text": "Investigating filed tax returns",
+      "source_page": 206
+    },
+    {
+      "card_id": "TC3355",
+      "unit_group": "3355",
+      "text": "Controlling and directing the activities of junior policemen/women in the investigation, detection and prevention of crime",
+      "source_page": 207
+    },
+    {
+      "card_id": "TC3422",
+      "unit_group": "3422",
+      "text": "Identifying strengths and weaknesses of athletes or teams",
+      "source_page": 212
+    },
+    {
+      "card_id": "TC3423",
+      "unit_group": "3423",
+      "text": "Demonstrating and teaching body movements, concepts and skills used in fitness routines and recreational activities",
+      "source_page": 213
+    },
+    {
+      "card_id": "TC3431",
+      "unit_group": "3431",
+      "text": "Adapting existing photographic images to create new digitized images to be included in multimedia products",
+      "source_page": 214
+    },
+    {
+      "card_id": "TC3432",
+      "unit_group": "3432",
+      "text": "Designing and painting stage scenery",
+      "source_page": 215
+    },
+    {
+      "card_id": "TC3434",
+      "unit_group": "3434",
+      "text": "Discussing food preparation issues with managers, dieticians, kitchen and waiting staff",
+      "source_page": 216
+    },
+    {
+      "card_id": "TC3512",
+      "unit_group": "3512",
+      "text": "Entering commands and observing system functioning to verify correct operations and detect errors",
+      "source_page": 218
+    },
+    {
+      "card_id": "TC3513",
+      "unit_group": "3513",
+      "text": "Operating and maintaining data communications systems other than networks",
+      "source_page": 219
+    },
+    {
+      "card_id": "TC3514",
+      "unit_group": "3514",
+      "text": "Installing, monitoring and supporting the reliability and usability of Internet",
+      "source_page": 220
+    },
+    {
+      "card_id": "TC4221",
+      "unit_group": "4221",
+      "text": "Helping customers in obtaining necessary travel documents such as visas",
+      "source_page": 229
+    },
+    {
+      "card_id": "TC5113",
+      "unit_group": "5113",
+      "text": "Resolving any problems with tour itineraries, service or accommodation",
+      "source_page": 243
+    },
+    {
+      "card_id": "TC5412",
+      "unit_group": "5412",
+      "text": "Familiarising themselves with areas under their jurisdictions and suspicious persons",
+      "source_page": 263
+    },
+    {
+      "card_id": "TC5413",
+      "unit_group": "5413",
+      "text": "Escorting prisoners in transit and during temporary leave",
+      "source_page": 264
+    },
+    {
+      "card_id": "TC5415",
+      "unit_group": "5415",
+      "text": "Responding to citizen complaints concerning stray domestic animals, livestock and wildlife, issuing warnings and citations to owners",
+      "source_page": 265
+    }
+  ]
+}

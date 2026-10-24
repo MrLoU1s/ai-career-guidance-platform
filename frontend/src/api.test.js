@@ -304,12 +304,12 @@ describe('the answer as a stream of events (item B4)', () => {
 describe('the interest check and the stronger version (Decision 83)', () => {
   beforeEach(() => saveSession({ accessToken: 'abc', expiresAt: future, role: 'STUDENT' }, false))
 
-  it('reads the check, the result and the list through relative paths with the token, and sends only the answers given', async () => {
+  it('reads the check, the result and the list through relative paths with the token, and sends only what the student gave (the answers, the cards, the ticks and the pilot box)', async () => {
     fetchMock.mockImplementation(() => reply(200, {}))
 
     await api.getInterestCheck()
     await api.getInterestResult()
-    await api.saveInterestResult([0, 1, 2])
+    await api.saveInterestResult({ answers: [0, 1, 2] })
     await api.deleteInterestResult()
     await api.recommendLinkedToInterests()
     await api.continueAfterInterestCheck(12, 'done')
@@ -323,7 +323,7 @@ describe('the interest check and the stronger version (Decision 83)', () => {
       'POST /api/recommendations/interests',
       'POST /api/conversations/12/interest-check',
     ])
-    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({ answers: [0, 1, 2] })
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({ answers: [0, 1, 2], cards: [], titles: [], pilot: false })
     expect(JSON.parse(fetchMock.mock.calls[5][1].body)).toEqual({ outcome: 'done' })
     expect(fetchMock.mock.calls.every(([, init]) => init.headers.Authorization === 'Bearer abc')).toBe(true)
   })

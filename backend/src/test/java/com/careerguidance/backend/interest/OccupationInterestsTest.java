@@ -49,6 +49,25 @@ class OccupationInterestsTest {
         assertThat(occupations.all().size()).isLessThanOrEqualTo(active.size());
     }
 
+    /**
+     * Decision 89(f): Special Needs Teacher merges four O*NET occupations, so it has a row of its own, the mean of theirs, whose codes are
+     * joined by "+" and whose title says how many occupations it lists separately; the reason then says "occupations" in the plural.
+     */
+    @Test
+    void aCareerMergedFromSeveralOccupationsHasARowOfItsOwn() {
+        OccupationInterests.Occupation teacher = OccupationInterests.load(RealDatasets.DIR).of("C036");
+
+        assertThat(teacher).isNotNull();
+        assertThat(teacher.merged()).isTrue();
+        assertThat(teacher.soc()).isEqualTo("25-2055.00+25-2051.00+25-2057.00+25-2056.00");
+        assertThat(teacher.socTitle()).isEqualTo("Special Education Teachers, 4 occupations it lists separately");
+        // Social is the one type every merged occupation names as a high point
+        assertThat(teacher.highPoints()).containsExactly(InterestType.SOCIAL);
+        assertThat(teacher.ratings()).hasSize(6);
+        // and a career from one occupation is not merged
+        assertThat(OccupationInterests.load(RealDatasets.DIR).of("C001").merged()).isFalse();
+    }
+
     @Test
     void aCareerWithNoOccupationOfItsOwnHasNone() {
         assertThat(OccupationInterests.load(RealDatasets.DIR).of("C999")).isNull();

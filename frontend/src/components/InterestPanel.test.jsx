@@ -81,6 +81,51 @@ describe('the interest check on the Profile screen (Decision 83(c), (g)(2))', ()
     expect(within(section).getByRole('link', { name: 'Take it again' })).toHaveAttribute('href', '/interests')
   })
 
+  it('shows the tasks answered Yes and No under the six scores, and leaves Not sure out (Decision 89(d))', async () => {
+    open({
+      'GET /api/interests': reply(200, {
+        ...RESULT,
+        tasks: {
+          yes: [{ cardId: 'TC2543', text: 'Developing end-to-end lifecycle of a cloud environment' }],
+          no: [
+            { cardId: 'TC2611', text: 'Accepting briefs and pleading in the higher court' },
+            { cardId: 'TC1330', text: 'Overseeing the security of ICT systems' },
+          ],
+        },
+      }),
+    })
+
+    const section = await panel()
+    const yes = await within(section).findByRole('list', { name: 'Tasks you said you would enjoy' })
+    const no = within(section).getByRole('list', { name: 'Tasks you said you would not enjoy' })
+
+    expect(within(yes).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Developing end-to-end lifecycle of a cloud environment',
+    ])
+    expect(within(no).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Accepting briefs and pleading in the higher court',
+      'Overseeing the security of ICT systems',
+    ])
+  })
+
+  it('shows no heading for an answer the student never gave', async () => {
+    open({ 'GET /api/interests': reply(200, { ...RESULT, tasks: { yes: [], no: [] } }) })
+
+    const section = await panel()
+    await within(section).findByText('Taken on 22 October 2026')
+
+    expect(within(section).queryByText('Tasks you said you would enjoy')).not.toBeInTheDocument()
+    expect(within(section).queryByText('Tasks you said you would not enjoy')).not.toBeInTheDocument()
+  })
+
+  it('says that deleting deletes the answers to the tasks too (Decision 89(d))', async () => {
+    open({ 'GET /api/interests': reply(200, RESULT) })
+    const section = await panel()
+    await userEvent.click(await within(section).findByRole('button', { name: 'Delete my interest check result' }))
+
+    expect(within(section).getByText(PANEL_DELETE_WARNING)).toHaveTextContent('your answers to the tasks')
+  })
+
   it('deletes the result only after a second press on the panel, and then shows none', async () => {
     let held = RESULT
     open({

@@ -581,6 +581,20 @@ describe('Careers linked to your interests (Decision 83(b), (g)(5))', () => {
     expect(within(list).queryByText(REASON('Accountants and Auditors'))).not.toBeInTheDocument()
   })
 
+  it('adds "and ordered by the tasks you said you would enjoy" to the subtitle when a task card was answered (Decision 89(e)(7))', async () => {
+    open({
+      ...ranked(),
+      'POST /api/recommendations/interests': reply(200, { takenAt: '2026-10-22T08:30:00Z', orderedByTasks: true, results: LINKED }),
+    })
+
+    expect(await screen.findByRole('heading', { level: 2, name: LIST_HEADING })).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "From your interest check of 22 October 2026, compared with the interest ratings in the O*NET database for each career's closest occupation, and ordered by the tasks you said you would enjoy.",
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('comes after the first list and before the list close to the note, and no career is in two lists', async () => {
     open({
       ...ranked(),

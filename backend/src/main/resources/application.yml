@@ -102,6 +102,21 @@ app:
     # nothing changed; it is tried again this many more times, this long apart (about five minutes in all).
     import-retries: 10
     import-retry-wait: 30s
+  interest:
+    # Decision 89: the second part of the interest check. The pool the cards are chosen from is the rule file's
+    # recommender.diversity.pool (25), so the cards and the list look at the same careers. The limits cannot be set above
+    # 8 task cards and 2 title cards: the table (V12) holds positions 1 to 10.
+    cards:
+      max-task-cards: 8
+      max-title-cards: 2
+      # the first cards come from this many different KeSCO sub-major groups
+      first-cards: 3
+      # the cards do not stop for "the first five are settled" before this many are asked
+      min-before-stop: 6
+    pilot:
+      # Decision 89(d), (i): when on, the end of the check offers a box that adds the answers, without the student's name or email,
+      # to the anonymous Strathmore pilot table. Off unless the researcher turns it on for a cohort (INTEREST_PILOT_ENABLED in .env).
+      enabled: ${APP_INTEREST_PILOT_ENABLED:false}
   recommender:
     # IR-03: the recommender service by its Compose name. What it ranks, and how, comes from curation-rules.json.
     base-url: ${APP_RECOMMENDER_BASE_URL:http://localhost:8000}

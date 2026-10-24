@@ -305,7 +305,14 @@ export const recommendCloseToNote = () =>
 // the server scores them: `{saved: false}` means a flat profile and nothing was kept.
 export const getInterestCheck = () => request('/interests/check')
 export const getInterestResult = () => request('/interests')
-export const saveInterestResult = (answers) => request('/interests', { method: 'PUT', body: { answers } })
+export const saveInterestResult = ({ answers, cards = [], titles = [], pilot = false }) =>
+  request('/interests', { method: 'PUT', body: { answers, cards, titles, pilot } })
+// The second part of the check (Decision 89): given the 30 choices, the task cards answered so far ([{id, answer}], answer -1, 0 or 1),
+// the title cards shown ([{unitGroup, careers}], the careers ticked) and whether the student pressed Finish now, the next card:
+// {next: 'task', card: {id, text}}, {next: 'title', title: {unitGroup, careers: [{careerId, title}]}} or {next: 'done'}. The server
+// stores and logs nothing.
+export const nextInterestCard = ({ answers, cards = [], titles = [], finish = false }) =>
+  request('/interests/cards', { method: 'POST', body: { answers, cards, titles, finish } })
 export const deleteInterestResult = () => request('/interests', { method: 'DELETE' })
 // "Careers linked to your interests" (Decision 83(b)): 409 when the student has not taken the check. Nothing is stored.
 export const recommendLinkedToInterests = () =>

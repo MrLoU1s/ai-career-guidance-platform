@@ -34,7 +34,12 @@ class PersonalDataSchemaTest {
     static final Set<String> HOLDS_NO_STUDENT_DATA = Set.of(
             "flyway_schema_history", // Flyway's own record of applied migrations
             "kb_passages",           // the curated knowledge base (DR-05): FR-10 must leave it untouched
-            "career_records");       // the curated careers dataset (DR-05; Decision 56): FR-10 must leave it untouched
+            "career_records",        // the curated careers dataset (DR-05; Decision 56): FR-10 must leave it untouched
+            // The anonymous rows of the interest check's pilot (Decision 89(d)): a random key, the week, the instrument and the answers,
+            // with no user, so no key can lead to an account and the cascade has nothing to remove. FR-10's purge empties the table
+            // itself (AdminPersonalDataService.purgeStudents), which InterestPilotIntegrationTest proves; deleting one student cannot,
+            // because no row says whose it is, and the consent box says so.
+            "interest_pilot_responses");
 
     /** One foreign key: {@code child} refers to {@code parent}, and deleting the parent does or does not cascade. */
     record Edge(String child, String parent, boolean cascades) {
@@ -93,7 +98,9 @@ class PersonalDataSchemaTest {
         // the CV reviews of Sprint 3 (task 5.4), whose key to career_records does not cascade and is allowed to.
         assertThat(covered(edges)).contains("users", "student_profiles", "password_tokens", "conversations", "messages",
                 "recommendations", "recommendation_items", "cv_reviews", "student_memory", "conversation_summaries",
-                "interest_results");
+                "interest_results", "interest_cards");
+        // and the pilot's anonymous table is the one table outside the cascade, named above with its reason
+        assertThat(covered(edges)).doesNotContain("interest_pilot_responses");
         assertThat(tables).contains("users", "kb_passages", "messages", "career_records", "recommendations",
                 "recommendation_items", "cv_reviews");
 
@@ -118,7 +125,8 @@ class PersonalDataSchemaTest {
                 "messages.helpful", "messages.grounding", "student_memory.content", "conversation_summaries.content",
                 "users.memory_enabled", "interest_results.score_r", "interest_results.score_i", "interest_results.score_a",
                 "interest_results.score_s", "interest_results.score_e", "interest_results.score_c",
-                "interest_results.instrument", "interest_results.scale", "interest_results.taken_at")) {
+                "interest_results.instrument", "interest_results.scale", "interest_results.taken_at", "interest_cards.position",
+                "interest_cards.kind", "interest_cards.ref", "interest_cards.answer")) {
             String[] parts = column.split("\\.");
             Integer found = jdbc.queryForObject("SELECT count(*) FROM information_schema.columns "
                     + "WHERE table_schema = 'public' AND table_name = ? AND column_name = ?", Integer.class, parts[0],
@@ -139,6 +147,29 @@ class PersonalDataSchemaTest {
 
         assertThat(columns).containsExactly("user_id", "score_r", "score_i", "score_a", "score_s", "score_e", "score_c",
                 "instrument", "scale", "taken_at");
+    }
+
+    /**
+     * Decision 89(d): the second part of the interest check keeps a student's answers to the task cards and their ticks on the title
+     * cards in {@code interest_cards}, under the result, and nothing else about a card. The pilot's table holds the instrument, the 30
+     * answers and the card answers, a random key and the Monday of the week: no user, no exact time and no career tick, so that a row
+     * cannot be matched to an account or to an {@code interest_results.taken_at}.
+     */
+    @Test
+    void theCardTablesHoldExactlyWhatDecision89Names() {
+        assertThat(columnsOf("interest_cards")).containsExactly("user_id", "position", "kind", "ref", "answer");
+        assertThat(columnsOf("interest_pilot_responses")).containsExactly("response_id", "collected_week", "instrument", "item_answers",
+                "card_answers");
+        assertThat(jdbc.queryForObject("SELECT data_type FROM information_schema.columns WHERE table_name = 'interest_pilot_responses' "
+                + "AND column_name = 'collected_week'", String.class)).isEqualTo("date");
+        // the cards hang from the result, which hangs from users
+        assertThat(jdbc.queryForObject("SELECT confrelid::regclass::text FROM pg_constraint WHERE contype = 'f' "
+                + "AND conrelid = 'interest_cards'::regclass", String.class)).isEqualTo("interest_results");
+    }
+
+    private List<String> columnsOf(String table) {
+        return jdbc.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' "
+                + "AND table_name = ? ORDER BY ordinal_position", String.class, table);
     }
 
     // ===== the check itself, on invented schemas ==============================================================

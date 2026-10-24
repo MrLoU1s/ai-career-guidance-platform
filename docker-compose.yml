@@ -44,6 +44,8 @@ services:
       # Decision 50, option 1 (task 5.13, B1): CPU threads for the model = the machine's physical cores. 4 is the
       # deployed instance's; a development machine sets GENERATION_NUM_THREAD in .env (0 leaves it to Ollama).
       APP_GENERATION_NUM_THREAD: ${GENERATION_NUM_THREAD:-4}
+      # Decision 89(d): off unless the researcher turns on the anonymous Strathmore pilot box at the end of the interest check.
+      APP_INTEREST_PILOT_ENABLED: ${INTEREST_PILOT_ENABLED:-false}
       # IR-03: the recommender, by service name (Decision 56).
       APP_RECOMMENDER_BASE_URL: http://recommender:8000
     volumes:
