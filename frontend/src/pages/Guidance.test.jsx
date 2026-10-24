@@ -116,7 +116,7 @@ describe('the conversation list (Figure 4.11; Decision 53, D2)', () => {
     expect(api.count('GET /api/conversations/answer-status')).toBe(0)
   })
 
-  it('offers "New conversation" and no rename, delete, copy or feedback control', async () => {
+  it('offers "New conversation" and no rename, delete or copy control; the only other controls are the vote under an answer (item X3)', async () => {
     open('/guidance/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [ask, answer]),
@@ -124,8 +124,8 @@ describe('the conversation list (Figure 4.11; Decision 53, D2)', () => {
     await screen.findByText('Start with your contact details.')
     expect(screen.getByRole('link', { name: 'New conversation' })).toHaveAttribute('href', '/guidance')
     const buttons = within(screen.getByRole('main')).getAllByRole('button').map((button) => button.textContent)
-    expect(buttons).toEqual(['Send'])
-    expect(screen.queryByText(/rename|delete|copy|helpful|thumbs/i)).not.toBeInTheDocument()
+    expect(buttons).toEqual(['Helpful', 'Not helpful', 'Send'])
+    expect(screen.queryByText(/rename|delete|copy|thumbs/i)).not.toBeInTheDocument()
   })
 })
 
@@ -146,6 +146,55 @@ describe('the thread (FR-03; Figure 4.11)', () => {
     // The source names stay plain text: only the credits link is a link (Decision 53, D3).
     expect(within(line).getAllByRole('link')).toHaveLength(1)
     expect(box()).toHaveAttribute('placeholder', PLACEHOLDER_FOLLOW_UP)
+  })
+
+  it('offers "Helpful" and "Not helpful" under an answer built from documents, sends the vote, and takes it back on a second press (item X3)', async () => {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
+      'GET /api/conversations/2/messages': reply(200, [ask, answer]),
+      'PUT /api/conversations/2/messages/2/feedback': (init) => reply(200, { helpful: JSON.parse(init.body).helpful }),
+    })
+    await screen.findByText('Start with your contact details.')
+    const group = screen.getByRole('group', { name: 'Was this helpful?' })
+    expect(within(group).getByRole('button', { name: 'Helpful' })).toHaveAttribute('aria-pressed', 'false')
+
+    await userEvent.click(within(group).getByRole('button', { name: 'Not helpful' }))
+    await waitFor(() => expect(within(group).getByRole('button', { name: 'Not helpful' })).toHaveAttribute('aria-pressed', 'true'))
+    expect(api.bodyOf('PUT /api/conversations/2/messages/2/feedback')).toEqual({ helpful: false })
+
+    await userEvent.click(within(group).getByRole('button', { name: 'Not helpful' }))
+    await waitFor(() => expect(within(group).getByRole('button', { name: 'Not helpful' })).toHaveAttribute('aria-pressed', 'false'))
+    expect(api.bodyOf('PUT /api/conversations/2/messages/2/feedback', 1)).toEqual({ helpful: null })
+
+    await userEvent.click(within(group).getByRole('button', { name: 'Helpful' }))
+    await waitFor(() => expect(within(group).getByRole('button', { name: 'Helpful' })).toHaveAttribute('aria-pressed', 'true'))
+    expect(api.bodyOf('PUT /api/conversations/2/messages/2/feedback', 2)).toEqual({ helpful: true })
+  })
+
+  it('shows an earlier vote when the conversation is opened again, and says so when a vote could not be saved', async () => {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
+      'GET /api/conversations/2/messages': reply(200, [ask, { ...answer, helpful: false }]),
+      'PUT /api/conversations/2/messages/2/feedback': reply(503, { status: 503, detail: 'Try again.' }),
+    })
+    await screen.findByText('Start with your contact details.')
+    expect(screen.getByRole('button', { name: 'Not helpful' })).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Helpful' }))
+
+    expect(await screen.findByText('Your answer could not be saved. Please try again.')).toBeInTheDocument()
+    // the vote on screen is the one that was saved
+    expect(screen.getByRole('button', { name: 'Not helpful' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Helpful' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('shows no vote under a not-covered reply or a student message', async () => {
+    open('/guidance/3', {
+      'GET /api/conversations': reply(200, [conversation(3, 'What is the capital of France?')]),
+      'GET /api/conversations/3/messages': reply(200, [{ ...ask, content: 'What is the capital of France?' }, notCovered]),
+    })
+    await screen.findByText(notCovered.content)
+    expect(screen.queryByRole('group', { name: 'Was this helpful?' })).not.toBeInTheDocument()
   })
 
   it('shows the not-covered reply as a normal reply, with no "Retrieved from:" line and no credits link', async () => {

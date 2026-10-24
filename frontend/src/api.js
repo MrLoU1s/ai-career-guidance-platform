@@ -132,6 +132,12 @@ export const listConversations = () => request('/conversations')
 export const startConversation = (options) =>
   options === undefined ? request('/conversations', { method: 'POST' }) : request('/conversations', { method: 'POST', body: options })
 export const getMessages = (conversationId) => request(`/conversations/${encodeURIComponent(conversationId)}/messages`)
+// Item X3: "Helpful" (true), "Not helpful" (false) or the vote taken back (null) on one answer; 409 for a message that is not an answer.
+export const rateAnswer = (conversationId, messageId, helpful) =>
+  request(`/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/feedback`, {
+    method: 'PUT',
+    body: { helpful },
+  })
 export const ask = (conversationId, question) =>
   request(`/conversations/${encodeURIComponent(conversationId)}/messages`, {
     method: 'POST',

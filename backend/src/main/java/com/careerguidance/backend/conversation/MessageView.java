@@ -25,7 +25,15 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  */
 public record MessageView(Long messageId, String sender, String content, Instant createdAt,
         List<RetrievedFrom> retrievedFrom, List<NextStep> actions, List<Citation> citations,
-        List<java.util.Map<String, Object>> cards, @JsonInclude(JsonInclude.Include.NON_NULL) String afterActions) {
+        List<java.util.Map<String, Object>> cards, @JsonInclude(JsonInclude.Include.NON_NULL) String afterActions,
+        Boolean helpful) {
+
+    /** A message with no vote on it (item X3): the form every message was built in before the vote existed. */
+    public MessageView(Long messageId, String sender, String content, Instant createdAt,
+            List<RetrievedFrom> retrievedFrom, List<NextStep> actions, List<Citation> citations,
+            List<java.util.Map<String, Object>> cards, String afterActions) {
+        this(messageId, sender, content, createdAt, retrievedFrom, actions, citations, cards, afterActions, null);
+    }
 
     /** A message with no line below its buttons. */
     public MessageView(Long messageId, String sender, String content, Instant createdAt,
@@ -68,7 +76,8 @@ public record MessageView(Long messageId, String sender, String content, Instant
         List<NextStep> actions = message.getMeta() != null && message.getMeta().get("actions") instanceof List<?> stored
                 ? stored.stream().map(NextStep::from).filter(java.util.Objects::nonNull).toList() : List.of();
         return new MessageView(message.getId(), message.getSender().name(), message.getContent(),
-                message.getCreatedAt(), sources, actions, citationsOf(message, documents), cardsOf(message), afterActionsOf(message));
+                message.getCreatedAt(), sources, actions, citationsOf(message, documents), cardsOf(message), afterActionsOf(message),
+                message.getHelpful());
     }
 
     /** The line the platform put below the answer's buttons, or null. */

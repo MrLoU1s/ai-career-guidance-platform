@@ -1,6 +1,7 @@
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
 
+import { rateAnswer } from '../api.js'
 import { destinationOf } from '../chat/actions.js'
 import { hideMarkers, splitMarkers } from '../chat/markers.js'
 import { Cards } from './Cards.jsx'
@@ -18,6 +19,65 @@ export function paragraphs(content) {
 }
 
 const sourceId = (messageId, position) => `message-${messageId}-source-${position}`
+
+// Item X3: connective copy (Decision 52(a)) for the vote under an answer.
+export const RATE_QUESTION = 'Was this helpful?'
+export const RATE_YES = 'Helpful'
+export const RATE_NO = 'Not helpful'
+export const RATE_FAILED = 'Your answer could not be saved. Please try again.'
+
+/**
+ * "Helpful / not helpful" under an answer built from documents (item X3). Pressing the vote again takes it back. The vote is the
+ * student's own, kept with the message; a "not helpful" also adds one to a count that holds no name and no text, which tells the
+ * researcher what the knowledge base is missing.
+ */
+function Rating({ conversationId, messageId, helpful }) {
+  const [vote, setVote] = useState(helpful ?? null)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  async function choose(value) {
+    const next = vote === value ? null : value
+    setBusy(true)
+    setFailed(false)
+    try {
+      await rateAnswer(conversationId, messageId, next)
+      setVote(next)
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const pill =
+    'rounded-full border border-primary px-4 py-1 text-ink transition duration-150 hover:bg-muted-bg disabled:cursor-not-allowed disabled:opacity-60'
+  return (
+    <div role="group" aria-label={RATE_QUESTION} className="flex flex-wrap items-center gap-2 text-muted-ink">
+      <span>{RATE_QUESTION}</span>
+      {[
+        [RATE_YES, true],
+        [RATE_NO, false],
+      ].map(([label, value]) => (
+        <button
+          key={label}
+          type="button"
+          disabled={busy}
+          aria-pressed={vote === value}
+          onClick={() => choose(value)}
+          className={`${pill} ${vote === value ? 'bg-tint' : 'bg-surface'}`}
+        >
+          {label}
+        </button>
+      ))}
+      {failed && (
+        <span role="alert" className="text-destructive">
+          {RATE_FAILED}
+        </span>
+      )}
+    </div>
+  )
+}
 
 /** Takes the student to the entry of the sources line that a marker points at, and puts the keyboard focus there. */
 function goToSource(event, id) {
@@ -76,6 +136,7 @@ export function Message({
   actions = [],
   cards = [],
   afterActions = null,
+  helpful = null,
   onMore,
   onChoose,
   onSay,
@@ -170,6 +231,7 @@ export function Message({
             <TextLink to="/sources">Sources and credits</TextLink>
           </p>
         )}
+        {linked && conversationId !== null && <Rating conversationId={conversationId} messageId={messageId} helpful={helpful} />}
         {rendered.length > 0 && (
           <ul aria-label="Next steps" className="flex flex-wrap gap-2">
             {rendered}

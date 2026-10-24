@@ -116,4 +116,9 @@ public class Message {
     public Boolean getHelpful() {
         return helpful;
     }
+
+    /** The student's "helpful" (true) or "not helpful" (false) on this answer, or null to take the vote back (item X3). */
+    void rate(Boolean helpful) {
+        this.helpful = helpful;
+    }
 }

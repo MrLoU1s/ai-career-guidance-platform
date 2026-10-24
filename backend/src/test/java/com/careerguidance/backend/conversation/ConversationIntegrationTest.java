@@ -170,6 +170,7 @@ class ConversationIntegrationTest {
     void setUp() throws Exception {
         jdbc.execute("TRUNCATE users RESTART IDENTITY CASCADE");
         jdbc.execute("TRUNCATE kb_passages RESTART IDENTITY");
+        jdbc.execute("TRUNCATE gap_log");
         bootstrap.run(null);
         amara = studentToken("amara@strathmore.edu");
 
@@ -212,6 +213,9 @@ class ConversationIntegrationTest {
                 String.class)).isEqualTo(rules.kbVersion());
         assertThat(jdbc.queryForObject("SELECT jsonb_array_length(grounding->'passages') FROM messages "
                 + "WHERE sender = 'ASSISTANT'", Integer.class)).isZero();
+        // item X3: the gap log counted it once, under the nearest category, with the knowledge-base version and no one's text
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM gap_log WHERE kind = 'NOT_COVERED'", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT sum(count) FROM gap_log WHERE kb_version = ?", Integer.class, rules.kbVersion())).isEqualTo(1);
     }
 
     // --- FR-03 acceptance: every generated output stores its grounding record ---------------------------

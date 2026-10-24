@@ -13,6 +13,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -105,6 +106,25 @@ public class ConversationController {
             return null;
         }
         return conversations.ask(userId, conversationId, request.question(), request.isMore(), request.isRewrite(), TurnListener.NONE);
+    }
+
+    /** {@code helpful}: true for "Helpful", false for "Not helpful", null to take the vote back. */
+    public record FeedbackRequest(Boolean helpful) {
+    }
+
+    /** What the answer now carries. */
+    public record FeedbackView(Boolean helpful) {
+    }
+
+    /**
+     * The student's "Helpful / not helpful" on one answer of their own conversation (item X3). Another student's conversation is a
+     * plain 404; a message that is not a rateable answer is 409. The vote is stored with the message, and a "not helpful" adds to
+     * the aggregate gap log, which holds no user and no text.
+     */
+    @PutMapping("/{conversationId}/messages/{messageId}/feedback")
+    public FeedbackView feedback(@AuthenticationPrincipal Jwt token, @PathVariable long conversationId, @PathVariable long messageId,
+            @RequestBody FeedbackRequest body) {
+        return new FeedbackView(conversations.rate(ownerOf(token), conversationId, messageId, body == null ? null : body.helpful()));
     }
 
     /** How the interest check ended: {@code done} (a result is stored) or {@code declined} (the student pressed Not now). */

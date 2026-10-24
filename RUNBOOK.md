@@ -180,6 +180,15 @@ stays up. Verify the effect, not the log line (gotcha T24):
     docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
       -c "SELECT count(*), min(provenance->>'kb_version') FROM kb_passages"
 
+## What the knowledge base is missing: the gap log (design record item X3)
+
+Under an answer built from documents a student can press "Helpful" or "Not helpful". The vote is kept with the answer, and a "Not helpful", like every question the knowledge base did not cover, adds one to `gap_log`: a count for each day, kind (`NOT_COVERED` or `UNHELPFUL`), topic (a document category, or `none`) and knowledge-base version. The table holds no user and no text, so nothing in it can lead to a person, and FR-10 does not touch it. No screen shows it (item J5 is not built); read it with SQL:
+
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
+      -c "SELECT kind, topic, sum(count) AS total FROM gap_log GROUP BY 1, 2 ORDER BY total DESC"
+
+A topic that keeps coming back as `NOT_COVERED`, or with many `UNHELPFUL` votes, is where to add documents next.
+
 ## The Strathmore pilot of the interest check (Decision 89)
 
 The interest check has a second part (task cards from KeSCO-2022). Its answers are kept with the student's scores and are deleted with

@@ -34,10 +34,11 @@ public class ConversationService {
     private final TransactionTemplate tx;
     private final RollingSummary summaries;
     private final MemoryExtraction extraction;
+    private final GapLog gaps;
 
     public ConversationService(ConversationRepository conversations, MessageRepository messages,
             DocumentRegister register, AssistantEngine assistant, GenerationGuard guard, TransactionTemplate tx,
-            RollingSummary summaries, MemoryExtraction extraction) {
+            RollingSummary summaries, MemoryExtraction extraction, GapLog gaps) {
         this.conversations = conversations;
         this.messages = messages;
         this.register = register;
@@ -46,6 +47,7 @@ public class ConversationService {
         this.tx = tx;
         this.summaries = summaries;
         this.extraction = extraction;
+        this.gaps = gaps;
     }
 
     /** The words stored for the student's press of "Show me a stronger version": the server's own, whatever the client sent. */
@@ -190,11 +192,56 @@ public class ConversationService {
             if (reply.state() != null) {
                 conversations.findById(conversation.getId()).ifPresent(c -> c.changeState(reply.state().toMap()));
             }
+            if (Boolean.FALSE.equals(reply.meta().get("covered"))) {
+                // item X3: a question the knowledge base did not cover, counted by the nearest category and nothing else
+                gaps.add(GapLog.Kind.NOT_COVERED, reply.meta().get("nearest_category") instanceof String category ? category : GapLog.NONE,
+                        reply.grounding() == null ? null : reply.grounding().kbVersion());
+            }
             return MessageView.of(stored, register);
         });
         // the summary the conversation's next drop will need is written while the model is idle (item M1)
         summaries.afterTurn(conversation);
         return view;
+    }
+
+    /**
+     * The student's "helpful" or "not helpful" on one answer of their own conversation (item X3); {@code null} takes the vote back.
+     * Only an answer built from passages or from the platform's data can be rated. A first "not helpful" adds one to the gap log
+     * under the category of the document the answer leaned on first; changing it back takes that one off. The log keeps no user and
+     * no text.
+     *
+     * @throws ConversationNotFoundException the conversation is not the caller's
+     * @throws FeedbackNotAvailableException the message is not an answer of this conversation that can be rated
+     */
+    public Boolean rate(long userId, long conversationId, long messageId, Boolean helpful) {
+        owned(userId, conversationId);
+        return tx.execute(status -> {
+            Message message = messages.findById(messageId)
+                    .filter(m -> m.getConversationId().equals(conversationId) && m.getSender() == Message.Sender.ASSISTANT)
+                    .orElseThrow(FeedbackNotAvailableException::new);
+            Grounding grounding = message.getGrounding();
+            if (grounding == null || (grounding.passages().isEmpty() && grounding.tools().isEmpty())) {
+                throw new FeedbackNotAvailableException();
+            }
+            Boolean before = message.getHelpful();
+            message.rate(helpful);
+            String topic = topicOf(grounding);
+            if (Boolean.FALSE.equals(helpful) && !Boolean.FALSE.equals(before)) {
+                gaps.add(GapLog.Kind.UNHELPFUL, topic, grounding.kbVersion());
+            } else if (Boolean.FALSE.equals(before) && !Boolean.FALSE.equals(helpful)) {
+                gaps.remove(GapLog.Kind.UNHELPFUL, topic, grounding.kbVersion());
+            }
+            return helpful;
+        });
+    }
+
+    /** The category of the first document an answer was built from, else the tool that built it, else "none". */
+    private String topicOf(Grounding grounding) {
+        if (!grounding.documents().isEmpty()) {
+            String category = register.category(grounding.documents().get(0));
+            return category == null ? GapLog.NONE : category;
+        }
+        return grounding.tools().isEmpty() ? GapLog.NONE : grounding.tools().get(0).tool();
     }
 
     /** Throws {@link ConversationNotFoundException} unless the conversation is the caller's own. */

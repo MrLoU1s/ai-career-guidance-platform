@@ -353,6 +353,7 @@ export function Guidance() {
                   citations={message.citations}
                   cards={message.cards}
                   afterActions={message.afterActions}
+                  helpful={message.helpful}
                   conversationId={conversationId}
                   // Next steps belong to the latest answer only: under an older one they would point at a moment that has passed.
                   actions={index === thread.messages.length - 1 && !showingPending ? message.actions : undefined}

@@ -26,6 +26,7 @@ import com.careerguidance.backend.careers.CareersImporter;
 import com.careerguidance.backend.conversation.AnswerFailure;
 import com.careerguidance.backend.conversation.AnswerUnavailableException;
 import com.careerguidance.backend.conversation.ConversationNotFoundException;
+import com.careerguidance.backend.conversation.FeedbackNotAvailableException;
 import com.careerguidance.backend.conversation.MoreNotAvailableException;
 import com.careerguidance.backend.conversation.RewriteNotAvailableException;
 import com.careerguidance.backend.conversation.ServiceBusyException;
@@ -119,6 +120,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(RewriteNotAvailableException.class)
     ProblemDetail handleRewriteNotAvailable(RewriteNotAvailableException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, RewriteNotAvailableException.MESSAGE);
+    }
+
+    @ExceptionHandler(FeedbackNotAvailableException.class)
+    ProblemDetail handleFeedbackNotAvailable(FeedbackNotAvailableException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, FeedbackNotAvailableException.MESSAGE);
     }
 
     @ExceptionHandler(MoreNotAvailableException.class)
