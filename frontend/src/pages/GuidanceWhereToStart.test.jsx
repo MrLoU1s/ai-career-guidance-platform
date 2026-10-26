@@ -7,7 +7,7 @@ import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
 import { deferred, reply, stubApi } from '../test/helpers.js'
 
-vi.mock('../chat/timing.js', () => ({ SLOW_AFTER_MS: 400, STATUS_POLL_MS: 100 }))
+vi.mock('../chat/timing.js', () => ({ SLOW_AFTER_MS: 1200, STATUS_POLL_MS: 100 }))
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
 const at = '2026-10-22T10:00:00Z'

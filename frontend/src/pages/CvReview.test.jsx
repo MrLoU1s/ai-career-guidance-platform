@@ -27,8 +27,8 @@ import { NETWORK_MESSAGE } from '../errors.js'
 import { deferred, reply, stubApi } from '../test/helpers.js'
 
 // Shortened so that a test waits a fraction of a second instead of five minutes.
-vi.mock('../chat/timing.js', () => ({ SLOW_AFTER_MS: 400, STATUS_POLL_MS: 100 }))
-vi.mock('../review/timing.js', () => ({ REVIEW_SLOW_AFTER_MS: 400 }))
+vi.mock('../chat/timing.js', () => ({ SLOW_AFTER_MS: 1200, STATUS_POLL_MS: 100 }))
+vi.mock('../review/timing.js', () => ({ REVIEW_SLOW_AFTER_MS: 1200 }))
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
 

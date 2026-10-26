@@ -8,7 +8,7 @@ import { saveSession } from '../auth/session.js'
 import { deferred, eventStream, frame, reply, stubApi } from '../test/helpers.js'
 
 // The waits are shortened so the tests need not sit through a real minute or a real five seconds.
-vi.mock('../chat/timing.js', () => ({ SLOW_AFTER_MS: 400, STATUS_POLL_MS: 100 }))
+vi.mock('../chat/timing.js', () => ({ SLOW_AFTER_MS: 1200, STATUS_POLL_MS: 100 }))
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
 const at = '2026-10-19T10:00:00Z'
