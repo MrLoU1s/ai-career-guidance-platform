@@ -11,9 +11,9 @@ export const MORE_QUESTION = 'Tell me more'
 // Item P3: the heading over the questions an empty conversation offers. Picking one only fills the box.
 export const STARTERS_HEADING = 'Questions to start with'
 
-// While an answer is on its way. The median is 33.9 s end to end (TC-010), hence "about half a minute".
-export const PROGRESS = 'Finding the relevant passages and writing an answer. This usually takes about half a minute.'
-export const SLOW = 'This is taking longer than usual. It can take up to three minutes.'
+// While an answer is on its way. On the hosted model (Decision 90) an answer takes a few seconds; the server gives up at 60 s.
+export const PROGRESS = 'Finding the relevant passages and writing an answer. This usually takes a few seconds.'
+export const SLOW = 'This is taking longer than usual. It can take up to a minute.'
 export const NEXT_IN_LINE = 'Your question is next in line.'
 // The steps the server reports while it works (item B4), in the order it reaches them. A step this list does not know
 // leaves the general sentence above.

@@ -1,0 +1,87 @@
+import { useEffect, useState } from 'react'
+
+import { acceptConsent, getConsent } from '../api.js'
+import { useAuth } from '../auth/AuthContext.jsx'
+import { CONSENT_CHECKBOX_LABEL } from '../consent.js'
+import { describe } from '../errors.js'
+import { ConsentStatement } from './ConsentStatement.jsx'
+import { Brand, ErrorMessage, PrimaryButton, cardClass, secondaryButtonClass } from './ui.jsx'
+
+export const RECONSENT_TITLE = 'The consent statement has changed'
+export const RECONSENT_INTRO =
+  'The platform now uses a hosted language model, and the statement below says what that means for your data. ' +
+  'Please read it and agree to continue. Your account and everything saved in it are as you left them.'
+
+/**
+ * Holds back the student screens until the signed-in student has agreed to the current consent statement (v2 plan 6.3).
+ * An account that agreed to an older version sees the new statement at its next sign-in. The server refuses the model to such an
+ * account in any case, so this screen explains the refusal rather than being the only guard. While the answer is awaited the
+ * screens are shown, since they only read what the student already has; if the status cannot be read they stay, and the
+ * server's refusal stands.
+ */
+export function ConsentGate({ children }) {
+  const { signOut } = useAuth()
+  const [state, setState] = useState('checking')
+  const [agreed, setAgreed] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    let live = true
+    getConsent()
+      .then((status) => live && setState(status?.agreed === false ? 'needed' : 'ok'))
+      .catch(() => live && setState('ok'))
+    return () => {
+      live = false
+    }
+  }, [])
+
+  async function accept(event) {
+    event.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      await acceptConsent()
+      setState('ok')
+    } catch (failure) {
+      setError(describe(failure))
+      setBusy(false)
+    }
+  }
+
+  if (state !== 'needed') {
+    return children
+  }
+  return (
+    <main className="flex min-h-screen flex-col items-center px-4 py-16">
+      <div className="flex w-full max-w-xl flex-col gap-8">
+        <Brand />
+        <form noValidate onSubmit={accept} className={cardClass}>
+          <h1 className="text-3xl">{RECONSENT_TITLE}</h1>
+          <p>{RECONSENT_INTRO}</p>
+          <div aria-live="polite">
+            <ErrorMessage>{error}</ErrorMessage>
+          </div>
+          <ConsentStatement id="reconsent-statement" titleId="reconsent-title" />
+          <label htmlFor="reconsent" className="flex items-start gap-2">
+            <input
+              id="reconsent"
+              type="checkbox"
+              checked={agreed}
+              onChange={(event) => setAgreed(event.target.checked)}
+              aria-describedby="reconsent-statement"
+              className="mt-1 size-4 shrink-0 accent-primary"
+            />
+            {CONSENT_CHECKBOX_LABEL}
+          </label>
+          <PrimaryButton type="submit" disabled={busy || !agreed}>
+            {busy ? 'Saving…' : 'Agree and continue'}
+          </PrimaryButton>
+          <button type="button" className={secondaryButtonClass} onClick={signOut}>
+            Sign out instead
+          </button>
+        </form>
+      </div>
+    </main>
+  )
+}

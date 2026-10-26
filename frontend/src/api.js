@@ -11,14 +11,12 @@
 import { clearSession, loadSession } from './auth/session.js'
 
 const DEFAULT_TIMEOUT_MS = 30_000
-// The server abandons a chat answer after 180 s (NFR-11), but a question queued behind another request of the guard's
-// can wait for a whole CV review as well: a review's 600 s, a chat answer's 180 s and a 20 s margin (Decision 58,
-// R2(f), with the review limit raised by Decision 61(e); it supersedes Decision 53 D4's 200 s).
-export const ANSWER_TIMEOUT_MS = 800_000
-// A CV review has its own 600 s limit on the server (Decision 61(b)). The guard's queue holds one, so a review can
-// wait for a whole review ahead of it and then run its own: two limits and a 30 s margin (Decision 61(e)). The
-// earlier 330 s covered only the review's own limit.
-export const REVIEW_TIMEOUT_MS = 1_230_000
+// The server abandons a chat answer after 60 s (Decision 90; app.llm.chat-timeout). A question queued behind a full set of
+// the guard's places waits for one to finish, so the browser allows a queue wait of the same length and a 10 s margin.
+export const ANSWER_TIMEOUT_MS = 130_000
+// A CV review has its own 180 s limit on the server (app.llm.coaching-timeout) and may wait for a place that long: two
+// limits and a 30 s margin. It was 1,230 s when a review was allowed 600 s (Decision 61(e)).
+export const REVIEW_TIMEOUT_MS = 390_000
 
 export class ApiError extends Error {
   /**
@@ -122,6 +120,11 @@ export const requestPasswordReset = (email) =>
 export const setPassword = (token, newPassword) =>
   request('/auth/password', { method: 'POST', body: { token, newPassword }, auth: false })
 
+// Decision 90 (v2 plan 6.3): the consent statement is versioned. {version, agreed}: agreed is false for an account that agreed to an
+// older statement, which is shown the new one before anything else.
+export const getConsent = () => request('/account/consent')
+export const acceptConsent = () => request('/account/consent', { method: 'POST', body: { accepted: true } })
+
 // FR-02.
 export const getProfile = () => request('/profile')
 export const saveProfile = (profile) => request('/profile', { method: 'PUT', body: profile })
@@ -150,7 +153,7 @@ export const ask = (conversationId, question) =>
 // which replaces what was streamed) and `error` (the status and words the plain endpoint would have sent). A server that
 // answers with plain JSON instead (streaming switched off, or an older server) is read as a plain reply, so the caller
 // need not know which it got. A stream that ends without `done` is a lost connection: the stored messages are the truth.
-// The 800 s limit covers the whole stream, not only the wait for its first byte.
+// The answer limit covers the whole stream, not only the wait for its first byte.
 // `more` is the "Tell me more" button (item X2): the server stores and answers its own fixed words and makes no new search.
 // `rewrite` is "Show me a stronger version" under the guidance of a practice interview answer (Decision 83(e)): likewise the server's own
 // words, no new search, and the reply is a rewrite of the student's latest answer.
@@ -330,7 +333,7 @@ export const continueAfterInterestCheck = (conversationId, outcome) =>
 // FR-07 and FR-08 (UC-07, UC-08), for the administrator (Decision 54; specification AS4): what is loaded and what the
 // repository copy holds, and one operation that loads the copy. There is no call to edit a record or a document, to
 // upload a file or to choose a version: data changes only by importing the version-controlled files. An import embeds
-// the whole knowledge base, which takes minutes on the server, so it waits as long as an answer does.
+// the whole knowledge base, which takes minutes on the server, so it has its own wait.
 export const IMPORT_TIMEOUT_MS = 200_000
 export const getDatasets = () => request('/admin/datasets')
 export const importDatasets = () => request('/admin/datasets/import', { method: 'POST', timeoutMs: IMPORT_TIMEOUT_MS })

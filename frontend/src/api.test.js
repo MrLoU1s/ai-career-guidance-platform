@@ -106,17 +106,16 @@ describe('the api module (AGENTS.md section 8; the specification rule R1)', () =
     await expect(api.requestPasswordReset('a@strathmore.edu')).rejects.toMatchObject({ kind: 'network', detail: null })
   })
 
-  it('waits for a chat answer as long as the worst case on the server: a question queued behind a review (800 s)', () => {
-    // A review's 600 s, a chat answer's 180 s and a 20 s margin (Decision 58 R2(f), Decision 61(e)); it was 500 s
-    // while a review's limit was 300 s, and 200 s before CV review.
-    expect(api.ANSWER_TIMEOUT_MS).toBe(800_000)
-    expect(api.ANSWER_TIMEOUT_MS).toBeGreaterThan(600_000 + 180_000)
+  it('waits for a chat answer as long as the worst case on the server: a queue wait and its own limit (130 s)', () => {
+    // The server's chat limit is 60 s (Decision 90); a queued question waits for a place of the same length, and a 10 s margin.
+    expect(api.ANSWER_TIMEOUT_MS).toBe(130_000)
+    expect(api.ANSWER_TIMEOUT_MS).toBeGreaterThan(2 * 60_000)
   })
 
-  it('waits for a CV review as long as the worst case on the server: a review ahead of it, then its own (1,230 s)', () => {
-    // Two limits of 600 s and a 30 s margin (Decision 61(e)). It was 330 s, which covered only its own limit.
-    expect(api.REVIEW_TIMEOUT_MS).toBe(1_230_000)
-    expect(api.REVIEW_TIMEOUT_MS).toBeGreaterThan(2 * 600_000)
+  it('waits for a CV review as long as the worst case on the server: a wait for a place, then its own (390 s)', () => {
+    // Two limits of 180 s and a 30 s margin.
+    expect(api.REVIEW_TIMEOUT_MS).toBe(390_000)
+    expect(api.REVIEW_TIMEOUT_MS).toBeGreaterThan(2 * 180_000)
   })
 })
 
@@ -158,17 +157,17 @@ describe('the raw-body upload path (Decision 58, R1 and R5)', () => {
     expect(JSON.parse(init.body)).toEqual({ declaredSkills: [] })
   })
 
-  it('gives a CV review its own wait of 1,230 s, and the default wait to nothing it did not ask for', async () => {
+  it('gives a CV review its own wait of 390 s, and the default wait to nothing it did not ask for', async () => {
     const timers = vi.spyOn(globalThis, 'setTimeout')
     await api.reviewCv(cv, null)
-    expect(timers.mock.calls.map((call) => call[1])).toContain(1_230_000)
+    expect(timers.mock.calls.map((call) => call[1])).toContain(390_000)
   })
 
-  it('gives a chat question the 800 s wait', async () => {
+  it('gives a chat question the 130 s wait', async () => {
     const timers = vi.spyOn(globalThis, 'setTimeout')
     fetchMock.mockReturnValue(reply(201, {}))
     await api.ask(3, 'What does an accountant do?')
-    expect(timers.mock.calls.map((call) => call[1])).toContain(800_000)
+    expect(timers.mock.calls.map((call) => call[1])).toContain(130_000)
   })
 
   it('lists past reviews and opens one with plain GETs: no body, so nothing is stored by looking', async () => {

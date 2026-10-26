@@ -1,0 +1,74 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { App } from '../App.jsx'
+import { saveSession } from '../auth/session.js'
+import { CONSENT_CHECKBOX_LABEL, CONSENT_SECTIONS } from '../consent.js'
+import { reply, stubApi } from '../test/helpers.js'
+import { RECONSENT_TITLE } from './ConsentGate.jsx'
+
+const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+let api
+
+function open(routes) {
+  saveSession({ accessToken: 't', expiresAt: future, role: 'STUDENT' }, false)
+  api = stubApi({
+    'GET /api/profile': reply(200, { declaredSkills: [], interests: [], courseHistory: null, personalConstraints: [] }),
+    ...routes,
+  })
+  return render(
+    <MemoryRouter initialEntries={['/dashboard']}>
+      <App />
+    </MemoryRouter>,
+  )
+}
+
+afterEach(() => {
+  expect(api.unexpected).toEqual([])
+})
+
+// Decision 90, v2 plan 6.3: an account that agreed to version 1's statement is shown version 2's at its next sign-in.
+describe('the re-consent screen (Decision 90; v2 plan 6.3)', () => {
+  it('shows the new statement, in full, in place of the student screens to an account that has not agreed to it', async () => {
+    open({ 'GET /api/account/consent': reply(200, { version: 2, agreed: false }) })
+
+    expect(await screen.findByRole('heading', { name: RECONSENT_TITLE })).toBeInTheDocument()
+    for (const section of CONSENT_SECTIONS) {
+      expect(screen.getByText(section.heading)).toBeInTheDocument()
+    }
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Agree and continue' })).toBeDisabled()
+  })
+
+  it('records the agreement only after the box is ticked, then shows the screens', async () => {
+    open({
+      'GET /api/account/consent': reply(200, { version: 2, agreed: false }),
+      'POST /api/account/consent': reply(204),
+    })
+    await screen.findByRole('heading', { name: RECONSENT_TITLE })
+
+    await userEvent.click(screen.getByLabelText(CONSENT_CHECKBOX_LABEL))
+    await userEvent.click(screen.getByRole('button', { name: 'Agree and continue' }))
+
+    expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+    expect(api.bodyOf('POST /api/account/consent')).toEqual({ accepted: true })
+    expect(screen.queryByRole('heading', { name: RECONSENT_TITLE })).not.toBeInTheDocument()
+  })
+
+  it('leaves an account that has agreed alone', async () => {
+    open({ 'GET /api/account/consent': reply(200, { version: 2, agreed: true }) })
+
+    expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: RECONSENT_TITLE })).not.toBeInTheDocument()
+  })
+
+  it('offers sign-out as the way to decline, and never sends anything for it', async () => {
+    open({ 'GET /api/account/consent': reply(200, { version: 2, agreed: false }) })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out instead' }))
+
+    expect(api.count('POST /api/account/consent')).toBe(0)
+  })
+})

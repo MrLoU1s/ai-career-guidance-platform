@@ -1,6 +1,12 @@
 // The consent statement shown at registration (DR-06; FR-12 rule 4; Decision 41(c); Decision 53, D9). The memory sentences
 // are Decision 80(a)'s, added with the memory they describe (design record item M3, Part 14 O2).
 //
+// VERSION 2 (Decision 90, v2 plan 6.3; the backend's User.CONSENT_VERSION is 2). Rewritten once for everything version 2 does:
+// answers are written by a hosted model, contact details are masked before anything is sent, traffic passes through Cloudflare,
+// and memory and interest results are used as the plan's later sprints build them. Every account that agreed to version 1 is
+// shown this again at its next sign-in. It claims only what each processor's own terms say, with the date they were read.
+// Raise User.CONSENT_VERSION in the same change as any change to the meaning of this text.
+//
 // A DRAFT, built now and refactored after the supervisor's Friday review (Decision 41(c)). Every sentence
 // comes from a project file (the source is named in the specification's D9); nothing is invented. Where the
 // files do not say, the text carries a bracketed marker instead of a guess, and the marker is listed in
@@ -39,13 +45,27 @@ export const CONSENT_SECTIONS = [
   },
   {
     heading: 'Who can see it.',
-    text: "You, and the platform's administrator.",
+    text: "You, and the platform's administrator. The services named below see only the text they are sent.",
   },
   {
     heading: 'How answers are produced.',
     text:
-      'By a language model running on that same server. Your questions and profile are not sent to any ' +
-      'outside AI service.',
+      'By a language model hosted by Fireworks AI, a service outside Kenya. Your questions, your profile, and the text of ' +
+      'a CV you submit are sent to it so that it can write the answer. Before anything is sent, email addresses, phone ' +
+      'numbers, identity numbers and the contact lines of a CV are replaced with a marker, and your name is never sent. ' +
+      "On 26 October 2026 Fireworks' published terms said that on the models this platform uses it keeps no prompt and no " +
+      'answer by default, holds data in short-lived memory for a few minutes to answer faster, and logs only counts and ' +
+      'timings. This platform claims nothing beyond what they say. The assistant may also search trusted websites for ' +
+      'something the checked sources do not cover; if it does, only a short search query, written without your personal ' +
+      'details, is sent to a web-search service.',
+  },
+  {
+    heading: 'What is sent outside Kenya.',
+    text:
+      'The text described above goes to Fireworks AI, and every page you load and every message you send passes through ' +
+      'Cloudflare, which protects the platform and carries the traffic. Both are outside Kenya. Your saved profile, ' +
+      "conversations and account stay on the platform's own server. By agreeing below you consent to this transfer " +
+      '(Data Protection Act, 2019, section 49).',
   },
   {
     heading: 'Email.',
@@ -56,12 +76,12 @@ export const CONSENT_SECTIONS = [
   {
     heading: 'How it is used.',
     text:
-      'Only to give you career guidance. It is never used to train any model. Only anonymised results ' +
-      '(usability scores, technical measurements and de-identified feedback) are reported. Your notes are used only ' +
-      'to greet you when you return and to help the assistant answer you; the most recent ones are added to what the ' +
-      "language model reads, on the same server. A conversation's summary is used only within that conversation. Your " +
-      'interest scores and task answers are used only to list careers linked to your interests and to say why each one ' +
-      'is listed; they are not given to the language model.',
+      'Only to give you career guidance. It is never used to train any model, by this platform or, on the terms ' +
+      'above, by Fireworks. Only anonymised results (usability scores, technical measurements and de-identified feedback) ' +
+      'are reported. Your notes are used only to greet you when you return and to help the assistant answer you; the most ' +
+      "recent ones are added to what the language model reads. A conversation's summary is used only within that " +
+      'conversation. Your interest scores and task answers are used to list careers linked to your interests and to say ' +
+      'why each one is listed, and may be read by the language model when it answers you.',
   },
   {
     heading: 'How long it is kept.',

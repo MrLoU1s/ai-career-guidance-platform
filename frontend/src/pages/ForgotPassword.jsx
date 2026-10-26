@@ -10,6 +10,7 @@ import {
   cardClass,
   inputClass,
 } from '../components/ui.jsx'
+import { ResendButton } from '../components/ResendButton.jsx'
 import { describe } from '../errors.js'
 
 /** FR-11 step 1's fixed confirmation, whatever the address (rule 1). The wording is the specification's. */
@@ -45,6 +46,7 @@ export function ForgotPassword() {
         <section className={cardClass}>
           <h1 className="text-3xl">Check your email</h1>
           <p role="status">{RESET_CONFIRMATION}</p>
+          <ResendButton onResend={() => requestPasswordReset(email)} />
           <TextLink to="/sign-in">Back to sign in</TextLink>
         </section>
       </PublicPage>

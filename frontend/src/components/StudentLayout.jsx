@@ -3,6 +3,7 @@ import { LogOut, Menu, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 
 import { useAuth } from '../auth/AuthContext.jsx'
+import { ConsentGate } from './ConsentGate.jsx'
 import { Brand } from './ui.jsx'
 
 // Every student screen, in the order Figures 4.10, 4.11 and 4.15 draw them (G-f point 4). All four modules are built.
@@ -33,55 +34,57 @@ export function StudentLayout() {
   }
 
   return (
-    <div className="min-h-screen">
-      <header className="border-b border-border-tint bg-surface">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 lg:px-8">
-          <Link to="/dashboard" className="rounded-lg">
-            <Brand />
-          </Link>
-          <button
-            type="button"
-            className="flex items-center gap-2 rounded-lg px-4 py-2 text-ink xl:hidden"
-            aria-expanded={menuOpen}
-            aria-controls="student-nav"
-            onClick={() => {
-              setOpenedAt(location.pathname)
-              setMenuOpen((open) => !open)
-            }}
-          >
-            {menuOpen ? <X aria-hidden="true" className="size-5" /> : <Menu aria-hidden="true" className="size-5" />}
-            Menu
-          </button>
-          <nav
-            id="student-nav"
-            aria-label="Main"
-            className={`${menuOpen ? 'block' : 'hidden'} w-full xl:block xl:w-auto`}
-          >
-            <ul className="flex flex-col gap-2 xl:flex-row xl:items-center">
-              {STUDENT_NAV.map((item) => (
-                <li key={item.label}>
-                  <NavLink to={item.path} className={linkClass}>
-                    {item.label}
-                  </NavLink>
+    <ConsentGate>
+      <div className="min-h-screen">
+        <header className="border-b border-border-tint bg-surface">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 lg:px-8">
+            <Link to="/dashboard" className="rounded-lg">
+              <Brand />
+            </Link>
+            <button
+              type="button"
+              className="flex items-center gap-2 rounded-lg px-4 py-2 text-ink xl:hidden"
+              aria-expanded={menuOpen}
+              aria-controls="student-nav"
+              onClick={() => {
+                setOpenedAt(location.pathname)
+                setMenuOpen((open) => !open)
+              }}
+            >
+              {menuOpen ? <X aria-hidden="true" className="size-5" /> : <Menu aria-hidden="true" className="size-5" />}
+              Menu
+            </button>
+            <nav
+              id="student-nav"
+              aria-label="Main"
+              className={`${menuOpen ? 'block' : 'hidden'} w-full xl:block xl:w-auto`}
+            >
+              <ul className="flex flex-col gap-2 xl:flex-row xl:items-center">
+                {STUDENT_NAV.map((item) => (
+                  <li key={item.label}>
+                    <NavLink to={item.path} className={linkClass}>
+                      {item.label}
+                    </NavLink>
+                  </li>
+                ))}
+                <li className="border-border-tint xl:ml-2 xl:border-l xl:pl-2">
+                  <button
+                    type="button"
+                    onClick={signOut}
+                    className="flex w-full items-center gap-2 rounded-lg px-4 py-2 text-ink transition duration-200 hover:bg-muted-bg"
+                  >
+                    <LogOut aria-hidden="true" className="size-5 text-primary" />
+                    Sign out
+                  </button>
                 </li>
-              ))}
-              <li className="border-border-tint xl:ml-2 xl:border-l xl:pl-2">
-                <button
-                  type="button"
-                  onClick={signOut}
-                  className="flex w-full items-center gap-2 rounded-lg px-4 py-2 text-ink transition duration-200 hover:bg-muted-bg"
-                >
-                  <LogOut aria-hidden="true" className="size-5 text-primary" />
-                  Sign out
-                </button>
-              </li>
-            </ul>
-          </nav>
-        </div>
-      </header>
-      <main className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
-        <Outlet />
-      </main>
-    </div>
+              </ul>
+            </nav>
+          </div>
+        </header>
+        <main className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
+          <Outlet />
+        </main>
+      </div>
+    </ConsentGate>
   )
 }

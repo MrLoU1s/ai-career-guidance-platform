@@ -10,12 +10,9 @@ import {
   cardClass,
   inputClass,
 } from '../components/ui.jsx'
-import {
-  CONSENT_CHECKBOX_LABEL,
-  CONSENT_INTRO,
-  CONSENT_SECTIONS,
-  CONSENT_TITLE,
-} from '../consent.js'
+import { CONSENT_CHECKBOX_LABEL } from '../consent.js'
+import { ConsentStatement } from '../components/ConsentStatement.jsx'
+import { ResendButton } from '../components/ResendButton.jsx'
 import { describe } from '../errors.js'
 
 /** FR-12's fixed confirmation, whatever the address (rule 1). The wording is the specification's. */
@@ -53,6 +50,7 @@ export function CreateAccount() {
         <section className={cardClass}>
           <h1 className="text-3xl">Check your email</h1>
           <p role="status">{REGISTER_CONFIRMATION}</p>
+          <ResendButton onResend={() => register(email, true)} />
           <TextLink to="/sign-in">Back to sign in</TextLink>
         </section>
       </PublicPage>
@@ -83,21 +81,7 @@ export function CreateAccount() {
           />
           <FieldError id="email-error">{fieldErrors.email}</FieldError>
         </div>
-        <section
-          id="consent-statement"
-          aria-labelledby="consent-title"
-          className="flex flex-col gap-2 rounded-lg border border-border-tint bg-tint p-4"
-        >
-          <h2 id="consent-title" className="text-xl">
-            {CONSENT_TITLE}
-          </h2>
-          <p>{CONSENT_INTRO}</p>
-          {CONSENT_SECTIONS.map((section) => (
-            <p key={section.heading}>
-              <strong className="font-semibold">{section.heading}</strong> {section.text}
-            </p>
-          ))}
-        </section>
+        <ConsentStatement />
         <div className="flex flex-col gap-2">
           <label htmlFor="consent" className="flex items-start gap-2">
             <input

@@ -6,7 +6,7 @@ export const MEMORY_TITLE = 'What I remember about you'
 export const MEMORY_LINK = 'What I remember about you'
 export const MEMORY_INTRO =
   'Short notes the assistant keeps so it can pick up where you left off. The most recent ones are added to what the ' +
-  'language model reads, on the same server, and they are never used to train any model.'
+  'language model reads, and they are never used to train any model.'
 export const MEMORY_UNAVAILABLE = 'Memory is switched off on this server, so the assistant keeps no new notes and uses none.'
 export const MEMORY_UNAVAILABLE_KEPT = 'The notes it kept before are listed below, and you can delete them.'
 export const MEMORY_SWITCH = 'Remember things between conversations'

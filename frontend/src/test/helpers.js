@@ -20,13 +20,19 @@ export function stubFetch(...responses) {
   // The Profile screen's memory panel (item M3) loads its own notes. It is answered here, outside the queue and the mock's
   // record, so a test that is not about memory keeps its responses and call numbers as they were.
   // The Profile screen's interest check panel (Decision 83) is answered the same way: a student who has not taken the check.
+  // The student shell asks whether the consent statement is current (Decision 90); a test that is not about it gets an agreed student.
   vi.stubGlobal('fetch', (url, init = {}) =>
-    (url === '/api/memory' || url === '/api/interests') && (init.method ?? 'GET') === 'GET'
-      ? Promise.resolve(url === '/api/memory' ? respond(200, NO_NOTES) : respond(204))
+    (url === '/api/memory' || url === '/api/interests' || url === '/api/account/consent') && (init.method ?? 'GET') === 'GET'
+      ? Promise.resolve(
+          url === '/api/memory' ? respond(200, NO_NOTES) : url === '/api/interests' ? respond(204) : respond(200, AGREED),
+        )
       : fetchMock(url, init),
   )
   return fetchMock
 }
+
+/** What the consent check is told when a test is not about consent: the student has agreed to the current statement. */
+export const AGREED = { version: 2, agreed: true }
 
 /** What the memory panel is told when a test is not about memory: memory on, no notes. */
 export const NO_NOTES = { available: true, enabled: true, notes: [] }
@@ -89,6 +95,8 @@ export function stubApi(given) {
     // The interest check (Decision 83): the Profile screen's panel and the Recommendations screen's third list. A test that is not
     // about them gets a student who has not taken the check.
     'GET /api/interests': reply(204),
+    // The student shell's consent check (Decision 90): a test that is not about consent gets a student who has agreed.
+    'GET /api/account/consent': reply(200, AGREED),
     'POST /api/recommendations/interests': reply(409, { status: 409, detail: NO_INTEREST_CHECK }),
     ...given,
   }

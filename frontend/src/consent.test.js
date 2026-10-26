@@ -16,6 +16,7 @@ describe('the consent statement (DR-06; Decision 53, D9)', () => {
       'Where it is kept.',
       'Who can see it.',
       'How answers are produced.',
+      'What is sent outside Kenya.',
       'Email.',
       'How it is used.',
       'How long it is kept.',
@@ -33,13 +34,29 @@ describe('the consent statement (DR-06; Decision 53, D9)', () => {
     expect(fullText).not.toMatch(/never sent to any third party/i)
   })
 
-  it('states that inference is local and that nothing trains a model (NFR-06, DR-04)', () => {
-    expect(fullText).toContain('running on that same server')
+  it('names the hosted model, what is masked before sending, and that nothing trains a model (Decision 90; DR-04)', () => {
+    expect(fullText).toContain('hosted by Fireworks AI')
+    expect(fullText).toContain('email addresses, phone numbers, identity numbers and the contact lines of a CV are replaced')
+    expect(fullText).toContain('your name is never sent')
     expect(fullText).toContain('never used to train any model')
+    // the claim is the provider's own terms, with the date they were read, and nothing beyond them
+    expect(fullText).toContain('On 26 October 2026 Fireworks')
+    expect(fullText).toContain('claims nothing beyond what they say')
+    expect(fullText).not.toContain('running on that same server')
+    expect(fullText).not.toContain('not sent to any outside AI service')
+  })
+
+  it('names the transfer outside Kenya, Cloudflare, and asks for consent to it under section 49 (Data Protection Act, 2019)', () => {
+    const sent = CONSENT_SECTIONS.find((section) => section.heading === 'What is sent outside Kenya.').text
+    expect(sent).toContain('Fireworks AI')
+    expect(sent).toContain('Cloudflare')
+    expect(sent).toContain('Both are outside Kenya')
+    expect(sent).toContain('section 49')
   })
 
   it("names the two readers DR-08 allows: the account owner and the administrator", () => {
     expect(fullText).toContain("You, and the platform's administrator.")
+    expect(fullText).toContain('The services named below see only the text they are sent.')
   })
 
   it('has the checkbox label the specification gives', () => {
@@ -59,9 +76,9 @@ describe('the consent statement (DR-06; Decision 53, D9)', () => {
     expect(fullText).not.toMatch(/goal you gave/i)
   })
 
-  // Decision 83(g)(6) as Decision 89(e)(8) words it: two sentences, word for word, for the accounts created from now on; the
-  // check's introduction says the same at the moment of use for every account.
-  it('says what the interest check stores and what its scores and task answers are used for, word for word (Decision 89(e)(8))', () => {
+  // Decision 83(g)(6) as Decision 89(e)(8) worded the first sentence, which stands; the second changes with Decision 90: the scores and
+  // answers may now be read by the language model (v2 plan 6.10), so the statement no longer says they are not.
+  it('says what the interest check stores and what its scores and task answers are used for (Decision 89(e)(8), changed by Decision 90)', () => {
     const stores = CONSENT_SECTIONS.find((section) => section.heading === 'What we store.').text
     const uses = CONSENT_SECTIONS.find((section) => section.heading === 'How it is used.').text
     expect(stores).toContain(
@@ -70,10 +87,10 @@ describe('the consent statement (DR-06; Decision 53, D9)', () => {
         'check again replaces them.',
     )
     expect(uses).toContain(
-      'Your interest scores and task answers are used only to list careers linked to your interests and to say why each one is ' +
-        'listed; they are not given to the language model.',
+      'Your interest scores and task answers are used to list careers linked to your interests and to say why each one is ' +
+        'listed, and may be read by the language model when it answers you.',
     )
-    // the statement keeps its eight headings, so the two sentences join sections that were already there
-    expect(CONSENT_SECTIONS).toHaveLength(8)
+    expect(uses).not.toContain('they are not given to the language model')
+    expect(CONSENT_SECTIONS).toHaveLength(9)
   })
 })
