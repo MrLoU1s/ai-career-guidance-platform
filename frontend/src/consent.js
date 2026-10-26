@@ -64,8 +64,11 @@ export const CONSENT_SECTIONS = [
     text:
       'The text described above goes to Fireworks AI, and every page you load and every message you send passes through ' +
       'Cloudflare, which protects the platform and carries the traffic. Both are outside Kenya. Your saved profile, ' +
-      "conversations and account stay on the platform's own server. By agreeing below you consent to this transfer " +
-      '(Data Protection Act, 2019, section 49).',
+      "conversations and account stay on the platform's own server. The Data Protection Act, 2019 allows personal data to " +
+      'be sent outside Kenya only with safeguards (section 48) and with your consent (section 49). The safeguards here are ' +
+      "the masking described above, that your name is never sent, and the provider's terms quoted above. By agreeing " +
+      'below you consent to this transfer. If you do not agree, do not create an account; you can withdraw later and ' +
+      'have your data deleted, and you may complain to the Office of the Data Protection Commissioner of Kenya.',
   },
   {
     heading: 'Email.',

@@ -52,6 +52,7 @@ describe('the consent statement (DR-06; Decision 53, D9)', () => {
     expect(sent).toContain('Cloudflare')
     expect(sent).toContain('Both are outside Kenya')
     expect(sent).toContain('section 49')
+    expect(sent).toContain('section 48')
   })
 
   it("names the two readers DR-08 allows: the account owner and the administrator", () => {
