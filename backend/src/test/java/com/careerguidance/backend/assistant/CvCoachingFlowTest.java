@@ -47,7 +47,7 @@ class CvCoachingFlowTest {
 
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final RetrievalService retrieval = mock(RetrievalService.class);
-    private final GuidanceFlow guidance = mock(GuidanceFlow.class);
+    private final FlowWriter guidance = mock(FlowWriter.class);
     private CvCoachingFlow flow;
 
     @BeforeEach
@@ -64,8 +64,7 @@ class CvCoachingFlowTest {
 
     private TurnContext turn(String said, String goal) {
         ConversationState state = ConversationState.empty().inFlow(CvCoachingFlow.NAME, null, goal);
-        return new TurnContext(STUDENT, 1L, said, List.of(), state, List.of(new float[] {1f}), Detection.rule(Intent.CV_HELP),
-                Entities.NONE, null, Map.of("C014", "Actuary"), TurnListener.NONE);
+        return new TurnContext(STUDENT, 1L, said, List.of(), state, List.of(new float[] {1f}), null, TurnListener.NONE);
     }
 
     private static RetrievedPassage passage(String key, double similarity) {

@@ -34,7 +34,7 @@ import com.careerguidance.backend.profile.ProfileView;
  *     Not now there, returns to this conversation and the flow goes on ({@link #afterCheck}) with three questions: an optional one
  *     about what the student enjoys in their own words, the confidence question and the limits question. A thin answer to the first
  *     two gets one follow-up, chosen by rule (Decision 83(g)(7)).</li>
- * <li><b>"I know roughly what I want, but not the next step"</b> is answered by what to do next (the dashboard's rules, {@link WhatNext}),
+ * <li><b>"I know roughly what I want, but not the next step"</b> is answered by what to do next (the dashboard's rules, the next_steps tool),
  *     and the flow is left.</li>
  * <li><b>"I feel stuck or unsure of myself"</b> gets kind fixed wording, four ways on and a pointer to the university's counselling
  *     service.</li>
@@ -171,15 +171,12 @@ public class ExplorationFlow implements Flow {
     private final SkillSuggestions skills;
     private final ProfileService profiles;
     private final RetrievalRules rules;
-    private final AssistantTools tools;
     private final InterestResults results;
 
-    public ExplorationFlow(SkillSuggestions skills, ProfileService profiles, RetrievalRules rules, AssistantTools tools,
-            InterestResults results) {
+    public ExplorationFlow(SkillSuggestions skills, ProfileService profiles, RetrievalRules rules, InterestResults results) {
         this.skills = skills;
         this.profiles = profiles;
         this.rules = rules;
-        this.tools = tools;
         this.results = results;
     }
 
@@ -227,7 +224,7 @@ public class ExplorationFlow implements Flow {
             return false;
         }
         String key = keyOf(turn.question());
-        return !STOP_WORDS.contains(key) && !key.equals(keyOf(TRIAGE_NEXT_STEP)) && !key.equals(keyOf(TRIAGE_STUCK));
+        return !STOP_WORDS.contains(key) && !key.equals(keyOf(TRIAGE_STUCK));
     }
 
     @Override
@@ -263,13 +260,8 @@ public class ExplorationFlow implements Flow {
         };
     }
 
-    /** The two choices of the triage that are the flow's own; every other message was given back. */
+    /** The choice of the triage that is the flow's own ("I feel stuck"); every other message was given back (Decision 92). */
     private Reply triage(TurnContext turn, String key) {
-        if (key.equals(keyOf(TRIAGE_NEXT_STEP))) {
-            // "I know roughly what I want, but not the next step": what to do next, by rule, and the exploration is left unfinished
-            TurnContext left = turn.withState(turn.state().abandonFlow());
-            return tools.whatNext(left).withState(left.state());
-        }
         List<Map<String, Object>> buttons = List.of(
                 NextStep.open(NextStep.INTERESTS, STUCK_INTERESTS, null).toMap(),
                 NextStep.question(STUCK_CONFIDENCE, CONFIDENCE_QUESTION).toMap(),

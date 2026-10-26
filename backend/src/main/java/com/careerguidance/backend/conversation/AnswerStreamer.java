@@ -18,7 +18,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Streams one answer as Server-Sent Events (item B4; design record 3.7): plain HTTP, one direction, through the same
- * origin and the same proxy. The events are {@code status} (a step), {@code delta} (a piece of the answer), {@code done}
+ * origin and the same proxy. The events are {@code status} (a step), {@code delta} (a piece of the answer), {@code reset} (the
+ * pieces so far were not the answer: the model went on to call a tool, Decision 92(a)), {@code done}
  * (the stored message, which replaces the streamed text) and {@code error} (the status and words the plain endpoint would
  * have sent).
  *
@@ -76,6 +77,11 @@ public class AnswerStreamer {
                     @Override
                     public void delta(String text) {
                         frames.add(frame("delta", Map.of("text", text)));
+                    }
+
+                    @Override
+                    public void reset() {
+                        frames.add(frame("reset", Map.of()));
                     }
                 });
                 frames.add(frame("done", done));

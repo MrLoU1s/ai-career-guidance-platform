@@ -62,11 +62,11 @@ public class CvCoachingFlow implements Flow {
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
     private final RetrievalService retrieval;
-    private final GuidanceFlow guidance;
+    private final FlowWriter guidance;
     private final CvReviewProperties review;
     private final RetrievalRules rules;
 
-    public CvCoachingFlow(JdbcTemplate jdbc, JsonMapper json, RetrievalService retrieval, GuidanceFlow guidance,
+    public CvCoachingFlow(JdbcTemplate jdbc, JsonMapper json, RetrievalService retrieval, FlowWriter guidance,
             CvReviewProperties review, RetrievalRules rules) {
         this.jdbc = jdbc;
         this.json = json;

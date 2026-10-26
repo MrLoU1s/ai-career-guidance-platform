@@ -18,26 +18,33 @@ class AssistantPropertiesTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(Config.class);
 
     @Test
-    void theDefaultsAreTheDesignRecordsForThisServer() {
+    void theDefaultsAreVersionTwosForThisServer() {
         runner.run(context -> {
             AssistantProperties settings = context.getBean(AssistantProperties.class);
-            assertThat(settings.studentBlock().maxTokens()).isEqualTo(80);
+            assertThat(settings.studentBlock().maxTokens()).isEqualTo(400);
             assertThat(settings.memory().maxTokens()).isEqualTo(80);
             assertThat(settings.memory().extraction()).isEqualTo("off");
             assertThat(settings.summary().maxTokens()).isEqualTo(120);
-            assertThat(settings.summary().verbatimExchanges()).isEqualTo(2);
-            assertThat(settings.answer().shortMaxTokens()).isEqualTo(180);
-            assertThat(settings.tools().nativeCalling()).isFalse();
+            assertThat(settings.summary().on()).isTrue();
+            assertThat(settings.answer().maxTokens()).isEqualTo(1200);
+            assertThat(settings.tools().maxRounds()).isEqualTo(4);
+            assertThat(settings.prompt().historyTokens()).isEqualTo(24000);
+            assertThat(settings.screen().rulesFile()).isEqualTo("assistant/screen-rules.json");
         });
     }
 
     @Test
     void aSettingCanBeChangedWithoutARebuild() {
-        runner.withPropertyValues("app.assistant.tools.native-calling=true", "app.assistant.answer.short-max-tokens=300")
+        runner.withPropertyValues("app.assistant.tools.max-rounds=2", "app.assistant.answer.max-tokens=300")
                 .run(context -> {
                     AssistantProperties settings = context.getBean(AssistantProperties.class);
-                    assertThat(settings.tools().nativeCalling()).isTrue();
-                    assertThat(settings.answer().shortMaxTokens()).isEqualTo(300);
+                    assertThat(settings.tools().maxRounds()).isEqualTo(2);
+                    assertThat(settings.answer().maxTokens()).isEqualTo(300);
                 });
+    }
+
+    @Test
+    void aLoopWithNoRoundIsRefusedAtStartUp() {
+        runner.withPropertyValues("app.assistant.tools.max-rounds=0").run(context -> assertThat(context).hasFailed());
     }
 }

@@ -7,10 +7,14 @@ package com.careerguidance.backend.assistant;
  */
 public interface TurnListener {
 
-    /** The steps a student is told about, in the order a turn reaches them. The wire names are the SSE events' values. */
+    /**
+     * The steps a student is told about. The wire names are the SSE events' values. A guidance turn (Decision 92) reports
+     * {@code thinking} while the model decides, then a step for each tool it runs ({@code searching}, {@code searching-web},
+     * {@code reading-profile}, {@code reading}), then {@code writing}; the flows that keep their own prompts report the older steps.
+     */
     enum Step {
         UNDERSTANDING("understanding"), READING_PROFILE("reading-profile"), SEARCHING("searching"), QUEUED("queued"),
-        WRITING("writing");
+        WRITING("writing"), THINKING("thinking"), SEARCHING_WEB("searching-web"), READING("reading");
 
         private final String wire;
 
@@ -31,5 +35,12 @@ public interface TurnListener {
 
     /** A piece of the answer as the model writes it. The final text may differ (it is checked and trimmed at the end). */
     default void delta(String text) {
+    }
+
+    /**
+     * What has been written so far is not the answer: the model wrote it and then called a tool, so the screen drops it and waits
+     * for the next round's text (Decision 92(a)).
+     */
+    default void reset() {
     }
 }

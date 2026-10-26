@@ -85,12 +85,10 @@ class EntityLinkerTest {
     void ConversationStateKeepsTheFocusAcrossTurnsAndRoundTripsThroughItsStoredForm() {
         ConversationState state = ConversationState.empty()
                 .withListed(LISTED)
-                .after(linker.link("Tell me about the second one", LISTED), Intent.CAREER_FACTS);
+                .withFocus(linker.link("Tell me about the second one", LISTED).careerIds().get(0));
 
         assertThat(state.focusCareerId()).isEqualTo("C003");
-        assertThat(state.lastIntent()).isEqualTo("CAREER_FACTS");
-        assertThat(state.after(Entities.NONE, Intent.ASK).focusCareerId()).as("no career named: focus stays")
-                .isEqualTo("C003");
+        assertThat(state.listedCareerIds()).isEqualTo(LISTED);
         assertThat(ConversationState.from(state.toMap())).isEqualTo(state);
         assertThat(ConversationState.from(java.util.Map.of())).isEqualTo(ConversationState.empty());
         assertThat(ConversationState.from(java.util.Map.of("focus", "C001", "unexpected", 5)).focusCareerId())

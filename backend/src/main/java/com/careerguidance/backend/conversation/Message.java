@@ -52,6 +52,13 @@ public class Message {
     /** The student's feedback on an answer; null until given, and only ever set on an assistant message. */
     private Boolean helpful;
 
+    /**
+     * The tool rounds an answer was built with, exactly as the model was sent them (Decision 92(c)): for each round, the tool calls
+     * the model made and what each returned. A later turn replays them so its prompt extends this one. Null for a reply no tool built.
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    private java.util.List<Map<String, Object>> trace;
+
     protected Message() {
         // for JPA
     }
@@ -85,6 +92,14 @@ public class Message {
         return new Message(conversationId, Sender.ASSISTANT, answer, at, grounding, meta);
     }
 
+    /** As above, with the tool rounds the answer was built with (null or empty for none). */
+    static Message fromAssistant(Long conversationId, String answer, Grounding grounding, Map<String, Object> meta,
+            java.util.List<Map<String, Object>> trace, Instant at) {
+        Message message = new Message(conversationId, Sender.ASSISTANT, answer, at, grounding, meta);
+        message.trace = trace == null || trace.isEmpty() ? null : trace;
+        return message;
+    }
+
     public Long getId() {
         return id;
     }
@@ -115,6 +130,11 @@ public class Message {
 
     public Boolean getHelpful() {
         return helpful;
+    }
+
+    /** The tool rounds the answer was built with, or null. */
+    public java.util.List<Map<String, Object>> getTrace() {
+        return trace;
     }
 
     /** The student's "helpful" (true) or "not helpful" (false) on this answer, or null to take the vote back (item X3). */

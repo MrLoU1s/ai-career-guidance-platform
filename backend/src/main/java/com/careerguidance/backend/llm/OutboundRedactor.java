@@ -121,6 +121,23 @@ public final class OutboundRedactor {
             }
             out.put("content", masked);
         }
+        // an earlier round's tool calls are sent back too: the arguments the model wrote are masked like any other text
+        if (message.get("tool_calls") instanceof List<?> calls) {
+            List<Object> masked = new ArrayList<>();
+            for (Object call : calls) {
+                if (call instanceof Map<?, ?> map && map.get("function") instanceof Map<?, ?> function
+                        && function.get("arguments") instanceof String arguments) {
+                    Map<String, Object> copy = new LinkedHashMap<>((Map<String, Object>) map);
+                    Map<String, Object> maskedFunction = new LinkedHashMap<>((Map<String, Object>) function);
+                    maskedFunction.put("arguments", redact(arguments));
+                    copy.put("function", maskedFunction);
+                    masked.add(copy);
+                } else {
+                    masked.add(call);
+                }
+            }
+            out.put("tool_calls", masked);
+        }
         return out;
     }
 }

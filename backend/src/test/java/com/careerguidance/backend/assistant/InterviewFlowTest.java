@@ -97,11 +97,10 @@ class InterviewFlowTest {
 
     /** A flow whose session asks the given kinds of question in order; null is the setting's own starting plan. */
     private InterviewFlow flowWithPlan(List<String> plan) {
-        AssistantProperties settings = new AssistantProperties(null, null, null, null, null, null,
-                new AssistantProperties.Prompt(7000, true, 6, 3), null, null, new AssistantProperties.Citations(true), null, null,
-                null, null, null, new AssistantProperties.Interview(5, 240, 1200, null, plan, null));
-        GuidanceFlow guidance = new GuidanceFlow(retrieval, mock(NotCoveredReplies.class), prompts, model, new GenerationGuard(1, 1),
-                settings);
+        AssistantProperties settings = new AssistantProperties(null, null, null, null, null,
+                new AssistantProperties.Prompt(24000, 0.5, true, 6, 3), null, null, new AssistantProperties.Citations(true), null, null,
+                null, null, new AssistantProperties.Interview(5, 240, 1200, null, plan, null));
+        FlowWriter guidance = new FlowWriter(retrieval, prompts, model, new GenerationGuard(1, 1), settings);
         RetrievalRules rules = RetrievalRules.load(Path.of("../datasets"), JsonMapper.builder().build());
         return new InterviewFlow(guidance, prompts, retrieval, careers, jdbc, settings, rules);
     }
@@ -153,8 +152,8 @@ class InterviewFlowTest {
     }
 
     private TurnContext turn(String said, List<Message> history, ConversationState state) {
-        return new TurnContext(STUDENT, CONVERSATION, said, history, state, List.of(new float[] {1f}), Detection.rule(Intent.ASK),
-                Entities.NONE, "Programme: BBIT.", Map.of("C014", "Actuary"), TurnListener.NONE);
+        return new TurnContext(STUDENT, CONVERSATION, said, history, state, List.of(new float[] {1f}), "Programme: BBIT.",
+                TurnListener.NONE);
     }
 
     private TurnContext turn(String said, List<Message> history) {
@@ -749,13 +748,13 @@ class InterviewFlowTest {
 
     @Test
     void aSettingThatLetsASessionOutgrowThePromptWindowFailsAsTheBackendStarts() {
-        AssistantProperties.Prompt prompt = new AssistantProperties.Prompt(7000, true, 6, 3);
+        AssistantProperties.Prompt prompt = new AssistantProperties.Prompt(24000, 0.5, true, 6, 3);
 
-        assertThatThrownBy(() -> new AssistantProperties(null, null, null, null, null, null, prompt, null, null, null, null, null, null,
-                null, null, new AssistantProperties.Interview(7, 240, 1200, null, null, null)))
+        assertThatThrownBy(() -> new AssistantProperties(null, null, null, null, null, prompt, null, null, null, null, null, null,
+                null, new AssistantProperties.Interview(7, 240, 1200, null, null, null)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("carried-exchanges");
-        assertThatThrownBy(() -> new AssistantProperties(null, null, null, null, null, null,
-                new AssistantProperties.Prompt(7000, false, 6, 3), null, null, null, null, null, null, null, null,
+        assertThatThrownBy(() -> new AssistantProperties(null, null, null, null, null,
+                new AssistantProperties.Prompt(24000, 0.5, false, 6, 3), null, null, null, null, null, null, null,
                 new AssistantProperties.Interview(5, 240, 1200, null, null, null)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("carry-passages");
         assertThat(new AssistantProperties.Interview(5, 240, 1200, null, null, null).sections()).hasSize(4).first()

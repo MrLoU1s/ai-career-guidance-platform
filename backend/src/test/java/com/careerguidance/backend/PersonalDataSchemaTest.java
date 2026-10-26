@@ -46,8 +46,11 @@ class PersonalDataSchemaTest {
             "gap_log",
             // What the hosted model was asked and what it cost, in tokens (Decision 90, V14): no text. Its key to users is ON DELETE SET NULL,
             // so deleting a student cuts the row's link to them and keeps the cost record, which then describes nobody (DR-08).
-            // LlmUsageIntegrationTest proves the link is cut; the real-schema test below allows exactly this one non-cascading key.
-            "llm_usage");
+            // LlmUsageIntegrationTest proves the link is cut; the real-schema test below allows exactly this non-cascading key.
+            "llm_usage",
+            // One row for each web search sent (Decision 92, V15): the day, which pass and how many results, and no query text. Its
+            // key to users is ON DELETE SET NULL for the same reason as llm_usage's, and is asserted below as well.
+            "web_search_usage");
 
     /** One foreign key: {@code child} refers to {@code parent}, and deleting the parent does or does not cascade. */
     record Edge(String child, String parent, boolean cascades) {
@@ -103,8 +106,10 @@ class PersonalDataSchemaTest {
         // llm_usage's key is ON DELETE SET NULL on purpose (see HOLDS_NO_STUDENT_DATA); that it is exactly that is asserted here
         assertThat(jdbc.queryForObject("SELECT confdeltype FROM pg_constraint WHERE conname = 'fk_llm_usage_user'", String.class))
                 .isEqualTo("n");
+        assertThat(jdbc.queryForObject("SELECT confdeltype FROM pg_constraint WHERE conname = 'fk_web_search_usage_user'",
+                String.class)).isEqualTo("n");
         edges = new ArrayList<>(edges);
-        edges.removeIf(edge -> edge.child().equals("llm_usage"));
+        edges.removeIf(edge -> edge.child().equals("llm_usage") || edge.child().equals("web_search_usage"));
 
         // The check is not vacuous: today's student tables are found by walking the keys, including the two
         // recommendation tables Sprint 2 adds (task 5.3), which hang from the profile, not from users directly, and
@@ -135,6 +140,7 @@ class PersonalDataSchemaTest {
         Set<String> covered = covered(edges);
 
         for (String column : List.of("conversations.state", "conversations.kind", "conversations.career_id", "messages.meta",
+                "messages.trace",
                 "messages.helpful", "messages.grounding", "student_memory.content", "conversation_summaries.content",
                 "users.memory_enabled", "interest_results.score_r", "interest_results.score_i", "interest_results.score_a",
                 "interest_results.score_s", "interest_results.score_e", "interest_results.score_c",

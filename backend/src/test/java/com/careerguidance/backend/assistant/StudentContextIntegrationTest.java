@@ -16,7 +16,7 @@ import com.careerguidance.backend.PostgresTestcontainersConfiguration;
  * reads about a student is that student's own and no one else's. Two students with different profiles,
  * recommendations and CV reviews; each block holds its owner's data only.
  */
-@SpringBootTest(properties = "app.assistant.intent.preload=false")
+@SpringBootTest
 @Import(PostgresTestcontainersConfiguration.class)
 class StudentContextIntegrationTest {
 
@@ -29,7 +29,7 @@ class StudentContextIntegrationTest {
     @Autowired
     private NextStepSuggestion suggestion;
     @Autowired
-    private AssistantTools tools;
+    private AssistantToolbox tools;
 
     private long amara;
     private long brian;
@@ -110,24 +110,49 @@ class StudentContextIntegrationTest {
         assertThat(suggestion.forUser(brian).target()).as("amara's interview session is not brian's").isEqualTo(NextStep.INTERVIEW);
     }
 
+    /**
+     * The assistant's tools (Decision 92(b)): each reads the student the turn's session names, which the turn took from the token, and
+     * no argument can name anyone else. A model that writes another student's identifier into a call still gets the caller's data.
+     */
     @Test
-    void theLastCvReviewCardAndTheCareerFactsCardAreTheCallersOwn() {
-        java.util.function.Supplier<Reply> guidance = () -> new Reply("answer",
-                new com.careerguidance.backend.conversation.Grounding("v", java.util.List.of()));
+    void everyToolThatReadsAStudentReadsTheCallerOnlyWhateverTheArgumentsSay() {
+        AssistantToolbox.Session brians = new AssistantToolbox.Session(brian, ConversationState.empty(), 1, 1);
+        String profile = tools.run(new com.careerguidance.backend.conversation.ChatModel.ToolCall("1", AssistantToolbox.GET_PROFILE,
+                "{\"user_id\": " + amara + ", \"student\": \"amara@strathmore.edu\"}"), brians, TurnListener.NONE);
+        String review = tools.run(new com.careerguidance.backend.conversation.ChatModel.ToolCall("2", AssistantToolbox.GET_CV_REVIEW,
+                "{\"user_id\": " + amara + "}"), brians, TurnListener.NONE);
+        String next = tools.run(new com.careerguidance.backend.conversation.ChatModel.ToolCall("3", AssistantToolbox.NEXT_STEPS, "{}"),
+                brians, TurnListener.NONE);
+        String interests = tools.run(new com.careerguidance.backend.conversation.ChatModel.ToolCall("4",
+                AssistantToolbox.GET_INTEREST_RESULT, "{\"user_id\": " + amara + "}"), brians, TurnListener.NONE);
 
-        Reply amaras = tools.handle(turn(amara, Intent.CV_HELP, Entities.NONE), guidance);
-        Reply brians = tools.handle(turn(brian, Intent.CV_HELP, Entities.NONE), guidance);
-        Reply facts = tools.handle(turn(brian, Intent.CAREER_FACTS, new Entities(java.util.List.of("C001"), java.util.List.of(),
-                java.util.List.of(), java.util.List.of())), guidance);
+        assertThat(profile).contains("Marine Engineering", "Welding", "ships").doesNotContain("BBIT").doesNotContain("Python");
+        assertThat(review).as("brian has no review, and amara's is not his").contains("no CV review").doesNotContain("Mathematics");
+        assertThat(brians.cards).as("so no review card either").isEmpty();
+        assertThat(next).contains("CV reviews done: 0").doesNotContain("Career 1");
+        assertThat(interests).contains("has not taken the interest check");
 
-        assertThat(amaras.meta().get("cards").toString()).contains("LAST_CV_REVIEW", "Career 2", "Mathematics", "Writing");
-        assertThat(brians.meta()).as("brian has no review, and amara's is not his").doesNotContainKey("cards");
-        assertThat(facts.meta().get("cards").toString()).contains("CAREER_FACTS", "Career 1");
+        AssistantToolbox.Session amaras = new AssistantToolbox.Session(amara, ConversationState.empty(), 1, 1);
+        String hers = tools.run(new com.careerguidance.backend.conversation.ChatModel.ToolCall("5", AssistantToolbox.GET_CV_REVIEW, "{}"),
+                amaras, TurnListener.NONE);
+        assertThat(hers).contains("Career 2", "Mathematics", "Writing");
+        assertThat(amaras.cards.get(0).type()).isEqualTo(Card.LAST_CV_REVIEW);
     }
 
-    private TurnContext turn(long user, Intent intent, Entities entities) {
-        return new TurnContext(user, 1L, "question", java.util.List.of(), ConversationState.empty(), java.util.List.of(),
-                Detection.rule(intent), entities, null, java.util.Map.of("C001", "Career 1"), TurnListener.NONE);
+    /** A proposal is a card the student presses; the tool changes nothing, and it reads the caller's profile to offer only what is new. */
+    @Test
+    void aProposedChangeIsACardAndNothingIsSaved() {
+        AssistantToolbox.Session brians = new AssistantToolbox.Session(brian, ConversationState.empty(), 1, 1);
+        String said = tools.run(new com.careerguidance.backend.conversation.ChatModel.ToolCall("1",
+                AssistantToolbox.PROPOSE_PROFILE_CHANGE, "{\"add_skills\": [\"Welding\", \"Python\"]}"), brians, TurnListener.NONE);
+
+        assertThat(said).contains("Python").contains("Nothing changes unless they press Add");
+        assertThat(brians.cards).singleElement().satisfies(card -> {
+            assertThat(card.type()).isEqualTo(Card.CONFIRM);
+            assertThat(card.data().get("skills")).as("Welding is already his").isEqualTo(java.util.List.of("Python"));
+        });
+        assertThat(jdbc.queryForObject("SELECT declared_skills::text FROM student_profiles WHERE user_id = ?", String.class, brian))
+                .doesNotContain("Python");
     }
 
     // ----- fixtures -----------------------------------------------------------------------------------------

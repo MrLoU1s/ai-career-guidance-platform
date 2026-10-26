@@ -120,6 +120,29 @@ public class RetrievalService {
         return new Retrieval(clearingThreshold(found, rules.similarityThreshold()), rules.kbVersion(), found);
     }
 
+    /**
+     * The assistant's search of one category (Decision 92(b)): the top k of that category's passages alone, by the same exact
+     * ranking, with the same threshold. A null or blank category is {@link #retrieve(List)} on the one vector, the platform
+     * guide's margin included.
+     */
+    public Retrieval retrieveIn(float[] vector, String category) {
+        if (category == null || category.isBlank()) {
+            return retrieve(List.of(vector));
+        }
+        String literal = KnowledgeBaseImporter.vectorLiteral(vector);
+        List<RetrievedPassage> found = query(RANK_IN_CATEGORY_SQL, literal, category, literal, rules.k());
+        return new Retrieval(clearingThreshold(found, rules.similarityThreshold()), rules.kbVersion(), found);
+    }
+
+    /** Every passage of one document, in the order it was loaded, ranked from 1 in that order; empty if it is not in the index. */
+    public List<RetrievedPassage> passagesOfDocument(String documentId) {
+        int[] rank = {0};
+        return jdbc.query("SELECT passage_key, document_id, provenance->>'document_title' AS document_title, source_text "
+                + "FROM kb_passages WHERE document_id = ? ORDER BY passage_id", (rs, row) -> new RetrievedPassage(
+                        rs.getString("passage_key"), rs.getString("document_id"), rs.getString("document_title"),
+                        rs.getString("source_text"), ++rank[0], 1.0), documentId);
+    }
+
     /** The similarity a passage must reach to count as covering a question (the frozen threshold). */
     public double similarityThreshold() {
         return rules.similarityThreshold();

@@ -43,8 +43,7 @@ class OnboardingFlowTest {
 
     private TurnContext turn(String said, String step) {
         ConversationState state = ConversationState.empty().inFlow(OnboardingFlow.NAME, step, null);
-        return new TurnContext(STUDENT, 1L, said, List.of(), state, List.of(), Detection.rule(Intent.ASK), Entities.NONE, null,
-                Map.of(), TurnListener.NONE);
+        return new TurnContext(STUDENT, 1L, said, List.of(), state, List.of(), null, TurnListener.NONE);
     }
 
     @SuppressWarnings("unchecked")

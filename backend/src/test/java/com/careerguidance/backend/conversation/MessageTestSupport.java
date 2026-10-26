@@ -22,4 +22,10 @@ public final class MessageTestSupport {
             Instant at) {
         return Message.fromAssistant(conversationId, text, grounding, meta, at);
     }
+
+    /** An answer with the tool rounds it was built with (Decision 92(c)). */
+    public static Message answer(long conversationId, String text, Grounding grounding, Map<String, Object> meta,
+            java.util.List<Map<String, Object>> trace, Instant at) {
+        return Message.fromAssistant(conversationId, text, grounding, meta, trace, at);
+    }
 }

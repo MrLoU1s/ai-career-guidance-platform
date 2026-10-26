@@ -14,29 +14,27 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * settings of the remaining understanding items (clarifying, retrieval) are added with U4 and K1 to K4,
  * because their values come from the data.
  *
- * @param intent item U1: intent detection
- * @param entities item U2: the careers, skills and places a message names
- * @param notCovered item T2: the reply to a question the knowledge base does not cover
+ * @param screen the guidance turn's first step (Decision 92(h)): distress, pay and the injection tripwires
+ * @param entities the careers dataset's other names for each career, with which a tool checks a career the model names (M-14)
  * @param studentBlock items P1, P2: the profile and module activity the prompt carries for tailoring
  * @param memory items M2, M3: what the assistant remembers across conversations, with consent
  * @param summary item M1: the rolling summary that replaces the hard cut of old exchanges
  * @param prompt section 3.4: the whole-prompt ceiling
  * @param streaming item B4: Server-Sent Events
- * @param answer item X2: the answer length per mode
+ * @param answer the cap on a guidance answer (Decision 92(l))
  * @param citations item T1
  * @param supportCheck item T3
- * @param tools section 3.5: who chooses a tool
- * @param background section 3.8: idle-time jobs
- * @param clarify item U4: asking which career a question means
+ * @param tools the guidance turn's tool loop (Decision 92(a))
+ * @param background section 3.8: background jobs
  * @param onboarding item G1: matching a student's own words to the skills careers require
  * @param interview item G3: the practice interview's length, caps and passages (Decision 69(c))
  */
 @ConfigurationProperties("app.assistant")
-public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultValue EntitySettings entities,
-        @DefaultValue NotCovered notCovered, @DefaultValue StudentBlock studentBlock, @DefaultValue Memory memory,
+public record AssistantProperties(@DefaultValue Screen screen, @DefaultValue EntitySettings entities,
+        @DefaultValue StudentBlock studentBlock, @DefaultValue Memory memory,
         @DefaultValue Summary summary, @DefaultValue Prompt prompt, @DefaultValue Streaming streaming,
         @DefaultValue Answer answer, @DefaultValue Citations citations, @DefaultValue SupportCheck supportCheck,
-        @DefaultValue Tools tools, @DefaultValue Background background, @DefaultValue Clarify clarify,
+        @DefaultValue Tools tools, @DefaultValue Background background,
         @DefaultValue Onboarding onboarding, @DefaultValue Interview interview) {
 
     /**
@@ -58,37 +56,19 @@ public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultV
         }
     }
 
-    /**
-     * @param enabled off, every message is a plain question (today's behaviour)
-     * @param minSimilarity the nearest centroid's cosine similarity must reach this
-     * @param margin and exceed the runner-up's by at least this much. Both are set from a leave-one-out run of the
-     *        example phrases against the frozen encoder (design record, Part 16) and re-set at the settings freeze
-     * @param examplesFile the phrases and rules, relative to the datasets folder
-     * @param preload embed the phrases when the backend starts, on its own thread, instead of at the first message
-     */
-    public record IntentSettings(@DefaultValue("true") boolean enabled, @DefaultValue("0.60") double minSimilarity,
-            @DefaultValue("0.04") double margin,
-            @DefaultValue("assistant/intent-examples.json") String examplesFile,
-            @DefaultValue("true") boolean preload) {
+    /** @param rulesFile the distress, pay and tripwire patterns, relative to the datasets folder */
+    public record Screen(@DefaultValue("assistant/screen-rules.json") String rulesFile) {
+    }
+
+    /** @param aliasesFile the other names for each career, relative to the datasets folder */
+    public record EntitySettings(@DefaultValue("assistant/career-aliases.json") String aliasesFile) {
     }
 
     /**
-     * @param enabled off, a message names nothing and a career in focus is never added to a search
-     * @param aliasesFile the other names for each career, relative to the datasets folder
+     * @param maxTokens the block's cap, in estimated tokens (about 1.7 a word); 80 was the slow model's (plan M-09), and the
+     *        block's parts fit in 400 with room
      */
-    public record EntitySettings(@DefaultValue("true") boolean enabled,
-            @DefaultValue("assistant/career-aliases.json") String aliasesFile) {
-    }
-
-    /**
-     * @param nearMissMargin a topic counts as nearest to an uncovered question when a passage of it came within this
-     *        much of the similarity threshold. Provisional; set at the settings freeze
-     */
-    public record NotCovered(@DefaultValue("0.05") double nearMissMargin) {
-    }
-
-    /** @param maxTokens the block's cap, in estimated tokens (about 1.7 a word) */
-    public record StudentBlock(@DefaultValue("true") boolean enabled, @DefaultValue("80") int maxTokens) {
+    public record StudentBlock(@DefaultValue("true") boolean enabled, @DefaultValue("400") int maxTokens) {
     }
 
     /**
@@ -113,46 +93,63 @@ public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultV
     }
 
     /**
-     * @param mode {@code idle} (a background job) or {@code off} (the state carries the context)
+     * @param mode {@code on} (written when a prompt first leaves turns out, Decision 92(c)) or {@code off}; {@code idle}, version
+     *        1's word for on, is still read as on
      * @param maxTokens the summary's cap, in tokens: the most the summariser may write
      * @param verbatimExchanges how many recent exchanges stay word for word beside the summary when earlier turns are not carried
      *        with their passages; with {@code prompt.carry-passages} on, Decision 65's sawtooth decides, and the summary covers
      *        the turns it drops (Decision 80(c))
      */
-    public record Summary(@DefaultValue("idle") String mode, @DefaultValue("120") int maxTokens,
+    public record Summary(@DefaultValue("on") String mode, @DefaultValue("120") int maxTokens,
             @DefaultValue("2") int verbatimExchanges) {
 
         public Summary {
-            if (!"off".equals(mode) && !"idle".equals(mode)) {
-                throw new IllegalStateException("app.assistant.summary.mode must be off or idle.");
+            if (!"off".equals(mode) && !"on".equals(mode) && !"idle".equals(mode)) {
+                throw new IllegalStateException("app.assistant.summary.mode must be on or off.");
             }
         }
 
         public boolean on() {
-            return "idle".equals(mode);
+            return "on".equals(mode) || "idle".equals(mode);
         }
     }
 
     /**
-     * @param maxTokens over this, blocks are dropped lowest priority first; set at the settings freeze
-     * @param carryPassages earlier turns are shown to the model with their passages, so each prompt extends the last
+     * @param historyTokens the most a guidance turn's earlier turns may take in its prompt, estimated (Decision 92(c); v2 plan 6.5,
+     *        about 24,000); past it the oldest go together
+     * @param keepAfterDrop the share of {@code historyTokens} the earlier turns are cut down to when they pass it, so the start of
+     *        the prompt changes once in a while and not every turn
+     * @param carryPassages for the flows that keep Decision 65's prompt (interview practice, a conversation about a CV review): earlier turns are shown to the model with their passages, so each prompt extends the last
      *        and Ollama reads only what is new (Decision 65). Off, the last {@code generation.history-exchanges}
      *        turns are carried as questions and answers alone
      * @param carriedExchanges the most earlier turns carried
      * @param carryStep how many go at once when there are more, so the prompt's start changes once in this many turns
      */
-    public record Prompt(@DefaultValue("7000") int maxTokens, @DefaultValue("true") boolean carryPassages,
-            @DefaultValue("6") int carriedExchanges, @DefaultValue("3") int carryStep) {
+    public record Prompt(@DefaultValue("24000") int historyTokens, @DefaultValue("0.5") double keepAfterDrop,
+            @DefaultValue("true") boolean carryPassages, @DefaultValue("6") int carriedExchanges, @DefaultValue("3") int carryStep) {
+
+        public Prompt {
+            if (historyTokens < 1000 || keepAfterDrop <= 0 || keepAfterDrop >= 1) {
+                throw new IllegalStateException("app.assistant.prompt: history-tokens must be at least 1000 and keep-after-drop "
+                        + "between 0 and 1.");
+            }
+        }
     }
 
     public record Streaming(@DefaultValue("true") boolean enabled) {
     }
 
     /**
-     * @param shortMaxTokens the default answer's cap (Decision 48(c)'s 180)
-     * @param moreMaxTokens the cap after "Tell me more"; both are chosen at the settings freeze
+     * @param maxTokens the most one round of a guidance turn may write (v2 plan 6.5: about 1,200, in place of Decision 48(c)'s 180).
+     *        Thinking, when a use turns it on, is paid for out of the same cap (gotcha T39), so raise this with it
      */
-    public record Answer(@DefaultValue("180") int shortMaxTokens, @DefaultValue("400") int moreMaxTokens) {
+    public record Answer(@DefaultValue("1200") int maxTokens) {
+
+        public Answer {
+            if (maxTokens < 100) {
+                throw new IllegalStateException("app.assistant.answer.max-tokens must be at least 100.");
+            }
+        }
     }
 
     public record Citations(@DefaultValue("true") boolean enabled) {
@@ -161,25 +158,18 @@ public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultV
     public record SupportCheck(@DefaultValue("true") boolean enabled) {
     }
 
-    /** @param nativeCalling the model chooses tools itself; two calls per tool turn, so off on this server */
-    public record Tools(@DefaultValue("false") boolean nativeCalling) {
+    /** @param maxRounds the most rounds of tool calls a guidance turn may make before it must answer (v2 plan 6.5: 4) */
+    public record Tools(@DefaultValue("4") int maxRounds) {
+
+        public Tools {
+            if (maxRounds < 1) {
+                throw new IllegalStateException("app.assistant.tools.max-rounds must be at least 1.");
+            }
+        }
     }
 
-    /**
-     * @param enabled off, no idle-time job runs: no summary is written and no note is extracted
-     * @param pause how long the worker waits before looking again when the model is busy
-     */
-    public record Background(@DefaultValue("true") boolean enabled, @DefaultValue("5s") java.time.Duration pause) {
-    }
-
-    /**
-     * @param enabled off, an ambiguous question goes to the model as it always did
-     * @param margin the career profiles of the passages within this much of the best passage's similarity count as equally
-     *        near; two or more of them make the question ambiguous. Provisional; set at the settings freeze
-     * @param maxOptions the most careers offered as choices
-     */
-    public record Clarify(@DefaultValue("true") boolean enabled, @DefaultValue("0.03") double margin,
-            @DefaultValue("3") int maxOptions) {
+    /** @param enabled off, no background job runs: no note is extracted */
+    public record Background(@DefaultValue("true") boolean enabled) {
     }
 
     /**
@@ -192,13 +182,14 @@ public record AssistantProperties(@DefaultValue IntentSettings intent, @DefaultV
     /**
      * @param questions the planned number of questions, a follow-up counting as one (FR-06's configured length; Decision 69(c)
      *        starts at 5). It must be no more than {@code prompt.carried-exchanges}
-     * @param maxTokens the cap on one reply; the longest in the look was 87 tokens and the label must not be cut off
+     * @param maxTokens the cap on one reply; the longest in the look was 87 tokens and the label must not be cut off (240 on the
+     *        slow model, 500 since plan M-07)
      * @param maxAnswerChars the longest answer accepted (about 200 words, some 12 s of reading on the server); a longer one is
      *        refused before anything is generated. All provisional until the freeze
      * @param sections the passages shown once with the first answer, each {@code document#section-slug}; {@code {profile}}
      *        stands for the career's own profile document
      */
-    public record Interview(@DefaultValue("5") int questions, @DefaultValue("240") int maxTokens,
+    public record Interview(@DefaultValue("5") int questions, @DefaultValue("500") int maxTokens,
             @DefaultValue("1200") int maxAnswerChars, List<String> sections, List<String> plan, Map<String, List<String>> methods) {
 
         /** In a section key, the career's profile document: {@code profile-c014} for C014. */

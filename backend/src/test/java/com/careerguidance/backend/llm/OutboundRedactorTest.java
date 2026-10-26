@@ -84,4 +84,19 @@ class OutboundRedactorTest {
         assertThat(OutboundRedactor.redactMessage(Map.of("role", "system", "content", "x@y.com")).get("content"))
                 .isEqualTo("[email removed]");
     }
+
+    /** Decision 92: an earlier round's tool calls go back to the provider with the conversation, so their arguments are masked too. */
+    @Test
+    void theArgumentsOfAToolCallSentBackAreMaskedAndAToolResultIsMaskedLikeAnyText() {
+        Map<String, Object> call = Map.of("id", "c1", "type", "function",
+                "function", Map.of("name", "search_web", "arguments", "{\"query\": \"jobs for 0712 345 678\"}"));
+        Map<String, Object> assistant = new java.util.HashMap<>(Map.of("role", "assistant", "tool_calls", List.of(call)));
+        assistant.put("content", null);
+
+        Map<String, Object> masked = OutboundRedactor.redactMessage(assistant);
+
+        assertThat(masked.get("tool_calls").toString()).contains("[phone removed]").doesNotContain("345 678").contains("search_web");
+        assertThat(OutboundRedactor.redactMessage(Map.of("role", "tool", "tool_call_id", "c1", "content", "write to me@x.org"))
+                .get("content")).isEqualTo("write to [email removed]");
+    }
 }

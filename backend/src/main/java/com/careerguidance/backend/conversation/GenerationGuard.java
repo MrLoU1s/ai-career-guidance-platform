@@ -1,6 +1,5 @@
 package com.careerguidance.backend.conversation;
 
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
@@ -18,9 +17,8 @@ import java.util.function.Supplier;
  * <p>It also answers the one question the student's page may ask while waiting (Decision 53, D5): is my own question
  * waiting for a place, or being answered? {@link #stateOf} describes only the asking student.
  *
- * <p>Background work (design record 3.8; Decision 80(f)) borrows a place only when no student has anything in flight or queued,
- * and gives it back the moment a student's request arrives: the background thread is interrupted, which closes its call, and
- * the student then takes the place. Sprint 2 removes this borrowing (v2 plan M-21): background jobs become ordinary jobs.
+ * <p>Background jobs (a summary, extracted notes) take a place like any other call, with no student named (v2 plan M-21: version
+ * 1 let them borrow the single place only while it was idle, and cancelled them for any student's request).
  */
 public class GenerationGuard {
 
@@ -34,8 +32,6 @@ public class GenerationGuard {
     private final Semaphore running;
     private final int admissionLimit;
     private final AtomicInteger admitted = new AtomicInteger();
-    private volatile Thread background;
-    private volatile boolean backgroundCancelled;
 
     public GenerationGuard(int maxConcurrent, int queueDepth) {
         this.running = new Semaphore(maxConcurrent, true);
@@ -47,7 +43,6 @@ public class GenerationGuard {
         if (!inFlight.add(userId)) {
             throw new StudentBusyException();
         }
-        cancelBackground();
         try {
             return work.get();
         } finally {
@@ -88,8 +83,6 @@ public class GenerationGuard {
             admitted.decrementAndGet();
             throw new ServiceBusyException();
         }
-        // counted first, then cancelled: background work that checks idle() after this point sees the call and stands down
-        cancelBackground();
         try {
             acquireSlot(userId, onQueued);
             try {
@@ -122,48 +115,6 @@ public class GenerationGuard {
             if (userId != null) {
                 waiting.remove(userId);
             }
-        }
-    }
-
-    /** True when no student has a request in flight and no model call is admitted or queued. */
-    public boolean idle() {
-        return inFlight.isEmpty() && admitted.get() == 0;
-    }
-
-    /**
-     * Runs {@code work} on the calling thread holding the model's slot, but only if nobody needs it: empty, with nothing run,
-     * when a student has anything in flight or the slot is taken. While it runs, any student request interrupts this thread
-     * (see {@link #backgroundCancelled}); the work should give up and let the exception pass. One background job at a time.
-     */
-    public synchronized <T> Optional<T> runInBackground(Supplier<T> work) {
-        if (!idle() || !running.tryAcquire()) {
-            return Optional.empty();
-        }
-        backgroundCancelled = false;
-        background = Thread.currentThread();
-        try {
-            // a student may have arrived between the check and taking the slot; they would have found no thread to interrupt
-            if (!idle()) {
-                return Optional.empty();
-            }
-            return Optional.ofNullable(work.get());
-        } finally {
-            background = null;
-            running.release();
-            Thread.interrupted(); // a late interrupt must not leak into the worker's next wait
-        }
-    }
-
-    /** True once a student's request has cancelled the background work now running (or that last ran). */
-    public boolean backgroundCancelled() {
-        return backgroundCancelled;
-    }
-
-    private void cancelBackground() {
-        Thread worker = background;
-        if (worker != null) {
-            backgroundCancelled = true;
-            worker.interrupt();
         }
     }
 }

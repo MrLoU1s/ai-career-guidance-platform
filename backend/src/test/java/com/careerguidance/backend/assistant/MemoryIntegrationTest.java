@@ -48,7 +48,7 @@ import com.jayway.jsonpath.JsonPath;
  * memory off deletes it; FR-10's deletion removes notes and summaries and leaves the curated data; an extracted note is used
  * only once kept; a student with memory off gets no summary (S1). And it walks M1 and M2 once each.
  */
-@SpringBootTest(properties = "app.assistant.intent.enabled=false")
+@SpringBootTest(properties = "app.assistant.prompt.history-tokens=1000")
 @AutoConfigureMockMvc
 @Import({PostgresTestcontainersConfiguration.class, MemoryIntegrationTest.Stubs.class})
 class MemoryIntegrationTest {
@@ -109,6 +109,12 @@ class MemoryIntegrationTest {
         StubGeneration stubGeneration() {
             return new StubGeneration();
         }
+
+        @Bean
+        @Primary
+        com.careerguidance.backend.conversation.StubChatModel stubChatModel() {
+            return new com.careerguidance.backend.conversation.StubChatModel();
+        }
     }
 
     @Autowired
@@ -127,6 +133,8 @@ class MemoryIntegrationTest {
     private StubEmbeddings embeddings;
     @Autowired
     private StubGeneration generation;
+    @Autowired
+    private com.careerguidance.backend.conversation.StubChatModel chat;
     @Autowired
     private MemoryStore memory;
     @Autowired
@@ -151,6 +159,7 @@ class MemoryIntegrationTest {
         brianId = idOf("brian@strathmore.edu");
         embeddings.dimensions = rules.dimensions();
         generation.prompts.clear();
+        chat.reset();
         for (int i = 1; i <= 6; i++) {
             jdbc.update("INSERT INTO career_records (career_id, kesco_code, title, description, required_skills, "
                     + "related_fields, industry, entry_routes, route_internship, route_exam, status, dataset_version) "
@@ -237,9 +246,9 @@ class MemoryIntegrationTest {
         memory.remember(amaraId, "I want to work in Mombasa");
 
         ask(amara, start(amara), "What goes in a CV?");
-        String amarasRules = generation.lastChatSystem();
+        String amarasRules = chat.lastSystem();
         ask(brian, start(brian), "What goes in a CV?");
-        String briansRules = generation.lastChatSystem();
+        String briansRules = chat.lastSystem();
 
         assertThat(amarasRules).contains("[notes]\n- The student said: I want to work in Mombasa\n[/notes]");
         assertThat(briansRules).doesNotContain("[notes]").doesNotContain("Mombasa");
@@ -252,14 +261,14 @@ class MemoryIntegrationTest {
         long id = memory.remember(amaraId, "I want to work in Mombasa").orElseThrow().id();
 
         ask(amara, first, "And on the second page?");
-        assertThat(generation.lastChatSystem()).as("the notes were chosen at the first turn").doesNotContain("[notes]");
+        assertThat(chat.lastSystem()).as("the notes were chosen at the first turn").doesNotContain("[notes]");
 
         long second = start(amara);
         ask(amara, second, "What goes in a CV?");
-        assertThat(generation.lastChatSystem()).contains("Mombasa");
+        assertThat(chat.lastSystem()).contains("Mombasa");
         memory.delete(amaraId, id);
         ask(amara, second, "And on the second page?");
-        assertThat(generation.lastChatSystem()).doesNotContain("Mombasa");
+        assertThat(chat.lastSystem()).doesNotContain("Mombasa");
     }
 
     // ---- FR-10: the deletion removes notes and summaries and leaves the curated data ------------------------------------------
@@ -284,26 +293,27 @@ class MemoryIntegrationTest {
 
     // ---- M1: the summary covers the turns the prompt drops, from the student's own words --------------------------------------
 
+    /**
+     * Decision 92(c): a guidance turn keeps its earlier turns within a token budget (1,000 here, so a few turns pass it) and, when
+     * the oldest go, the summary of them is written then, from the student's own messages, and enters the prompt.
+     */
     @Test
-    void theSummaryIsWrittenFromTheStudentsMessagesAndEntersThePromptWhenTheirTurnsAreDropped() throws Exception {
+    void theSummaryIsWrittenFromTheStudentsMessagesWhenTheirTurnsAreDroppedAndEntersThePrompt() throws Exception {
         long conversation = start(amara);
-        for (int turn = 1; turn <= 3; turn++) {
-            ask(amara, conversation, "Question " + turn + " about CVs, I live in Kisumu");
+        ask(amara, conversation, "Question 1 about CVs, I live in Kisumu");
+        assertThat(chat.lastSystem()).as("nothing dropped yet").doesNotContain("[summary]");
+        int turn = 1;
+        while (!chat.lastSystem().contains("[summary]") && turn < 30) {
+            turn++;
+            ask(amara, conversation, "Question " + turn + " about CVs");
         }
 
-        summaries.summarise(amaraId, conversation, 3, () -> false);
-
+        assertThat(chat.lastSystem()).contains("[summary]\nThe student asked about CVs and said they live in Kisumu.\n[/summary]");
         List<ChatMessage> summariser = generation.prompts.stream()
                 .filter(p -> p.get(0).content().equals(RollingSummary.INSTRUCTIONS)).findFirst().orElseThrow();
-        assertThat(summariser.get(1).content()).contains("1. Question 1 about CVs").contains("3. Question 3 about CVs")
+        assertThat(summariser.get(1).content()).contains("1. Question 1 about CVs, I live in Kisumu")
                 .as("never the assistant's answers").doesNotContain("Start with your contact details");
-        for (int turn = 4; turn <= 7; turn++) {
-            ask(amara, conversation, "Question " + turn + " about CVs");
-            assertThat(generation.lastChatSystem()).as("turn " + turn + " drops nothing").doesNotContain("[summary]");
-        }
-        ask(amara, conversation, "Question 8 about CVs");
-        assertThat(generation.lastChatSystem())
-                .contains("[summary]\nThe student asked about CVs and said they live in Kisumu.\n[/summary]");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM conversation_summaries", Integer.class)).isEqualTo(1);
     }
 
     @Test
@@ -314,7 +324,7 @@ class MemoryIntegrationTest {
             ask(amara, conversation, "Question " + turn + " about CVs, I live in Kisumu");
         }
 
-        summaries.summarise(amaraId, conversation, 3, () -> false);
+        summaries.summarise(amaraId, conversation, 3);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM conversation_summaries", Integer.class)).isZero();
         assertThat(generation.prompts).noneMatch(p -> p.get(0).content().equals(RollingSummary.INSTRUCTIONS));
 
@@ -324,7 +334,7 @@ class MemoryIntegrationTest {
         for (int turn = 4; turn <= 8; turn++) {
             ask(amara, conversation, "Question " + turn + " about CVs");
         }
-        assertThat(generation.lastChatSystem()).doesNotContain("[summary]").doesNotContain("Kisumu.");
+        assertThat(chat.lastSystem()).doesNotContain("[summary]").doesNotContain("Kisumu.");
     }
 
     // ---- M2: an extracted note is pending, unused until the student keeps it ---------------------------------------------------
@@ -334,13 +344,13 @@ class MemoryIntegrationTest {
         long finished = start(amara);
         ask(amara, finished, "I would love to work in Mombasa one day");
 
-        extraction.extract(amaraId, finished, () -> false);
+        extraction.extract(amaraId, finished);
 
         String panel = mvc.perform(get("/api/memory").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
                 .andExpect(jsonPath("$.notes[0].content").value("Wants to work in Mombasa"))
                 .andExpect(jsonPath("$.notes[0].pending").value(true)).andReturn().getResponse().getContentAsString();
         ask(amara, start(amara), "What goes in a CV?");
-        assertThat(generation.lastChatSystem()).doesNotContain("Mombasa");
+        assertThat(chat.lastSystem()).doesNotContain("Mombasa");
 
         long id = ((Number) JsonPath.read(panel, "$.notes[0].id")).longValue();
         mvc.perform(post("/api/memory/" + id + "/keep").header(HttpHeaders.AUTHORIZATION, "Bearer " + brian))
@@ -348,7 +358,7 @@ class MemoryIntegrationTest {
         mvc.perform(post("/api/memory/" + id + "/keep").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
                 .andExpect(status().isNoContent());
         ask(amara, start(amara), "What goes in a CV?");
-        assertThat(generation.lastChatSystem()).contains("[notes]\n- Wants to work in Mombasa\n[/notes]");
+        assertThat(chat.lastSystem()).contains("[notes]\n- Wants to work in Mombasa\n[/notes]");
     }
 
     // ---- helpers ------------------------------------------------------------------------------------------------------------

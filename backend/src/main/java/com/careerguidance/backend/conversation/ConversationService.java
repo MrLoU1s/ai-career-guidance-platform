@@ -12,7 +12,6 @@ import com.careerguidance.backend.assistant.AssistantEngine;
 import com.careerguidance.backend.assistant.ConversationState;
 import com.careerguidance.backend.assistant.MemoryExtraction;
 import com.careerguidance.backend.assistant.Reply;
-import com.careerguidance.backend.assistant.RollingSummary;
 import com.careerguidance.backend.assistant.TurnListener;
 import com.careerguidance.backend.knowledge.DocumentRegister;
 
@@ -32,20 +31,18 @@ public class ConversationService {
     private final AssistantEngine assistant;
     private final GenerationGuard guard;
     private final TransactionTemplate tx;
-    private final RollingSummary summaries;
     private final MemoryExtraction extraction;
     private final GapLog gaps;
 
     public ConversationService(ConversationRepository conversations, MessageRepository messages,
             DocumentRegister register, AssistantEngine assistant, GenerationGuard guard, TransactionTemplate tx,
-            RollingSummary summaries, MemoryExtraction extraction, GapLog gaps) {
+            MemoryExtraction extraction, GapLog gaps) {
         this.conversations = conversations;
         this.messages = messages;
         this.register = register;
         this.assistant = assistant;
         this.guard = guard;
         this.tx = tx;
-        this.summaries = summaries;
         this.extraction = extraction;
         this.gaps = gaps;
     }
@@ -139,8 +136,8 @@ public class ConversationService {
     }
 
     /**
-     * @param more the student pressed "Tell me more" (item X2): the message stored is the button's fixed words, whatever
-     *        {@code question} says, and the answer extends the latest one with no new retrieval
+     * @param more the student pressed "Tell me more" (item X2), which version 2 replaced with follow-up questions (plan M-11): it is
+     *        refused, as it always was where it was not offered
      */
     public MessageView ask(long userId, long conversationId, String question, boolean more, TurnListener listener) {
         return ask(userId, conversationId, question, more, false, listener);
@@ -171,12 +168,7 @@ public class ConversationService {
                     new Reply(reply.text(), reply.grounding(), replyMeta, reply.state()));
         }
         if (more) {
-            // a practice interview has no "Tell me more": its guidance is part of the session's fixed shape (FR-06)
-            if (conversation.getKind() == Conversation.Kind.INTERVIEW) {
-                throw new MoreNotAvailableException();
-            }
-            Reply reply = assistant.runMore(userId, conversation.getId(), state, listener);
-            return store(conversation, MoreRequest.QUESTION, MoreRequest.mark(), askedAt, reply);
+            throw new MoreNotAvailableException();
         }
         String asked = question.strip();
         Reply reply = assistant.run(userId, conversation.getId(), state, asked, listener);
@@ -188,7 +180,7 @@ public class ConversationService {
         MessageView view = tx.execute(status -> {
             messages.save(Message.fromStudent(conversation.getId(), question, questionMeta, askedAt));
             Message stored = messages.save(Message.fromAssistant(conversation.getId(), reply.text(), reply.grounding(),
-                    reply.meta(), Instant.now()));
+                    reply.meta(), reply.trace(), Instant.now()));
             if (reply.state() != null) {
                 conversations.findById(conversation.getId()).ifPresent(c -> c.changeState(reply.state().toMap()));
             }
@@ -197,11 +189,32 @@ public class ConversationService {
                 gaps.add(GapLog.Kind.NOT_COVERED, reply.meta().get("nearest_category") instanceof String category ? category : GapLog.NONE,
                         reply.grounding() == null ? null : reply.grounding().kbVersion());
             }
+            countWebSources(reply);
             return MessageView.of(stored, register);
         });
-        // the summary the conversation's next drop will need is written while the model is idle (item M1)
-        summaries.afterTurn(conversation);
         return view;
+    }
+
+    /**
+     * The web tier (v2 plan 6.6, "memory could add them"): each web page the answer cites adds one to the gap log under the nearest
+     * knowledge-base category, by its public address, with no user and no text. An answer that searched the web and cited no page
+     * is counted once with no address.
+     */
+    private void countWebSources(Reply reply) {
+        Grounding grounding = reply.grounding();
+        if (grounding == null || grounding.web().isEmpty()) {
+            return;
+        }
+        String topic = reply.meta().get("nearest_category") instanceof String category ? category : GapLog.NONE;
+        List<?> cited = reply.meta().get("web_citations") instanceof List<?> numbers ? numbers : List.of();
+        if (cited.isEmpty()) {
+            gaps.addWebSource(topic, grounding.kbVersion(), "");
+            return;
+        }
+        for (Object number : cited) {
+            grounding.web().stream().filter(source -> number instanceof Number n && source.number() == n.intValue()).findFirst()
+                    .ifPresent(source -> gaps.addWebSource(topic, grounding.kbVersion(), source.url()));
+        }
     }
 
     /**
@@ -220,7 +233,7 @@ public class ConversationService {
                     .filter(m -> m.getConversationId().equals(conversationId) && m.getSender() == Message.Sender.ASSISTANT)
                     .orElseThrow(FeedbackNotAvailableException::new);
             Grounding grounding = message.getGrounding();
-            if (grounding == null || (grounding.passages().isEmpty() && grounding.tools().isEmpty())) {
+            if (grounding == null || (grounding.passages().isEmpty() && grounding.tools().isEmpty() && grounding.web().isEmpty())) {
                 throw new FeedbackNotAvailableException();
             }
             Boolean before = message.getHelpful();

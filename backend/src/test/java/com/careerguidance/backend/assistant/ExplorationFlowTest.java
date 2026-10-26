@@ -48,12 +48,11 @@ class ExplorationFlowTest {
 
     private final SkillSuggestions skills = mock(SkillSuggestions.class);
     private final ProfileService profiles = mock(ProfileService.class);
-    private final AssistantTools tools = mock(AssistantTools.class);
     private final InterestResults results = mock(InterestResults.class);
     private ExplorationFlow flow;
 
     private ExplorationFlow flowReading(SkillSuggestions reader) {
-        return new ExplorationFlow(reader, profiles, RetrievalRules.load(Path.of("../datasets"), JsonMapper.builder().build()), tools,
+        return new ExplorationFlow(reader, profiles, RetrievalRules.load(Path.of("../datasets"), JsonMapper.builder().build()),
                 results);
     }
 
@@ -82,8 +81,7 @@ class ExplorationFlowTest {
 
     private TurnContext turn(String said, String step, String goal, List<Message> history) {
         ConversationState state = ConversationState.empty().inFlow(ExplorationFlow.NAME, step, goal);
-        return new TurnContext(7L, 1L, said, history, state, List.of(), Detection.rule(Intent.EXPLORE), Entities.NONE, "student block",
-                Map.of("C001", "Software Engineer"), TurnListener.NONE);
+        return new TurnContext(7L, 1L, said, history, state, List.of(), "student block", TurnListener.NONE);
     }
 
     private TurnContext turn(String said, String step) {
@@ -141,12 +139,13 @@ class ExplorationFlowTest {
 
     @Test
     void anythingTheStudentTypesAtTheTriageIsGivenBackToBeRoutedAsAnyMessageIs() {
+        // the next-step choice too, since Decision 92: the assistant reads where the student is with its next_steps tool
         for (String typed : List.of("I like chess", "chess", "okay", ExplorationFlow.PLATFORM_QUESTION, ExplorationFlow.CONFIDENCE_QUESTION,
-                ExplorationFlow.PRESSURE_QUESTION, "I'd like ideas about careers that could suit me")) {
+                ExplorationFlow.PRESSURE_QUESTION, "I'd like ideas about careers that could suit me", ExplorationFlow.TRIAGE_NEXT_STEP)) {
             assertThat(flow.declines(turn(typed, "TRIAGE"))).as(typed).isTrue();
         }
         // the flow's own choices, and a way to stop, are not
-        for (String own : List.of(ExplorationFlow.TRIAGE_NEXT_STEP, ExplorationFlow.TRIAGE_STUCK, "Stop exploring", "stop")) {
+        for (String own : List.of(ExplorationFlow.TRIAGE_STUCK, "Stop exploring", "stop")) {
             assertThat(flow.declines(turn(own, "TRIAGE"))).as(own).isFalse();
         }
         // and once the questions have begun, a flow keeps its messages
@@ -162,19 +161,11 @@ class ExplorationFlowTest {
     }
 
     @Test
-    void theNextStepChoiceIsAnsweredByWhatToDoNextAndTheExplorationIsLeftUnfinished() {
-        Reply what = new Reply("A good next step is to set up your profile.", new Grounding("v", List.of()), Map.of(), null);
-        ArgumentCaptor<TurnContext> given = ArgumentCaptor.forClass(TurnContext.class);
-        when(tools.whatNext(given.capture())).thenReturn(what);
-
-        Reply reply = flow.handle(turn(ExplorationFlow.TRIAGE_NEXT_STEP, "TRIAGE"));
-
-        assertThat(reply.text()).isEqualTo(what.text());
-        // it asks as a conversation that has finished nothing, so it does not say "You've finished the exploration."
-        assertThat(given.getValue().state().endedFlow()).isNull();
-        assertThat(given.getValue().state().flow()).isEqualTo(ConversationState.GUIDANCE);
-        assertThat(reply.state().flow()).isEqualTo(ConversationState.GUIDANCE);
-        assertThat(reply.state().endedFlow()).isNull();
+    void theNextStepChoiceIsGivenBackToTheAssistantWhichReadsWhereTheStudentIsWithItsTool() {
+        // Decision 92: the engine then leaves the flow unfinished and the assistant answers, calling next_steps
+        assertThat(flow.declines(turn(ExplorationFlow.TRIAGE_NEXT_STEP, "TRIAGE"))).isTrue();
+        assertThat(flow.declines(turn("I feel stuck or unsure of myself", "TRIAGE"))).as("the stuck choice is the flow's own")
+                .isFalse();
     }
 
     // ===== the stuck path: Decision 83(g)(4) ===================================================================================

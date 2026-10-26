@@ -18,7 +18,7 @@ import java.util.Map;
  * @param goal what the student is trying to achieve, once a flow has asked (item G2), or null
  * @param flow the flow the conversation is in; {@code guidance} by default
  * @param step the step of that flow, or null
- * @param lastIntent the previous message's intent
+ * @param lastIntent the previous message's intent, as version 1 recorded it; version 2 records none (Decision 92(j))
  * @param memoryIds the notes chosen for this conversation's prompt at its first turn with memory on, in the order they are
  *        shown; null until they are chosen, empty when there were none (Decision 80(e))
  * @param endedFlow the flow the conversation last left, finished or stopped, until it enters a flow again; null if none
@@ -101,11 +101,9 @@ public record ConversationState(String focusCareerId, List<String> listedCareerI
         return map;
     }
 
-    /** The state after a turn: a career the message named or pointed to takes the focus, and the intent is noted. */
-    public ConversationState after(Entities entities, Intent intent) {
-        List<String> careers = entities.careerIds();
-        return new ConversationState(careers.isEmpty() ? focusCareerId : careers.get(0), listedCareerIds, goal, flow,
-                step, intent.name(), memoryIds, endedFlow);
+    /** The state with another career in focus (a tool read it: Decision 92(b)). */
+    public ConversationState withFocus(String careerId) {
+        return new ConversationState(careerId, listedCareerIds, goal, flow, step, lastIntent, memoryIds, endedFlow);
     }
 
     /** The state of a conversation that has entered a flow (items G1, G2, G4) at the given step. */

@@ -147,7 +147,8 @@ app:
       background: accounts/fireworks/models/deepseek-v4p1-flash-1017
     # Thinking off for every use: with it on, the first answer token took a median 3.1 s instead of 1.3 s, and the thinking used
     # the whole output cap on a structured reply and on an image (capability check, 2026-10-26). "none" is sent as
-    # reasoning_effort; blank sends nothing. Sprint 2 tries thinking where an answer needs it.
+    # reasoning_effort; blank sends nothing. Sprint 2 left chat off too (Decision 92(l)): a guidance turn already gets a round per
+    # tool, and nothing it answers was shown to need thinking. Turning it on for a use means raising that use's cap (gotcha T39).
     reasoning-effort:
       chat: none
       coaching: none
@@ -162,10 +163,27 @@ app:
     budget:
       per-student-daily-tokens: 400000
       global-daily-tokens: 3000000
+  websearch:
+    # v2 plan 6.6 (Decision 92(g)): Tavily's search API, trusted sites first (datasets/web-sources.json), then one open search if
+    # those find nothing usable. Only a masked query the model wrote is sent; Tavily keeps queries and may pass them to other search
+    # providers (its privacy policy, updated 24 November 2025), so nothing personal may be in one.
+    base-url: ${APP_WEBSEARCH_BASE_URL:https://api.tavily.com}
+    # Secret; comes only from the environment (APP_WEBSEARCH_API_KEY in .env). Blank means the assistant answers without the web.
+    api-key: ${APP_WEBSEARCH_API_KEY:}
+    sources-file: web-sources.json
+    max-results: 5
+    # A trusted pass that finds nothing and the open search after it count as two.
+    searches-per-turn: 2
+    # Tavily's free plan is 1,000 credits a month (one a basic search); these stop one student, or everyone, draining it.
+    per-student-daily: 15
+    global-daily: 150
+    timeout: 15s
+    max-extract-chars: 1500
   generation:
     temperature: 0.3
-    # Decision 35(c): the cap of an ordinary chat answer. Sprint 2 relaxes it (v2 plan M-07).
-    max-tokens: 180
+    # The cap of the flows that keep their own prompts (a conversation about a CV review, the summary); a guidance turn's is
+    # app.assistant.answer.max-tokens. Raised from Decision 35(c)'s 180 (v2 plan M-07).
+    max-tokens: 600
     history-exchanges: 3
     # Item 1.6: the platform's own protection, no longer one slot for the whole platform (Decision 38). One answer in flight per
     # student still holds, and a request beyond places plus queue is refused at once.
@@ -176,57 +194,44 @@ app:
     # beside it and is bound now so that a mistyped key fails at start-up. The values are Part 9's defaults on this
     # server; "freeze" marks a number that is set at the settings freeze. With summary.mode idle and carry-passages off, the
     # prompt carries summary.verbatim-exchanges turns word for word; with carrying on, Decision 65's sawtooth decides.
-    intent: # U1
-      enabled: true
-      # Set from a leave-one-out run of the example phrases against nomic-embed-text (Part 16): of the messages the vote
-      # accepts at these values, about nine in ten are right; the rest fall back to a plain question. Re-set at the freeze.
-      min-similarity: 0.60
-      margin: 0.04
-      examples-file: assistant/intent-examples.json
-      preload: true
-    entities: # U2
-      enabled: true
+    screen: # Decision 92(h): distress, pay and the injection tripwires, before any model call
+      rules-file: assistant/screen-rules.json
+    entities: # the careers dataset's other names, with which a tool checks a career the model names (M-14)
       aliases-file: assistant/career-aliases.json
-    not-covered: # T2: provisional, set at the freeze
-      near-miss-margin: 0.05
-    student-block: # P1, P2
+    student-block: # P1, P2; 80 was the slow model's (plan M-09)
       enabled: true
-      max-tokens: 80
+      max-tokens: 400
     memory: # M2, M3 (Decision 80): each student also has their own switch, on the Profile screen
       enabled: true
       max-tokens: 80
       # M2 costs a model call per finished conversation; "idle" proposes notes the student must keep before they are used
       extraction: "off"
-    summary: # M1 (Decision 80(c)): covers the turns the prompt drops, written while the model is idle
-      mode: idle
+    summary: # M1 (Decision 80(c)): covers the turns a prompt leaves out, written when a prompt first needs it (Decision 92(c))
+      mode: "on"
       max-tokens: 120
       verbatim-exchanges: 2
     prompt: # section 3.4; freeze
-      max-tokens: 7000
-      # Decision 65: Gemma 4 (sliding-window attention) reuses only a prompt that extends the last one, so earlier turns
-      # are carried with their passages. Six turns fit the 8,192-token window with room for the answer; the oldest
-      # three go together, so the prompt's start changes once in three turns.
+      # Decision 92(c): a guidance turn replays its earlier turns as they were sent, tool rounds and all, within this many tokens
+      # (estimated); past it the oldest go together, down to keep-after-drop of it, so the provider's cache holds between drops.
+      history-tokens: 24000
+      keep-after-drop: 0.5
+      # Decision 65, for the flows that keep their own prompts until Sprint 5 (interview practice, a conversation about a CV
+      # review): earlier turns are carried with their passages; six turns, the oldest three going together.
       carry-passages: true
       carried-exchanges: 6
       carry-step: 3
     streaming: # B4
       enabled: true
-    answer: # X2; freeze
-      short-max-tokens: 180
-      more-max-tokens: 400
+    answer: # Decision 92(l): about 1,200 tokens a round (v2 plan 6.5), in place of 180 and "Tell me more"
+      max-tokens: 1200
     citations: # T1
       enabled: true
     support-check: # T3
       enabled: true
-    tools: # section 3.5: the model choosing tools costs a second call per tool turn
-      native-calling: false
-    background: # section 3.8; Decision 80(f): only when no student needs the model, cancelled by any student request
+    tools: # Decision 92(a): the model chooses its tools, in at most this many rounds of calls a turn
+      max-rounds: 4
+    background: # section 3.8: ordinary background jobs since plan M-21 (extracted notes, where switched on)
       enabled: true
-      pause: 5s
-    clarify: # U4: provisional, set at the freeze
-      enabled: true
-      margin: 0.03
-      max-options: 3
     onboarding: # G1: provisional, set at the freeze
       skill-match: 0.70
     # G2 has no setting any more: the exploration makes no model call and reads no passage (Decisions 72 and 83), so the sections its
@@ -234,7 +239,8 @@ app:
     # G3, Decision 69(c); FR-06's configured length. All provisional until the freeze.
     # - questions: planned per session, a follow-up counting as one. It must be no more than prompt.carried-exchanges (checked as the
     #   backend starts), so the first answer and its passages never leave the window.
-    # - max-tokens: the longest reply in the look was 87 tokens; the "Next question:" label must not be cut off.
+    # - max-tokens: the longest reply in the look was 87 tokens; the "Next question:" label must not be cut off. 240 on the slow
+    #   model, 500 since plan M-07.
     # - max-answer-chars: about 200 words, some 12 s of reading on the server; a longer answer is refused before any generation.
     # - sections: the passages shown once, with the first answer (then carried). {profile} is the career's own profile document.
     #   Left out on purpose: the STAR document's illustration (a model-shaped answer a small model would copy), the questions about
@@ -246,7 +252,7 @@ app:
     #   in a session, so a session pays for a method's passages only if it asks a question judged by it.
     interview:
       questions: 5
-      max-tokens: 240
+      max-tokens: 500
       max-answer-chars: 1200
       plan:
         - INTRODUCTION

@@ -24,7 +24,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.careerguidance.backend.PostgresTestcontainersConfiguration;
-import com.careerguidance.backend.assistant.WhatNext;
 import com.careerguidance.backend.auth.AdministratorBootstrap;
 import com.careerguidance.backend.careers.CareersImporter;
 import com.careerguidance.backend.conversation.GenerationClient.Generation;
@@ -40,10 +39,8 @@ import com.jayway.jsonpath.JsonPath;
  * back word for word, the sentence about "2 suggestions that did not fit", and a list of careers that the exploration had changed
  * nothing about. The exploration is now a triage; the interest check on its own screen; three questions with a follow-up to a thin
  * answer; a say-back from the student's result and words; and a list of careers linked to their interests with the reason for each.
- * No model is called anywhere on this path.
- *
- * <p>Intent detection is on here, unlike in {@link ConversationIntegrationTest}: the answers depend on the keyword rules, which run
- * before the vote. The stub encoder gives every text the same vector, so the vote is never confident and nothing else changes.
+ * No model is called anywhere on the exploration's path. Since Decision 92 a vague "what now?" is the assistant's, which reads where
+ * the student is with its next_steps tool (the stub model scripts the call), in place of version 1's rule.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -77,6 +74,9 @@ class WhereToStartIntegrationTest {
     @Autowired
     private ConversationIntegrationTest.StubGeneration generation;
 
+    @Autowired
+    private StubChatModel model;
+
     private String student;
     private String other;
 
@@ -103,6 +103,14 @@ class WhereToStartIntegrationTest {
         embeddings.dimensions = rules.dimensions();
         generation.calls.set(0);
         generation.behaviour = messages -> new Generation("A model answer.", "stop", 900, 12);
+        model.reset();
+    }
+
+    /** The assistant reads where the student is, then answers. */
+    private void nextStepsThenAnswer() {
+        model.behaviour = messages -> "user".equals(messages.getLast().get("role"))
+                ? ChatModel.Round.calls(StubChatModel.call("c-next", "next_steps", "{}"))
+                : ChatModel.Round.answer("Here is a good next step for you.");
     }
 
     // ===== the transcript, replayed ============================================================================================
@@ -146,11 +154,15 @@ class WhereToStartIntegrationTest {
         assertThat(text).doesNotContain("I left out").doesNotContain("What limits your choices");
         assertThat(JsonPath.<List<String>>read(sayBack, "$.actions[*].label")).contains("Show me my career recommendations");
 
-        // "okay now what?" and "what should i do now?" are answered and the exploration is not restarted (Phase 1, kept)
+        assertThat(model.calls.get() + generation.calls.get()).as("no model call anywhere on the exploration's path").isZero();
+
+        // "okay now what?" and "what should i do now?" are answered from where the student is, and the exploration is not restarted
+        nextStepsThenAnswer();
         for (String vague : List.of("okay now what?", "what should i do now?")) {
             ask(id, vague).andExpect(status().isOk())
-                    .andExpect(jsonPath("$.content").value(Matchers.startsWith(WhatNext.AFTER_EXPLORATION)))
-                    .andExpect(jsonPath("$.retrievedFrom").isEmpty());
+                    .andExpect(jsonPath("$.content").value("Here is a good next step for you."))
+                    .andExpect(jsonPath("$.actions[0].target").value("ONBOARDING"));
+            assertThat(model.lastToolResults()).contains("Just finished in this conversation: the guided exploration");
         }
 
         // the exploration has changed what the student is shown: a list of careers linked to their interests, each with its reason
@@ -159,7 +171,6 @@ class WhereToStartIntegrationTest {
         assertThat(JsonPath.<List<String>>read(list, "$.results[*].reason")).isNotEmpty()
                 .allSatisfy(reason -> assertThat(reason).startsWith("Why it is listed: your strongest interests are investigating"));
 
-        assertThat(generation.calls.get()).as("no model call anywhere on this path").isZero();
         assertThat(jdbc.queryForObject("SELECT state->>'flow' FROM conversations WHERE conversation_id = ?", String.class, id))
                 .isEqualTo("guidance");
         assertThat(jdbc.queryForObject("SELECT state->>'ended' FROM conversations WHERE conversation_id = ?", String.class, id))
@@ -190,18 +201,19 @@ class WhereToStartIntegrationTest {
     // ===== the triage's other ways on ==========================================================================================
 
     @Test
-    void theNextStepChoiceIsAnsweredByWhatToDoNextWithoutSayingTheStudentFinishedAnything() throws Exception {
+    void theNextStepChoiceIsTheAssistantsWhichReadsWhereTheStudentIsWithoutSayingTheyFinishedAnything() throws Exception {
         long id = startExploration(student);
+        nextStepsThenAnswer();
 
         ask(id, "I know roughly what I want, but not the next step").andExpect(status().isOk())
-                .andExpect(jsonPath("$.content").value(Matchers.startsWith("A good next step is to set up your profile.")))
-                .andExpect(jsonPath("$.content").value(Matchers.not(Matchers.containsString("finished the exploration"))))
-                .andExpect(jsonPath("$.actions[0].kind").value("START"));
+                .andExpect(jsonPath("$.actions[0].kind").value("START"))
+                .andExpect(jsonPath("$.actions[0].target").value("ONBOARDING"));
 
+        assertThat(model.lastToolResults()).contains("Just finished in this conversation: nothing")
+                .contains("Programme and at least one skill on the profile: no");
         assertThat(jdbc.queryForObject("SELECT state->>'flow' FROM conversations WHERE conversation_id = ?", String.class, id))
                 .isEqualTo("guidance");
         assertThat(jdbc.queryForObject("SELECT state->>'ended' FROM conversations WHERE conversation_id = ?", String.class, id)).isNull();
-        assertThat(generation.calls.get()).isZero();
     }
 
     @Test
@@ -217,7 +229,7 @@ class WhereToStartIntegrationTest {
         // still the triage, so the check that the first button opens returns to it
         assertThat(jdbc.queryForObject("SELECT state->>'step' FROM conversations WHERE conversation_id = ?", String.class, id))
                 .isEqualTo("TRIAGE");
-        assertThat(generation.calls.get()).isZero();
+        assertThat(model.calls.get() + generation.calls.get()).isZero();
     }
 
     @Test
@@ -225,7 +237,8 @@ class WhereToStartIntegrationTest {
         long id = startExploration(student);
 
         // the exploration owns the words of a pay question (a student may say "a steady income" in answer), so it would have swallowed
-        // this one; it is answered by the fixed pay reply, which only a message routed outside the flow gets
+        // this one; outside the flow it is a guidance turn, whose answer cites nothing, so the platform's own pay reply replaces it
+        model.behaviour = messages -> ChatModel.Round.answer("Data analysts are well paid.");
         ask(id, "How much does a data analyst earn?").andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").value(Matchers.startsWith("The platform has no sourced data on pay")));
 

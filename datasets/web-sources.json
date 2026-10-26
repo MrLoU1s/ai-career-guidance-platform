@@ -1,0 +1,59 @@
+{
+  "_about": "The trusted sites the assistant's web search tries first (v2 plan 6.6; Decision 92(g)). The first pass sends these as Tavily's include_domains, so only their pages come back; only if it returns nothing usable is one open search sent. A domain also covers its subdomains when the search service treats it so; the two suffixes go.ke and ac.ke are listed for Kenya's government and its universities, and the named domains beside them are kept so the list still works if a suffix is not honoured. Each site's name is what the answer shows beside a web source. The addresses marked from the datasets are those sources.csv already cites; the others are the bodies' own addresses as known on 2026-10-27. Adding a site is a change to this file and its version, nothing else.",
+  "version": "1.0.0",
+  "date": "2026-10-27",
+  "groups": [
+    {
+      "name": "Kenyan government, agencies and regulators",
+      "sites": [
+        { "domain": "go.ke", "name": "Government of Kenya" },
+        { "domain": "kuccps.net", "name": "KUCCPS", "_from": "datasets" },
+        { "domain": "kuccps.ac.ke", "name": "KUCCPS", "_from": "the students' portal, seen in the Sprint 2 look" },
+        { "domain": "helb.co.ke", "name": "HELB" },
+        { "domain": "knqa.go.ke", "name": "Kenya National Qualifications Authority" },
+        { "domain": "cue.or.ke", "name": "Commission for University Education" },
+        { "domain": "tveta.go.ke", "name": "TVET Authority" },
+        { "domain": "knec.ac.ke", "name": "Kenya National Examinations Council" },
+        { "domain": "knbs.or.ke", "name": "Kenya National Bureau of Statistics" },
+        { "domain": "labourmarket.go.ke", "name": "Kenya Labour Market Information System", "_from": "datasets" },
+        { "domain": "kenyalaw.org", "name": "Kenya Law", "_from": "datasets" },
+        { "domain": "publicservice.go.ke", "name": "Public Service Commission" },
+        { "domain": "tsc.go.ke", "name": "Teachers Service Commission" },
+        { "domain": "nita.go.ke", "name": "National Industrial Training Authority" },
+        { "domain": "kmpdc.go.ke", "name": "Kenya Medical Practitioners and Dentists Council" },
+        { "domain": "nckenya.com", "name": "Nursing Council of Kenya", "_from": "datasets" },
+        { "domain": "pharmacyboardkenya.org", "name": "Pharmacy and Poisons Board" },
+        { "domain": "ebk.go.ke", "name": "Engineers Board of Kenya" },
+        { "domain": "icpak.com", "name": "ICPAK", "_from": "datasets" },
+        { "domain": "kasneb.or.ke", "name": "KASNEB" },
+        { "domain": "lsk.or.ke", "name": "Law Society of Kenya" },
+        { "domain": "cle.or.ke", "name": "Council of Legal Education" },
+        { "domain": "mediacouncil.or.ke", "name": "Media Council of Kenya", "_from": "datasets" },
+        { "domain": "boraqs.or.ke", "name": "Board of Registration of Architects and Quantity Surveyors" },
+        { "domain": "clinicalofficerscouncil.org", "name": "Clinical Officers Council" },
+        { "domain": "kmtc.ac.ke", "name": "Kenya Medical Training College" },
+        { "domain": "ajiradigital.go.ke", "name": "Ajira Digital" },
+        { "domain": "iekenya.org", "name": "Institution of Engineers of Kenya" },
+        { "domain": "ihrm.or.ke", "name": "Institute of Human Resource Management" },
+        { "domain": "kism.or.ke", "name": "Kenya Institute of Supplies Management" }
+      ]
+    },
+    {
+      "name": "Kenyan universities",
+      "sites": [
+        { "domain": "ac.ke", "name": "Kenyan university" },
+        { "domain": "strathmore.edu", "name": "Strathmore University", "_from": "datasets" }
+      ]
+    },
+    {
+      "name": "International bodies and careers services",
+      "sites": [
+        { "domain": "onetonline.org", "name": "O*NET OnLine" },
+        { "domain": "onetcenter.org", "name": "O*NET Resource Center", "_from": "datasets" },
+        { "domain": "ilo.org", "name": "International Labour Organization", "_from": "datasets" },
+        { "domain": "unesco.org", "name": "UNESCO" },
+        { "domain": "nationalcareers.service.gov.uk", "name": "National Careers Service (UK)", "_from": "datasets" }
+      ]
+    }
+  ]
+}

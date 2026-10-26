@@ -40,7 +40,7 @@ import com.jayway.jsonpath.JsonPath;
  */
 // Intent detection stays on (its keyword rules are what answer a student in distress), with the example phrases embedded on
 // the first message by the stub encoder; the vote itself is not under test here.
-@SpringBootTest(properties = "app.assistant.intent.preload=false")
+@SpringBootTest
 @AutoConfigureMockMvc
 @Import({PostgresTestcontainersConfiguration.class, ConversationIntegrationTest.Stubs.class})
 class InterviewIntegrationTest {
@@ -195,7 +195,7 @@ class InterviewIntegrationTest {
                 .doesNotContain("text of profile-c014").contains("Interview question: Tell me about a time you worked "
                         + "with a team. What was your part?").contains("Student's answer: I led the club.")
                 .contains("(This answers question 2 of 5, an example question. Judge it by the STAR method");
-        assertThat(generation.caps).as("each reply is capped at the interview's own cap").containsExactly(240, 240);
+        assertThat(generation.caps).as("each reply is capped at the interview's own cap").containsExactly(500, 500);
 
         // the first reply's record holds its six passages; the later replies cite passages shown before, and the record says carried
         assertThat(jdbc.queryForObject("SELECT jsonb_array_length(grounding->'passages') FROM messages WHERE conversation_id = ? "

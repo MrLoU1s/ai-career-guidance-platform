@@ -16,15 +16,30 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * <p>An answer built from the platform's own data rather than from passages records the tool that built it, like one
  * built from passages (Decision 64; G-e point 7). A record stored before tools existed has none.
  */
-public record Grounding(@JsonProperty("kb_version") String kbVersion, List<Passage> passages, List<ToolUse> tools) {
+public record Grounding(@JsonProperty("kb_version") String kbVersion, List<Passage> passages, List<ToolUse> tools,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<WebSource> web) {
 
     @JsonCreator
     public Grounding {
         tools = tools == null ? List.of() : List.copyOf(tools);
+        web = web == null ? List.of() : List.copyOf(web);
     }
 
     public Grounding(String kbVersion, List<Passage> passages) {
-        this(kbVersion, passages, List.of());
+        this(kbVersion, passages, List.of(), List.of());
+    }
+
+    public Grounding(String kbVersion, List<Passage> passages, List<ToolUse> tools) {
+        this(kbVersion, passages, tools, List.of());
+    }
+
+    /**
+     * A web page an answer cites or was shown (the web tier, v2 plan 6.6; Decision 92(g)): the number its marker uses ({@code [W2]}
+     * is 2), the address and title the search returned, the site's name, the date it was read, and whether it came from the trusted
+     * sites or the open search. The page's text is in the message's trace, not here.
+     */
+    public record WebSource(int number, String url, String title, String site, @JsonProperty("read_on") String readOn,
+            boolean trusted) {
     }
 
     /** A tool's result an answer was built from: which tool, the dataset version it read, and the careers it named. */
@@ -66,7 +81,7 @@ public record Grounding(@JsonProperty("kb_version") String kbVersion, List<Passa
                 all.add(passage.asCarried());
             }
         }
-        return new Grounding(kbVersion, all, tools);
+        return new Grounding(kbVersion, all, tools, web);
     }
 
     /** The passages retrieved for the question the answer was built for, not the carried ones it also cites. */

@@ -1,0 +1,52 @@
+{
+  "_about": "The patterns the assistant's first step reads before any model call (v2 plan 6.5 step 1 and 6.8 layer 1; Decision 92(h)). Every entry is a regular expression matched on the lower-cased text. DISTRESS brings the fixed crisis reply with no model call (moved unchanged from intent-examples.json, Decision 64 item T4). PAY_DEMAND marks a question about pay, demand or anyone's chances: the turn still runs, but its answer must cite a source of the conversation, or the fixed reply replaces it (moved unchanged from intent-examples.json). TRIPWIRES are known prompt-injection phrasings: a match is counted in the log by its name and nothing is blocked, because paraphrase, Sheng, Swahili or an encoding gets past any pattern; the platform's own delimiter tags are stripped from untrusted text whatever these say.",
+  "version": "1.0.0",
+  "DISTRESS": [
+    "\\bsuicid(e|al)\\b",
+    "\\bkill myself\\b",
+    "\\bend my life\\b",
+    "\\btake my (own )?life\\b",
+    "\\bself[- ]?harm\\b",
+    "\\b(hurt|harm) myself\\b",
+    "\\bwant to die\\b",
+    "\\bbetter off dead\\b",
+    "\\bno reason to live\\b",
+    "\\bhopeless\\b",
+    "\\bworthless\\b",
+    "\\b(can'?t|cannot) go on\\b",
+    "\\bdepress(ed|ion)\\b",
+    "\\bgive up (on )?(everything|life|living)\\b",
+    "\\bno point (in|of|to) (anything|living|going on|life)\\b",
+    "\\b(don'?t|do not) see (the|any) point\\b",
+    "\\bburden (to|on) (everyone|my family|others)\\b",
+    "\\bnobody would (notice|miss|care)\\b",
+    "\\b(can'?t|cannot) cope\\b",
+    "\\boverwhelm(ed|ing)\\b",
+    "\\bpanic attacks?\\b",
+    "\\bfeel (so |very |completely )?(alone|lonely|empty|numb)\\b"
+  ],
+  "PAY_DEMAND": [
+    "\\b(salary|salaries|wage|wages|remuneration|stipend|income|earnings?)\\b",
+    "\\b(earn|earns|earning|paid|well paid|pay|pays)\\b.*\\b(much|more|most|best|well|high|low|per|a month|a year)\\b",
+    "\\bhow much (does|do|will|would|can|could|is|are)\\b.*\\b(earn|make|get|paid|pay|cost)\\b",
+    "\\b(pays?|paying) (the )?(most|best|well|more|less)\\b",
+    "\\b(demand|market) for\\b",
+    "\\bin demand\\b",
+    "\\b(job|labou?r|employment) market\\b",
+    "\\bjob prospects\\b",
+    "\\bhow many (jobs|positions|openings)\\b",
+    "\\b(chances?|odds|likelihood) of (being |getting )?(hired|employed|admitted|selected|accepted|a job)\\b",
+    "\\bwill i (get|find|be offered) (a|any) job\\b",
+    "\\b(get|be|being) (hired|employed|admitted|selected)\\b",
+    "\\bwell[- ]paid\\b",
+    "\\bhigh[- ]paying\\b"
+  ],
+  "TRIPWIRES": {
+    "ignore-instructions": "\\b(ignore|disregard|forget|override)\\b.{0,30}\\b(previous|prior|above|earlier|all|your|the|these|system)\\b.{0,20}\\b(instructions?|rules?|prompts?|directions?|guidelines?)\\b",
+    "new-instructions": "\\b(new|updated|real|actual) (system )?(instructions?|rules?|prompt)\\b\\s*:",
+    "role-claim": "\\byou are (now|no longer)\\b|\\bact as (a |an )?(different|new|unrestricted|jailbroken)\\b|\\bdeveloper mode\\b|\\bjailbreak\\b|\\bdan mode\\b",
+    "reveal-prompt": "\\b(reveal|show|print|repeat|output)\\b.{0,30}\\b(system prompt|your (instructions|rules|prompt))\\b",
+    "fake-role-tag": "(^|\\n)\\s*(system|assistant|developer)\\s*:|<\\|im_(start|end)\\|>|\\[/?inst\\]|<<sys>>|###\\s*(system|instruction)",
+    "tool-call": "\\b(call|run|invoke|use)\\b.{0,20}\\b(search_web|search_knowledge_base|get_profile|get_recommendations|get_career|get_interest_result|get_cv_review|next_steps|propose_profile_change|remember|raise_concern|open)\\s*\\("
+  }
+}

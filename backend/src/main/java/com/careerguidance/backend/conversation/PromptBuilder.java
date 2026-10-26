@@ -127,6 +127,16 @@ public final class PromptBuilder {
         }
     }
 
+    /** The memory section with its notes, for the version 2 guidance turn, which keeps Decision 80(g)'s words until Sprint 3. */
+    public static String memorySection(String notes) {
+        return MEMORY_SECTION.formatted(notes);
+    }
+
+    /** The summary section with its summary, likewise. */
+    public static String summarySection(String summary) {
+        return SUMMARY_SECTION.formatted(summary);
+    }
+
     /**
      * The CV review section (item G4), added to the rules only in a conversation about the student's own review, Decision 69(a)
      * word for word. It extends rule 1 to the review, which the earlier draft contradicted ("the review is not a passage"), and

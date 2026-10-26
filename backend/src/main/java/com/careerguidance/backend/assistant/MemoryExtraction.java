@@ -3,8 +3,6 @@ package com.careerguidance.backend.assistant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.CancellationException;
-import java.util.function.BooleanSupplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,6 +15,7 @@ import com.careerguidance.backend.conversation.ConversationRepository;
 import com.careerguidance.backend.conversation.GenerationClient;
 import com.careerguidance.backend.conversation.GenerationClient.ChatMessage;
 import com.careerguidance.backend.conversation.GenerationClient.Generation;
+import com.careerguidance.backend.conversation.GenerationGuard;
 import com.careerguidance.backend.conversation.MessageRepository;
 import com.careerguidance.backend.llm.LlmCall;
 import com.careerguidance.backend.llm.LlmUse;
@@ -24,7 +23,7 @@ import com.careerguidance.backend.memory.MemoryStore;
 
 /**
  * Extracted memory (item M2; Decision 80(d)): when a student starts a new conversation, their previous one is finished, and the
- * model is asked in idle time for at most three lasting facts the student said about themselves ("wants to work in Mombasa").
+ * model is asked, as a background job, for at most three lasting facts the student said about themselves ("wants to work in Mombasa").
  * They are stored as pending notes, shown in the panel, and used only once the student keeps them: nothing the model infers
  * about a student reaches a prompt or a greeting without the student's click. Off on this server ({@code memory.extraction:
  * off}): it costs a model call per conversation, and O4 leaves switching it on to Muiyuro.
@@ -62,16 +61,19 @@ public class MemoryExtraction {
     private final MemoryStore memory;
     private final BackgroundWork background;
     private final GenerationClient generation;
+    private final GenerationGuard guard;
     private final TransactionTemplate tx;
     private final boolean extracting;
 
     public MemoryExtraction(ConversationRepository conversations, MessageRepository messages, MemoryStore memory,
-            BackgroundWork background, GenerationClient generation, TransactionTemplate tx, AssistantProperties settings) {
+            BackgroundWork background, GenerationClient generation, GenerationGuard guard, TransactionTemplate tx,
+            AssistantProperties settings) {
         this.conversations = conversations;
         this.messages = messages;
         this.memory = memory;
         this.background = background;
         this.generation = generation;
+        this.guard = guard;
         this.tx = tx;
         this.extracting = settings.memory().extracting();
     }
@@ -84,11 +86,11 @@ public class MemoryExtraction {
         conversations.findByUserIdAndKindOrderByStartedAtDescIdDesc(userId, Conversation.Kind.GUIDANCE).stream()
                 .filter(c -> c.getId() != startedId).findFirst()
                 .filter(c -> !Boolean.TRUE.equals(c.getState().get(DONE)))
-                .ifPresent(c -> background.submit("extract:" + c.getId(), cancelled -> extract(userId, c.getId(), cancelled)));
+                .ifPresent(c -> background.submit("extract:" + c.getId(), () -> extract(userId, c.getId())));
     }
 
-    /** Proposes the notes of one finished conversation, and marks it read; nothing if the job is cancelled. */
-    void extract(long userId, long conversationId, BooleanSupplier cancelled) {
+    /** Proposes the notes of one finished conversation, and marks it read. */
+    void extract(long userId, long conversationId) {
         Conversation conversation = conversations.findByIdAndUserId(conversationId, userId).orElse(null);
         if (conversation == null || !memory.enabled(userId)) {
             return;
@@ -96,15 +98,10 @@ public class MemoryExtraction {
         List<String> said = RollingSummary.studentMessages(messages.findByConversationIdOrderByIdAsc(conversationId));
         List<String> facts = List.of();
         if (!said.isEmpty()) {
-            Generation generated = LlmCall.as(LlmUse.BACKGROUND, userId, () -> generation.generate(messagesFor(said), piece -> {
-                if (cancelled.getAsBoolean()) {
-                    throw new CancellationException("a student's request took the model back");
-                }
-            }, MAX_TOKENS));
+            Generation generated = guard.generate(() -> LlmCall.as(LlmUse.BACKGROUND, userId,
+                    () -> generation.generate(messagesFor(said), piece -> {
+                    }, MAX_TOKENS)));
             facts = facts(generated.content());
-        }
-        if (cancelled.getAsBoolean()) {
-            return;
         }
         List<String> found = facts;
         tx.executeWithoutResult(status -> {

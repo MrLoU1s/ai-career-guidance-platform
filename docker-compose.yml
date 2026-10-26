@@ -50,6 +50,9 @@ services:
       # Decision 90: the hosted model's key (secret; a different key on the server from the laptop's, so either can be revoked alone).
       # The model for each use, the limits and the budgets are in application.yml, the same on every machine.
       APP_LLM_API_KEY: ${APP_LLM_API_KEY}
+      # Decision 92: web search beyond the knowledge base, through Tavily (secret; blank means the assistant answers without the web).
+      # The trusted sites are datasets/web-sources.json; the budgets are in application.yml.
+      APP_WEBSEARCH_API_KEY: ${APP_WEBSEARCH_API_KEY:-}
       # Decision 89(d): off unless the researcher turns on the anonymous Strathmore pilot box at the end of the interest check.
       APP_INTEREST_PILOT_ENABLED: ${INTEREST_PILOT_ENABLED:-false}
       # IR-03: the recommender, by service name (Decision 56).

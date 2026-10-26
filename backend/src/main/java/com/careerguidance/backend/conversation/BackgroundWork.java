@@ -1,18 +1,17 @@
 package com.careerguidance.backend.conversation;
 
-import java.util.function.BooleanSupplier;
-
 /**
- * Work that uses the model only when no student needs it (design record 3.8; Decision 80(f)): the rolling summary (item M1)
- * and extracted notes (item M2). Behind an interface so it can move to a shared queue if the backend ever runs as more than one
- * instance (design record 3.6); today it is one worker thread beside the generation guard.
+ * Work no student waits for (design record 3.8, as version 2 changes it: plan M-21), today the extracted notes of a finished
+ * conversation (item M2). Version 1 ran it only while the local model was idle and cancelled it for any student's request; with the
+ * hosted model it is an ordinary job, whose model call takes a place among the platform's calls like any other. Behind an interface
+ * so it can move to a shared queue if the backend ever runs as more than one instance (design record 3.6).
  */
 public interface BackgroundWork {
 
-    /** One job. {@code cancelled} turns true when a student's request has taken the model back; the job must then write nothing. */
+    /** One job. */
     @FunctionalInterface
     interface Job {
-        void run(BooleanSupplier cancelled);
+        void run();
     }
 
     /**

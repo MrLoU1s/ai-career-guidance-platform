@@ -15,10 +15,9 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.careerguidance.backend.conversation.BackgroundWork;
-import com.careerguidance.backend.conversation.Conversation;
 import com.careerguidance.backend.conversation.ConversationSummaries;
 import com.careerguidance.backend.conversation.GenerationClient;
+import com.careerguidance.backend.conversation.GenerationGuard;
 import com.careerguidance.backend.conversation.Grounding;
 import com.careerguidance.backend.conversation.Message;
 import com.careerguidance.backend.conversation.MessageRepository;
@@ -80,44 +79,51 @@ class MemoryRulesTest {
     // ---- M1: the rolling summary ----------------------------------------------------------------------------------------------
 
     @Test
-    void aSummaryIsDueOnceTheTurnsTheNextDropLeavesOutAllExist() {
-        PromptBuilder prompts = new PromptBuilder("preparing a CV", 2, new PromptBuilder.Carry(true, 6, 3));
-        RollingSummary summary = summary(prompts);
-
-        assertThat(summary.nextTarget(1)).as("the first drop, at seven exchanges, leaves out three; two exist").isZero();
-        assertThat(summary.nextTarget(3)).isEqualTo(3);
-        assertThat(summary.nextTarget(6)).isEqualTo(3);
-        assertThat(summary.nextTarget(7)).as("the next drop, at ten, leaves out six, which exist").isEqualTo(6);
-
-        RollingSummary verbatim = summary(new PromptBuilder("preparing a CV", 2, new PromptBuilder.Carry(false, 6, 3)));
-        assertThat(verbatim.nextTarget(2)).as("with carrying off, two turns stay and the summary grows by one").isEqualTo(1);
-        assertThat(verbatim.nextTarget(5)).isEqualTo(4);
-    }
-
-    @Test
-    void withTheStudentsMemorySwitchOffNoSummaryIsQueuedWrittenOrPutInAPrompt() {
+    void withTheStudentsMemorySwitchOffNoSummaryIsWrittenOrPutInAPrompt() {
         MemoryStore memory = mock(MemoryStore.class);
-        BackgroundWork background = mock(BackgroundWork.class);
         ConversationSummaries stored = mock(ConversationSummaries.class);
+        GenerationClient model = mock(GenerationClient.class);
         when(memory.switchedOn(7L)).thenReturn(false);
         when(stored.covering(anyLong(), anyInt())).thenReturn(java.util.Optional.of("A summary."));
-        RollingSummary summary = summary(new PromptBuilder("preparing a CV", 2, new PromptBuilder.Carry(true, 6, 3)), memory,
-                background, stored);
-        List<Message> sevenExchanges = new java.util.ArrayList<>();
-        for (int i = 0; i < 7; i++) {
-            sevenExchanges.add(MessageTestSupport.student(1L, "Question " + i, Instant.now()));
-            sevenExchanges.add(MessageTestSupport.answer(1L, "Answer.", new Grounding("v", List.of()), java.util.Map.of(),
-                    Instant.now()));
-        }
+        RollingSummary summary = summary(new PromptBuilder("preparing a CV", 2, new PromptBuilder.Carry(true, 6, 3)), memory, stored,
+                model);
+        List<Message> sevenExchanges = exchanges(7);
 
-        summary.afterTurn(new Conversation(7L, Instant.now()));
-        summary.summarise(7L, 1L, 3, () -> false);
-
-        verify(background, never()).submit(anyString(), any());
-        verify(stored, never()).write(anyLong(), anyInt(), anyString());
+        assertThat(summary.summarise(7L, 1L, sevenExchanges, 3)).isNull();
+        assertThat(summary.covering(7L, 1L, sevenExchanges, 3)).isNull();
         assertThat(summary.forPrompt(7L, 1L, sevenExchanges)).isNull();
+        verify(stored, never()).write(anyLong(), anyInt(), anyString());
+        verify(model, never()).generate(any(), any(), anyInt());
         when(memory.switchedOn(7L)).thenReturn(true);
         assertThat(summary.forPrompt(7L, 1L, sevenExchanges)).as("the same history with the switch on").isEqualTo("A summary.");
+    }
+
+    /** Decision 92(c): no idle-time job any more; the summary is written when a prompt first leaves turns out, and kept. */
+    @Test
+    void aSummaryMissingAtADropIsWrittenThenAndStored() {
+        MemoryStore memory = mock(MemoryStore.class);
+        ConversationSummaries stored = mock(ConversationSummaries.class);
+        GenerationClient model = mock(GenerationClient.class);
+        when(memory.switchedOn(7L)).thenReturn(true);
+        when(stored.covering(anyLong(), anyInt())).thenReturn(java.util.Optional.empty());
+        when(stored.latestBelow(anyLong(), anyInt())).thenReturn(java.util.Optional.empty());
+        when(model.generate(any(), any(), anyInt())).thenReturn(new GenerationClient.Generation("The student asked about actuaries.",
+                "stop", 40, 8));
+        RollingSummary summary = summary(new PromptBuilder("preparing a CV", 2, new PromptBuilder.Carry(true, 6, 3)), memory, stored,
+                model);
+
+        assertThat(summary.covering(7L, 1L, exchanges(7), 3)).isEqualTo("The student asked about actuaries.");
+        verify(stored).write(1L, 3, "The student asked about actuaries.");
+        assertThat(summary.covering(7L, 1L, exchanges(7), 0)).as("nothing dropped, nothing to summarise").isNull();
+    }
+
+    private static List<Message> exchanges(int count) {
+        List<Message> history = new java.util.ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            history.add(MessageTestSupport.student(1L, "Question " + i, Instant.now()));
+            history.add(MessageTestSupport.answer(1L, "Answer.", new Grounding("v", List.of()), java.util.Map.of(), Instant.now()));
+        }
+        return history;
     }
 
     @Test
@@ -165,16 +171,11 @@ class MemoryRulesTest {
                 .isEqualTo("Welcome back. Last time you practised an interview for Nurse.");
     }
 
-    private static RollingSummary summary(PromptBuilder prompts) {
-        return summary(prompts, mock(MemoryStore.class), mock(BackgroundWork.class), mock(ConversationSummaries.class));
-    }
-
-    private static RollingSummary summary(PromptBuilder prompts, MemoryStore memory, BackgroundWork background,
-            ConversationSummaries stored) {
-        AssistantProperties settings = new AssistantProperties(null, null, null, null, null,
-                new AssistantProperties.Summary("idle", 120, 2), new AssistantProperties.Prompt(7000, true, 6, 3), null, null,
-                null, null, null, null, null, null, null);
-        return new RollingSummary(prompts, mock(MessageRepository.class), stored, background, mock(GenerationClient.class), memory,
-                settings);
+    private static RollingSummary summary(PromptBuilder prompts, MemoryStore memory, ConversationSummaries stored,
+            GenerationClient model) {
+        AssistantProperties settings = new AssistantProperties(null, null, null, null,
+                new AssistantProperties.Summary("on", 120, 2), new AssistantProperties.Prompt(24000, 0.5, true, 6, 3), null, null,
+                null, null, null, null, null, null);
+        return new RollingSummary(prompts, mock(MessageRepository.class), stored, model, new GenerationGuard(2, 2), memory, settings);
     }
 }

@@ -22,11 +22,32 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * <p>The text keeps the model's own passage numbers. {@code citations} tells the screen where each one points: the number
  * a marker shows is the position of its passage's document in {@code retrievedFrom}, counted from 1 (item T1;
  * Decision 66(f)). A number not listed is not a marker the platform checked, and is shown as the text has it.
+ *
+ * <p>An answer of version 2's guidance turn (Decision 92(d)) lists only the documents it cites, since its tools may have read many,
+ * and {@code webSources} the web pages it cites, each under its {@code [Wn]} number with the site, the title, the address the
+ * search returned and the date it was read (v2 plan 6.6). {@code rateable} says whether "Helpful / not helpful" may be pressed.
  */
 public record MessageView(Long messageId, String sender, String content, Instant createdAt,
         List<RetrievedFrom> retrievedFrom, List<NextStep> actions, List<Citation> citations,
         List<java.util.Map<String, Object>> cards, @JsonInclude(JsonInclude.Include.NON_NULL) String afterActions,
-        Boolean helpful) {
+        Boolean helpful, List<WebSource> webSources, boolean rateable) {
+
+    /** A message of the form before web sources existed. */
+    public MessageView(Long messageId, String sender, String content, Instant createdAt,
+            List<RetrievedFrom> retrievedFrom, List<NextStep> actions, List<Citation> citations,
+            List<java.util.Map<String, Object>> cards, String afterActions, Boolean helpful) {
+        this(messageId, sender, content, createdAt, retrievedFrom, actions, citations, cards, afterActions, helpful, List.of(),
+                !retrievedFrom.isEmpty());
+    }
+
+    /**
+     * A web page an answer cites.
+     *
+     * @param number the number its marker uses: {@code [W2]} is 2
+     * @param readOn the day the search read it, as the answer says it
+     */
+    public record WebSource(int number, String site, String title, String url, String readOn) {
+    }
 
     /** A message with no vote on it (item X3): the form every message was built in before the vote existed. */
     public MessageView(Long messageId, String sender, String content, Instant createdAt,
@@ -71,13 +92,52 @@ public record MessageView(Long messageId, String sender, String content, Instant
     }
 
     static MessageView of(Message message, DocumentRegister register) {
-        List<String> documents = message.getGrounding() == null ? List.of() : message.getGrounding().documents();
+        boolean secondVersion = message.getMeta() != null && message.getMeta().get("turn") instanceof Number turn
+                && turn.intValue() >= 2;
+        List<String> documents = message.getGrounding() == null ? List.of()
+                : secondVersion ? citedDocuments(message) : message.getGrounding().documents();
         List<RetrievedFrom> sources = documents.stream().map(id -> new RetrievedFrom(id, register.title(id))).toList();
         List<NextStep> actions = message.getMeta() != null && message.getMeta().get("actions") instanceof List<?> stored
                 ? stored.stream().map(NextStep::from).filter(java.util.Objects::nonNull).toList() : List.of();
+        Grounding grounding = message.getGrounding();
+        boolean rateable = message.getSender() == Message.Sender.ASSISTANT && grounding != null
+                && (!grounding.passages().isEmpty() || !grounding.tools().isEmpty() || !grounding.web().isEmpty());
         return new MessageView(message.getId(), message.getSender().name(), message.getContent(),
                 message.getCreatedAt(), sources, actions, citationsOf(message, documents), cardsOf(message), afterActionsOf(message),
-                message.getHelpful());
+                message.getHelpful(), webSourcesOf(message), secondVersion ? rateable : !sources.isEmpty());
+    }
+
+    /** The documents of the passages the answer cites, each once, in the order first cited. */
+    private static List<String> citedDocuments(Message message) {
+        List<String> documents = new ArrayList<>();
+        if (!(message.getMeta().get("citations") instanceof List<?> stored)) {
+            return documents;
+        }
+        for (Object entry : stored) {
+            if (entry instanceof java.util.Map<?, ?> citation && citation.get("passage") instanceof String passage) {
+                message.getGrounding().passages().stream().filter(p -> p.passageId().equals(passage)).findFirst()
+                        .map(Grounding.Passage::documentId).filter(id -> !documents.contains(id)).ifPresent(documents::add);
+            }
+        }
+        return documents;
+    }
+
+    /** The web pages the answer cites, in the order of their numbers. */
+    private static List<WebSource> webSourcesOf(Message message) {
+        if (message.getGrounding() == null || message.getMeta() == null
+                || !(message.getMeta().get("web_citations") instanceof List<?> cited)) {
+            return List.of();
+        }
+        List<Integer> numbers = new ArrayList<>();
+        cited.forEach(n -> {
+            if (n instanceof Number number) {
+                numbers.add(number.intValue());
+            }
+        });
+        return message.getGrounding().web().stream().filter(source -> numbers.contains(source.number()))
+                .sorted(java.util.Comparator.comparingInt(Grounding.WebSource::number))
+                .map(source -> new WebSource(source.number(), source.site(), source.title(), source.url(), source.readOn()))
+                .toList();
     }
 
     /** The line the platform put below the answer's buttons, or null. */

@@ -227,7 +227,8 @@ Under an answer built from documents a student can press "Helpful" or "Not helpf
     docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
       -c "SELECT kind, topic, sum(count) AS total FROM gap_log GROUP BY 1, 2 ORDER BY total DESC"
 
-A topic that keeps coming back as `NOT_COVERED`, or with many `UNHELPFUL` votes, is where to add documents next.
+A topic that keeps coming back as `NOT_COVERED`, or with many `UNHELPFUL` votes, is where to add documents next. Since Decision 92 a
+third kind, `WEB`, counts each web page an answer cited, by its address (`source_url`, with no query string); see "Web search" below.
 
 ## The Strathmore pilot of the interest check (Decision 89)
 
@@ -247,6 +248,32 @@ card's Not-sure rate; no row is printed):
 
 FR-10's purge of every student empties the table too; deleting one student cannot, because no row says whose it is.
 
+## Web search (Decision 92)
+
+The assistant searches the web through Tavily's search API when the knowledge base does not cover a question about careers, courses,
+skills, finding work or the platform: first the trusted sites of `datasets/web-sources.json` (one credit), then, only if those find
+nothing usable, one open search (another credit). Every web answer is under "From the web", cites its pages as `[Wn]`, and lists each
+page's site, title, link and the day it was read.
+
+- **The key** is `APP_WEBSEARCH_API_KEY` in `.env` (`bash scripts/server-secret.sh APP_WEBSEARCH_API_KEY` on the server, then
+  `docker compose up -d backend`). Without it the assistant answers from the knowledge base and says when it found no source.
+- **What is sent:** only the query the assistant wrote, masked like every outbound text. Tavily's privacy policy (updated 24 November
+  2025) says it keeps query data as long as it needs, may use it to improve its results and may pass it to other search providers, so
+  the assistant is told never to put anything about the student in a query.
+- **Budgets** (`app.websearch` in `application.yml`): 2 searches a turn, 15 a student a day, 150 for the platform a day. Tavily's free
+  plan is 1,000 credits a month and stops when they run out. Each search is a `web_search_usage` row (no query text):
+
+      docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
+        -c "SELECT day, pass, count(*), sum(results) FROM web_search_usage GROUP BY day, pass ORDER BY day DESC LIMIT 14"
+
+- **What the web keeps teaching:** the gap log counts each page a web answer cited, by the nearest knowledge-base category, with no
+  user and no text. Pages that keep coming up are candidates for Decision 68's gated pipeline:
+
+      docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
+        -c "SELECT source_url, topic, sum(count) FROM gap_log WHERE kind = 'WEB' GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 20"
+
+- **Adding a trusted site** is a line in `datasets/web-sources.json` (its domain and the name shown) and a new version of the file.
+
 ## The hosted model (Decision 90)
 
 Text is written by Fireworks AI through its OpenAI-compatible API; Gemma and the CPU tuning of version 1 are gone, and Ollama only
@@ -256,7 +283,11 @@ embeds. Everything about the model is in `app.llm` (`application.yml`) except th
   `accounts/fireworks/models/deepseek-v4p1-flash-1017`. To move one use to another model, change that line and recreate the backend
   (`docker compose up -d backend`). GPT-OSS 120B (`accounts/fireworks/models/gpt-oss-120b`) is the named alternative.
 - **Thinking is off** (`reasoning-effort: none`): with it on, the first answer token took a median 3.1 s instead of 1.3 s, and the
-  thinking used the whole output cap on a structured reply.
+  thinking used the whole output cap on a structured reply. Turning it on for a use means raising that use's cap too (gotcha T39).
+- **The guidance chat chooses its tools** (Decision 92): at most `app.assistant.tools.max-rounds` (4) rounds of tool calls a turn, each
+  round a model call; a round writes at most `app.assistant.answer.max-tokens` (1,200). Earlier turns are replayed as they were sent,
+  tool rounds included (`messages.trace`), within `app.assistant.prompt.history-tokens` (24,000, estimated); past it the oldest go
+  together, down to half, so the provider's cache holds between drops.
 - **Time limits:** a chat, interview or background call 60 s, a CV review 180 s (`chat-timeout`, `coaching-timeout`). The browser waits
   a little more than twice that (`frontend/src/api.js`).
 - **Places:** `app.generation.max-concurrent` 16 calls at once and `queue-depth` 32 waiting, beyond which a request is refused at once;

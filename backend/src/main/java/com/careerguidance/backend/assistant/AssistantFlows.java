@@ -3,9 +3,9 @@ package com.careerguidance.backend.assistant;
 import org.springframework.stereotype.Component;
 
 /**
- * The flows besides guidance (design record 3.3) and how a conversation enters them: by starting in one (the screen asks for
- * it), or by the student's message (the intent found for it). A conversation in a flow hands each message to it until the flow
- * leaves, and every flow can be left by the student at any time. A practice interview (item G3) is entered only by starting a
+ * The flows besides guidance (design record 3.3) and how a conversation enters them: by starting in one, from a button the screen
+ * or the assistant shows (since Decision 92 no message enters a flow by itself: the vote that did is gone). A conversation in a flow
+ * hands each message to it until the flow leaves, and every flow can be left by the student at any time. A practice interview (item G3) is entered only by starting a
  * session for a chosen career, never by a message, so no intent calls it in.
  */
 @Component
@@ -35,29 +35,6 @@ public class AssistantFlows {
             return interview;
         }
         return CvCoachingFlow.NAME.equals(state.flow()) ? coaching : null;
-    }
-
-    /** The reply that enters the flow a message called for, or null when the intent calls for none. */
-    Reply enteredBy(Intent intent, ConversationState state) {
-        return switch (intent) {
-            case PROFILE_BUILD -> onboarding.begin(state);
-            case EXPLORE -> exploration.begin(state);
-            default -> null;
-        };
-    }
-
-    /**
-     * Whether the message would start again, by a vote alone, the flow the conversation has just finished (where-to-start plan,
-     * Phase 1): "what should I do now?" lies near the exploration's phrases, and Muiyuro's transcript got the four questions
-     * again. Such a message is answered with what to do next instead, which offers the flow again on a button.
-     */
-    static boolean wouldRestartEnded(Detection detection, ConversationState state) {
-        String flow = switch (detection.intent()) {
-            case PROFILE_BUILD -> OnboardingFlow.NAME;
-            case EXPLORE -> ExplorationFlow.NAME;
-            default -> null;
-        };
-        return flow != null && flow.equals(state.endedFlow()) && detection.by() == Detection.Source.VOTE;
     }
 
     /** Whether a practice interview's latest message is guidance a stronger version can follow (Decision 83(e)). */

@@ -81,9 +81,11 @@ and any cloud LLM call other than Fireworks AI (Decision 90, which lifted the
 earlier exclusion for that provider only). Redis is not added; Decision 64(e)
 says when to revisit it (a backend of more than one instance). **Token streaming over
 Server-Sent Events is in scope** (Decision 64, superseding Decision 2 and
-NFR-10): plain HTTP through the same origin and Caddy. It is one assistant with
-flows and server-side tools chosen by rules (the model chooses them from Sprint 2),
-which is not multi-agent.
+NFR-10): plain HTTP through the same origin and Caddy. It is one assistant whose
+model chooses its server-side tools in a bounded loop (Decision 92: at most four
+rounds a turn), beside the flows that keep their own steps, which is not multi-agent.
+Web search goes only to Tavily's search API (Decision 90(i)), trusted sites first;
+Context7 and MCP are not used in the product.
 
 ---
 
@@ -187,9 +189,18 @@ reproducibility claim (known issue K10). Fix it here, commit, pull there.
   token budget counted from `llm_usage`, and time limits of 60 s (chat) and 180 s
   (CV review). A student who has not agreed to the current consent statement
   (`User.CONSENT_VERSION`) is refused the model.
-- **Retrieval refuses rather than guesses** (FR-03): when no passage clears the
-  similarity threshold, **no model call is made** and the student is told what
-  the knowledge base does cover.
+- **Answers come in tiers and never guess a Kenyan fact** (Decision 92, superseding
+  FR-03's refusal): the knowledge base first; for an in-scope question it does not
+  cover, a web search, trusted sites first, labelled "From the web" and cited `[Wn]`;
+  a general idea from the model's own knowledge. A Kenya-specific figure (a fee, a
+  grade or cut-off, pay) with no marker is taken out by `AnswerChecks`, and a pay
+  question whose answer cites nothing gets the fixed reply. Distress still makes **no
+  model call** (`InputScreen`).
+- **Tools act only on the caller.** Every tool in `AssistantToolbox` reads the
+  student the turn took from the token; no tool takes a student as an argument, a
+  tool that proposes a change only shows a card, and after a web search in the same
+  turn no change is proposed at all. Only a masked query the model wrote is sent to
+  Tavily.
 - **Personal data is runtime-only** (DR-04, DR-08): it never trains anything,
   and a purge must leave the curated artifacts intact.
 

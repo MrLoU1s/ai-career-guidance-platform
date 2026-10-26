@@ -33,7 +33,7 @@ import com.jayway.jsonpath.JsonPath;
  * PostgreSQL. A vote is the caller's own and only on an answer built from sources; a "not helpful" adds one to an aggregate that
  * holds no user and no text, changing it back takes it off again, and the vote is read back with the conversation.
  */
-@SpringBootTest(properties = "app.assistant.intent.preload=false")
+@SpringBootTest
 @AutoConfigureMockMvc
 @Import(PostgresTestcontainersConfiguration.class)
 class FeedbackIntegrationTest {
@@ -124,7 +124,7 @@ class FeedbackIntegrationTest {
     @Test
     void theGapLogHoldsNoUserAndNoText() {
         assertThat(jdbc.queryForList("SELECT column_name FROM information_schema.columns WHERE table_name = 'gap_log' "
-                + "ORDER BY ordinal_position", String.class)).containsExactly("day", "kind", "topic", "kb_version", "count");
+                + "ORDER BY ordinal_position", String.class)).containsExactly("day", "kind", "topic", "kb_version", "count", "source_url");
     }
 
     @Test

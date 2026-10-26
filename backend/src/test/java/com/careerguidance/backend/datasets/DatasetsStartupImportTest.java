@@ -17,7 +17,7 @@ import com.careerguidance.backend.PostgresTestcontainersConfiguration;
  * the model server and the recommender stood in for. The import-on-startup setting is on here and off everywhere else.
  */
 // The intent examples are embedded by the same encoder at start-up; this test counts what the import embeds.
-@SpringBootTest(properties = { "app.datasets.import-on-startup=true", "app.assistant.intent.preload=false" })
+@SpringBootTest(properties = "app.datasets.import-on-startup=true")
 @Import({PostgresTestcontainersConfiguration.class, DatasetImportIntegrationTest.Fakes.class})
 class DatasetsStartupImportTest {
 

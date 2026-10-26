@@ -19,7 +19,7 @@ import com.careerguidance.backend.profile.ProfileView;
 @Component
 public class NextStepSuggestion {
 
-    /** The start of the two suggestions about the top career; the career's title follows ({@link WhatNext} reads it back). */
+    /** The start of the two suggestions about the top career; the career's title follows (the next_steps tool reads it back). */
     static final String REVIEW_FOR = "Review your CV for ";
     static final String PRACTISE_FOR = "Practise an interview for ";
 

@@ -107,7 +107,7 @@ public class InterviewFlow implements Flow {
     private static final Pattern LABEL_AT_START = Pattern.compile("^[\\s*_#>\\-]*next\\s+question[\\s*_]*:[\\s*_]*",
             Pattern.CASE_INSENSITIVE);
 
-    private final GuidanceFlow guidance;
+    private final FlowWriter guidance;
     private final PromptBuilder prompts;
     private final RetrievalService retrieval;
     private final CareerFacts careers;
@@ -115,7 +115,7 @@ public class InterviewFlow implements Flow {
     private final AssistantProperties settings;
     private final RetrievalRules rules;
 
-    public InterviewFlow(GuidanceFlow guidance, PromptBuilder prompts, RetrievalService retrieval, CareerFacts careers,
+    public InterviewFlow(FlowWriter guidance, PromptBuilder prompts, RetrievalService retrieval, CareerFacts careers,
             JdbcTemplate jdbc, AssistantProperties settings, RetrievalRules rules) {
         this.guidance = guidance;
         this.prompts = prompts;

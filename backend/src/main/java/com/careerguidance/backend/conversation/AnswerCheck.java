@@ -107,7 +107,7 @@ public final class AnswerCheck {
      * bracket or emphasis mark after it) and its last line break, so a half-written sentence or list item is
      * dropped. Nothing complete left means an empty string.
      */
-    static String trimToLastCompleteEnd(String text) {
+    public static String trimToLastCompleteEnd(String text) {
         int end = -1;
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);

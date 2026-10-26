@@ -33,9 +33,15 @@ class ConversationConfig {
         return new GenerationGuard(settings.maxConcurrent(), settings.queueDepth());
     }
 
-    /** Idle-time jobs (design record 3.8; Decision 80(f)): the rolling summary and, where switched on, extracted notes. */
+    /** Background jobs (design record 3.8; plan M-21): extracted notes, where switched on. Ordinary jobs, one at a time. */
     @Bean
-    BackgroundWork backgroundWork(GenerationGuard guard, com.careerguidance.backend.assistant.AssistantProperties assistant) {
-        return new IdleBackgroundWork(guard, assistant.background().enabled(), assistant.background().pause());
+    BackgroundWork backgroundWork(com.careerguidance.backend.assistant.AssistantProperties assistant) {
+        return new QueuedBackgroundWork(assistant.background().enabled());
+    }
+
+    /** One round of the guidance turn's tool loop (Decision 92(a)), through the one door to the hosted model. */
+    @Bean
+    ChatModel chatModel(ChatCompletions completions, GenerationProperties settings) {
+        return new OpenAiCompatibleChatModel(completions, settings);
     }
 }
