@@ -157,7 +157,7 @@ export const ask = (conversationId, question) =>
 // `more` is the "Tell me more" button (item X2): the server stores and answers its own fixed words and makes no new search.
 // `rewrite` is "Show me a stronger version" under the guidance of a practice interview answer (Decision 83(e)): likewise the server's own
 // words, no new search, and the reply is a rewrite of the student's latest answer.
-export async function askStreaming(conversationId, question, { onStatus, onDelta, more = false, rewrite = false } = {}) {
+export async function askStreaming(conversationId, question, { onStatus, onDelta, onReset, more = false, rewrite = false } = {}) {
   const session = loadSession()
   if (session === null) {
     sessionEnded()
@@ -193,7 +193,7 @@ export async function askStreaming(conversationId, question, { onStatus, onDelta
       }
       throw problem(response.status, payload)
     }
-    return await readEvents(response.body, { onStatus, onDelta })
+    return await readEvents(response.body, { onStatus, onDelta, onReset })
   } catch (error) {
     throw error instanceof ApiError ? error : new ApiError(error?.name === 'AbortError' ? 'timeout' : 'network')
   } finally {
@@ -202,7 +202,7 @@ export async function askStreaming(conversationId, question, { onStatus, onDelta
 }
 
 /** Reads server-sent events until the stream ends; returns the `done` message, or throws the `error` event's problem. */
-async function readEvents(body, { onStatus, onDelta }) {
+async function readEvents(body, { onStatus, onDelta, onReset }) {
   const reader = body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
@@ -228,6 +228,9 @@ async function readEvents(body, { onStatus, onDelta }) {
       onStatus?.(payload.step)
     } else if (event === 'delta') {
       onDelta?.(payload.text ?? '')
+    } else if (event === 'reset') {
+      // the text so far was not the answer: the assistant went on to use a tool (Decision 92)
+      onReset?.()
     } else if (event === 'done') {
       done = payload
     } else if (event === 'error') {

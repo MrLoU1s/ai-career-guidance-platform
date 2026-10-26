@@ -1,29 +1,35 @@
 // The words the chat screen adds of its own (derived copy, Decision 52(a); Decision 53, D4). Everything else it shows
 // is the server's: the answers, the "not covered" reply, and the refusal and retry messages, as sent.
 
-export const EMPTY_THREAD = 'Ask a career question. Each answer names the documents it was retrieved from.'
+export const EMPTY_THREAD =
+  'Ask about careers, courses, skills, CVs or interviews. Answers show where their facts come from.'
 export const PLACEHOLDER_FIRST = 'Ask a career question…'
 export const PLACEHOLDER_FOLLOW_UP = 'Ask a follow-up question…'
 export const NO_CONVERSATIONS = 'No conversations yet.'
-// Item X2: the question the "Tell me more" button asks, as the pending message shows it. The server stores its own fixed
-// words for the click, whatever this says.
-export const MORE_QUESTION = 'Tell me more'
 // Item P3: the heading over the questions an empty conversation offers. Picking one only fills the box.
 export const STARTERS_HEADING = 'Questions to start with'
 
 // While an answer is on its way. On the hosted model (Decision 90) an answer takes a few seconds; the server gives up at 60 s.
-export const PROGRESS = 'Finding the relevant passages and writing an answer. This usually takes a few seconds.'
+// The step the server reports replaces the general sentence (Decision 92, plan M-22: no separate "taking longer" sentence and no
+// status polling in the chat, since the stream itself says when a question is queued).
+export const PROGRESS = 'Working on your answer…'
 export const SLOW = 'This is taking longer than usual. It can take up to a minute.'
 export const NEXT_IN_LINE = 'Your question is next in line.'
-// The steps the server reports while it works (item B4), in the order it reaches them. A step this list does not know
-// leaves the general sentence above.
+// The steps the server reports while it works (item B4). A guidance turn says what each tool it uses is doing; the flows report
+// the older steps. A step this list does not know leaves the general sentence above.
 export const STEP_COPY = {
+  thinking: 'Thinking…',
   understanding: 'Reading your question…',
   'reading-profile': 'Looking at your profile…',
+  reading: 'Reading the platform’s careers data…',
   searching: 'Searching the knowledge base…',
+  'searching-web': 'Searching trusted sites…',
   queued: NEXT_IN_LINE,
   writing: 'Writing your answer…',
 }
+// The list under an answer that used the web tier (v2 plan 6.6): each page cited, with its site and the day it was read.
+export const WEB_SOURCES = 'From the web:'
+export const WEB_READ = 'read'
 
 // When the request itself, and not the server, ended without an answer (a timeout, after the thread was re-read).
 export const NO_ANSWER = 'No answer arrived. Please try again.'

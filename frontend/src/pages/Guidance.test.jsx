@@ -292,49 +292,16 @@ describe('asking (NFR-10, NFR-11; Decision 35(e); Decision 53, D4)', () => {
     expect(api.count('POST /api/conversations')).toBe(0)
   })
 
-  it('admits after a while that the answer is slow', async () => {
+  it('says what the assistant is doing and never polls or admits slowness by a timer (Decision 92, plan M-22)', async () => {
     const gate = deferred()
     open('/guidance', newConversationRoutes(gate))
     await screen.findByText(NO_CONVERSATIONS)
     await userEvent.type(box(), 'A question{Enter}')
     expect(await screen.findByText(PROGRESS)).toBeInTheDocument()
-    expect(await screen.findByText(SLOW, {}, { timeout: 3000 })).toBeInTheDocument()
-    expect(screen.queryByText(PROGRESS)).not.toBeInTheDocument()
-    gate.resolve(reply(200, answer))
-    await screen.findByText('Start with your contact details.')
-  })
-
-  it('polls the answer status only while its own question is in flight, and says when it is next in line', async () => {
-    const gate = deferred()
-    open('/guidance', newConversationRoutes(gate, {
-      'GET /api/conversations/answer-status': [reply(200, { state: 'ANSWERING' }), reply(200, { state: 'WAITING' })],
-    }))
-    await screen.findByText(NO_CONVERSATIONS)
-    await new Promise((resolve) => setTimeout(resolve, 350))
-    expect(api.count('GET /api/conversations/answer-status')).toBe(0) // idle: no polling
-
-    await userEvent.type(box(), 'A question{Enter}')
-    expect(await screen.findByText(NEXT_IN_LINE, {}, { timeout: 3000 })).toBeInTheDocument()
-    expect(screen.queryByText(PROGRESS)).not.toBeInTheDocument()
-
-    gate.resolve(reply(200, answer))
-    await screen.findByText('Start with your contact details.')
-    const polled = api.count('GET /api/conversations/answer-status')
-    await new Promise((resolve) => setTimeout(resolve, 350))
-    expect(api.count('GET /api/conversations/answer-status')).toBe(polled) // stopped with the question
-  })
-
-  it('carries on, unchanged, if the status call fails', async () => {
-    const gate = deferred()
-    open('/guidance', newConversationRoutes(gate, {
-      'GET /api/conversations/answer-status': reply(500, { status: 500, detail: 'Something went wrong. Please try again.' }),
-    }))
-    await screen.findByText(NO_CONVERSATIONS)
-    await userEvent.type(box(), 'A question{Enter}')
-    await screen.findByText(PROGRESS)
-    await waitFor(() => expect(api.count('GET /api/conversations/answer-status')).toBeGreaterThan(0))
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    expect(screen.queryByText(SLOW)).not.toBeInTheDocument()
     expect(screen.getByText(PROGRESS)).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(api.count('GET /api/conversations/answer-status')).toBe(0)
     gate.resolve(reply(200, answer))
     await screen.findByText('Start with your contact details.')
   })
@@ -697,78 +664,104 @@ describe('the passage markers in an answer (item T1; Decision 66(f))', () => {
   })
 })
 
-describe('"Tell me more" (item X2; Decision 66(g))', () => {
-  const more = { kind: 'MORE', target: 'MORE', label: 'Tell me more' }
-  const tellMe = { messageId: 3, sender: 'STUDENT', content: 'Tell me more', createdAt: at, retrievedFrom: [] }
-  const fuller = { ...answer, messageId: 4, content: 'There is more to say.', actions: [] }
+describe('follow-up questions and web sources (Decision 92)', () => {
+  const followUps = [
+    { kind: 'SAY', target: 'SAY', label: 'How long should my CV be?' },
+    { kind: 'SAY', target: 'SAY', label: 'What goes at the top?' },
+  ]
+  const webAnswer = {
+    messageId: 2,
+    sender: 'ASSISTANT',
+    content: 'From the web\nKUCCPS publishes the weights each year [W1]. This is not from the platform\'s checked knowledge base.',
+    createdAt: at,
+    retrievedFrom: [],
+    citations: [],
+    webSources: [
+      { number: 1, site: 'KUCCPS', title: 'Cluster weights', url: 'https://www.kuccps.net/weights', readOn: '27 October 2026' },
+    ],
+    rateable: true,
+  }
 
-  it('is a button under the latest answer only, beside the other next steps', async () => {
+  it('offers the follow-up questions as buttons under the latest answer, and a press sends its words', async () => {
+    const gate = deferred()
+    const pages = { ...answer, messageId: 4, content: 'One or two pages.' }
+    let answered = false
     open('/guidance/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
-      'GET /api/conversations/2/messages': reply(200, [
-        { ...ask, messageId: 1 },
-        { ...answer, messageId: 2, actions: [more] },
-        { ...ask, messageId: 3, content: 'And what about an actuary?' },
-        { ...answer, messageId: 4, actions: [more, { kind: 'OPEN', target: 'CV_REVIEW', label: 'Review my CV for Actuary', careerId: 'C014' }] },
-      ]),
+      'GET /api/conversations/2/messages': () => reply(200, answered
+        ? [ask, { ...answer, actions: followUps }, { ...ask, messageId: 3, content: 'How long should my CV be?' }, pages]
+        : [ask, { ...answer, actions: followUps }]),
+      'POST /api/conversations/2/messages': () => gate.promise.then((response) => {
+        answered = true
+        return response
+      }),
     })
+    const user = userEvent.setup()
 
-    const steps = await screen.findByRole('list', { name: 'Next steps' })
+    await user.click(await screen.findByRole('button', { name: 'How long should my CV be?' }))
 
-    expect(within(steps).getAllByRole('button').map((button) => button.textContent)).toEqual(['Tell me more'])
-    expect(within(steps).getAllByRole('link').map((link) => link.textContent)).toEqual(['Review my CV for Actuary'])
-    expect(screen.getAllByRole('button', { name: 'Tell me more' })).toHaveLength(1)
+    expect(api.bodyOf('POST /api/conversations/2/messages')).toEqual({ question: 'How long should my CV be?' })
+    gate.resolve(reply(200, pages))
+    expect(await screen.findByText('One or two pages.')).toBeInTheDocument()
   })
 
-  it('is not shown when the server did not offer it', async () => {
+  it('shows no "Tell me more" under an older answer that stored one, since the button is gone', async () => {
     open('/guidance/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
-      'GET /api/conversations/2/messages': reply(200, [ask, { ...answer, actions: [] }]),
+      'GET /api/conversations/2/messages': reply(200, [ask, { ...answer, actions: [{ kind: 'MORE', target: 'MORE', label: 'Tell me more' }] }]),
     })
     await screen.findByText('Start with your contact details.')
 
     expect(screen.queryByRole('button', { name: 'Tell me more' })).not.toBeInTheDocument()
   })
 
-  it('sends the click as the button, without touching the question box, shows it pending, then the fuller answer', async () => {
-    const gate = deferred()
+  it('lists the web pages an answer cites, each with its site, a link to the page and the day it was read', async () => {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
+      'GET /api/conversations/2/messages': reply(200, [ask, webAnswer]),
+    })
+
+    const page = await screen.findByRole('link', { name: 'Cluster weights' })
+
+    expect(page).toHaveAttribute('href', 'https://www.kuccps.net/weights')
+    expect(page).toHaveAttribute('target', '_blank')
+    expect(page).toHaveAttribute('rel', 'noopener noreferrer nofollow')
+    expect(screen.getByText('From the web:')).toBeInTheDocument()
+    expect(screen.getByText(/read 27 October 2026/)).toBeInTheDocument()
+    // the marker is a link to its entry; no "Retrieved from" line, since no document was cited
+    expect(screen.getByRole('link', { name: 'Web source W1: KUCCPS' })).toHaveAttribute('href', '#message-2-web-1')
+    expect(screen.queryByText('Retrieved from:')).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Was this helpful?' })).toBeInTheDocument()
+  })
+
+  it('drops what was streamed before a tool call, and hides the closing follow-up list while the answer is written', async () => {
+    const sse = eventStream()
     let answered = false
-    open('/guidance/2', {
-      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
-      'GET /api/conversations/2/messages': () =>
-        reply(200, answered ? [ask, { ...answer, actions: [more] }, tellMe, fuller] : [ask, { ...answer, actions: [more] }]),
-      'POST /api/conversations/2/messages': () => gate.promise.then((response) => {
-        answered = true
-        return response
-      }),
-      'GET /api/conversations/answer-status': reply(200, { state: 'ANSWERING' }),
+    open('/guidance', {
+      'GET /api/conversations': () => reply(200, answered ? [conversation(7, 'What goes in a CV?')] : []),
+      'POST /api/conversations': () => reply(201, { conversationId: 7, startedAt: at }),
+      'GET /api/conversations/7/messages': () => reply(200, answered ? [ask, answer] : []),
+      'POST /api/conversations/7/messages': () => ({ status: 200, stream: sse.stream }),
     })
     const user = userEvent.setup()
-    await user.type(await screen.findByLabelText('Your question'), 'a draft I have not sent')
+    await user.type(await screen.findByLabelText('Your question'), 'What goes in a CV?')
+    await user.click(send())
 
-    await user.click(await screen.findByRole('button', { name: 'Tell me more' }))
+    sse.send(frame('delta', { text: 'Let me look that up.' }))
+    expect(await within(thread()).findByText('Let me look that up.')).toBeInTheDocument()
+    sse.send(frame('reset', {}))
+    sse.send(frame('status', { step: 'searching-web' }))
+    expect(await screen.findByText(STEP_COPY['searching-web'])).toBeInTheDocument()
+    expect(within(thread()).queryByText('Let me look that up.')).not.toBeInTheDocument()
 
-    expect(await within(thread()).findByText('Tell me more')).toBeInTheDocument()
-    expect(api.bodyOf('POST /api/conversations/2/messages')).toEqual({ question: 'Tell me more', more: true })
-    expect(box()).toBeDisabled()
-    gate.resolve(reply(200, fuller))
-    expect(await screen.findByText('There is more to say.')).toBeInTheDocument()
-    expect(box()).toHaveValue('a draft I have not sent')
-    expect(screen.queryByRole('button', { name: 'Tell me more' })).not.toBeInTheDocument()
+    sse.send(frame('delta', { text: 'Start with your contact details.\n\nFollow-up questions:\n- What next?' }))
+    expect(await within(thread()).findByText('Start with your contact details.')).toBeInTheDocument()
+    expect(within(thread()).queryByText(/What next\?/)).not.toBeInTheDocument()
+
+    answered = true
+    sse.send(frame('done', answer))
+    sse.close()
+    expect(await within(thread()).findByText('Then list your experience.')).toBeInTheDocument()
   })
 
-  it("shows the server's words when it cannot, and puts nothing in the question box", async () => {
-    open('/guidance/2', {
-      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
-      'GET /api/conversations/2/messages': reply(200, [ask, { ...answer, actions: [more] }]),
-      'POST /api/conversations/2/messages': reply(409, { status: 409, detail: 'There is nothing more to add to the latest answer.' }),
-    })
-    const user = userEvent.setup()
-
-    await user.click(await screen.findByRole('button', { name: 'Tell me more' }))
-
-    expect(await screen.findByText('There is nothing more to add to the latest answer.')).toBeInTheDocument()
-    expect(box()).toHaveValue('')
-    expect(box()).toBeEnabled()
-  })
 })

@@ -84,6 +84,11 @@ export function ChatProvider({ children }) {
             asking.text += piece
             setPending((current) => (current === null ? null : { ...current, text: asking.text }))
           },
+          // what was written before a tool call is not the answer (Decision 92): the screen drops it and waits for the next words
+          onReset: () => {
+            asking.text = ''
+            setPending((current) => (current === null ? null : { ...current, text: '' }))
+          },
         })
       } catch (error) {
         if (error?.status === 401) {

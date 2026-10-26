@@ -3,7 +3,6 @@ import { Plus, SendHorizontal } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
 import {
-  getAnswerStatus,
   getMessages,
   getProfile,
   getStarters,
@@ -22,7 +21,6 @@ import { FLOWS } from '../chat/flows.js'
 import { applyChange } from '../chat/profileChange.js'
 import {
   EMPTY_THREAD,
-  MORE_QUESTION,
   NO_CONVERSATIONS,
   OTHER_CONVERSATION,
   PLACEHOLDER_FIRST,
@@ -30,7 +28,6 @@ import {
   STARTERS_HEADING,
   STEP_COPY,
 } from '../chat/copy.js'
-import { STATUS_POLL_MS } from '../chat/timing.js'
 
 /** A question can be at most this long (AskRequest.MAX_LENGTH, 2000 characters). */
 const MAX_QUESTION_LENGTH = 2000
@@ -51,9 +48,10 @@ function labelOf(conversation) {
 const same = (a, b) => String(a ?? '') === String(b ?? '')
 
 // FR-03 / UC-03, screens S9 (Figure 4.11). The list of the student's conversations, the thread with each answer's
-// "Retrieved from:" line, and the question box. Everything the server says is shown as sent; the words this screen
-// adds are in chat/copy.js. An answer is shown as it is written (item B4, Decision 64) and replaced by the stored message
-// at the end. There is no copy, rename or delete control; feedback arrives with item X3.
+// "Retrieved from:" line and, since Decision 92, its web sources, and the question box. Everything the server says is shown as
+// sent; the words this screen adds are in chat/copy.js. An answer is shown as it is written (item B4, Decision 64) and replaced by
+// the stored message at the end; the step the stream reports says what the assistant is doing, so the screen no longer polls for
+// it. Follow-up questions arrive as buttons that send their words. There is no copy, rename or delete control.
 export function Guidance() {
   const { conversationId: param } = useParams()
   const conversationId = param ?? null
@@ -68,7 +66,6 @@ export function Guidance() {
   // cleared at once and a reload or a later visit starts with an empty box (G-c acceptance test 8).
   const [text, setText] = useState(() => location.state?.draft ?? '')
   const [alert, setAlert] = useState(null)
-  const [waiting, setWaiting] = useState(false)
   // Three questions for a new conversation (item P3), from the student's own profile and recommendations. A failure
   // shows none: they are a convenience and nothing depends on them.
   const [starters, setStarters] = useState([])
@@ -157,29 +154,6 @@ export function Guidance() {
     setAlert(null)
   }, [conversationId])
 
-  // While this conversation's question is in flight, ask now and then whether it is queued (D5). Never otherwise.
-  useEffect(() => {
-    if (!showingPending) {
-      setWaiting(false)
-      return undefined
-    }
-    let current = true
-    const timer = setInterval(async () => {
-      try {
-        const status = await getAnswerStatus()
-        if (current) {
-          setWaiting(status.state === 'WAITING')
-        }
-      } catch {
-        // A failed status call changes nothing: the progress text stays and the question is unaffected.
-      }
-    }, STATUS_POLL_MS)
-    return () => {
-      current = false
-      clearInterval(timer)
-    }
-  }, [showingPending])
-
   useEffect(() => {
     bottom.current?.scrollIntoView?.({ block: 'end' })
   }, [thread.messages.length, showingPending])
@@ -199,15 +173,6 @@ export function Guidance() {
     },
     [text, pending, send, conversationId, thread.messages.length],
   )
-
-  // "Tell me more" (item X2): the server decides where the button goes; this only sends the click. It adds no text to the box.
-  const tellMore = useCallback(() => {
-    if (pending !== null) {
-      return
-    }
-    setAlert(null)
-    send({ conversationId, question: MORE_QUESTION, knownMessages: thread.messages.length, more: true })
-  }, [pending, send, conversationId, thread.messages.length])
 
   // A question that could mean several careers (item U4): the button asks the student's last question again, about the career
   // chosen. The words are the student's own question with the career's title added, so the assistant finds the career in them.
@@ -351,13 +316,14 @@ export function Guidance() {
                   content={message.content}
                   retrievedFrom={message.retrievedFrom}
                   citations={message.citations}
+                  webSources={message.webSources}
+                  rateable={message.rateable}
                   cards={message.cards}
                   afterActions={message.afterActions}
                   helpful={message.helpful}
                   conversationId={conversationId}
                   // Next steps belong to the latest answer only: under an older one they would point at a moment that has passed.
                   actions={index === thread.messages.length - 1 && !showingPending ? message.actions : undefined}
-                  onMore={tellMore}
                   onChoose={choose}
                   onConfirm={confirmChange}
                   onSay={say}
@@ -367,7 +333,7 @@ export function Guidance() {
               ))}
               {showingPending && <Message sender="STUDENT" content={pending.question} pending />}
               {showingPending && pending.text === '' && (
-                <AnswerProgress startedAt={pending.startedAt} waiting={waiting} step={pending.step} />
+                <AnswerProgress startedAt={pending.startedAt} step={pending.step} />
               )}
               {showingPending && pending.text !== '' && (
                 <>

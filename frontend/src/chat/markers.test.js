@@ -35,6 +35,18 @@ describe('splitMarkers (item T1)', () => {
   it('does not read ordinary brackets as markers', () => {
     expect(splitMarkers('A [note] and [year 2026].', citations)).toEqual(['A [note] and [year 2026].'])
   })
+
+  it('cuts at a web marker the platform checked, and leaves one it did not (Decision 92)', () => {
+    const web = [{ number: 1, site: 'KUCCPS' }]
+    expect(splitMarkers('Weights [W1] and a fact [2]. Made up [W4].', citations, web)).toEqual([
+      'Weights ',
+      { web: 1 },
+      ' and a fact ',
+      { sources: [2] },
+      '. Made up [W4].',
+    ])
+    expect(splitMarkers('Only the web [W1].', [], web)).toEqual(['Only the web ', { web: 1 }, '.'])
+  })
 })
 
 describe('hideMarkers (the streamed preview)', () => {
@@ -51,5 +63,12 @@ describe('hideMarkers (the streamed preview)', () => {
 
   it('returns a text without markers exactly as it is', () => {
     expect(hideMarkers('Nothing  to  hide .')).toBe('Nothing  to  hide .')
+  })
+
+  it('hides web markers and the closing follow-up list, which arrive as links and buttons', () => {
+    expect(hideMarkers('From the web\nWeights change [W1].\n\nFollow-up questions:\n- What next?')).toBe(
+      'From the web\nWeights change.',
+    )
+    expect(hideMarkers('Half a web marker [W')).toBe('Half a web marker ')
   })
 })

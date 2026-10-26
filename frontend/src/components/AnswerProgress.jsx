@@ -13,7 +13,8 @@ const CHAT_WORDS = { progress: PROGRESS, slow: SLOW, nextInLine: NEXT_IN_LINE }
  *
  * @param startedAt when the request was sent (milliseconds), so the wait survives leaving and returning
  * @param waiting true while the server reports the request queued for the model
- * @param slowAfterMs how long before the text admits the wait is long (a chat answer: a minute; a CV review: four)
+ * @param slowAfterMs how long before the text admits the wait is long (a CV review: 90 s), or null for never (the chat, whose steps
+ *        say what is happening: plan M-22)
  * @param words the three sentences: while it runs, when it is slow, and while it is queued
  * @param step the step the server last reported (item B4), or null; it replaces the general sentence while the wait is
  *        not yet long, and "queued" is the same thing as waiting
@@ -27,9 +28,13 @@ export function ProgressIndicator({
   step = null,
   steps = {},
 }) {
-  const [slow, setSlow] = useState(() => Date.now() - startedAt >= slowAfterMs)
+  const [slow, setSlow] = useState(() => slowAfterMs !== null && Date.now() - startedAt >= slowAfterMs)
 
   useEffect(() => {
+    if (slowAfterMs === null) {
+      setSlow(false)
+      return undefined
+    }
     const remaining = slowAfterMs - (Date.now() - startedAt)
     if (remaining <= 0) {
       setSlow(true)
@@ -60,11 +65,11 @@ export function ProgressIndicator({
   )
 }
 
-/** The chat's own: a message in the thread, in the chat's words and after a minute. */
-export function AnswerProgress({ startedAt, waiting, step }) {
+/** The chat's own: a message in the thread, in the chat's words, saying the step the server reports and nothing about time. */
+export function AnswerProgress({ startedAt, waiting = false, step }) {
   return (
     <li className="flex justify-start">
-      <ProgressIndicator startedAt={startedAt} waiting={waiting} step={step} steps={STEP_COPY} />
+      <ProgressIndicator startedAt={startedAt} waiting={waiting} step={step} steps={STEP_COPY} slowAfterMs={null} />
     </li>
   )
 }

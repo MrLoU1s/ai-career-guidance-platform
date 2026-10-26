@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 
 import { rateAnswer } from '../api.js'
 import { destinationOf } from '../chat/actions.js'
+import { WEB_READ, WEB_SOURCES } from '../chat/copy.js'
 import { hideMarkers, splitMarkers } from '../chat/markers.js'
 import { Cards } from './Cards.jsx'
 import { TextLink } from './ui.jsx'
@@ -19,6 +20,7 @@ export function paragraphs(content) {
 }
 
 const sourceId = (messageId, position) => `message-${messageId}-source-${position}`
+const webId = (messageId, number) => `message-${messageId}-web-${number}`
 
 // Item X3: connective copy (Decision 52(a)) for the vote under an answer.
 export const RATE_QUESTION = 'Was this helpful?'
@@ -94,10 +96,20 @@ function goToSource(event, id) {
  * being the position of its passage's document in the numbered sources line, and links to that entry; two passages of one
  * document show the same number once. The pieces come from plain text, so no markup the model wrote is ever rendered.
  */
-function WithMarkers({ text, messageId, citations, retrievedFrom }) {
-  return splitMarkers(text, citations).map((piece, index) =>
+function WithMarkers({ text, messageId, citations, retrievedFrom, webSources }) {
+  return splitMarkers(text, citations, webSources).map((piece, index) =>
     typeof piece === 'string' ? (
       <Fragment key={index}>{piece}</Fragment>
+    ) : piece.web !== undefined ? (
+      <a
+        key={index}
+        href={`#${webId(messageId, piece.web)}`}
+        aria-label={`Web source W${piece.web}: ${webSources.find((source) => source.number === piece.web)?.site ?? ''}`}
+        onClick={(event) => goToSource(event, webId(messageId, piece.web))}
+        className="rounded font-semibold text-ink underline underline-offset-2 transition duration-150 hover:bg-muted-bg"
+      >
+        [W{piece.web}]
+      </a>
     ) : (
       <Fragment key={index}>
         {piece.sources.map((position) => (
@@ -133,6 +145,8 @@ export function Message({
   content,
   retrievedFrom = [],
   citations = [],
+  webSources = [],
+  rateable = null,
   actions = [],
   cards = [],
   afterActions = null,
@@ -197,7 +211,9 @@ export function Message({
     })
     .filter((item) => item !== null)
   const shown = !student && pending ? hideMarkers(content) : content
-  const linked = !student && !pending && messageId !== undefined && retrievedFrom.length > 0
+  const linked = !student && !pending && messageId !== undefined && (retrievedFrom.length > 0 || webSources.length > 0)
+  // "Was this helpful?" goes under an answer the server says can be rated (Decision 92); an older reply has no flag, so its sources say
+  const canRate = !student && !pending && messageId !== undefined && (rateable ?? retrievedFrom.length > 0)
   return (
     <li className={`flex ${student ? 'justify-end' : 'justify-start'}`}>
       <div
@@ -208,7 +224,13 @@ export function Message({
         {paragraphs(shown).map((paragraph, index) => (
           <p key={index} className="whitespace-pre-line break-words">
             {linked ? (
-              <WithMarkers text={paragraph} messageId={messageId} citations={citations} retrievedFrom={retrievedFrom} />
+              <WithMarkers
+                text={paragraph}
+                messageId={messageId}
+                citations={citations}
+                retrievedFrom={retrievedFrom}
+                webSources={webSources}
+              />
             ) : (
               paragraph
             )}
@@ -231,7 +253,29 @@ export function Message({
             <TextLink to="/sources">Sources and credits</TextLink>
           </p>
         )}
-        {linked && conversationId !== null && <Rating conversationId={conversationId} messageId={messageId} helpful={helpful} />}
+        {!student && webSources.length > 0 && (
+          <div className="flex flex-col gap-1 border-t border-border-tint pt-2 text-muted-ink">
+            <span className="font-semibold text-ink">{WEB_SOURCES}</span>
+            <ul className="flex flex-col gap-1">
+              {webSources.map((source) => (
+                <li key={source.number} id={webId(messageId, source.number)} tabIndex={-1} className="break-words rounded">
+                  [W{source.number}] {source.site}:{' '}
+                  {/* the address the search returned, never one the model wrote (Decision 92(h)) */}
+                  <a
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                    className="text-ink underline underline-offset-2 transition duration-150 hover:bg-muted-bg"
+                  >
+                    {source.title}
+                  </a>
+                  {source.readOn ? `, ${WEB_READ} ${source.readOn}` : ''}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {canRate && conversationId !== null && <Rating conversationId={conversationId} messageId={messageId} helpful={helpful} />}
         {rendered.length > 0 && (
           <ul aria-label="Next steps" className="flex flex-wrap gap-2">
             {rendered}
