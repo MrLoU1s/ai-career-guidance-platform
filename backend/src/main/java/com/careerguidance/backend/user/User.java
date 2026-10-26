@@ -46,6 +46,19 @@ public class User {
     @Column(name = "consented_at")
     private Instant consentedAt;
 
+    /**
+     * Which consent statement the student agreed to (v2 plan 6.3). A student below {@link #CONSENT_VERSION} is asked again before
+     * anything of theirs is sent to the hosted model.
+     */
+    @Column(name = "consent_version", nullable = false)
+    private int consentVersion;
+
+    /**
+     * The current consent statement: 1 was version 1's (a model on the same server), 2 is version 2's (Decision 90). Raised in
+     * the same change as the statement's text, so an older account is asked again.
+     */
+    public static final int CONSENT_VERSION = 2;
+
     protected User() {
         // for JPA
     }
@@ -59,6 +72,7 @@ public class User {
     public static User newStudent(String email, Instant consentedAt) {
         User user = new User(email, Role.STUDENT);
         user.consentedAt = consentedAt;
+        user.consentVersion = CONSENT_VERSION;
         return user;
     }
 
@@ -119,6 +133,16 @@ public class User {
 
     public int getTokenVersion() {
         return tokenVersion;
+    }
+
+    public int getConsentVersion() {
+        return consentVersion;
+    }
+
+    /** The student agreed to the current statement at {@code when}. */
+    public void acceptCurrentConsent(Instant when) {
+        this.consentedAt = when;
+        this.consentVersion = CONSENT_VERSION;
     }
 
     public Instant getConsentedAt() {

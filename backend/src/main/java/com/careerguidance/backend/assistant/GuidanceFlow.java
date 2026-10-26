@@ -15,6 +15,8 @@ import com.careerguidance.backend.conversation.GenerationClient;
 import com.careerguidance.backend.conversation.GenerationClient.ChatMessage;
 import com.careerguidance.backend.conversation.GenerationClient.Generation;
 import com.careerguidance.backend.conversation.GenerationGuard;
+import com.careerguidance.backend.llm.LlmCall;
+import com.careerguidance.backend.llm.LlmUse;
 import com.careerguidance.backend.conversation.Grounding;
 import com.careerguidance.backend.conversation.Message;
 import com.careerguidance.backend.conversation.MoreRequest;
@@ -118,8 +120,13 @@ public class GuidanceFlow implements Flow {
 
     /** The model's reply to a prompt, checked: generated under the guard, with its markers tested against the numbers shown. */
     AnswerCheck.Checked write(TurnContext turn, Prompt prompt, Integer maxTokens) {
+        return write(turn, prompt, maxTokens, LlmUse.CHAT);
+    }
+
+    /** As above, for a call counted under {@code use} (an interview question is INTERVIEW, not CHAT). */
+    AnswerCheck.Checked write(TurnContext turn, Prompt prompt, Integer maxTokens, LlmUse use) {
         long started = System.nanoTime();
-        Generation generated = generate(turn.userId(), turn.listener(), prompt.messages(), maxTokens);
+        Generation generated = generate(turn.userId(), turn.listener(), prompt.messages(), maxTokens, use);
         AnswerCheck.Checked answer = AnswerCheck.check(generated, knownNumbers(prompt));
         log.info("Answer generated in {} ms: {} prompt tokens, {} generated, stop reason {}",
                 (System.nanoTime() - started) / 1_000_000, generated.promptTokens(), generated.generatedTokens(),
@@ -131,8 +138,9 @@ public class GuidanceFlow implements Flow {
      * The model's reply to a prompt a flow composed, checked with the markers it may use (none, and every marker goes) and generated for
      * a student outside any turn context: a stronger version of an interview answer (Decision 83(e)) is neither a question nor a turn.
      */
-    AnswerCheck.Checked writeFor(long userId, TurnListener listener, Prompt prompt, Integer maxTokens, Set<Integer> known) {
-        return AnswerCheck.check(generate(userId, listener, prompt.messages(), maxTokens), known);
+    AnswerCheck.Checked writeFor(long userId, TurnListener listener, Prompt prompt, Integer maxTokens, Set<Integer> known,
+            LlmUse use) {
+        return AnswerCheck.check(generate(userId, listener, prompt.messages(), maxTokens, use), known);
     }
 
     /** A checked answer as the reply to store: its notes (the first passage number, the markers it kept) and its grounding. */
@@ -213,7 +221,7 @@ public class GuidanceFlow implements Flow {
             return null;
         }
         long started = System.nanoTime();
-        Generation generated = generate(userId, listener, prompt.messages(), settings.answer().moreMaxTokens());
+        Generation generated = generate(userId, listener, prompt.messages(), settings.answer().moreMaxTokens(), LlmUse.CHAT);
         AnswerCheck.Checked answer = AnswerCheck.check(generated, knownNumbers(prompt));
         log.info("Longer answer generated in {} ms: {} prompt tokens, {} generated, stop reason {}",
                 (System.nanoTime() - started) / 1_000_000, generated.promptTokens(), generated.generatedTokens(),
@@ -227,11 +235,11 @@ public class GuidanceFlow implements Flow {
         return new Reply(answer.text(), grounding, meta, null);
     }
 
-    private Generation generate(long userId, TurnListener listener, List<ChatMessage> messages, Integer maxTokens) {
+    private Generation generate(long userId, TurnListener listener, List<ChatMessage> messages, Integer maxTokens, LlmUse use) {
         return guard.generate(userId, () -> listener.status(TurnListener.Step.QUEUED), () -> {
             listener.status(TurnListener.Step.WRITING);
-            return maxTokens == null ? generation.generate(messages, listener::delta)
-                    : generation.generate(messages, listener::delta, maxTokens);
+            return LlmCall.as(use, userId, () -> maxTokens == null ? generation.generate(messages, listener::delta)
+                    : generation.generate(messages, listener::delta, maxTokens));
         });
     }
 

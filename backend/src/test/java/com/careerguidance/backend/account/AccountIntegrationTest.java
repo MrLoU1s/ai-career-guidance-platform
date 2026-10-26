@@ -274,19 +274,19 @@ class AccountIntegrationTest {
         setPassword(token, "a good password").andExpect(status().isNoContent());
     }
 
-    /** FR-11 acceptance 8(a): the fourth message for one account within an hour is not sent. */
+    /** FR-11 acceptance 8(a), with the limit Decision 90 raised from 3 to 5 (v2 plan 6.4): the sixth message within an hour is not sent. */
     @Test
-    void theFourthMessageForAnAccountWithinAnHourIsSilentlyNotSent() throws Exception {
+    void theSixthMessageForAnAccountWithinAnHourIsSilentlyNotSent() throws Exception {
         existingStudent(NEW_ADDRESS, "old password here");
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 5; i++) {
             requestReset(NEW_ADDRESS).andExpect(status().isAccepted());
         }
-        mailpit.awaitMessages(3);
+        mailpit.awaitMessages(5);
 
-        MvcResult fourth = requestReset(NEW_ADDRESS).andExpect(status().isAccepted()).andReturn();
-        assertThat(fourth.getResponse().getContentAsString()).isEmpty();
-        assertThat(mailpit.countAfterSettling()).isEqualTo(3);
-        assertThat(tokenRows()).isEqualTo(3);
+        MvcResult sixth = requestReset(NEW_ADDRESS).andExpect(status().isAccepted()).andReturn();
+        assertThat(sixth.getResponse().getContentAsString()).isEmpty();
+        assertThat(mailpit.countAfterSettling()).isEqualTo(5);
+        assertThat(tokenRows()).isEqualTo(5);
     }
 
     /** FR-11 acceptance 8(b): past the platform-wide daily limit, nothing is stored or sent. */

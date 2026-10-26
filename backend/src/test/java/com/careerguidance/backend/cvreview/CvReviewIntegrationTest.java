@@ -122,8 +122,9 @@ class CvReviewIntegrationTest {
             + "\"- Helped with data entry duties\", \"change\": \"Say what the data was for and how much you handled.\"}],"
             + " \"structure\": [{\"section\": \"Order of sections\", \"quote\": \"\", \"change\": "
             + "\"Put your education after the introduction while you are early in your career.\"}],"
+            // the model is shown the CV with its email address masked (Decision 90; v2 plan 6.3), so that is the line it quotes
             + " \"presentation\": [{\"section\": \"Header\", \"quote\": \"Nairobi | 07xx xxx xxx | "
-            + "wanjiru.example@example.com\", \"change\": \"Use one separator throughout.\"}]";
+            + "[email removed]\", \"change\": \"Use one separator throughout.\"}]";
     static final String GOOD = "{" + GOOD_PANELS + "}";
     static final String GOOD_WITH_RELEVANCE = "{" + GOOD_PANELS + ", \"relevance\": {"
             + "\"Programming\": {\"shown\": true, \"quote\": \"- Built a web app in Django that records attendance "
@@ -210,6 +211,9 @@ class CvReviewIntegrationTest {
         assertThat(response.keySet()).containsExactlyInAnyOrder("cvReviewId", "createdAt", "career", "content",
                 "structure", "presentation", "relevance", "retrievedFrom", "analysis");
         assertThat(body).doesNotContain("checks").doesNotContain("similarity").doesNotContain("Wanjiru Example");
+        // what left for the model carried no email address: the CV's contact line was masked first (v2 plan 6.3, item 1.7)
+        String sent = model.prompts.getLast().get(1).content();
+        assertThat(sent).doesNotContain("wanjiru.example@example.com").contains("[email removed]").contains("Helped with data entry");
         // Decision 75: what can be read off the text with no model, whose findings quote only headings and the lines they are about
         assertThat(JsonPath.<Map<String, Object>>read(body, "$.analysis").keySet()).containsExactlyInAnyOrder("shows", "lookAt");
         assertThat(JsonPath.<List<String>>read(body, "$.analysis.shows")).anyMatch(s -> s.startsWith("Length: "));
@@ -313,10 +317,10 @@ class CvReviewIntegrationTest {
     // ===== Decision 61: quality over speed; the limits a good review is allowed ===============================
 
     @Test
-    void theReviewLimitsAreTheOnesDecision61Set() {
-        // Read from the real application.yml, so a change there is a change to this test, in the open.
+    void theReviewLimitsAreTheOnesDecision61SetThatDecision90LeftStanding() {
+        // Read from the real application.yml, so a change there is a change to this test, in the open. The time limit moved to
+        // app.llm.coaching-timeout with the hosted model (Decision 90); Sprint 5 relaxes the rest (v2 plan M-32).
         assertThat(limits.maxTokens()).isEqualTo(2000);
-        assertThat(limits.timeout()).isEqualTo(java.time.Duration.ofSeconds(600));
         assertThat(limits.maxSuggestionsPerPanel()).isEqualTo(3);
         // The file limits are not Decision 61's and did not move.
         assertThat(limits.maxPages()).isEqualTo(4);

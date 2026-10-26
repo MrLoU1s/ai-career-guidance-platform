@@ -36,6 +36,8 @@ import com.careerguidance.backend.cvreview.CvUnreadableException;
 import com.careerguidance.backend.datasets.DatasetImportUnavailableException;
 import com.careerguidance.backend.knowledge.KnowledgeBaseUnavailableException;
 import com.careerguidance.backend.knowledge.ModelUnavailableException;
+import com.careerguidance.backend.llm.BudgetReachedException;
+import com.careerguidance.backend.llm.ConsentRequiredException;
 import com.careerguidance.backend.recommendation.AspirationMissingException;
 import com.careerguidance.backend.recommendation.CareerRanking;
 import com.careerguidance.backend.recommendation.InterestResultMissingException;
@@ -183,6 +185,23 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail handleCvReviewUnavailable(CvReviewExceptions.Unavailable ex) {
         log.warn("No CV review produced: {}", ex.getMessage());
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, CvReviewExceptions.Unavailable.MESSAGE);
+    }
+
+    /**
+     * The student has not agreed to the current consent statement (v2 plan 6.3). 403 with a stable code the frontend reads to
+     * show the statement; nothing was sent to the model.
+     */
+    @ExceptionHandler(ConsentRequiredException.class)
+    ProblemDetail handleConsentRequired(ConsentRequiredException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
+        problem.setProperty("code", "CONSENT_REQUIRED");
+        return problem;
+    }
+
+    /** A daily token budget is used up (v2 plan 6.8): refused before any model call, in plain words, until tomorrow. */
+    @ExceptionHandler(BudgetReachedException.class)
+    ProblemDetail handleBudgetReached(BudgetReachedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
     }
 
     /** NFR-11: the generation queue is full, so the request is refused at once rather than left waiting. */

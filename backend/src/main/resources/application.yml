@@ -78,13 +78,14 @@ app:
     email: ${APP_ADMIN_EMAIL:}
     initial-password: ${APP_ADMIN_INITIAL_PASSWORD:}
   account:
-    # Where emailed links point: http://localhost:<HTTP_PORT> locally, https://stream.sarl deployed.
+    # Where emailed links point: http://localhost:<HTTP_PORT> locally, https://careers.stream.sarl deployed.
     # Never derived from a request, whose Host header an attacker controls.
     base-url: ${APP_BASE_URL:}
     mail-from: ${APP_MAIL_FROM:}
     # FR-11 rules 4 and 9 (Decision 41(f)).
     link-lifetime: 30m
-    messages-per-account-per-hour: 3
+    # v2 plan 6.4: 5 an hour (3 until Sprint 1), because the limit that was hit in testing is the platform's own rule.
+    messages-per-account-per-hour: 5
     messages-per-day: 80
     # FR-12 rule 5: comma-separated; empty admits any domain.
     registration-email-domains: ${APP_REGISTRATION_EMAIL_DOMAINS:}
@@ -130,30 +131,46 @@ app:
     connect-timeout: 5s
     # One batch of 16 passages, including loading the encoder cold.
     embed-timeout: 120s
-  generation:
-    # Decision 48. The model is the locked stack's Gemma 4 E4B (Decision 4).
-    model: gemma4:e4b
-    temperature: 0.3
-    # Decision 35(c): a starting cap, tuned from Stage 4's measurements.
-    max-tokens: 180
-    # Decision 48(d): explicit, because a prompt that does not fit is truncated silently.
-    context-window: 8192
-    # Decision 50, option 1 (task 5.13, B1): the CPU threads Ollama uses, equal to the machine's physical cores. Compose
-    # passes 4 (the deployed instance's Ampere cores) unless GENERATION_NUM_THREAD says otherwise; 0 sends nothing.
-    num-thread: ${APP_GENERATION_NUM_THREAD:0}
-    # Never unload the model (a negative duration, per Ollama's documentation), and load it as the backend starts:
-    # a cold load took about 100 s on the deployed instance (Stage 4 measurement, 2026-09-29).
-    keep-alive: "-1m"
-    warm-up-on-startup: true
+  llm:
+    # Decision 90 (v2 plan 6.1): generation is a hosted model through Fireworks AI's OpenAI-compatible chat completions, which keeps
+    # no prompt or answer by default on serverless open models. The Responses API stores by default, so it is never used.
+    base-url: ${APP_LLM_BASE_URL:https://api.fireworks.ai/inference/v1}
+    # Secret; comes only from the environment (APP_LLM_API_KEY in .env). Blank means no call can be made.
+    api-key: ${APP_LLM_API_KEY:}
+    # One model for each use, so one can move without the others. DeepSeek V4.1 Flash, pinned to its dated snapshot so the freeze's
+    # evaluation describes a fixed model; chosen by the capability check of 2026-10-26 (v2 plan 6.1). GPT-OSS 120B is the
+    # named alternative: accounts/fireworks/models/gpt-oss-120b.
+    models:
+      chat: accounts/fireworks/models/deepseek-v4p1-flash-1017
+      coaching: accounts/fireworks/models/deepseek-v4p1-flash-1017
+      interview: accounts/fireworks/models/deepseek-v4p1-flash-1017
+      background: accounts/fireworks/models/deepseek-v4p1-flash-1017
+    # Thinking off for every use: with it on, the first answer token took a median 3.1 s instead of 1.3 s, and the thinking used
+    # the whole output cap on a structured reply and on an image (capability check, 2026-10-26). "none" is sent as
+    # reasoning_effort; blank sends nothing. Sprint 2 tries thinking where an answer needs it.
+    reasoning-effort:
+      chat: none
+      coaching: none
+      interview: none
+      background: none
     connect-timeout: 5s
-    # G-e point 6, set from NFR-02's measurement (2026-09-29): p95 54 s, longest 111 s, a cold load plus an answer
-    # about 135 s.
-    timeout: 180s
+    # Item 1.6: the old limits were set for a model that took minutes (Decision 50). The measured answer takes seconds.
+    chat-timeout: 60s
+    coaching-timeout: 180s
+    # Item 1.5 (v2 plan 6.8): tokens read plus tokens written, counted from llm_usage. A chat turn costs about 7,000 today, so a
+    # student's 400,000 is around fifty turns and a CV review or two. Fireworks' own monthly spend limit sits beneath these.
+    budget:
+      per-student-daily-tokens: 400000
+      global-daily-tokens: 3000000
+  generation:
+    temperature: 0.3
+    # Decision 35(c): the cap of an ordinary chat answer. Sprint 2 relaxes it (v2 plan M-07).
+    max-tokens: 180
     history-exchanges: 3
-    # NFR-11 (Decision 38), set from the same measurement and approved by Muiyuro 2026-09-29: one answer at a time,
-    # one waiting; a waiting student's worst case is about 1.6 min for typical answers, 2.7 min for slow ones.
-    max-concurrent: 1
-    queue-depth: 1
+    # Item 1.6: the platform's own protection, no longer one slot for the whole platform (Decision 38). One answer in flight per
+    # student still holds, and a request beyond places plus queue is refused at once.
+    max-concurrent: 16
+    queue-depth: 32
   assistant:
     # Decision 64 (task 5.13): the intelligent assistant, design record Part 9. Each group is read by the item named
     # beside it and is bound now so that a mistyped key fails at start-up. The values are Part 9's defaults on this
@@ -259,18 +276,14 @@ app:
     # FR-05 (Decision 58, specification R1). The limits a student is told on the screen.
     max-bytes: 5MB
     max-pages: 4
-    # Fewer words than this is what a scan's empty text layer looks like; more would crowd the 8,192-token window
-    # and the time limit (about 1.7 tokens a word, measured 2026-10-10).
+    # Fewer words than this is what a scan's empty text layer looks like; more would crowd the prompt (about 1.7 tokens a
+    # word, measured 2026-10-10). Sprint 5 lifts the ceiling (v2 plan M-32).
     min-words: 20
     max-words: 1000
-    # R2: one model call, its own cap and limit. Decision 61 (2026-10-15, quality over speed) raised all three: the cap
-    # from 1,000 to 2,000 tokens, the limit from 300 s to 600 s, the suggestions a panel from 2 to 3. A reply that still
-    # reaches the cap fails rather than being trimmed, because cut-off JSON is not a review. Worst case, a 1,000-word CV
-    # reads about 3,650 tokens, so 3,650 + 2,000 fits the 8,192-token window; at Decision 50's server rates that is
-    # about 130 s reading and 286 s writing (416 s), inside the limit; the laptop cold is about 470 s.
+    # R2: one model call, with its own output cap. A reply that reaches the cap fails rather than being trimmed, because cut-off
+    # JSON is not a review. The time limit is app.llm.coaching-timeout. Sprint 5 relaxes the suggestions and the word limits (v2 plan M-32).
     max-suggestions-per-panel: 3
     max-tokens: 2000
-    timeout: 600s
     # Decision 60 and 68(h): the review is grounded in these documents, not in every CV-preparation passage, so adding CV
     # documents to the knowledge base does not lengthen the prompt (each passage costs about 12 s of reading, Decision 50).
     # A document is added here on purpose.

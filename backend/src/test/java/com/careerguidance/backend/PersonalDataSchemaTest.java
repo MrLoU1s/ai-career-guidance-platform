@@ -43,7 +43,11 @@ class PersonalDataSchemaTest {
             // The gap log (item X3): daily counts of questions the knowledge base did not cover and answers marked "not helpful", by topic
             // and knowledge-base version, with no user and no student text, so nothing in it can lead to a person and a deletion has
             // nothing to remove. FeedbackIntegrationTest proves it names no one.
-            "gap_log");
+            "gap_log",
+            // What the hosted model was asked and what it cost, in tokens (Decision 90, V14): no text. Its key to users is ON DELETE SET NULL,
+            // so deleting a student cuts the row's link to them and keeps the cost record, which then describes nobody (DR-08).
+            // LlmUsageIntegrationTest proves the link is cut; the real-schema test below allows exactly this one non-cascading key.
+            "llm_usage");
 
     /** One foreign key: {@code child} refers to {@code parent}, and deleting the parent does or does not cascade. */
     record Edge(String child, String parent, boolean cascades) {
@@ -96,6 +100,11 @@ class PersonalDataSchemaTest {
                 + "confdeltype = 'c' AS cascades FROM pg_constraint "
                 + "WHERE contype = 'f' AND connamespace = 'public'::regnamespace",
                 (row, i) -> new Edge(row.getString("child"), row.getString("parent"), row.getBoolean("cascades")));
+        // llm_usage's key is ON DELETE SET NULL on purpose (see HOLDS_NO_STUDENT_DATA); that it is exactly that is asserted here
+        assertThat(jdbc.queryForObject("SELECT confdeltype FROM pg_constraint WHERE conname = 'fk_llm_usage_user'", String.class))
+                .isEqualTo("n");
+        edges = new ArrayList<>(edges);
+        edges.removeIf(edge -> edge.child().equals("llm_usage"));
 
         // The check is not vacuous: today's student tables are found by walking the keys, including the two
         // recommendation tables Sprint 2 adds (task 5.3), which hang from the profile, not from users directly, and

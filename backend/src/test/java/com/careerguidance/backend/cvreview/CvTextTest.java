@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +20,7 @@ import com.careerguidance.backend.cvreview.CvUnreadableException.Reason;
 class CvTextTest {
 
     static final CvReviewProperties LIMITS = new CvReviewProperties(DataSize.ofMegabytes(5), 4, 20, 1000, 2, 1000,
-            Duration.ofSeconds(300), java.util.List.of("cv-content"));
+            java.util.List.of("cv-content"));
 
     private final CvText reader = new CvText(LIMITS);
 

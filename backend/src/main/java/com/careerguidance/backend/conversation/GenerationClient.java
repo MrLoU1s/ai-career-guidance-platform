@@ -3,8 +3,9 @@ package com.careerguidance.backend.conversation;
 import java.util.List;
 
 /**
- * Sends a grounded prompt to the language model and returns its answer (IR-02). An interface so no test
- * depends on a running Ollama (AGENTS.md section 8); {@link OllamaGenerationClient} is the real one.
+ * Sends a grounded prompt to the language model and returns its answer (IR-02). An interface so no test depends on the
+ * hosted model (AGENTS.md section 8); {@link OpenAiCompatibleGenerationClient} is the real one. Who the call is for and what it
+ * is for travel in {@link com.careerguidance.backend.llm.LlmCall}, not in these signatures.
  */
 public interface GenerationClient {
 
@@ -30,8 +31,13 @@ public interface GenerationClient {
      *        output cap cut it off
      * @param promptTokens tokens read, for the latency record
      * @param generatedTokens tokens written, for the latency record
+     * @param cachedTokens how many of the tokens read the provider already held from an earlier call
      */
-    record Generation(String content, String doneReason, int promptTokens, int generatedTokens) {
+    record Generation(String content, String doneReason, int promptTokens, int generatedTokens, int cachedTokens) {
+
+        public Generation(String content, String doneReason, int promptTokens, int generatedTokens) {
+            this(content, doneReason, promptTokens, generatedTokens, 0);
+        }
 
         boolean cutOffByCap() {
             return "length".equals(doneReason);
@@ -60,9 +66,5 @@ public interface GenerationClient {
      */
     default Generation generate(List<ChatMessage> messages, java.util.function.Consumer<String> onDelta, int maxTokens) {
         return generate(messages, onDelta);
-    }
-
-    /** Loads the model into memory without answering anything, so no student pays for the cold load. */
-    default void warmUp() {
     }
 }

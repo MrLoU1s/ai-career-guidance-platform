@@ -28,6 +28,7 @@ import com.careerguidance.backend.knowledge.RetrievalRules;
 import com.careerguidance.backend.knowledge.RetrievalService;
 import com.careerguidance.backend.knowledge.RetrievalService.Retrieval;
 import com.careerguidance.backend.knowledge.RetrievalService.RetrievedPassage;
+import com.careerguidance.backend.llm.LlmUse;
 
 /**
  * Interview practice (item G3; FR-06; Decision 69(c)): a conversation of kind {@code INTERVIEW} for one chosen active career. The
@@ -217,7 +218,7 @@ public class InterviewFlow implements Flow {
         List<RetrievedPassage> passages = passagesToRead(turn, careerId, method, first);
         Prompt prompt = prompts.composeInterview(new PromptBuilder.Interview(title, planned, plan), passages, said, turn.history(),
                 turn.studentBlock(), retrieval.passagesByKey(prompts.carriedPassageKeys(turn.history())));
-        AnswerCheck.Checked checked = guidance.write(turn, prompt, settings.interview().maxTokens());
+        AnswerCheck.Checked checked = guidance.write(turn, prompt, settings.interview().maxTokens(), LlmUse.INTERVIEW);
 
         InterviewMethods.Type nextType = last ? null : InterviewMethods.typeAt(plan, ordinal + 1);
         Parts parts = split(checked.text(), last, nextType == null ? FALLBACK_QUESTION : fallbackFor(nextType));
@@ -324,7 +325,7 @@ public class InterviewFlow implements Flow {
             }
         };
         // no passage numbers are asked for, so none is kept: a marker in the rewrite would point at nothing
-        String written = guidance.writeFor(userId, stepsOnly, prompt, StrongerVersion.MAX_TOKENS, Set.of()).text().strip();
+        String written = guidance.writeFor(userId, stepsOnly, prompt, StrongerVersion.MAX_TOKENS, Set.of(), LlmUse.INTERVIEW).text().strip();
         Optional<String> problem = StrongerVersion.problem(written, target.answer(), target.question(), title, words);
 
         Map<String, Object> meta = new LinkedHashMap<>();

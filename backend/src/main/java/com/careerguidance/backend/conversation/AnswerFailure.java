@@ -6,6 +6,8 @@ import org.slf4j.LoggerFactory;
 import com.careerguidance.backend.assistant.InterviewRefusedException;
 import com.careerguidance.backend.knowledge.KnowledgeBaseUnavailableException;
 import com.careerguidance.backend.knowledge.ModelUnavailableException;
+import com.careerguidance.backend.llm.BudgetReachedException;
+import com.careerguidance.backend.llm.ConsentRequiredException;
 
 /**
  * Why a question got no answer, in the status and the words the student is shown (NFR-11, FR-03 exceptions). The plain
@@ -24,6 +26,12 @@ public record AnswerFailure(int status, String message) {
     public static AnswerFailure of(Throwable cause) {
         if (cause instanceof StudentBusyException) {
             return new AnswerFailure(429, StudentBusyException.MESSAGE);
+        }
+        if (cause instanceof ConsentRequiredException consent) {
+            return new AnswerFailure(403, consent.getMessage());
+        }
+        if (cause instanceof BudgetReachedException budget) {
+            return new AnswerFailure(429, budget.getMessage());
         }
         if (cause instanceof ServiceBusyException) {
             return new AnswerFailure(503, BUSY);

@@ -19,6 +19,8 @@ import com.careerguidance.backend.conversation.Message;
 import com.careerguidance.backend.conversation.MessageRepository;
 import com.careerguidance.backend.conversation.MoreRequest;
 import com.careerguidance.backend.conversation.PromptBuilder;
+import com.careerguidance.backend.llm.LlmCall;
+import com.careerguidance.backend.llm.LlmUse;
 import com.careerguidance.backend.memory.MemoryStore;
 
 /**
@@ -146,11 +148,12 @@ public class RollingSummary {
             return;
         }
         long started = System.nanoTime();
-        Generation generated = generation.generate(messagesFor(previous == null ? null : previous.content(), said), piece -> {
-            if (cancelled.getAsBoolean()) {
-                throw new CancellationException("a student's request took the model back");
-            }
-        }, settings.maxTokens());
+        Generation generated = LlmCall.as(LlmUse.BACKGROUND, userId,
+                () -> generation.generate(messagesFor(previous == null ? null : previous.content(), said), piece -> {
+                    if (cancelled.getAsBoolean()) {
+                        throw new CancellationException("a student's request took the model back");
+                    }
+                }, settings.maxTokens()));
         String text = tidy(generated.content(), settings.maxTokens());
         if (cancelled.getAsBoolean() || text.isEmpty()) {
             return;

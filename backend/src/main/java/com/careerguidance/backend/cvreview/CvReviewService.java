@@ -28,6 +28,9 @@ import com.careerguidance.backend.knowledge.KnowledgeBaseUnavailableException;
 import com.careerguidance.backend.knowledge.ModelUnavailableException;
 import com.careerguidance.backend.knowledge.RetrievalService;
 import com.careerguidance.backend.knowledge.RetrievalService.RetrievedPassage;
+import com.careerguidance.backend.llm.LlmCall;
+import com.careerguidance.backend.llm.LlmUse;
+import com.careerguidance.backend.llm.OutboundRedactor;
 import com.careerguidance.backend.memory.MemoryStore;
 import com.careerguidance.backend.recommendation.RecommenderRules;
 
@@ -90,18 +93,21 @@ public class CvReviewService {
             String text = reader.extract(file);
             TargetCareer career = careerId == null || careerId.isBlank() ? null : activeCareer(careerId.strip());
             List<RetrievedPassage> passages = grounding(text, career);
+            // What leaves the server has its contact lines masked (v2 plan 6.3). The embedding above stays local and reads the
+            // CV as it is; the quotes the model returns are checked against the text it was shown.
+            String sent = OutboundRedactor.redactCv(text);
 
             long started = System.nanoTime();
             CvReviewModel.Reply reply;
             try {
-                reply = guard.generate(userId, () -> model.review(prompt.messages(passages, text, career),
-                        prompt.schema(career)));
+                reply = guard.generate(userId, () -> LlmCall.as(LlmUse.COACHING, userId,
+                        () -> model.review(prompt.messages(passages, sent, career), prompt.schema(career))));
             } catch (ModelUnavailableException e) {
                 throw new Unavailable("the model did not review: " + e.getMessage());
             }
             Stored feedback;
             try {
-                feedback = checks.apply(reply, text, career);
+                feedback = checks.apply(reply, sent, career);
             } catch (CvReviewChecks.Rejected e) {
                 log.info("CV review rejected after {} ms: {}; {} prompt tokens, {} generated",
                         (System.nanoTime() - started) / 1_000_000, e.getMessage(), reply.promptTokens(),

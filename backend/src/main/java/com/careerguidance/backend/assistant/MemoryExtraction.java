@@ -18,6 +18,8 @@ import com.careerguidance.backend.conversation.GenerationClient;
 import com.careerguidance.backend.conversation.GenerationClient.ChatMessage;
 import com.careerguidance.backend.conversation.GenerationClient.Generation;
 import com.careerguidance.backend.conversation.MessageRepository;
+import com.careerguidance.backend.llm.LlmCall;
+import com.careerguidance.backend.llm.LlmUse;
 import com.careerguidance.backend.memory.MemoryStore;
 
 /**
@@ -94,11 +96,11 @@ public class MemoryExtraction {
         List<String> said = RollingSummary.studentMessages(messages.findByConversationIdOrderByIdAsc(conversationId));
         List<String> facts = List.of();
         if (!said.isEmpty()) {
-            Generation generated = generation.generate(messagesFor(said), piece -> {
+            Generation generated = LlmCall.as(LlmUse.BACKGROUND, userId, () -> generation.generate(messagesFor(said), piece -> {
                 if (cancelled.getAsBoolean()) {
                     throw new CancellationException("a student's request took the model back");
                 }
-            }, MAX_TOKENS);
+            }, MAX_TOKENS));
             facts = facts(generated.content());
         }
         if (cancelled.getAsBoolean()) {

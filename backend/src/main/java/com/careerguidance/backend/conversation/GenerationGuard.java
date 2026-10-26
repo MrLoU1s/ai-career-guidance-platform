@@ -9,17 +9,18 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 /**
- * NFR-11 (Decision 38): one question in flight per student, a small bounded queue for the model, and a fast,
- * explicit refusal when the queue is full. The model answers one question at a time on this hardware whatever
- * the software does (two at once share the same cores and each takes about twice as long), so the guard adds
- * order and honesty rather than a limit: nobody floods the queue, and nobody waits minutes behind a spinner.
+ * NFR-11 (Decision 38, as Decision 90 reshapes it): one request in flight per student, a bounded number of model calls in
+ * progress across the platform, a bounded queue behind them, and a fast, explicit refusal when the queue is full. With the
+ * hosted model the hardware no longer decides how many calls can run at once, so the two numbers are settings the platform
+ * chooses for its own protection and the provider's rate limits (16 and 32 to start): the guard keeps nobody from flooding the
+ * queue, and nobody waits minutes behind a spinner.
  *
  * <p>It also answers the one question the student's page may ask while waiting (Decision 53, D5): is my own question
- * waiting for the model, or being answered? {@link #stateOf} describes only the asking student.
+ * waiting for a place, or being answered? {@link #stateOf} describes only the asking student.
  *
- * <p>Background work (design record 3.8; Decision 80(f)) borrows the model's slot only when no student has anything in flight
- * or queued, and gives it back the moment a student's request arrives: the background thread is interrupted, which closes its
- * call to Ollama, and the student then takes the slot. A student never waits behind background work for longer than that.
+ * <p>Background work (design record 3.8; Decision 80(f)) borrows a place only when no student has anything in flight or queued,
+ * and gives it back the moment a student's request arrives: the background thread is interrupted, which closes its call, and
+ * the student then takes the place. Sprint 2 removes this borrowing (v2 plan M-21): background jobs become ordinary jobs.
  */
 public class GenerationGuard {
 

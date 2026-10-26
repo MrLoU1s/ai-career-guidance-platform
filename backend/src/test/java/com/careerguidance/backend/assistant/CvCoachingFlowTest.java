@@ -11,7 +11,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -53,7 +52,7 @@ class CvCoachingFlowTest {
 
     @BeforeEach
     void aFlowOverOneReview() {
-        CvReviewProperties properties = new CvReviewProperties(DataSize.ofMegabytes(5), 4, 20, 1000, 3, 2000, Duration.ofSeconds(600),
+        CvReviewProperties properties = new CvReviewProperties(DataSize.ofMegabytes(5), 4, 20, 1000, 3, 2000,
                 List.of("cv-content", "cv-structure"));
         flow = new CvCoachingFlow(jdbc, JsonMapper.builder().build(), retrieval, guidance, properties,
                 RetrievalRules.load(Path.of("../datasets"), JsonMapper.builder().build()));
