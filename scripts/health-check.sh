@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Health check for all seven platform services. Exits 0 only if all pass.
+# Health check for the seven probes of the platform. Exits 0 only if all pass. Which seven depends on COMPOSE_PROFILES (Decision 90):
+#   development (the default)  db, backend, recommender, frontend (Vite), ollama, mail (Mailpit), caddy
+#   the server (profile `server`)  db, backend, recommender, ollama, caddy (serving the production build), cloudflared (the tunnel is
+#                              connected), and the public address answering through Cloudflare - the effect, not the container.
 #
 # Run from the repository root:  bash scripts/health-check.sh
 #
@@ -28,6 +31,12 @@ if [ "${1:-}" = "--no-wait" ]; then
   TIMEOUT=0
 fi
 
+case ",${COMPOSE_PROFILES:-}," in
+  *,server,*) MODE=server ;;
+  *) MODE=dev ;;
+esac
+PUBLIC_URL="${PUBLIC_URL:-${APP_BASE_URL:-}}"
+
 # Probing seven services is pointless if the engine itself is down, and seven
 # identical timeouts is a far worse diagnostic than one clear line.
 if ! docker info >/dev/null 2>&1; then
@@ -55,6 +64,16 @@ probe_db() {
 
 probe_ollama() {
   docker exec "${OLLAMA_CONTAINER:-careerguidance-ollama-1}" ollama list
+}
+
+# The tunnel's own readiness: cloudflared answers only once it holds a connection to Cloudflare's edge.
+probe_tunnel() {
+  docker exec "${CLOUDFLARED_CONTAINER:-careerguidance-cloudflared-1}" cloudflared tunnel --metrics localhost:2000 ready
+}
+
+# The served page, not just a status: the production build's index.html names the app's root element.
+probe_page() {
+  curl -s --max-time 5 "$1" 2>/dev/null | grep -q 'id="root"'
 }
 
 probe_http() {
@@ -104,15 +123,28 @@ await() {
   return 1
 }
 
-# --- the seven services ------------------------------------------------------
+# --- the seven probes -------------------------------------------------------
 
 await "db (PostgreSQL + pgvector)"              probe_db
 await "backend (Spring Boot, /actuator/health)" probe_http "http://localhost:${BACKEND_PORT:-8080}/actuator/health"
 await "recommender (FastAPI, /health)"          probe_http "http://localhost:${RECOMMENDER_PORT:-8000}/health"
-await "frontend (React/Vite, /)"                probe_http "http://localhost:${FRONTEND_PORT:-5173}/"
-await "ollama (model server, ollama list)"      probe_ollama
-await "mail (Mailpit, web inbox)"               probe_http "http://localhost:${MAILPIT_UI_PORT:-8025}/"
-await "caddy (reverse proxy, serves frontend)"  probe_edge "http://localhost:${HTTP_PORT:-80}/"
+if [ "$MODE" = server ]; then
+  await "ollama (embedding model, ollama list)"   probe_ollama
+  await "caddy (serves the production build)"     probe_page "http://localhost:${HTTP_PORT:-80}/"
+  await "cloudflared (tunnel connected)"          probe_tunnel
+  if [ -n "$PUBLIC_URL" ]; then
+    await "public address (through Cloudflare)"   probe_page "$PUBLIC_URL/"
+  else
+    printf '[FAIL] public address - APP_BASE_URL is not set, so there is nothing to probe
+'
+    fail=$(( fail + 1 ))
+  fi
+else
+  await "frontend (React/Vite, /)"                probe_http "http://localhost:${FRONTEND_PORT:-5173}/"
+  await "ollama (embedding model, ollama list)"   probe_ollama
+  await "mail (Mailpit, web inbox)"               probe_http "http://localhost:${MAILPIT_UI_PORT:-8025}/"
+  await "caddy (reverse proxy, serves frontend)"  probe_edge "http://localhost:${HTTP_PORT:-80}/"
+fi
 
 echo
 echo "Passed: $pass / 7   (total $(( $(date +%s) - started ))s)"

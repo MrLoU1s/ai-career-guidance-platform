@@ -4,23 +4,28 @@ Capstone project code (backend, frontend, ML recommender). Project
 documentation lives in a separate repository; see its `CLAUDE.md` and
 `implementation-plan.md` for the full context this code serves.
 
-This is currently a **walking skeleton**: six services wired together with
-health checks, no application features yet.
+Version 2 (Decision 90): text is written by a hosted model through Fireworks AI, and the platform runs on its own subdomain behind a
+Cloudflare Tunnel. Version 1, with Gemma running on the same server, is the git tag `v1-local-gemma`.
 
 ## Services
+
+Which of these run is chosen by `COMPOSE_PROFILES` in `.env`: `dev` on a development machine, `server` on the deployed instance.
 
 | Service | Technology | Health check |
 | --- | --- | --- |
 | `db` | PostgreSQL 18 + pgvector | `pg_isready` |
 | `backend` | Spring Boot, Java 21 | `GET /actuator/health` |
 | `recommender` | FastAPI, Python | `GET /health` |
-| `frontend` | React + Tailwind CSS (Vite dev server) | `GET /` |
-| `ollama` | Ollama - serves Gemma 4 E4B and nomic-embed-text | `ollama list` |
-| `mail` | Mailpit - catches outgoing mail, web inbox | `GET /` on the UI port |
+| `frontend` (profile `dev`) | React + Tailwind CSS (Vite dev server) | `GET /` |
+| `ollama` | Ollama - serves the embedding model, nomic-embed-text, only | `ollama list` |
+| `mail` (profile `dev`) | Mailpit - catches outgoing mail, web inbox | `GET /` on the UI port |
+| `caddy` | Caddy - routes `/api` to the backend and serves the frontend (the production build, or the dev server when `FRONTEND_MODE=dev`) | `GET /` |
+| `cloudflared` (profile `server`) | The tunnel to Cloudflare, the only way in on the server | `cloudflared tunnel ready` |
 
-Mail stays inside the deployment by default, so no message leaves the
+In development mail stays inside the deployment, so no message leaves the
 machine. Point `SMTP_HOST` and `SMTP_PORT` at a real relay to send
-externally; no code change is needed.
+externally; no code change is needed. Answers come from the hosted model, so
+`APP_LLM_API_KEY` must be set for the assistant to work.
 
 ## Setup
 
@@ -30,8 +35,10 @@ externally; no code change is needed.
    or Ollama install commonly already holds 5432 and 11434.
 3. Set `OLLAMA_MODELS_HOST_PATH` to an existing Ollama models directory
    (e.g. `C:\Users\<you>\.ollama` on Windows, `~/.ollama` on Linux/macOS) so
-   the container reuses already-pulled models instead of re-downloading
-   several gigabytes.
+   the container reuses an already-pulled `nomic-embed-text`; otherwise pull it
+   once with `docker compose exec ollama ollama pull nomic-embed-text`.
+4. On a development machine set `COMPOSE_PROFILES=dev` and `FRONTEND_MODE=dev`,
+   and put a Fireworks key in `APP_LLM_API_KEY` (`.env.example` explains each).
 
 ## Run
 

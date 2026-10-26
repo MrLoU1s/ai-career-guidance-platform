@@ -3,8 +3,10 @@
 Day-to-day operation of the Oracle deployment. Written for a human, not an agent
 (`AGENTS.md` holds the verified command set).
 
-Server: Oracle Cloud, VM.Standard.A1.Flex, 4 OCPU / 24 GB, Oracle Linux 9.
-Project directory on the server: `/opt/careerguidance`.
+Version 2 (Decision 90). Server: Oracle Cloud, `careerguidance-v2`, VM.Standard.A1.Flex, 2 OCPU / 12 GB, Oracle Linux 9, at the
+reserved address `132.145.67.147` (SSH only: no port but 22 is open). The platform is `https://careers.stream.sarl`, reached through a
+Cloudflare Tunnel. Project directory on the server: `/opt/careerguidance`. Version 1 (Gemma on the same server, `stream.sarl`) is the
+git tag `v1-local-gemma` and the old instance `careerguidance`, which stays stopped.
 
 ---
 
@@ -13,11 +15,8 @@ Project directory on the server: `/opt/careerguidance`.
 **1. Start it in the console.** Compute → Instances → your instance → **Start**.
 Wait until the state reads **Running**.
 
-**2. Find the public IP.**
-
-- If the IP is **reserved**, it never changes — use the one you already know.
-- If it is **ephemeral**, it changes on every stop/start, so read it from the
-  instance page each time.
+**2. Find the public IP.** It is reserved (`132.145.67.147`) and never changes. It is used for SSH only: the website is reached by
+name, through the tunnel, and no DNS record names this address.
 
 **3. Connect, from Git Bash on the laptop:**
 
@@ -34,7 +33,7 @@ cd /opt/careerguidance
 docker compose ps
 ```
 
-Every service carries `restart: unless-stopped`, so the six containers should
+Every service carries `restart: unless-stopped`, so the containers should
 already be running. If they are not:
 
 ```
@@ -47,7 +46,8 @@ docker compose up -d
 bash scripts/health-check.sh
 ```
 
-Expect `Passed: 6 / 6`. Anything less, check that one service's logs:
+Expect `Passed: 7 / 7`. On the server the seven are the database, backend, recommender, Ollama, Caddy serving the production build,
+the tunnel connected, and `https://careers.stream.sarl` answering through Cloudflare. Anything less, check that one service's logs:
 
 ```
 docker compose logs --tail=50 <service>
@@ -55,12 +55,49 @@ docker compose logs --tail=50 <service>
 
 ## Stopping it
 
-Console → your instance → **Stop**. Data survives: the boot volume, the model in
-`/opt/ollama` and the `pgdata` volume all persist.
+Console → your instance → **Stop**. Data survives: the boot volume, the embedding model in
+`/opt/ollama` and the `pgdata` volume all persist. While it is stopped the site answers Cloudflare's error page (the tunnel has no
+connector).
 
-Stopping is preferable to leaving it running and idle — Oracle reclaims idle
-Always Free compute, and the exact policy is worth re-checking in their current
-documentation rather than assumed.
+**Idle reclamation (new in version 2).** Oracle may reclaim an Always Free instance that has been idle for 7 days: CPU below 20% at
+the 95th percentile, network below 20%, and, for A1 shapes, memory use below 20%. Without Gemma the first two will be low, so keep
+memory use above 20% (2.4 GB of 12 GB): read `free -m` after a quiet week, and if `used` is under about 2.4 GB set a floor on the
+backend's heap (`JAVA_TOOL_OPTIONS=-Xms2g`, in `docker-compose.yml`). Record it as a gotcha once observed.
+
+## Deploying a sprint to the server (Decision 90)
+
+The same steps each time. Run on the server, in `/opt/careerguidance`; detach anything long (gotcha T18).
+
+1. **Read the server first.** `git status` (it must be clean: never edit a file on the server, known issue K10), `git log --oneline -1`,
+   `docker compose ps`, `free -m`, `df -h /`.
+2. **Back up the database.** `mkdir -p ~/backups` once, then
+   `docker exec careerguidance-db-1 pg_dump -U careerguidance careerguidance | gzip > ~/backups/before-<sprint>-$(date +%Y%m%d-%H%M).sql.gz`
+   (`*.sql.gz` is git-ignored and nothing in it leaves the server).
+3. **Pull.** `git pull` (the deploy key is read-only). Compare `.env.example` with `.env` (next section).
+4. **Rebuild, detached.** `nohup docker compose build > build.log 2>&1 &` then `tail -f build.log`; then `docker compose up -d`.
+5. **Health.** `bash scripts/health-check.sh` must read 7 / 7.
+6. **Verify by effect, never by the log** (AGENTS.md section 6): sign in at `https://careers.stream.sarl`; ask a question and watch it
+   stream; and read what the model call recorded:
+   `docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance -c "SELECT day, use, count(*), sum(tokens_in) AS read, sum(tokens_cached) AS cached, sum(tokens_out) AS written FROM llm_usage GROUP BY 1, 2 ORDER BY 1 DESC, 2"`.
+7. **Read memory use against the idle rule** (`free -m`; see "Stopping it").
+
+### The server's `.env`
+
+`scripts/server-env.sh` writes it once: every value that is not secret, and the database password and the signing key generated in
+place (never displayed). Four lines are left empty and are pasted by hand, straight after the `=`, with no quotes or spaces:
+
+| Line | Where the value comes from |
+|---|---|
+| `APP_LLM_API_KEY=` | A Fireworks key made for the server (not the laptop's, so either can be revoked alone) |
+| `CLOUDFLARE_TUNNEL_TOKEN=` | Cloudflare, Networking, Tunnels, `careerguidance`, Overview, "Add a replica": the long string starting `eyJ` in the command shown |
+| `SMTP_PASSWORD=` | A new Resend API key with "Sending access" for `send.stream.sarl` (the old key is on the stopped instance, and Resend shows a key only once). Delete the old key in Resend once mail works |
+| `ADMIN_INITIAL_PASSWORD=` | 8 to 64 characters, for the first administrator. **Remove the line after the first start** (below) |
+
+`ssh -i "/c/Users/Muiyuro/Downloads/ssh-key-2026-09-20.key" opc@132.145.67.147`, then `cd /opt/careerguidance && nano .env`; paste with
+Shift+Insert, save with Ctrl+O then Enter, leave with Ctrl+X. Never paste a key or token into a chat. If one is ever shown
+anywhere but this file, revoke it (Fireworks and Resend: delete the key; Cloudflare: Refresh token) and paste the new one.
+
+Also pull the embedding model once, into the mounted store: `docker compose exec ollama ollama pull nomic-embed-text`.
 
 ## Pulling code changes
 
@@ -132,7 +169,7 @@ Two more variables (FR-11, FR-12). The backend **will not start** without
 `APP_BASE_URL` or `MAIL_FROM`.
 
 ```
-echo "APP_BASE_URL=https://stream.sarl" >> .env
+echo "APP_BASE_URL=https://careers.stream.sarl" >> .env
 echo "REGISTRATION_EMAIL_DOMAINS=strathmore.edu" >> .env
 ```
 
@@ -141,8 +178,11 @@ echo "REGISTRATION_EMAIL_DOMAINS=strathmore.edu" >> .env
   forge. Locally it is `http://localhost:<HTTP_PORT>`.
 - **`REGISTRATION_EMAIL_DOMAINS`** limits who can register (comma-separated,
   exact domains). Leave it empty only if registration should be open to anyone.
-- At most 3 messages per account per hour and 80 a day in total, below Resend's
-  100-a-day free tier. Hitting the daily cap is logged, without any address.
+- At most 5 messages per account per hour (3 until version 2) and 80 a day in total, below Resend's
+  100-a-day free tier. Hitting the daily cap is logged, without any address. After a send, the screen makes the student wait 60
+  seconds before "Send again" works. The wait is counted in the browser, so it reveals nothing about whether the address exists.
+  If a cohort of more than about 80 ever registers on one day, move to Brevo: change `SMTP_*` in `.env` and add Brevo's SPF and DKIM
+  records on `send.stream.sarl` (v2 plan 6.4).
 
 **Sending through Resend (task 5.11).** Set `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=587`, `SMTP_USERNAME=resend`,
 `SMTP_PASSWORD` to a sending-only API key, and `MAIL_FROM` to an address at the verified sending domain
@@ -207,21 +247,35 @@ card's Not-sure rate; no row is printed):
 
 FR-10's purge of every student empties the table too; deleting one student cannot, because no row says whose it is.
 
-## Tuning the model for the CPU (task 5.13, item B1)
+## The hosted model (Decision 90)
 
-Decision 50's first option. `docker-compose.yml` sets `OLLAMA_NUM_PARALLEL=1` on the `ollama` service (the backend
-generates one answer at a time, so no context memory is split across idle slots), and the backend tells Ollama how many
-CPU threads to use (`app.generation.num-thread`), which should equal the machine's physical cores. Compose passes
-`${GENERATION_NUM_THREAD:-4}` - 4 is the deployed instance's Ampere cores, so **the server needs no line in `.env`**. A
-development machine with another core count sets `GENERATION_NUM_THREAD` in its own `.env` (`0` sends nothing and
-leaves the choice to Ollama). Flash attention and a q8_0 KV cache were tried on the development laptop and left out:
-together with the rest they were slower on all five questions (design record, Part 16, B1). They can be tried again on
-the server at the settings freeze by adding `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0`.
+Text is written by Fireworks AI through its OpenAI-compatible API; Gemma and the CPU tuning of version 1 are gone, and Ollama only
+embeds. Everything about the model is in `app.llm` (`application.yml`) except the key, which is `APP_LLM_API_KEY` in `.env`.
 
-The chat answers, the start-up warm-up and CV reviews all send the same thread count and context window. They must:
-Ollama reloads the model when a request's load options differ from the loaded model's (82 s measured), and the first
-question after that would pay it. After changing any of these settings, recreate the containers
-(`docker compose up -d --build backend ollama`); the model reloads once, then stays loaded.
+- **The model for each use** (`chat`, `coaching`, `interview`, `background`) is pinned to a dated snapshot, today
+  `accounts/fireworks/models/deepseek-v4p1-flash-1017`. To move one use to another model, change that line and recreate the backend
+  (`docker compose up -d backend`). GPT-OSS 120B (`accounts/fireworks/models/gpt-oss-120b`) is the named alternative.
+- **Thinking is off** (`reasoning-effort: none`): with it on, the first answer token took a median 3.1 s instead of 1.3 s, and the
+  thinking used the whole output cap on a structured reply.
+- **Time limits:** a chat, interview or background call 60 s, a CV review 180 s (`chat-timeout`, `coaching-timeout`). The browser waits
+  a little more than twice that (`frontend/src/api.js`).
+- **Places:** `app.generation.max-concurrent` 16 calls at once and `queue-depth` 32 waiting, beyond which a request is refused at once;
+  one answer in flight per student.
+- **Budgets:** tokens read plus tokens written, `per-student-daily-tokens` 400,000 and `global-daily-tokens` 3,000,000, counted from
+  `llm_usage`. A student past theirs, or anyone once the platform's is used, is refused with a plain message until the next day (UTC).
+  Fireworks' own monthly spend limit (set to $5 in its Billing page, with automatic top-up off) is the last backstop: it pauses every
+  request at 100%.
+- **What it cost so far:**
+  `docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance -c "SELECT use, count(*), sum(tokens_in - tokens_cached) AS fresh_in, sum(tokens_cached) AS cached_in, sum(tokens_out) AS out FROM llm_usage GROUP BY 1"`.
+  At DeepSeek V4.1 Flash's prices (US dollars per million tokens: 0.30 read, 0.006 cached read, 1.20 written) a chat turn is about $0.001.
+  Check the Fireworks dashboard against it.
+- **Nothing identifying is sent.** Every message is masked (`OutboundRedactor`: email addresses, phone numbers, identity numbers, and a
+  CV's contact lines) before it leaves the server, and the name is never sent. `llm_usage` holds counts, never text; deleting a
+  student cuts the row's link to them and keeps the cost record.
+- **A student who has not agreed to the current consent statement** (`users.consent_version` below 2) is refused the model with a 403
+  and is shown the new statement at sign-in. Raise `User.CONSENT_VERSION` in the same change as any change to the statement's meaning.
+- **If the provider is down,** answers say "An answer could not be produced right now" and the rest of the platform keeps working.
+  Change the model setting to switch quickly.
 
 ## Things that will catch you
 
@@ -231,17 +285,17 @@ question after that would pay it. After changing any of these settings, recreate
 - **`.env` lives only on the server.** It is git-ignored by design, so it never
   arrives with a `git pull` and never leaves in a `git push`. If the instance is
   ever rebuilt, it is recreated by hand.
-- **The model is not in the container.** It sits in `/opt/ollama` on the host and
-  is bind-mounted in. Removing or recreating the Ollama container does not touch
-  the 9 GB download.
-- **Disk.** The root filesystem was grown from 30 GB to 103 GB because the model
-  plus images filled it. If it ever fills again, growing the volume needs a kernel
-  rescan *before* `sudo /usr/libexec/oci-growfs -y` — growfs alone does nothing,
-  because the kernel still sees the old size.
+- **The embedding model is not in the container.** It sits in `/opt/ollama` on the host and is bind-mounted in (about 0.3 GB). Removing
+  or recreating the Ollama container does not touch it; after a rebuilt instance pull it again (`ollama pull nomic-embed-text`).
+- **Caddy's published ports are bound to `127.0.0.1` on the server** (`CADDY_BIND`). Nothing is open to the internet but SSH; the site is
+  reached only through the tunnel. `SITE_ADDRESS` stays `:80` there: a hostname would make Caddy chase a certificate it cannot get and
+  redirect the tunnel's plain HTTP in a loop.
+- **Disk.** Oracle Linux's root file system is about 30 GB of the 47 GB boot volume (gotcha T16); `scripts/server-prepare.sh` runs
+  `oci-growfs`. Without Gemma the images are what fill it (`docker system df`). If the volume is ever enlarged in the console,
+  growing it needs a kernel rescan *before* `sudo /usr/libexec/oci-growfs -y` — growfs alone does nothing, because the kernel
+  still sees the old size.
 
 ## Not yet configured
 
-- No ports are open beyond the server itself — no VCN ingress rules, no `firewalld`
-  changes. The stack answers on loopback only.
-- No TLS and no domain.
-- Mail is the in-stack Mailpit catcher; Oracle Email Delivery is not wired up.
+- Web search (Tavily) and the later sprints of version 2 (`v2-revamp-plan.md`).
+- Mail on the server is Resend only; Mailpit runs in development.

@@ -1,0 +1,2 @@
+# Development: the Vite dev server (Compose profile `dev`), hot reload included.
+reverse_proxy frontend:5173

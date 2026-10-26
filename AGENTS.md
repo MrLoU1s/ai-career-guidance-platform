@@ -15,16 +15,19 @@ Run from the repository root unless noted.
 
 The implementation of a Strathmore University BSc ICS capstone: *An AI Career
 Guidance Platform for Personalised, Accessible Career Support Across Kenyan
-Universities*. Private. Branch `Feature/1-Louis-profile`.
+Universities*. Private. Version 2 (Decision 90) is branch `v2`; version 1, with
+Gemma running on the same server, is the tag `v1-local-gemma`.
 
 The **documentation** — proposal, Chapter 4 design, Chapter 5 write-up, and
 every binding decision — lives in a separate repository:
 
     C:\Users\Muiyuro\Documents\Strathmore_University\Year 4.1\ICS Project
 
-Deployed at `https://stream.sarl` (Oracle Cloud, `/opt/careerguidance`). The
-instance is stopped between sessions to conserve the Always Free quota; its
-public IP is reserved and survives that.
+Deployed at `https://careers.stream.sarl` (Oracle Cloud instance
+`careerguidance-v2`, 2 OCPU / 12 GB, `/opt/careerguidance`), reached through a
+Cloudflare Tunnel: no port but SSH is open, and the reserved IP
+`132.145.67.147` is for SSH only. The version 1 instance (`careerguidance`)
+stays stopped and is not changed.
 
 ## 2. Before writing any code
 
@@ -49,6 +52,10 @@ agent would otherwise infer. Read, in the documentation repository:
    Decision 64 makes it the design record and build checklist for the
    intelligent assistant; it stands in for FR-03's and FR-06's text where they
    differ, until Chapter 4 is rewritten after the build.
+6. **`Documentation/Proposal/Working-Docs/v2-revamp-plan.md`** — version 2
+   (Decision 90, 2026-10-26): the plan, design record and sprint checklist.
+   Read its §0 and your sprint first for any v2 work; from the sprint that
+   changes something, it wins over items 1 to 5 for that thing.
 
 **The non-output lines are as binding as the output lines.** FR-04, for example,
 forbids showing similarity scores, percentages, fit labels, match explanations,
@@ -61,25 +68,34 @@ unless a requirement covers it.
 | Layer | Technology |
 |---|---|
 | Backend | Spring Boot 4 (Java 21), REST, JWT, Spring Data JPA |
-| Frontend | React + Tailwind (Vite) |
-| Model | Gemma 4 E4B, local via Ollama — never a cloud LLM |
+| Frontend | React + Tailwind (Vite); served as a production build by Caddy |
+| Model | A hosted model through Fireworks AI (Decision 90): DeepSeek V4.1 Flash pinned to its dated snapshot, chosen per use in `app.llm.models` — never a local model, never another provider without a decision |
+| Embeddings | `nomic-embed-text`, local via Ollama (nothing else runs in Ollama) |
 | ML service | Python FastAPI (sentence-transformers + scikit-learn) |
 | Database | PostgreSQL 18 + pgvector, Flyway migrations |
-| Proxy | Caddy — TLS, and the only public service |
+| Edge | Cloudflare (DDoS, TLS, cache), reached through a Cloudflare Tunnel; Caddy is the origin's router and file server |
 | Mail | Mailpit in development, Resend in deployment |
 
 **Explicitly out of scope:** fine-tuning, multi-agent orchestration, WebSocket,
-and any cloud LLM API call in the product. Redis is not added; Decision 64(e)
+and any cloud LLM call other than Fireworks AI (Decision 90, which lifted the
+earlier exclusion for that provider only). Redis is not added; Decision 64(e)
 says when to revisit it (a backend of more than one instance). **Token streaming over
 Server-Sent Events is in scope** (Decision 64, superseding Decision 2 and
 NFR-10): plain HTTP through the same origin and Caddy. It is one assistant with
-flows and server-side tools chosen by rules, which is not multi-agent.
+flows and server-side tools chosen by rules (the model chooses them from Sprint 2),
+which is not multi-agent.
+
+---
 
 ## 4. Build
 
     docker compose build backend
     docker compose build recommender
-    docker compose build frontend
+    docker compose build caddy
+
+`caddy` is the image that carries the frontend's production build (the multi-stage
+`frontend/Dockerfile`, target `web`); the Vite dev server is the same file's target
+`dev` and is built with `docker compose build frontend` under `COMPOSE_PROFILES=dev`.
 
 First-time builds pull base images and resolve dependencies over the network;
 on a slow connection `recommender`'s `pip install` can time out — its Dockerfile
@@ -89,18 +105,23 @@ already passes `--timeout=100 --retries=8`.
 
     docker compose up -d
 
-Brings up all **seven** services: `db`, `backend`, `recommender`, `frontend`,
-`ollama`, `mail`, `caddy`. Use `up -d` rather than `restart` after a machine or
+Which services run is `COMPOSE_PROFILES` in `.env` (Decision 90): `dev` on a development machine
+(`db`, `backend`, `recommender`, `ollama`, `caddy`, plus the Vite `frontend` and Mailpit `mail`; set
+`FRONTEND_MODE=dev` so Caddy proxies to the dev server) and `server` on the instance (the same five plus
+`cloudflared`; Caddy serves the build). Use `up -d` rather than `restart` after a machine or
 instance stop — `restart` only touches containers that already exist.
 
-`SITE_ADDRESS` must never be empty. `:80` locally, the domain on the server;
-set-but-empty makes Caddy misread its config and restart-loop (gotcha T19).
+`SITE_ADDRESS` must never be empty. `:80` locally and on the server too, where Cloudflare
+holds the certificate and the tunnel delivers plain HTTP (a hostname there makes Caddy chase
+a certificate it cannot get and redirect in a loop); the domain only for a deployment
+without Cloudflare. Set-but-empty makes Caddy misread its config and restart-loop (gotcha T19).
 
 ## 6. Verify
 
     bash scripts/health-check.sh
 
-Seven probes, one shared deadline, non-zero exit on any failure. It fails fast
+Seven probes (which seven depends on the profile: on the server the last are the tunnel
+and the public address answering through Cloudflare), one shared deadline, non-zero exit on any failure. It fails fast
 with one clear line if the Docker engine is down. `--no-wait` for a single
 attempt; `HEALTHCHECK_TIMEOUT` to change the budget.
 
@@ -120,7 +141,9 @@ sent in development lands there and goes nowhere near a real address.
 
 Ports above match this machine's own `.env` (5432 and 11434 are held by native
 PostgreSQL and Ollama installs here, so `db`/`ollama` are remapped to 5433 and
-11435) — check your own `.env` before reusing them literally.
+11435) — check your own `.env` before reusing them literally. `APP_LLM_API_KEY`
+(a Fireworks key) must be set for the assistant to answer; the backend starts without
+it and says so in the log.
 
 ## 7. Deploy
 
@@ -130,8 +153,11 @@ PostgreSQL and Ollama installs here, so `db`/`ollama` are remapped to 5433 and
 
 `cd` first, always: `docker compose` fails with "no configuration file provided"
 from any other directory, which is easy to hit after an SSH drop (gotcha T17).
-Long builds and model pulls should be detached — `nohup docker compose build >
-build.log 2>&1 &` — so a dropped connection cannot kill them (T18).
+Long builds should be detached — `nohup docker compose build >
+build.log 2>&1 &` — so a dropped connection cannot kill them (T18). The full
+procedure each sprint deploys by (read the server, back up, pull, rebuild detached,
+health check, verify by effect) is in `RUNBOOK.md`, with how the server's `.env` is
+written (`scripts/server-env.sh`) and what only Muiyuro pastes into it.
 
 **Never edit a file in place on the server.** The Vite `allowedHosts` fix was
 made that way once; the repository and the deployment diverged, a fresh clone
@@ -148,15 +174,19 @@ reproducibility claim (known issue K10). Fix it here, commit, pull there.
   arise. Never compile an absolute backend URL into the frontend.
 - **Migrations.** Schema changes are Flyway SQL files in
   `backend/src/main/resources/db/migration`, never `ddl-auto`.
-- **Model client injectable.** CI must be able to stub it — no test may depend
-  on a running Ollama.
-- **Generation is bounded** (NFR-11, Decision 38): one in flight per
-  authenticated student, a small bounded queue, and a fast explicit failure when
-  full. Output length is capped (Decision 35). Neither side is free (Decision 50,
-  superseding 35(d) and 38's estimate): the deployment reads about 28 prompt
-  tokens a second and writes about 7, so a typical answer spends more time
-  reading the prompt than writing, and the server serves roughly two answers a
-  minute.
+- **Model client injectable.** CI must be able to stub it — no test calls Fireworks
+  or Tavily, and none depends on a running Ollama (the encoder is stubbed too).
+- **Nothing identifying leaves the server.** Every message to the hosted model passes
+  `OutboundRedactor` (emails, phone numbers, identity numbers, a CV's contact lines),
+  inside `ChatCompletions`, the one door text leaves through; the student's name is
+  never sent. Call the model only inside `LlmCall.as(use, userId, …)` so the right
+  model is chosen, the student's budget is charged and `llm_usage` is written.
+- **Generation is bounded** (NFR-11, Decisions 38 and 90): one in flight per
+  authenticated student, a global limit and a small bounded queue (settings, 16 and
+  32 to start), a fast explicit failure when full, a per-student and a global daily
+  token budget counted from `llm_usage`, and time limits of 60 s (chat) and 180 s
+  (CV review). A student who has not agreed to the current consent statement
+  (`User.CONSENT_VERSION`) is refused the model.
 - **Retrieval refuses rather than guesses** (FR-03): when no passage clears the
   similarity threshold, **no model call is made** and the student is told what
   the knowledge base does cover.
