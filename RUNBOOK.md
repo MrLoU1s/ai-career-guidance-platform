@@ -93,7 +93,7 @@ place (never displayed). Four lines are left empty and are pasted by hand, strai
 | `SMTP_PASSWORD=` | A new Resend API key with "Sending access" for `send.stream.sarl` (the old key is on the stopped instance, and Resend shows a key only once). Delete the old key in Resend once mail works |
 | `ADMIN_INITIAL_PASSWORD=` | 8 to 64 characters, for the first administrator. **Remove the line after the first start** (below) |
 
-`ssh -i "/c/Users/Muiyuro/Downloads/ssh-key-2026-09-20.key" opc@132.145.67.147`, then `cd /opt/careerguidance && nano .env`; paste with
+`bash scripts/server-secret.sh NAME` sets one of them from a hidden prompt (`ssh -t -i "/c/Users/Muiyuro/Downloads/ssh-key-2026-09-20.key" opc@132.145.67.147 'cd /opt/careerguidance && bash scripts/server-secret.sh NAME'`), or by hand: the same `ssh`, then `cd /opt/careerguidance && nano .env`; paste with
 Shift+Insert, save with Ctrl+O then Enter, leave with Ctrl+X. Never paste a key or token into a chat. If one is ever shown
 anywhere but this file, revoke it (Fireworks and Resend: delete the key; Cloudflare: Refresh token) and paste the new one.
 

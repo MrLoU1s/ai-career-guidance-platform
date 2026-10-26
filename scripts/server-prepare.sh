@@ -3,7 +3,7 @@
 # login user (opc), from anywhere:
 #
 #   bash server-prepare.sh                      # steps 1 to 4
-#   bash server-prepare.sh --clone <git-url>    # also clones into /opt/careerguidance (after the deploy key is registered)
+#   bash server-prepare.sh --clone <git-url> [branch]   # also clones into /opt/careerguidance (after the deploy key is registered); branch defaults to v2
 #
 # It is safe to run again: each step checks before it changes anything. It never prints a secret, and it does not write the
 # secrets into .env - the database password and the signing key are generated in place by `server-env.sh`, and the four values only
@@ -66,7 +66,7 @@ if [ "${1:-}" = "--clone" ] && [ -n "${2:-}" ]; then
   say "5. Clone"
   ssh-keyscan -t ed25519 github.com >> "$HOME/.ssh/known_hosts" 2>/dev/null
   if [ ! -d /opt/careerguidance/.git ]; then
-    git clone "$2" /opt/careerguidance
+    git clone --branch "${3:-v2}" "$2" /opt/careerguidance
   fi
   git -C /opt/careerguidance log --oneline -1
 fi
