@@ -1,128 +1,114 @@
 package com.careerguidance.backend.interest;
 
 import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.careerguidance.backend.memory.MemoryStore;
+
 /**
- * Saving a finished interest check (Decision 83(c); Decision 89(d)): the six sums, the answers to the task cards and the ticks on the
- * title cards, replaced together in one transaction, and the anonymous pilot row if the server's setting is on and the student ticked
- * the box. The answer to each of the 30 items is scored and then dropped, as before; only the pilot row ever holds them, and it holds
- * no user. Everything it refuses is refused before anything is written.
+ * Saving a finished interest check (Decision 83(c); Decision 95(c)): the six sums and the facets the student kept from the say-back,
+ * replaced together in one transaction, a copy of each kept facet in memory when memory is on, and the anonymous pilot row if the
+ * server's setting is on and the student ticked the box. The answer to each of the 30 items is scored and then dropped, as before;
+ * the answers to the adaptive questions never reach the server's storage at all. Everything it refuses is refused before anything
+ * is written.
  */
 public class InterestCheckService {
 
-    /** @param answer a card's answer as the client sent it (-1, 0 or 1) */
-    public record CardAnswer(String id, Integer answer) {
+    /** A facet the student kept, in the model's words or their own edit of them. */
+    public record KeptFacet(String text, boolean edited) {
     }
 
-    /** @param careers the careers ticked on the title card of this unit group */
-    public record Title(String unitGroup, List<String> careers) {
+    /**
+     * What the screen sends on Finish. {@code facets} is null when the check ended without a say-back (the student skipped the
+     * questions, or the model could not be reached): the facets the student had are then left as they were. An empty list is a
+     * say-back where the student kept none, which replaces them with none. {@code pilot} is the box, which starts unticked.
+     */
+    public record Submission(List<Integer> answers, List<KeptFacet> facets, boolean pilot) {
     }
 
-    /** What the screen sends on Finish; {@code pilot} is the box, which starts unticked. */
-    public record Submission(List<Integer> answers, List<CardAnswer> cards, List<Title> titles, boolean pilot) {
+    /** The saved result and the facets kept with it. */
+    public record Saved(InterestResults.Result result, List<String> facets) {
     }
 
     private final InterestItems instrument;
-    private final TaskCards taskCards;
     private final InterestResults results;
-    private final InterestCards cards;
+    private final InterestFacets facets;
+    private final MemoryStore memory;
     private final InterestPilot pilot;
-    private final InterestProperties.Cards limits;
+    private final InterestProperties.Questions limits;
     private final TransactionTemplate tx;
 
-    public InterestCheckService(InterestItems instrument, TaskCards taskCards, InterestResults results, InterestCards cards,
+    public InterestCheckService(InterestItems instrument, InterestResults results, InterestFacets facets, MemoryStore memory,
             InterestPilot pilot, InterestProperties properties, TransactionTemplate tx) {
         this.instrument = instrument;
-        this.taskCards = taskCards;
         this.results = results;
-        this.cards = cards;
+        this.facets = facets;
+        this.memory = memory;
         this.pilot = pilot;
-        this.limits = properties.cards();
+        this.limits = properties.questions();
         this.tx = tx;
     }
 
     /**
-     * Scores the answers and keeps the result with its cards in place of any earlier one. A flat profile saves nothing and gets no
-     * cards (Decision 83(c)), and any earlier result is as it was.
+     * Scores the answers and keeps the result with the kept facets in place of any earlier one. A flat profile saves nothing (Decision
+     * 83(c)), and any earlier result is as it was.
      *
      * @return the saved result, or empty for a flat profile
-     * @throws IllegalArgumentException the answers are not 30 choices of the five, or a card or a tick is not one this check offers,
-     *         or there are more than the limits allow; nothing was saved
+     * @throws IllegalArgumentException the answers are not 30 choices of the five, or a facet is empty or too long, or there are more
+     *         than a say-back offers; nothing was saved
      */
-    public Optional<InterestResults.Result> save(long userId, Submission submission) {
+    public Optional<Saved> save(long userId, Submission submission) {
         int[] answers = submission.answers() == null ? null
                 : submission.answers().stream().mapToInt(answer -> answer == null ? -1 : answer).toArray();
         int[] scores = InterestScoring.score(instrument.items(), answers);
-        List<InterestCards.TaskAnswer> tasks = validTasks(submission.cards());
-        List<InterestCards.TitleTicks> titles = validTitles(submission.titles());
+        List<KeptFacet> kept = validFacets(submission.facets());
         if (InterestScoring.flat(scores)) {
             return Optional.empty();
         }
-        Map<String, Integer> byCard = new LinkedHashMap<>();
-        tasks.forEach(task -> byCard.put(task.cardId(), task.answer()));
         return Optional.of(tx.execute(status -> {
             InterestResults.Result saved = results.save(userId, scores, instrument.instrument(), instrument.scale());
-            cards.replace(userId, tasks, titles);
-            if (submission.pilot()) {
-                pilot.add(instrument.instrument(), answers, byCard);
+            List<String> now = kept == null ? facets.texts(userId) : facets.replace(userId, kept.stream().map(KeptFacet::text).toList());
+            if (kept != null) {
+                List<MemoryStore.KeptInterest> items = new ArrayList<>();
+                for (KeptFacet facet : kept) {
+                    items.add(new MemoryStore.KeptInterest(InterestFacets.clean(facet.text()), facet.edited()));
+                }
+                memory.keepInterests(userId, items, MemoryStore.INTEREST_CHECK, true);
             }
-            return saved;
+            if (submission.pilot()) {
+                pilot.add(instrument.instrument(), answers);
+            }
+            return new Saved(saved, now);
         }));
     }
 
-    private List<InterestCards.TaskAnswer> validTasks(List<CardAnswer> sent) {
-        List<InterestCards.TaskAnswer> tasks = new ArrayList<>();
-        if (sent == null) {
-            return tasks;
-        }
-        if (sent.size() > limits.maxTaskCards()) {
-            throw new IllegalArgumentException("There are at most " + limits.maxTaskCards() + " task cards.");
-        }
-        Set<String> seen = new HashSet<>();
-        for (CardAnswer card : sent) {
-            if (card == null || card.id() == null || taskCards.byId(card.id()) == null || !seen.add(card.id())) {
-                throw new IllegalArgumentException("A task card is not one this check offers.");
-            }
-            if (card.answer() == null || card.answer() < -1 || card.answer() > 1) {
-                throw new IllegalArgumentException("Each task card is answered Yes, Not sure or No.");
-            }
-            tasks.add(new InterestCards.TaskAnswer(card.id(), card.answer()));
-        }
-        return tasks;
+    /** Deletes the student's result and their facets, in one transaction; whether there was a result. */
+    public boolean delete(long userId) {
+        return Boolean.TRUE.equals(tx.execute(status -> {
+            facets.deleteAll(userId);
+            return results.delete(userId);
+        }));
     }
 
-    private List<InterestCards.TitleTicks> validTitles(List<Title> sent) {
-        List<InterestCards.TitleTicks> titles = new ArrayList<>();
+    private List<KeptFacet> validFacets(List<KeptFacet> sent) {
         if (sent == null) {
-            return titles;
+            return null;
         }
-        if (sent.size() > limits.maxTitleCards()) {
-            throw new IllegalArgumentException("There are at most " + limits.maxTitleCards() + " title cards.");
+        if (sent.size() > limits.maxFacets()) {
+            throw new IllegalArgumentException("A say-back offers at most " + limits.maxFacets() + " things to keep.");
         }
-        Set<String> groups = new HashSet<>();
-        Set<String> careers = new HashSet<>();
-        for (Title title : sent) {
-            if (title == null || title.unitGroup() == null || !groups.add(title.unitGroup())) {
-                throw new IllegalArgumentException("A title card is not one this check offers.");
+        List<KeptFacet> kept = new ArrayList<>();
+        for (KeptFacet facet : sent) {
+            String text = facet == null ? "" : InterestFacets.clean(facet.text());
+            if (text.isEmpty() || facet.text().strip().length() > InterestFacets.MAX_CONTENT) {
+                throw new IllegalArgumentException("Each thing you keep needs a few words, and at most " + InterestFacets.MAX_CONTENT
+                        + " characters.");
             }
-            List<String> ticked = title.careers() == null ? List.of() : title.careers();
-            for (String career : ticked) {
-                // a tick must be an active career of the title card's own unit group
-                if (career == null || !careers.add(career)
-                        || !cards.unitGroupOfActive(career).filter(title.unitGroup()::equals).isPresent()) {
-                    throw new IllegalArgumentException("A career ticked on a title card is not one of that card's careers.");
-                }
-            }
-            titles.add(new InterestCards.TitleTicks(title.unitGroup(), List.copyOf(ticked)));
+            kept.add(new KeptFacet(text, facet.edited()));
         }
-        return titles;
+        return kept;
     }
 }

@@ -116,7 +116,7 @@ class WhereToStartIntegrationTest {
     // ===== the transcript, replayed ============================================================================================
 
     @Test
-    void theTranscriptNowTriagesChecksQuestionsAndEndsWithARealListAndNoDeadEnd() throws Exception {
+    void theTranscriptNowTriagesChecksAndIsLedByTheModelAndEndsWithARealListAndNoDeadEnd() throws Exception {
         long id = startExploration(student);
 
         // the triage, in the decision's words, with four choices and the line under them
@@ -127,73 +127,55 @@ class WhereToStartIntegrationTest {
                 .andExpect(jsonPath("$[0].actions[1].target").value("INTERESTS"))
                 .andExpect(jsonPath("$[0].afterActions").value("Or tell me in your own words."));
 
-        // the student takes the check on its own screen and comes back: the exploration goes on, with no message of theirs
+        // the student takes the check on its own screen and comes back: one fixed question, with no message of theirs
         mvc.perform(put("/api/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + student)
                 .contentType(MediaType.APPLICATION_JSON).content(ANALYST)).andExpect(status().isOk());
         mvc.perform(post("/api/conversations/" + id + "/interest-check").header(HttpHeaders.AUTHORIZATION, "Bearer " + student)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"outcome\": \"done\"}")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.content").value(Matchers.startsWith("Thank you. What kinds of activities do you enjoy")));
+                .andExpect(jsonPath("$.content").value(Matchers.startsWith("Thank you. Anything you kept from the interest check")))
+                .andExpect(jsonPath("$.content").value(Matchers.endsWith("Which subjects or tasks do you feel confident you can do well?")));
+        assertThat(model.calls.get() + generation.calls.get()).as("the triage and the fixed question make no model call").isZero();
 
-        // Muiyuro's answers: a one-word answer is no longer accepted in silence and said back word for word
-        ask(id, "chess").andExpect(status().isOk()).andExpect(jsonPath("$.content").value(
-                "Could you say a bit more? For example, something you lose track of time doing, or a subject you'd read about for fun."));
-        ask(id, "board games and puzzles").andExpect(status().isOk())
-                .andExpect(jsonPath("$.content").value(Matchers.containsString("Which subjects or tasks do you feel confident")));
-        ask(id, "surveilance").andExpect(status().isOk()).andExpect(jsonPath("$.content").value(
-                "That's fine. Think of a class, project, job, club or task at home that went well. What did you do in it?"));
-        ask(id, "reading a lot of documents").andExpect(status().isOk())
-                .andExpect(jsonPath("$.content").value(Matchers.containsString("Is anything limiting your choices")));
-        String sayBack = ask(id, "nothing").andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        // Decision 95(f): from here the model leads, and it is sent the check's kinds of work in the student block
+        model.behaviour = messages -> ChatModel.Round.answer("Reading documents closely is a real strength. What do you enjoy about it?");
+        ask(id, "reading a lot of documents").andExpect(status().isOk());
+        assertThat(model.lastSystem()).contains("This is a guided exploration")
+                .contains("Interest check leans towards: investigating: studying and working out answers to problems (Investigative)");
 
-        String text = JsonPath.read(sayBack, "$.content");
-        assertThat(text).startsWith("Here is what came out of the interest check and your answers.\nThe kinds of work you lean towards "
-                + "most are investigating: studying and working out answers to problems (Investigative) and organising information, "
-                + "records and procedures (Conventional).\nWhat you enjoy, in your own words: chess. board games and puzzles\n"
-                + "What you feel confident doing: surveilance. reading a lot of documents\n\n"
-                + "Treat this as a starting point for exploring, not a verdict.");
-        assertThat(text).doesNotContain("I left out").doesNotContain("What limits your choices");
-        assertThat(JsonPath.<List<String>>read(sayBack, "$.actions[*].label")).contains("Show me my career recommendations");
-
-        assertThat(model.calls.get() + generation.calls.get()).as("no model call anywhere on the exploration's path").isZero();
-
-        // "okay now what?" and "what should i do now?" are answered from where the student is, and the exploration is not restarted
-        nextStepsThenAnswer();
-        for (String vague : List.of("okay now what?", "what should i do now?")) {
-            ask(id, vague).andExpect(status().isOk())
-                    .andExpect(jsonPath("$.content").value("Here is a good next step for you."))
-                    .andExpect(jsonPath("$.actions[0].target").value("ONBOARDING"));
-            assertThat(model.lastToolResults()).contains("Just finished in this conversation: the guided exploration");
-        }
-
-        // the exploration has changed what the student is shown: a list of careers linked to their interests, each with its reason
-        String list = mvc.perform(post("/api/recommendations/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + student))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(JsonPath.<List<String>>read(list, "$.results[*].reason")).isNotEmpty()
-                .allSatisfy(reason -> assertThat(reason).startsWith("Why it is listed: your strongest interests are investigating"));
-
+        model.behaviour = StubChatModel.script(
+                ChatModel.Round.calls(StubChatModel.call("c-facets", "propose_facets", "{\"facets\": [\"Enjoys careful, detailed reading\"]}"),
+                        StubChatModel.call("c-open", "open", "{\"target\": \"RECOMMENDATIONS\"}")),
+                ChatModel.Round.answer("You like careful work with documents. Keep the line below if it sounds like you."));
+        ask(id, "finding the one detail everyone missed").andExpect(status().isOk())
+                .andExpect(jsonPath("$.cards[0].action").value("KEEP_FACET"));
         assertThat(jdbc.queryForObject("SELECT state->>'flow' FROM conversations WHERE conversation_id = ?", String.class, id))
                 .isEqualTo("guidance");
         assertThat(jdbc.queryForObject("SELECT state->>'ended' FROM conversations WHERE conversation_id = ?", String.class, id))
                 .isEqualTo("exploration");
-        // the say-back holds what the check found, so it is marked, and no later prompt carries it (Decision 83(c))
-        assertThat(jdbc.queryForObject("SELECT (meta->>'withheld')::boolean FROM messages WHERE conversation_id = ? AND sender = 'ASSISTANT' "
-                + "ORDER BY message_id DESC OFFSET 2 LIMIT 1", Boolean.class, id)).isTrue();
+
+        // "okay now what?" is answered from where the student is, and the exploration is not restarted
+        nextStepsThenAnswer();
+        ask(id, "okay now what?").andExpect(status().isOk()).andExpect(jsonPath("$.content").value("Here is a good next step for you."));
+        assertThat(model.lastToolResults()).contains("Just finished in this conversation: the guided exploration");
+
+        // the check has changed what the student is shown: a list of careers linked to their interests, each with its reason
+        String list = mvc.perform(post("/api/recommendations/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + student))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(list, "$.results[*].reason")).isNotEmpty()
+                .allSatisfy(reason -> assertThat(reason).contains("strongest interests are investigating"));
+        // nothing marks a message as withheld any more: Decision 95(e) lets the model read the interest result
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM messages WHERE conversation_id = ? AND jsonb_exists(meta, 'withheld')", Integer.class, id))
+                .isZero();
     }
 
     @Test
-    void notNowOnTheCheckGoesOnWithTheQuestionsAndEndsWithoutTheInterestLines() throws Exception {
+    void notNowOnTheCheckGoesOnWithTheFixedQuestionAndThereIsNoInterestListYet() throws Exception {
         long id = startExploration(student);
 
         mvc.perform(post("/api/conversations/" + id + "/interest-check").header(HttpHeaders.AUTHORIZATION, "Bearer " + student)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"outcome\": \"declined\"}")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").value(Matchers.startsWith("No problem. What kinds of activities do you enjoy")));
-        ask(id, "drawing and football").andExpect(status().isOk());
-        ask(id, "maths and writing").andExpect(status().isOk());
-        String ending = ask(id, "nothing").andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        assertThat(JsonPath.<String>read(ending, "$.content")).startsWith("Here is what you told me, in your own words.")
-                .doesNotContain("interest check");
-        // and the Recommendations screen is told there is nothing to list yet
         mvc.perform(post("/api/recommendations/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + student))
                 .andExpect(status().isConflict());
     }

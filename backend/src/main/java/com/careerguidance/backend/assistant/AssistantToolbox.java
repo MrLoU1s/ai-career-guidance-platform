@@ -20,6 +20,7 @@ import org.springframework.stereotype.Component;
 
 import com.careerguidance.backend.conversation.ChatModel;
 import com.careerguidance.backend.conversation.Grounding;
+import com.careerguidance.backend.interest.InterestFacets;
 import com.careerguidance.backend.interest.InterestResults;
 import com.careerguidance.backend.interest.InterestScoring;
 import com.careerguidance.backend.interest.InterestType;
@@ -82,13 +83,17 @@ public class AssistantToolbox {
     static final String GET_CV_REVIEW = "get_cv_review";
     static final String NEXT_STEPS = "next_steps";
     static final String PROPOSE_PROFILE_CHANGE = "propose_profile_change";
+    static final String PROPOSE_FACETS = "propose_facets";
     static final String REMEMBER = "remember";
     static final String RECALL_MEMORY = "recall_memory";
     static final String RAISE_CONCERN = "raise_concern";
     static final String OPEN = "open";
 
     /** The tools whose only effect is a button or a card under the answer: text written beside them is the answer itself. */
-    static final java.util.Set<String> ADDS_A_CARD = java.util.Set.of(OPEN, REMEMBER, PROPOSE_PROFILE_CHANGE);
+    static final java.util.Set<String> ADDS_A_CARD = java.util.Set.of(OPEN, REMEMBER, PROPOSE_PROFILE_CHANGE, PROPOSE_FACETS);
+
+    /** The most facets one {@code propose_facets} offers. */
+    static final int FACETS_OFFERED = 4;
 
     /** The knowledge base's parts a search may be limited to: the categories of {@code curation-rules.json}. */
     static final List<String> CATEGORIES = List.of("career-profile", "cv-preparation", "interview-practice", "career-planning",
@@ -180,6 +185,7 @@ public class AssistantToolbox {
     private final ProfileService profiles;
     private final RecommendationService recommendations;
     private final InterestResults interests;
+    private final InterestFacets facets;
     private final NextStepSuggestion suggestion;
     private final MemoryStore memory;
     private final WebSearchService web;
@@ -190,8 +196,8 @@ public class AssistantToolbox {
 
     public AssistantToolbox(RetrievalService retrieval, EmbeddingClient embeddings, DocumentRegister register,
             NotCoveredReply notCovered, EntityVocabulary vocabulary, CareerFacts facts, ProfileService profiles,
-            RecommendationService recommendations, InterestResults interests, NextStepSuggestion suggestion, MemoryStore memory,
-            WebSearchService web, InputScreen screen, JdbcTemplate jdbc, Clock clock, AssistantProperties settings) {
+            RecommendationService recommendations, InterestResults interests, InterestFacets facets, NextStepSuggestion suggestion,
+            MemoryStore memory, WebSearchService web, InputScreen screen, JdbcTemplate jdbc, Clock clock, AssistantProperties settings) {
         this.retrieval = retrieval;
         this.embeddings = embeddings;
         this.register = register;
@@ -201,6 +207,7 @@ public class AssistantToolbox {
         this.profiles = profiles;
         this.recommendations = recommendations;
         this.interests = interests;
+        this.facets = facets;
         this.suggestion = suggestion;
         this.memory = memory;
         this.web = web;
@@ -237,18 +244,29 @@ public class AssistantToolbox {
                 Map.of("career", string("The career's name as the student said it, or its identifier such as C014.")),
                 List.of("career")));
         tools.add(function(GET_INTEREST_RESULT, "Read the student's latest interest check result: the kinds of work they lean "
-                + "towards, strongest first, with no scores.", Map.of(), List.of()));
+                + "towards, strongest first, with no scores, and what they kept about the work they enjoy.", Map.of(), List.of()));
         tools.add(function(GET_CV_REVIEW, "Read the student's latest CV review: the career it was for, which of that career's skills "
                 + "the CV clearly showed and which it did not. Also shows the student the review's summary.", Map.of(), List.of()));
         tools.add(function(NEXT_STEPS, "Read where the student is on the platform (profile, recommendations, CV reviews, interview "
                 + "practice, interest check) and the platform's suggested next step, which is shown as a button. Use it when the "
                 + "student asks what to do now or next.", Map.of(), List.of()));
-        tools.add(function(PROPOSE_PROFILE_CHANGE, "Offer to add skills or interests to the student's profile, or to set their "
-                + "programme, when they have told you about them. Shows a card; nothing changes unless the student presses Add.",
+        tools.add(function(PROPOSE_PROFILE_CHANGE, "Offer to add skills or interests to the student's profile, to set their "
+                + "programme, or to save that they would rather avoid a compulsory internship or extra professional exams, when they "
+                + "have told you about them. Shows a card; nothing changes unless the student presses Add.",
                 Map.of("add_skills", stringList("Skills the student said they have, each a few words."),
                         "add_interests", stringList("Interests the student said they have, each a few words."),
-                        "programme", string("The programme of study the student said they are on.")),
+                        "programme", string("The programme of study the student said they are on."),
+                        "avoid_routes", Map.of("type", "array", "items", Map.of("type", "string", "enum", List.of("internship", "exam")),
+                                "description", "Entry routes the student said they would rather avoid: a compulsory internship or "
+                                        + "pupillage, extra professional or licensure exams.")),
                 List.of()));
+        tools.add(function(PROPOSE_FACETS, "Offer to keep on the student's profile short statements about the kind of work they would "
+                + "enjoy or would rather avoid, from what they told you, for example \"Prefers building new systems to keeping them "
+                + "running\". Use it at the end of a guided exploration, or when the student has described the work they enjoy and "
+                + "would like it noted. Shows a card for each; nothing is kept unless the student presses Keep.",
+                Map.of("facets", stringList("Up to " + FACETS_OFFERED + " statements, each at most 20 words, from what the student "
+                        + "said: no career names, no numbers, nothing about health, religion, family or money.")),
+                List.of("facets")));
         tools.add(function(REMEMBER, "Offer to remember something lasting the student wants kept for later conversations (a goal, a "
                 + "place, a constraint, a decision). Shows a card; nothing is kept unless the student presses Remember.",
                 Map.of("note", string("The note, in the student's own words, in one short sentence."),
@@ -341,6 +359,7 @@ public class AssistantToolbox {
             case GET_CV_REVIEW -> cvReview(session);
             case NEXT_STEPS -> nextSteps(session);
             case PROPOSE_PROFILE_CHANGE -> proposeChange(session, arguments);
+            case PROPOSE_FACETS -> proposeFacets(session, strings(arguments, "facets"));
             case REMEMBER -> remember(session, text(arguments, "note"), text(arguments, "kind"));
             case RECALL_MEMORY -> {
                 listener.status(TurnListener.Step.READING_PROFILE);
@@ -615,6 +634,12 @@ public class AssistantToolbox {
         for (InterestType type : leaning) {
             text.append("\n- ").append(type.label());
         }
+        List<String> kept = facets.texts(session.userId);
+        if (!kept.isEmpty()) {
+            text.append("\nWhat the student kept about the work they enjoy:\n[student-data]");
+            kept.forEach(facet -> text.append("\n- ").append(InputScreen.neutralise(facet)));
+            text.append("\n[/student-data]");
+        }
         return text.append("\nIt is a guide to what they may enjoy, not a measure of fit: never turn it into a score or a match.")
                 .toString();
     }
@@ -714,12 +739,51 @@ public class AssistantToolbox {
             session.cards.add(new Card(Card.CONFIRM, data));
             said.add("programme " + programme);
         }
+        List<String> routes = new ArrayList<>();
+        for (String route : strings(arguments, "avoid_routes")) {
+            String id = "internship".equalsIgnoreCase(route) ? "avoid-internship" : "exam".equalsIgnoreCase(route) ? "avoid-exam" : null;
+            if (id != null && !routes.contains(id) && !profile.personalConstraints().contains(id)) {
+                routes.add(id);
+            }
+        }
+        if (!routes.isEmpty()) {
+            session.cards.add(Proposals.routes(routes, routes.stream().map(Proposals.ROUTE_LABELS::get).toList()));
+            said.add("route preferences " + String.join(", ", routes.stream().map(Proposals.ROUTE_LABELS::get).toList()));
+        }
         if (said.isEmpty()) {
             return "Nothing new to offer: the profile already has these, or it is full (at most " + ProfileLimits.MAX_SKILLS
                     + " skills and " + ProfileLimits.MAX_INTERESTS + " interests).";
         }
         return "A card offers the student to add " + String.join("; ", said)
                 + ". Nothing changes unless they press Add; do not say it is saved." + STILL_ANSWER;
+    }
+
+    /**
+     * Cards that offer to keep facets of the work the student enjoys (Decision 95(f)): one for each, up to {@link #FACETS_OFFERED},
+     * each a few words with no figure, not one the student already keeps, within the room the profile has.
+     */
+    private String proposeFacets(Session session, List<String> offered) {
+        if (session.searchedWeb) {
+            return AFTER_WEB;
+        }
+        List<String> have = facets.texts(session.userId);
+        Set<String> known = new LinkedHashSet<>();
+        have.forEach(facet -> known.add(facet.toLowerCase(Locale.ROOT)));
+        int room = Math.min(FACETS_OFFERED, InterestFacets.MAX - have.size());
+        List<String> shown = new ArrayList<>();
+        for (String facet : offered) {
+            String text = InterestFacets.clean(facet).replaceAll("[\\s.]+$", "");
+            if (shown.size() < room && !text.isEmpty() && !text.matches(".*\\d.*") && known.add(text.toLowerCase(Locale.ROOT))) {
+                shown.add(text);
+                session.cards.add(Proposals.facet(text));
+            }
+        }
+        if (shown.isEmpty()) {
+            return have.size() >= InterestFacets.MAX ? "Nothing to offer: the student already keeps " + InterestFacets.MAX
+                    + " statements about the work they enjoy, the most there is room for." : "Nothing new to offer.";
+        }
+        return "Cards offer the student to keep: " + String.join("; ", shown) + ". Nothing is kept unless they press Keep; do not "
+                + "say it is saved." + STILL_ANSWER;
     }
 
     /** The offered entries the profile lacks, cleaned, compared without regard to capitals, within the room the profile has. */
@@ -753,9 +817,14 @@ public class AssistantToolbox {
     }
 
     /** A profile entry the model proposed, made safe as the student's own words are: one line, no brackets, within the cap. */
-    private static String clean(String value, int maxLength) {
+    /** The student's words made safe, cut to the cap at the last whole word (Sprint 4A's pass: "Fault-finding and troubleshoot"). */
+    static String clean(String value, int maxLength) {
         String text = StudentContext.clean(value);
-        return text.length() > maxLength ? text.substring(0, maxLength).strip() : text;
+        if (text.length() <= maxLength) {
+            return text;
+        }
+        int space = text.lastIndexOf(' ', maxLength);
+        return (space > 0 ? text.substring(0, space) : text.substring(0, maxLength)).replaceAll("[\\s,;:.\\-]+$", "");
     }
 
     private String remember(Session session, String note, String kindName) {

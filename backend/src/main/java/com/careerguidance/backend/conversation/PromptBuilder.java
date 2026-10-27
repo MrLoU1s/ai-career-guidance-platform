@@ -35,13 +35,6 @@ import com.careerguidance.backend.knowledge.RetrievalService.RetrievedPassage;
  */
 public final class PromptBuilder {
 
-    /**
-     * The key in {@code messages.meta} of an answer the platform composed from something the language model must never read: the
-     * student's interest check result (Decision 83(c), because a model that sees it will write match reasons, which Decision 81(a)
-     * forbids). The answer, and the student's message it answers, are left out of every later prompt of the conversation.
-     */
-    public static final String WITHHELD = "withheld";
-
     /** {@code %s} is the covered-topics phrase of the not-covered reply, so the decline names the same topics. */
     static final String SYSTEM_INSTRUCTIONS = """
             You are the careers assistant of a university career-guidance platform used by students in Kenya.
@@ -541,7 +534,7 @@ public final class PromptBuilder {
         List<Message> carriedMessages = carried(history);
         int start = history.size() - carriedMessages.size();
         // an answer the platform composed from the student's interest result is never carried into a prompt (Decision 83(c))
-        List<Message> earlier = interview == null ? withoutWithheld(carriedMessages) : carriedMessages;
+        List<Message> earlier = carriedMessages;
         for (int i = 0; i < earlier.size(); i++) {
             Message message = earlier.get(i);
             if (message.getSender() != Message.Sender.STUDENT) {
@@ -584,24 +577,6 @@ public final class PromptBuilder {
         return messages;
     }
 
-    /**
-     * The carried turns without those whose answer is marked {@link #WITHHELD}, each with the student's message before it. A turn is a
-     * student message and the answer to it, so the pair goes whole and the alternation of the prompt is kept.
-     */
-    private static List<Message> withoutWithheld(List<Message> messages) {
-        List<Message> kept = new ArrayList<>();
-        for (int i = 0; i < messages.size(); i += 2) {
-            Message answer = i + 1 < messages.size() ? messages.get(i + 1) : null;
-            if (answer != null && answer.getMeta() != null && Boolean.TRUE.equals(answer.getMeta().get(WITHHELD))) {
-                continue;
-            }
-            kept.add(messages.get(i));
-            if (answer != null) {
-                kept.add(answer);
-            }
-        }
-        return kept;
-    }
 
     /** The passages an answer was built from, in the order and with the ranks it had; null if any is missing. */
     private static List<RetrievedPassage> passagesOf(Message answer, Map<String, RetrievedPassage> loaded) {

@@ -783,23 +783,35 @@ class ConversationIntegrationTest {
     }
 
     @Test
-    void aConversationStartedInOnboardingOpensWithTheFirstQuestionAndTheNextAnswerIsTheFlowsWithNoModelCallAndNothingSaved()
+    void aConversationStartedInOnboardingOpensWithAFixedQuestionThenTheModelLeadsAndOffersTheCardsAndNothingIsSaved()
             throws Exception {
-        embeddings.vectors.put("BBIT", embeddings.axis(0));
-
         long id = startIn(amara, "{\"flow\": \"onboarding\"}");
 
         mvc.perform(get("/api/conversations/" + id + "/messages").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].sender").value("ASSISTANT"))
                 .andExpect(jsonPath("$[0].content").value(org.hamcrest.Matchers.containsString("Which degree programme")));
+        assertThat(model.calls.get()).as("the opening is fixed").isZero();
+
+        // Decision 95(f): from the first answer the model leads, with the flow's instructions after the rules
+        model.behaviour = messages -> Round.answer("Thanks. What are you good at?");
+        ask(amara, id, "BBIT").andExpect(status().isOk()).andExpect(jsonPath("$.content").value("Thanks. What are you good at?"))
+                .andExpect(jsonPath("$.actions[*].label").value(org.hamcrest.Matchers.hasItem("Stop setting up my profile")));
+        assertThat(model.lastSystem()).contains("The student asked to set up their profile in conversation");
         assertThat(jdbc.queryForObject("SELECT state->>'flow' FROM conversations WHERE conversation_id = ?", String.class, id))
                 .isEqualTo("onboarding");
 
-        ask(amara, id, "BBIT").andExpect(status().isOk()).andExpect(jsonPath("$.cards[0].action").value("SET_PROGRAMME"))
-                .andExpect(jsonPath("$.cards[0].programme").value("BBIT"));
+        model.behaviour = StubChatModel.script(
+                Round.calls(StubChatModel.call("c-change", "propose_profile_change",
+                        "{\"programme\": \"BBIT\", \"add_skills\": [\"Python\", \"SQL\"]}")),
+                Round.answer("Press Add on each card you want, then ask me for your career recommendations."));
+        ask(amara, id, "Python and SQL").andExpect(status().isOk())
+                .andExpect(jsonPath("$.cards[*].action").value(org.hamcrest.Matchers.hasItems("ADD_SKILLS", "SET_PROGRAMME")));
 
-        assertThat(model.calls.get() + generation.calls.get()).as("the flow makes no model call").isZero();
+        assertThat(jdbc.queryForObject("SELECT state->>'flow' FROM conversations WHERE conversation_id = ?", String.class, id))
+                .as("the cards end the flow").isEqualTo("guidance");
+        assertThat(jdbc.queryForObject("SELECT state->>'ended' FROM conversations WHERE conversation_id = ?", String.class, id))
+                .isEqualTo("onboarding");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM student_profiles", Integer.class))
                 .as("the flow saves nothing: the student's press does").isZero();
     }
@@ -866,29 +878,32 @@ class ConversationIntegrationTest {
     }
 
     @Test
-    void anExplorationSaysTheAnswersBackInTheStudentsWordsWithNoModelCallThenTheSentenceTheCardsAndTheFlowEnds() throws Exception {
+    void anExplorationAfterTheCheckIsLedByTheModelAndEndsWithTheFacetCardsAndNothingIsSaved() throws Exception {
         long id = startIn(amara, "{\"flow\": \"exploration\"}");
-        // the interest check is its own screen; a student who presses Not now there goes on to the three questions (Decision 83(f))
+        // the interest check is its own screen; a student who presses Not now there gets one fixed question (Decision 95(f))
         mvc.perform(post("/api/conversations/" + id + "/interest-check").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"outcome\": \"declined\"}")).andExpect(status().isOk());
+                .contentType(MediaType.APPLICATION_JSON).content("{\"outcome\": \"declined\"}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value(org.hamcrest.Matchers.startsWith("No problem. What kinds of activities")));
+        assertThat(model.calls.get()).isZero();
 
-        ask(amara, id, "drawing and football").andExpect(status().isOk());
-        ask(amara, id, "maths and writing").andExpect(status().isOk());
-        ask(amara, id, "I must stay in Nairobi").andExpect(status().isOk())
-                .andExpect(jsonPath("$.content").value(org.hamcrest.Matchers.startsWith("Here is what you told me, in your own words.\n"
-                        + "What you enjoy: drawing and football\nWhat you feel confident doing: maths and writing\n"
-                        + "What limits your choices: I must stay in Nairobi\n\n")))
-                .andExpect(jsonPath("$.content").value(org.hamcrest.Matchers.endsWith("To see careers ranked from your profile, add what "
-                        + "you want to keep below, then press Show me my career recommendations.")))
-                .andExpect(jsonPath("$.cards[0].action").value("ADD_INTERESTS"))
-                .andExpect(jsonPath("$.actions[0].label").value("Show me my career recommendations"))
-                .andExpect(jsonPath("$.retrievedFrom").isEmpty());
+        model.behaviour = messages -> Round.answer("Football and drawing are quite different. Which do you look forward to more?");
+        ask(amara, id, "drawing and football").andExpect(status().isOk())
+                .andExpect(jsonPath("$.actions[*].label").value(org.hamcrest.Matchers.hasItem("Stop exploring")));
+        assertThat(model.lastSystem()).contains("This is a guided exploration").contains("never rule a career in or out for it");
 
-        assertThat(model.calls.get() + generation.calls.get()).as("the exploration makes no model call (Decision 72)").isZero();
+        model.behaviour = StubChatModel.script(
+                Round.calls(StubChatModel.call("c-facets", "propose_facets",
+                        "{\"facets\": [\"Enjoys designing things people see\", \"Likes team activity outdoors\"]}")),
+                Round.answer("You light up when you make things people can see. Keep any of these that sound like you."));
+        ask(amara, id, "Drawing, I could do it all day").andExpect(status().isOk())
+                .andExpect(jsonPath("$.cards[0].action").value("KEEP_FACET"))
+                .andExpect(jsonPath("$.cards[0].facet").value("Enjoys designing things people see"))
+                .andExpect(jsonPath("$.cards.length()").value(2));
+
         assertThat(jdbc.queryForObject("SELECT state->>'flow' FROM conversations WHERE conversation_id = ?", String.class, id))
                 .as("the flow ends").isEqualTo("guidance");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM student_profiles", Integer.class))
-                .as("nothing is saved without the student's press").isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM interest_facets", Integer.class))
+                .as("nothing is kept without the student's press").isZero();
     }
 
     // --- helpers -------------------------------------------------------------------------------------------------

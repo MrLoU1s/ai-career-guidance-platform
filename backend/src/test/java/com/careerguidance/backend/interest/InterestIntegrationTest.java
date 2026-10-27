@@ -158,9 +158,7 @@ class InterestIntegrationTest {
         assertThat(JsonPath.<List<String>>read(body, "$.scores[*].type")).containsExactly("R", "I", "A", "S", "E", "C");
         assertThat(JsonPath.<String>read(body, "$.scores[1].label"))
                 .isEqualTo("investigating: studying and working out answers to problems (Investigative)");
-        assertThat(JsonPath.<Map<String, Object>>read(body, "$").keySet()).containsExactlyInAnyOrder("takenAt", "outOf", "scores", "tasks");
-        assertThat(JsonPath.<List<Object>>read(body, "$.tasks.yes")).isEmpty();
-        assertThat(JsonPath.<List<Object>>read(body, "$.tasks.no")).isEmpty();
+        assertThat(JsonPath.<Map<String, Object>>read(body, "$").keySet()).containsExactlyInAnyOrder("takenAt", "outOf", "scores");
         // the table holds the six sums, the instrument, its scale and the date, and was written once
         Map<String, Object> row = jdbc.queryForMap("SELECT * FROM interest_results");
         assertThat(row).containsEntry("score_i", 20).containsEntry("instrument", "mini-ip").containsEntry("scale", "5-point");
@@ -257,8 +255,8 @@ class InterestIntegrationTest {
         String body = linked(amara).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         Map<String, Object> top = JsonPath.read(body, "$");
-        assertThat(top.keySet()).containsExactlyInAnyOrder("takenAt", "orderedByTasks", "results");
-        assertThat(top).containsEntry("orderedByTasks", false);
+        assertThat(top.keySet()).containsExactlyInAnyOrder("takenAt", "orderedByFacets", "results");
+        assertThat(top).containsEntry("orderedByFacets", false);
         List<Map<String, Object>> results = JsonPath.read(body, "$.results");
         assertThat(results).hasSizeBetween(1, 5).allSatisfy(result -> {
             // exactly the first list's card fields and the reason, and no field a score could travel in

@@ -60,15 +60,15 @@ class TurnHistoryTest {
     }
 
     @Test
-    void aTurnAnsweredFromTheInterestResultIsLeftOutAsDecision83cStillSays() {
+    void aTurnAnsweredFromTheInterestResultIsReplayedSinceDecision95() {
+        // Decision 83(c) kept such a turn from the model; Decision 95(e) reversed that under consent version 4
         List<Message> history = List.of(MessageTestSupport.student(1L, "Done", NOW),
-                MessageTestSupport.answer(1L, "Your check leans to...", new Grounding("v", List.of()),
-                        Map.of(PromptBuilder.WITHHELD, true), NOW),
+                MessageTestSupport.answer(1L, "Your check leans to...", new Grounding("v", List.of()), Map.of("withheld", true), NOW),
                 MessageTestSupport.student(1L, "Thanks", NOW),
                 MessageTestSupport.answer(1L, "You're welcome.", new Grounding("v", List.of()), Map.of(), NOW));
 
         assertThat(TurnHistory.of(history, 24000, 0.5).messages()).extracting(m -> m.get("content"))
-                .containsExactly("Thanks", "You're welcome.");
+                .containsExactly("Done", "Your check leans to...", "Thanks", "You're welcome.");
     }
 
     @Test

@@ -11,72 +11,59 @@ import org.springframework.stereotype.Component;
 
 import com.careerguidance.backend.conversation.Grounding;
 import com.careerguidance.backend.knowledge.RetrievalRules;
-import com.careerguidance.backend.profile.ProfileLimits;
-import com.careerguidance.backend.profile.ProfileService;
-import com.careerguidance.backend.profile.ProfileView;
 
 /**
- * Conversational onboarding (item G1): the profile built by answering a few questions in the chat instead of filling in the
- * form. It asks for the programme, then skills, interests and route preferences, one question at a time. It makes no model
- * call, so a turn costs milliseconds.
+ * Conversational onboarding (item G1), led by the model since Decision 95(f) (v2 plan 6.10, M-27): the profile built by talking
+ * instead of filling in the form. The first message is fixed, so the conversation opens at once; from the student's first answer
+ * the model leads, as a guidance turn with the instructions below, asking one question at a time for the programme, skills,
+ * interests and route preferences, and taking what one answer gives without asking for it again. It ends by offering the changes as
+ * cards through {@code propose_profile_change}; the conversation then leaves the flow.
  *
- * <p>Nothing is saved by the flow. Each answer comes back as a card that offers the change (programme, skills, interests,
- * route preferences); the student presses Add, and the screen saves it through the Profile endpoint, so FR-02's caps and
- * messages apply. The student can skip a question or stop at any time, and the Profile form stays as the alternative. The
- * flow's state holds the step only; what the student typed stays in the messages, as in any conversation.
+ * <p>Nothing is saved by the flow or the model. Each card offers the change and the student presses Add, and the screen saves it
+ * through the Profile endpoint, so FR-02's caps and messages apply. The student can stop at any time ("Stop setting up my profile"),
+ * which needs no model, and the Profile form stays as the alternative. Decision 70's rules for reading skills and interests out of
+ * an answer are gone: the model reads them, the card shows them, and the student decides.
  */
 @Component
 public class OnboardingFlow implements Flow {
 
     static final String NAME = "onboarding";
 
-    static final String SKIP = "Skip this question";
     static final String STOP = "Stop setting up my profile";
-    static final String RECOMMEND = "Show me my career recommendations";
-    private static final Set<String> SKIP_WORDS = Set.of("skip", "pass", "skip this question", "next");
     private static final Set<String> STOP_WORDS = Set.of("stop", "cancel", "exit", "quit", "stop setting up my profile");
 
     static final String PROGRAMME_Q = "Which degree programme are you studying?";
-    static final String SKILLS_Q = "What are you good at? Name a few skills or subjects, separated by commas.";
-    static final String INTERESTS_Q = "What do you enjoy? Name a few interests, separated by commas.";
-    static final String ROUTES_Q = "Last question: would you like to avoid a compulsory internship or pupillage, extra professional "
-            + "exams, both, or neither?";
 
     static final String OPENING = "Let's set up your profile, one question at a time. Nothing is saved until you press Add on a "
-            + "card, and you can skip a question or stop whenever you like. " + PROGRAMME_Q;
-    static final String TOO_LONG = "That is longer than a programme name can be (at most " + ProfileLimits.MAX_PROGRAMME_LENGTH
-            + " characters). Please give just the name of the programme.";
-    static final String NO_SKILLS = "I couldn't pick any skills out of that. Name a few, separated by commas, or skip this question.";
-    static final String NO_INTERESTS = "I couldn't pick any interests out of that. Name a few, separated by commas, or skip this question.";
-    static final String NO_ROUTES = "Please choose one: avoid internships, avoid exams, both, or neither.";
+            + "card, and you can stop whenever you like. " + PROGRAMME_Q;
     static final String STOPPED = "No problem, we can stop here. You can finish your profile on the Profile screen, or ask me to set "
             + "it up again whenever you like.";
-    static final String FINISHED = "That's everything I need. Press Add on any card you haven't yet, then ask me for your career "
-            + "recommendations.";
 
-    private static final Map<String, String> ROUTE_LABELS = Map.of(
-            "avoid-internship", "avoid a compulsory internship or pupillage",
-            "avoid-exam", "avoid extra professional or licensure exams");
+    /** After this many messages the model led, it is told to offer the cards with what it has. */
+    static final int WRAP_UP_AFTER = 6;
 
-    enum Step {
-        PROGRAMME, SKILLS, INTERESTS, ROUTES;
+    /** The instructions for a message the model leads (Decision 95(f), drafted by Opus 5.5 under Decision 90(m)). */
+    static final String LEAD = """
+            This conversation
+            The student asked to set up their profile in conversation, and the platform's first message asked for their degree \
+            programme. Lead it: ask one short question at a time, building on what they said, to learn their programme, a few \
+            things they are good at (skills or subjects), a few interests, and whether they would rather avoid a compulsory \
+            internship or pupillage, or extra professional exams. One answer may give more than one of these: do not ask for \
+            what they have already told you. Do not search or list careers while setting up. When you have the programme and \
+            at least one skill, or the student wants to finish, call propose_profile_change once with everything they told you, \
+            in their own words, a few words for each skill and interest; then say that each card is added only when they press \
+            Add, and that they can then ask for their career recommendations. If they ask something else, answer it as usual \
+            and then return to the next question.""";
 
-        static Step of(String name) {
-            try {
-                return name == null ? PROGRAMME : valueOf(name);
-            } catch (IllegalArgumentException e) {
-                return PROGRAMME;
-            }
-        }
-    }
+    static final String WRAP_UP = "\nYou have asked enough questions: offer the cards now with what the student has told you.";
 
-    private final SkillSuggestions skills;
-    private final ProfileService profiles;
+    /** The cards that end the flow: the profile changes it offers. */
+    static final Set<String> ENDING_CARDS = Set.of(Proposals.ADD_SKILLS, Proposals.ADD_INTERESTS, Proposals.SET_PROGRAMME,
+            Proposals.SET_ROUTES);
+
     private final RetrievalRules rules;
 
-    public OnboardingFlow(SkillSuggestions skills, ProfileService profiles, RetrievalRules rules) {
-        this.skills = skills;
-        this.profiles = profiles;
+    public OnboardingFlow(RetrievalRules rules) {
         this.rules = rules;
     }
 
@@ -85,123 +72,86 @@ public class OnboardingFlow implements Flow {
         return NAME;
     }
 
-    /** The first question, and the state that makes the next message its answer. */
+    /** The first question, and the state that makes the next message the model's to lead. */
     public Reply begin(ConversationState state) {
-        return reply(OPENING, List.of(), choices(SKIP, STOP), state.inFlow(NAME, Step.PROGRAMME.name(), null));
+        return reply(OPENING, List.of(NextStep.say(STOP).toMap()), state.inFlow(NAME, "1", null));
     }
 
     @Override
+    public String lead(ConversationState state, String question) {
+        if (isStop(question)) {
+            return null;
+        }
+        return led(state) >= WRAP_UP_AFTER ? LEAD + WRAP_UP : LEAD;
+    }
+
+    @Override
+    public Reply afterLed(Reply reply) {
+        return after(reply, NAME, STOP, ENDING_CARDS);
+    }
+
+    /** Only a way out reaches here: every other message is the model's to lead. */
+    @Override
     public Reply handle(TurnContext turn) {
-        String said = turn.question().strip();
-        String key = said.toLowerCase(Locale.ROOT).replaceAll("[\\p{Punct}\\s]+$", "");
-        if (STOP_WORDS.contains(key)) {
-            return reply(STOPPED, List.of(), List.of(), turn.state().leaveFlow());
-        }
-        boolean skip = SKIP_WORDS.contains(key);
-        ProfileView profile = profiles.view(turn.userId());
-        return switch (Step.of(turn.state().step())) {
-            case PROGRAMME -> programme(turn, said, skip);
-            case SKILLS -> skillsStep(turn, said, skip, profile);
-            case INTERESTS -> interests(turn, said, skip, profile);
-            case ROUTES -> routes(turn, key, skip);
-        };
+        return reply(STOPPED, List.of(), turn.state().leaveFlow());
     }
 
-    private Reply programme(TurnContext turn, String said, boolean skip) {
-        List<Card> cards = new ArrayList<>();
-        String lead = "No problem. ";
-        if (!skip) {
-            String programme = said.replaceAll("\\s+", " ");
-            if (programme.length() > ProfileLimits.MAX_PROGRAMME_LENGTH) {
-                return reply(TOO_LONG, List.of(), choices(SKIP, STOP), turn.state());
-            }
-            cards.add(Proposals.programme(programme));
-            lead = "Thanks. ";
-        }
-        return reply(lead + SKILLS_Q, cards, choices(SKIP, STOP), turn.state().inFlow(NAME, Step.SKILLS.name(), null));
+    static boolean isStop(String question) {
+        return STOP_WORDS.contains(question.strip().toLowerCase(Locale.ROOT).replaceAll("[\\p{Punct}\\s]+$", ""));
     }
 
-    private Reply skillsStep(TurnContext turn, String said, boolean skip, ProfileView profile) {
-        List<Card> cards = new ArrayList<>();
-        String lead = "No problem. ";
-        if (!skip) {
-            // what the student typed stays beside the nearest skill of the dataset (Decision 70(d)), cut to the room left
-            List<String> named = skills.candidates(said, profile.declaredSkills(), true);
-            int room = Math.max(ProfileLimits.MAX_SKILLS - profile.declaredSkills().size(), 0);
-            List<String> offered = named.subList(0, Math.min(named.size(), room));
-            if (offered.isEmpty()) {
-                return reply(NO_SKILLS, List.of(), choices(SKIP, STOP), turn.state());
-            }
-            cards.add(Proposals.skills(offered));
-            lead = "Here is what I took as your skills. ";
+    /** How many messages the model has led in this flow, from the state's step. */
+    static int led(ConversationState state) {
+        try {
+            return state.step() == null ? 1 : Integer.parseInt(state.step());
+        } catch (NumberFormatException e) {
+            return 1;
         }
-        return reply(lead + INTERESTS_Q, cards, choices(SKIP, STOP), turn.state().inFlow(NAME, Step.INTERESTS.name(), null));
     }
 
-    private Reply interests(TurnContext turn, String said, boolean skip, ProfileView profile) {
-        List<Card> cards = new ArrayList<>();
-        String lead = "No problem. ";
-        if (!skip) {
-            int room = ProfileLimits.MAX_INTERESTS - profile.interests().size();
-            List<String> have = profile.interests().stream().map(i -> i.toLowerCase(Locale.ROOT)).toList();
-            List<String> offered = SkillSuggestions.interestPhrases(said, ProfileLimits.MAX_INTEREST_LENGTH).stream()
-                    .filter(i -> !have.contains(i.toLowerCase(Locale.ROOT))).limit(Math.max(room, 0)).toList();
-            if (offered.isEmpty()) {
-                return reply(NO_INTERESTS, List.of(), choices(SKIP, STOP), turn.state());
-            }
-            cards.add(Proposals.interests(offered));
-            lead = "Here is what I took as your interests. ";
+    /**
+     * A led reply as a flow stores it: once it offers one of the cards the flow ends in, the conversation leaves the flow (remembered
+     * as finished, for "what now?"); before that the flow goes on, its count raised, with a button to stop.
+     */
+    static Reply after(Reply reply, String flow, String stop, Set<String> endingCards) {
+        ConversationState state = reply.state();
+        if (offers(reply, endingCards)) {
+            return reply.withState(state.inFlow(flow, null, null).leaveFlow());
         }
-        return reply(lead + ROUTES_Q, cards, choices("Avoid internships", "Avoid exams", "Both", "Neither", SKIP, STOP),
-                turn.state().inFlow(NAME, Step.ROUTES.name(), null));
-    }
-
-    private Reply routes(TurnContext turn, String key, boolean skip) {
-        List<Card> cards = new ArrayList<>();
-        if (!skip) {
-            boolean both = key.contains("both");
-            boolean neither = key.startsWith("neither") || key.equals("none") || key.equals("no");
-            boolean internship = both || key.contains("intern") || key.contains("pupil");
-            boolean exam = both || key.contains("exam");
-            if (!neither && !internship && !exam) {
-                return reply(NO_ROUTES, List.of(), choices("Avoid internships", "Avoid exams", "Both", "Neither", SKIP, STOP),
-                        turn.state());
-            }
-            List<String> ids = new ArrayList<>();
-            if (!neither && internship) {
-                ids.add("avoid-internship");
-            }
-            if (!neither && exam) {
-                ids.add("avoid-exam");
-            }
-            if (!ids.isEmpty()) {
-                cards.add(Proposals.routes(ids, ids.stream().map(ROUTE_LABELS::get).toList()));
+        if (!flow.equals(state.flow())) {
+            return reply;
+        }
+        List<Map<String, Object>> actions = new ArrayList<>();
+        if (reply.meta().get("actions") instanceof List<?> list) {
+            for (Object action : list) {
+                if (action instanceof Map<?, ?> map) {
+                    Map<String, Object> copy = new LinkedHashMap<>();
+                    map.forEach((key, value) -> copy.put(String.valueOf(key), value));
+                    actions.add(copy);
+                }
             }
         }
-        List<Map<String, Object>> next = new ArrayList<>();
-        next.add(NextStep.say(RECOMMEND).toMap());
-        next.add(NextStep.open(NextStep.PROFILE, "Open my profile", null).toMap());
-        return reply(FINISHED, cards, next, turn.state().leaveFlow());
+        actions.add(NextStep.say(stop).toMap());
+        return reply.withMeta(Map.of("actions", actions, "flow", flow))
+                .withState(state.inFlow(flow, String.valueOf(led(state) + 1), state.goal()));
     }
 
-    // ---- replies ---------------------------------------------------------------------------------------------------------
-
-    private static List<Map<String, Object>> choices(String... words) {
-        List<Map<String, Object>> buttons = new ArrayList<>();
-        for (String word : words) {
-            buttons.add(NextStep.say(word).toMap());
+    private static boolean offers(Reply reply, Set<String> endingCards) {
+        if (!(reply.meta().get("cards") instanceof List<?> cards)) {
+            return false;
         }
-        return buttons;
+        for (Object card : cards) {
+            if (card instanceof Map<?, ?> map && endingCards.contains(String.valueOf(map.get("action")))) {
+                return true;
+            }
+        }
+        return false;
     }
 
-    /** A reply the platform wrote: no model, an empty grounding record, the cards and the buttons it chose. */
-    private Reply reply(String text, List<Card> cards, List<Map<String, Object>> actions, ConversationState state) {
+    private Reply reply(String text, List<Map<String, Object>> actions, ConversationState state) {
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("covered", true);
         meta.put("flow", NAME);
-        if (!cards.isEmpty()) {
-            meta.put("cards", cards.stream().map(Card::toMap).toList());
-        }
         meta.put("actions", actions);
         return new Reply(text, new Grounding(rules.kbVersion(), List.of()), meta, state);
     }

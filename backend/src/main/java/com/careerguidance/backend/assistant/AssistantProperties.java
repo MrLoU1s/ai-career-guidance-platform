@@ -26,7 +26,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param supportCheck item T3
  * @param tools the guidance turn's tool loop (Decision 92(a))
  * @param background section 3.8: background jobs
- * @param onboarding item G1: matching a student's own words to the skills careers require
  * @param interview item G3: the practice interview's length, caps and passages (Decision 69(c))
  */
 @ConfigurationProperties("app.assistant")
@@ -35,7 +34,7 @@ public record AssistantProperties(@DefaultValue Screen screen, @DefaultValue Ent
         @DefaultValue Summary summary, @DefaultValue Prompt prompt, @DefaultValue Streaming streaming,
         @DefaultValue Answer answer, @DefaultValue Citations citations, @DefaultValue SupportCheck supportCheck,
         @DefaultValue Tools tools, @DefaultValue Background background,
-        @DefaultValue Onboarding onboarding, @DefaultValue Interview interview) {
+        @DefaultValue Interview interview) {
 
     /**
      * Checked as the backend starts, so a setting that would break a session fails at once (Decision 69(c)): the first answer
@@ -176,13 +175,6 @@ public record AssistantProperties(@DefaultValue Screen screen, @DefaultValue Ent
 
     /** @param enabled off, no background job runs: no note is extracted */
     public record Background(@DefaultValue("true") boolean enabled) {
-    }
-
-    /**
-     * @param skillMatch a phrase the student typed is read as a skill of the dataset when its embedding is at least this
-     *        near the skill's. Provisional; set at the settings freeze
-     */
-    public record Onboarding(@DefaultValue("0.70") double skillMatch) {
     }
 
     /**

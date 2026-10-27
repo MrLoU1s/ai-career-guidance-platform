@@ -104,16 +104,18 @@ app:
     import-retries: 10
     import-retry-wait: 30s
   interest:
-    # Decision 89: the second part of the interest check. The pool the cards are chosen from is the rule file's
-    # recommender.diversity.pool (25), so the cards and the list look at the same careers. The limits cannot be set above
-    # 8 task cards and 2 title cards: the table (V12) holds positions 1 to 10.
-    cards:
-      max-task-cards: 8
-      max-title-cards: 2
-      # the first cards come from this many different KeSCO sub-major groups
-      first-cards: 3
-      # the cards do not stop for "the first five are settled" before this many are asked
-      min-before-stop: 6
+    # Decision 95 (v2 plan 6.10): the second part of the interest check is written by the language model, one question at a time,
+    # to separate the careers the Mini-IP points to (the rule file's recommender.diversity.pool, 25). It stops when the model
+    # says the picture is clear, at max-questions, or when the student presses Finish now; then it writes the facets.
+    questions:
+      max-questions: 8
+      # a facet is a few words about the work the student would enjoy; the table (V17) holds at most 6
+      max-facets: 6
+      # the candidates' KeSCO tasks the prompt carries for each career, and the characters of its description
+      tasks-per-career: 6
+      description-chars: 320
+      # the cap on what the model writes for one question or the facets
+      max-tokens: 900
     pilot:
       # Decision 89(d), (i): when on, the end of the check offers a box that adds the answers, without the student's name or email,
       # to the anonymous Strathmore pilot table. Off unless the researcher turns it on for a cohort (INTEREST_PILOT_ENABLED in .env).
@@ -145,6 +147,7 @@ app:
       coaching: accounts/fireworks/models/deepseek-v4p1-flash-1017
       interview: accounts/fireworks/models/deepseek-v4p1-flash-1017
       background: accounts/fireworks/models/deepseek-v4p1-flash-1017
+      interest: accounts/fireworks/models/deepseek-v4p1-flash-1017
     # Thinking off for every use: with it on, the first answer token took a median 3.1 s instead of 1.3 s, and the thinking used
     # the whole output cap on a structured reply and on an image (capability check, 2026-10-26). "none" is sent as
     # reasoning_effort; blank sends nothing. Sprint 2 left chat off too (Decision 92(l)): a guidance turn already gets a round per
@@ -154,6 +157,7 @@ app:
       coaching: none
       interview: none
       background: none
+      interest: none
     connect-timeout: 5s
     # Item 1.6: the old limits were set for a model that took minutes (Decision 50). The measured answer takes seconds.
     chat-timeout: 60s
@@ -238,10 +242,8 @@ app:
       max-rounds: 4
     background: # section 3.8: ordinary background jobs since plan M-21 (extracted notes, where switched on)
       enabled: true
-    onboarding: # G1: provisional, set at the freeze
-      skill-match: 0.70
-    # G2 has no setting any more: the exploration makes no model call and reads no passage (Decisions 72 and 83), so the sections its
-    # reflection was chosen from (app.assistant.exploration.sections, Decision 69(b)) are gone.
+    # G1 and G2 have no setting of their own: since Decision 95(f) the model leads them as guidance turns, with the guidance turn's
+    # settings, and Decision 70's skill matching (app.assistant.onboarding.skill-match) is gone with the rules it served.
     # G3, Decision 69(c); FR-06's configured length. All provisional until the freeze.
     # - questions: planned per session, a follow-up counting as one. It must be no more than prompt.carried-exchanges (checked as the
     #   backend starts), so the first answer and its passages never leave the window.

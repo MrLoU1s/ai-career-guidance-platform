@@ -231,20 +231,34 @@ Under an answer built from documents a student can press "Helpful" or "Not helpf
 A topic that keeps coming back as `NOT_COVERED`, or with many `UNHELPFUL` votes, is where to add documents next. Since Decision 92 a
 third kind, `WEB`, counts each web page an answer cited, by its address (`source_url`, with no query string); see "Web search" below.
 
+## The interest check's questions and facets (Decision 95)
+
+Since Sprint 4A the check's second part is written by the hosted model: `POST /api/interests/questions` sends the student's profile
+(never their name), the kinds of work their 30 answers lean towards, the 25 candidate careers with their KeSCO-2022 descriptions and
+tasks (`datasets/interest-check/unit-group-tasks.json`, written and gated by the documentation repository's
+`tools/unit_group_tasks.py`) and the questions answered so far. It stores nothing; its tokens are counted under the `interest` use in
+`llm_usage` (`app.llm.models.interest`). The settings are `app.interest.questions` (8 questions, 6 facets). What a student keeps is in
+`interest_facets` (V17), at most six lines, with a copy in `student_facts` as kept `INTEREST` items (evidence `interest-check` or
+`interest-facet`) when memory is on. To see how much the questions cost:
+
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
+      -c "SELECT day, count(*), sum(tokens_in) AS read, sum(tokens_cached) AS cached, sum(tokens_out) AS written FROM llm_usage WHERE use = 'interest' GROUP BY 1 ORDER BY 1 DESC"
+
+If the model is unavailable the screen says so and the student can still save the first part; nothing else depends on it.
+
 ## The Strathmore pilot of the interest check (Decision 89)
 
-The interest check has a second part (task cards from KeSCO-2022). Its answers are kept with the student's scores and are deleted with
-them. Separately, the researcher can run an anonymous pilot. It is **off**: `INTEREST_PILOT_ENABLED` in `.env` is unset, so Compose
-passes `false` (`app.interest.pilot.enabled`). To run a cohort, set `INTEREST_PILOT_ENABLED=true` and recreate the backend
-(`docker compose up -d backend`). The end of the check then shows an unticked box, *"Add my answers, without my name or email, to the
-Strathmore pilot of this check. Once added they cannot be withdrawn, because they cannot be linked to me."* A ticked box adds one row to
-`interest_pilot_responses`: a random key, the Monday of the week, the instrument, the 30 answers and the task-card answers, and nothing
-else (no user, no exact time, no career tick). No screen shows the table. When the cohort has finished, turn the setting off again, then
-read the aggregate (alpha per scale with its 95% interval, the correlations of the six scales, cards asked, the Finish-now share and each
-card's Not-sure rate; no row is printed):
+The researcher can run an anonymous pilot of the check's first part (the Mini-IP's 30 activities; since Decision 95 the pilot holds
+nothing of the second part, whose questions are written for each student). It is **off**: `INTEREST_PILOT_ENABLED` in `.env` is unset,
+so Compose passes `false` (`app.interest.pilot.enabled`). To run a cohort, set `INTEREST_PILOT_ENABLED=true` and recreate the backend
+(`docker compose up -d backend`). The end of the check then shows an unticked box, *"Add my answers to the 30 activities, without my
+name or email, to the Strathmore pilot of this check. Once added they cannot be withdrawn, because they cannot be linked to me."* A
+ticked box adds one row to `interest_pilot_responses`: a random key, the Monday of the week, the instrument and the 30 answers, and
+nothing else (no user, no exact time). No screen shows the table. When the cohort has finished, turn the setting off again, then read
+the aggregate (alpha per scale with its 95% interval and the correlations of the six scales; no row is printed):
 
     docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance --csv \
-      -c "SELECT array_to_string(item_answers, ' ') AS items, card_answers::text AS cards FROM interest_pilot_responses" \
+      -c "SELECT array_to_string(item_answers, ' ') AS items FROM interest_pilot_responses" \
       | python -I scripts/interest-pilot-export.py
 
 FR-10's purge of every student empties the table too; deleting one student cannot, because no row says whose it is.

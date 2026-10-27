@@ -116,7 +116,7 @@ class PersonalDataSchemaTest {
         // the CV reviews of Sprint 3 (task 5.4), whose key to career_records does not cascade and is allowed to.
         assertThat(covered(edges)).contains("users", "student_profiles", "password_tokens", "conversations", "messages",
                 "recommendations", "recommendation_items", "cv_reviews", "student_facts", "student_welcome", "conversation_summaries",
-                "interest_results", "interest_cards");
+                "interest_results", "interest_facets");
         // and the pilot's anonymous table is the one table outside the cascade, named above with its reason
         assertThat(covered(edges)).doesNotContain("interest_pilot_responses");
         assertThat(tables).contains("users", "kb_passages", "messages", "career_records", "recommendations",
@@ -145,8 +145,8 @@ class PersonalDataSchemaTest {
                 "student_welcome.greeting", "student_welcome.follow_ups", "conversations.recap", "conversation_summaries.content",
                 "users.memory_enabled", "interest_results.score_r", "interest_results.score_i", "interest_results.score_a",
                 "interest_results.score_s", "interest_results.score_e", "interest_results.score_c",
-                "interest_results.instrument", "interest_results.scale", "interest_results.taken_at", "interest_cards.position",
-                "interest_cards.kind", "interest_cards.ref", "interest_cards.answer")) {
+                "interest_results.instrument", "interest_results.scale", "interest_results.taken_at", "interest_facets.content",
+                "interest_facets.position", "interest_facets.source", "interest_facets.created_at")) {
             String[] parts = column.split("\\.");
             Integer found = jdbc.queryForObject("SELECT count(*) FROM information_schema.columns "
                     + "WHERE table_schema = 'public' AND table_name = ? AND column_name = ?", Integer.class, parts[0],
@@ -170,21 +170,21 @@ class PersonalDataSchemaTest {
     }
 
     /**
-     * Decision 89(d): the second part of the interest check keeps a student's answers to the task cards and their ticks on the title
-     * cards in {@code interest_cards}, under the result, and nothing else about a card. The pilot's table holds the instrument, the 30
-     * answers and the card answers, a random key and the Monday of the week: no user, no exact time and no career tick, so that a row
-     * cannot be matched to an account or to an {@code interest_results.taken_at}.
+     * Decision 95(c): the interest check's second part keeps only the facets the student kept, in {@code interest_facets}, which hangs
+     * from users, and nothing of the questions or the answers to them; Decision 89's card table is gone with its answers. The pilot's
+     * table holds the instrument, the 30 answers, a random key and the Monday of the week: no user, no exact time and no facet, so
+     * that a row cannot be matched to an account or to an {@code interest_results.taken_at}.
      */
     @Test
-    void theCardTablesHoldExactlyWhatDecision89Names() {
-        assertThat(columnsOf("interest_cards")).containsExactly("user_id", "position", "kind", "ref", "answer");
-        assertThat(columnsOf("interest_pilot_responses")).containsExactly("response_id", "collected_week", "instrument", "item_answers",
-                "card_answers");
+    void theInterestTablesHoldExactlyWhatDecision95Names() {
+        assertThat(columnsOf("interest_facets")).containsExactly("facet_id", "user_id", "position", "content", "source", "created_at");
+        assertThat(columnsOf("interest_cards")).isEmpty();
+        assertThat(columnsOf("interest_pilot_responses")).containsExactly("response_id", "collected_week", "instrument",
+                "item_answers");
         assertThat(jdbc.queryForObject("SELECT data_type FROM information_schema.columns WHERE table_name = 'interest_pilot_responses' "
                 + "AND column_name = 'collected_week'", String.class)).isEqualTo("date");
-        // the cards hang from the result, which hangs from users
         assertThat(jdbc.queryForObject("SELECT confrelid::regclass::text FROM pg_constraint WHERE contype = 'f' "
-                + "AND conrelid = 'interest_cards'::regclass", String.class)).isEqualTo("interest_results");
+                + "AND conrelid = 'interest_facets'::regclass", String.class)).isEqualTo("users");
     }
 
     private List<String> columnsOf(String table) {

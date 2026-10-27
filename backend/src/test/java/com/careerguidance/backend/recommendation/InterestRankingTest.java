@@ -4,20 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
-import com.careerguidance.backend.interest.CardAnswers;
 import com.careerguidance.backend.interest.InterestType;
 import com.careerguidance.backend.interest.OccupationInterests.Occupation;
 
 /**
- * Which careers "Careers linked to your interests" lists (Decisions 83(b) and 89(b), (c)), on invented occupations so each rule is shown
+ * Which careers "Careers linked to your interests" lists (Decisions 83(b) and 95(d)), on invented occupations so each rule is shown
  * on its own: the order is O*NET's correlation of shapes, a negative correlation is left out, ties break by career identifier, only the
- * core's first {@code poolSize} careers are in play, the student's card answers come first (Yes, then Not sure or not asked, then No),
- * then a tick, then correlation, then the saved note's place, then the identifier; Decision 78's cap applies after the order; a career
- * that is not active is never listed, and a flat student lists nothing.
+ * core's first {@code poolSize} careers are in play; kept facets re-order the pool by reciprocal rank fusion, each career taking its
+ * best place under any one facet; Decision 78's cap applies after the order; a career that is not active is never listed, and a flat
+ * student lists nothing.
  */
 class InterestRankingTest {
 
@@ -33,7 +31,7 @@ class InterestRankingTest {
 
     private static List<InterestRanking.Listed> choose(int[] scores, List<Occupation> occupations, Map<String, String> groups, int topN,
             int cap) {
-        return InterestRanking.choose(scores, occupations, groups, topN, cap, POOL, CardAnswers.NONE, Map.of());
+        return InterestRanking.choose(scores, occupations, groups, topN, cap, POOL, List.of());
     }
 
     /** Every career in its own unit group, so that the cap is out of the way unless a test puts careers together. */
@@ -122,104 +120,105 @@ class InterestRankingTest {
         Map<String, String> groups = Map.of("C001", "2512", "C002", "2512", "C003", "2512", "C004", "2513", "C005", "2514");
 
         // a pool of three holds the three careers of one unit group: the cap skips the third and the list is not filled from behind
-        assertThat(ids(InterestRanking.choose(RISING, occupations, groups, 4, 2, 3, CardAnswers.NONE, Map.of())))
+        assertThat(ids(InterestRanking.choose(RISING, occupations, groups, 4, 2, 3, List.of())))
                 .containsExactly("C001", "C002", "C003");
     }
 
-    // ===== the order of Decision 89(c) =============================================================================
+    // ===== the order with kept facets (Decision 95(d)) =============================================================
 
-    /** Three careers of three unit groups, all with the same occupation's shape, so that only the keys under test tell them apart. */
-    private static List<Occupation> level() {
-        return List.of(occupation("C001", 1, 2, 3, 4, 5, 6), occupation("C002", 1, 2, 3, 4, 5, 6), occupation("C003", 1, 2, 3, 4, 5, 6));
+    /** Six careers of six unit groups whose shapes fall away from the student's in order, so the core's order is C001 to C006. */
+    private static List<Occupation> falling() {
+        return List.of(occupation("C001", 1, 2, 3, 4, 5, 6), occupation("C002", 1, 2, 3, 4, 6, 5), occupation("C003", 1, 2, 3, 5, 4, 6),
+                occupation("C004", 1, 3, 2, 5, 4, 6), occupation("C005", 2, 1, 4, 3, 6, 5), occupation("C006", 3, 1, 4, 2, 6, 5));
     }
 
-    private static List<String> order(CardAnswers answers, Map<String, Integer> notePlace) {
-        return ids(InterestRanking.choose(RISING, level(), Map.of("C001", "1001", "C002", "1002", "C003", "1003"), 5, 2, POOL, answers,
-                notePlace));
+    private static Map<String, String> sixGroups() {
+        return separate("C001", "C002", "C003", "C004", "C005", "C006");
     }
 
-    @Test
-    void aYesComesFirstThenNotSureOrNotAskedThenNo() {
-        // C001's card was answered No, C002's was not asked, C003's Yes
-        CardAnswers answers = new CardAnswers(Map.of("1001", -1, "1003", 1), Set.of());
-
-        assertThat(order(answers, Map.of())).containsExactly("C003", "C002", "C001");
-        // a Not sure sorts with a card not asked, so the identifier decides between them
-        assertThat(order(new CardAnswers(Map.of("1003", 0), Set.of()), Map.of())).containsExactly("C001", "C002", "C003");
+    private static InterestRanking.FacetOrder facet(String text, String... order) {
+        return new InterestRanking.FacetOrder(text, List.of(order));
     }
 
     @Test
-    void aNoMovesACareerDownAndNeverRemovesIt() {
-        CardAnswers answers = new CardAnswers(Map.of("1001", -1, "1002", -1, "1003", -1), Set.of());
-
-        assertThat(order(answers, Map.of())).containsExactly("C001", "C002", "C003");
+    void withNoFacetTheListIsTheCoresOwnOrder() {
+        assertThat(ids(InterestRanking.choose(RISING, falling(), sixGroups(), 6, 2, POOL, List.of())))
+                .containsExactly("C001", "C002", "C003", "C004", "C005", "C006");
     }
 
     @Test
-    void aTickPutsACareerFirstAmongThoseWithTheSameAnswer() {
-        CardAnswers answers = new CardAnswers(Map.of("1001", 1, "1002", 1, "1003", 1), Set.of("C003"));
+    void aFacetLiftsTheCareersClosestToItAndTheCorrelationStillCounts() {
+        // the facet puts C006 first and C005 second; fused with the core's order (C001 to C006), C006 rises from sixth to third and
+        // C005 from fifth to fourth, and C001 and C002, high in both, stay first
+        List<InterestRanking.Listed> listed = InterestRanking.choose(RISING, falling(), sixGroups(), 6, 2, POOL,
+                List.of(facet("Wants outdoor work", "C006", "C005", "C001", "C002", "C003", "C004")));
 
-        assertThat(order(answers, Map.of())).containsExactly("C003", "C001", "C002");
+        assertThat(ids(listed)).containsExactly("C001", "C002", "C006", "C005", "C003", "C004");
     }
 
     @Test
-    void theAnswerOutranksATickAndATickOutranksCorrelation() {
-        List<Occupation> occupations = List.of(occupation("C001", 1, 2, 3, 4, 5, 6),   // the best shape
-                occupation("C002", 1, 3, 2, 5, 4, 6), occupation("C003", 3, 1, 4, 2, 6, 5));
-        Map<String, String> groups = Map.of("C001", "1001", "C002", "1002", "C003", "1003");
+    void theFusedScoreIsTheSumOfTheReciprocalsOfBothPlaces() {
+        // C004 is fourth by correlation and first by the facet: 1/64 + 1/61 beats C001's 1/61 + 1/65 (C001 fifth under the facet)
+        List<InterestRanking.Listed> listed = InterestRanking.choose(RISING, falling(), sixGroups(), 6, 2, POOL,
+                List.of(facet("Likes fixing machines", "C004", "C006", "C003", "C002", "C001", "C005")));
 
-        // C003 has the weakest shape: a Yes lifts it above the rest; the tick lifts C002 above C001 within the unanswered
-        CardAnswers answers = new CardAnswers(Map.of("1003", 1), Set.of("C002"));
-        assertThat(ids(InterestRanking.choose(RISING, occupations, groups, 5, 2, POOL, answers, Map.of())))
-                .containsExactly("C003", "C002", "C001");
+        assertThat(ids(listed).get(0)).isEqualTo("C004");
+        assertThat(1.0 / (InterestRanking.FUSION_K + 4) + 1.0 / (InterestRanking.FUSION_K + 1))
+                .isGreaterThan(1.0 / (InterestRanking.FUSION_K + 1) + 1.0 / (InterestRanking.FUSION_K + 5));
     }
 
     @Test
-    void theNotesPlaceSeparatesCareersThatAreOtherwiseLevelAndNothingElse() {
-        // all three have the same shape; the note put C003 first and C002 second, and did not place C001
-        Map<String, Integer> note = Map.of("C003", 1, "C002", 2);
+    void eachCareerTakesItsBestPlaceUnderAnyOneFacetAndTheReasonNamesThatFacet() {
+        List<InterestRanking.Listed> listed = InterestRanking.choose(RISING, falling(), sixGroups(), 6, 2, POOL, List.of(
+                facet("Likes fixing machines", "C004", "C001", "C002", "C003", "C005", "C006"),
+                facet("Wants outdoor work", "C006", "C001", "C002", "C003", "C004", "C005")));
 
-        assertThat(order(CardAnswers.NONE, note)).containsExactly("C003", "C002", "C001");
-        // an answer still outranks the note
-        assertThat(order(new CardAnswers(Map.of("1001", 1), Set.of()), note)).containsExactly("C001", "C003", "C002");
+        Map<String, String> lifted = new java.util.HashMap<>();
+        listed.forEach(career -> lifted.put(career.careerId(), career.facet()));
+        assertThat(lifted.get("C004")).isEqualTo("Likes fixing machines");
+        assertThat(lifted.get("C006")).isEqualTo("Wants outdoor work");
+        // C001 is second under both: the first facet kept names it
+        assertThat(lifted.get("C001")).isEqualTo("Likes fixing machines");
     }
 
     @Test
-    void theNoteDecidesOnlyAmongCareersThatAreLevelInAnswerTickAndCorrelation() {
-        List<Occupation> occupations = List.of(occupation("C001", 1, 2, 3, 4, 5, 6), occupation("C002", 1, 2, 3, 4, 5, 6),
-                occupation("C003", 1, 3, 2, 5, 4, 6));
-        Map<String, String> groups = Map.of("C001", "1001", "C002", "1002", "C003", "1003");
-        Map<String, Integer> note = Map.of("C002", 1, "C003", 2);
+    void aCareerBelowTheFirstFiveUnderEveryFacetIsListedWithNoFacet() {
+        List<InterestRanking.Listed> listed = InterestRanking.choose(RISING, falling(), sixGroups(), 5, 2, POOL,
+                List.of(facet("Wants outdoor work", "C006", "C005", "C004", "C003", "C002", "C001")));
 
-        List<InterestRanking.Listed> listed = InterestRanking.choose(RISING, occupations, groups, 5, 2, POOL, CardAnswers.NONE, note);
-
-        // C002 and C001 share a shape and the note placed C002 higher: the note decided. C003 has another shape: it did not.
-        assertThat(ids(listed)).containsExactly("C002", "C001", "C003");
-        assertThat(listed.get(0).noteDecided()).isTrue();
-        assertThat(listed.get(1).noteDecided()).isFalse();
-        assertThat(listed.get(2).noteDecided()).isFalse();
+        // C001 is sixth under the facet, below a list of five, so the facet did not lift it; it is listed for its correlation
+        assertThat(listed.stream().filter(career -> career.careerId().equals("C001")).findFirst().orElseThrow().facet()).isNull();
     }
 
     @Test
-    void withoutANoteNothingIsDecidedByIt() {
-        List<InterestRanking.Listed> listed = InterestRanking.choose(RISING, level(), Map.of("C001", "1001", "C002", "1002", "C003", "1003"),
-                5, 2, POOL, CardAnswers.NONE, Map.of());
+    void aCareerAFacetsOrderDoesNotNameComesLastUnderItAndFacetsNeverAddACareerOutsideThePool() {
+        List<InterestRanking.Listed> listed = InterestRanking.choose(RISING, falling(), sixGroups(), 6, 2, 3,
+                List.of(facet("Wants outdoor work", "C009", "C006", "C003")));
 
-        assertThat(listed).noneMatch(InterestRanking.Listed::noteDecided);
+        // the pool is the first three by correlation; C006 and C009 are not in it, so they never appear
+        assertThat(ids(listed)).containsExactlyInAnyOrder("C001", "C002", "C003");
+        assertThat(ids(listed).get(0)).isEqualTo("C003");
+    }
+
+    @Test
+    void theOrderIsTheSameEveryTimeForTheSameData() {
+        List<InterestRanking.FacetOrder> facets = List.of(facet("Wants outdoor work", "C006", "C005", "C001", "C002", "C003", "C004"));
+
+        assertThat(ids(InterestRanking.choose(RISING, falling(), sixGroups(), 6, 2, POOL, facets)))
+                .isEqualTo(ids(InterestRanking.choose(RISING, falling(), sixGroups(), 6, 2, POOL, facets)));
     }
 
     @Test
     void theCapStillAppliesAfterTheOrder() {
-        // three careers of one unit group, all answered Yes: the cap lets two in and the next unit group's career takes the third place
+        // three careers of one unit group, all lifted by the facet: the cap lets two in and the next unit group's career takes the
+        // third place
         List<Occupation> occupations = List.of(occupation("C001", 1, 2, 3, 4, 5, 6), occupation("C002", 1, 2, 3, 4, 5, 6),
                 occupation("C003", 1, 2, 3, 4, 5, 6), occupation("C004", 1, 3, 2, 5, 4, 6));
         Map<String, String> groups = Map.of("C001", "2512", "C002", "2512", "C003", "2512", "C004", "2513");
 
         List<InterestRanking.Listed> listed = InterestRanking.choose(RISING, occupations, groups, 3, 2, POOL,
-                new CardAnswers(Map.of("2512", 1), Set.of()), Map.of());
+                List.of(facet("Likes writing code", "C001", "C002", "C003", "C004")));
 
         assertThat(ids(listed)).containsExactly("C001", "C002", "C004");
-        assertThat(listed.get(0).answer()).isEqualTo(1);
-        assertThat(listed.get(2).answer()).isNull();
     }
 }

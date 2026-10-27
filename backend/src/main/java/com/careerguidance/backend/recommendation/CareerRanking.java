@@ -88,7 +88,24 @@ public class CareerRanking {
         return rank(version -> RankRequest.ofAspiration(version, rules.poolSize(), aspiration));
     }
 
+    /**
+     * Every active career in order of closeness to a short text the student kept (a facet of the interest check; Decision 95(d)),
+     * nearest first, with no cap and no cut: the caller places the careers of its own list by it. The same encoder and the same
+     * request as the note of Decision 73, so nothing new is sent to the recommender.
+     */
+    public List<String> order(String text) {
+        int active = activeCount();
+        return raw(version -> RankRequest.ofAspiration(version, Math.max(active, 1), text)).results().stream()
+                .map(Ranked::careerId).toList();
+    }
+
     private Ranking rank(Function<String, RankRequest> asRequest) {
+        Ranking ranked = raw(asRequest);
+        return new Ranking(ranked.datasetVersion(), diversified(ranked.results()));
+    }
+
+    /** The recommender's order, as it answered; a stale recommender is refreshed once and asked again. */
+    private Ranking raw(Function<String, RankRequest> asRequest) {
         String version = loadedVersion();
         if (version == null || activeCount() == 0) {
             throw new UnavailableNowException("there are no active careers to rank");
@@ -98,10 +115,10 @@ public class CareerRanking {
         long seen = refreshCount();
         try {
             try {
-                return new Ranking(version, diversified(client.rank(request)));
+                return new Ranking(version, client.rank(request));
             } catch (StaleException stale) {
                 refreshUnlessSomeoneJustDid(seen);
-                return new Ranking(version, diversified(client.rank(request)));
+                return new Ranking(version, client.rank(request));
             }
         } catch (StaleException | UnavailableException e) {
             log.warn("Recommendations unavailable: {}", e.getMessage());

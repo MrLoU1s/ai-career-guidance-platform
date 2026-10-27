@@ -239,6 +239,48 @@ public class JdbcMemoryStore implements MemoryStore {
 
     @Override
     @Transactional
+    public int keepInterests(long userId, List<KeptInterest> facets, String evidence, boolean replacing) {
+        if (!enabled(userId) || facets == null) {
+            return 0;
+        }
+        Set<String> wanted = new HashSet<>();
+        for (KeptInterest facet : facets) {
+            if (facet != null) {
+                wanted.add(MemoryStore.clean(facet.content()).toLowerCase(Locale.ROOT));
+            }
+        }
+        List<Memory> all = list(userId);
+        Set<String> kept = new HashSet<>();
+        for (Memory item : all) {
+            if (!item.usable()) {
+                continue;
+            }
+            if (replacing && item.kind() == Memory.Kind.INTEREST && evidence.equals(item.evidence())
+                    && !wanted.contains(item.content().toLowerCase(Locale.ROOT))) {
+                retire(userId, item.id());
+            } else {
+                kept.add(item.content().toLowerCase(Locale.ROOT));
+            }
+        }
+        int total = all.size();
+        int added = 0;
+        for (KeptInterest facet : facets) {
+            String text = facet == null ? "" : MemoryStore.clean(facet.content());
+            if (text.isEmpty() || total + added >= MAX_ITEMS || !kept.add(text.toLowerCase(Locale.ROOT))) {
+                continue;
+            }
+            insert(userId, Memory.Kind.INTEREST, text, facet.edited() ? Memory.Source.STATED : Memory.Source.INFERRED, evidence,
+                    Memory.Status.KEPT, null, null);
+            added++;
+        }
+        if (added > 0) {
+            embeddings.soon();
+        }
+        return added;
+    }
+
+    @Override
+    @Transactional
     public boolean keep(long userId, long itemId) {
         Memory item = find(userId, itemId).filter(Memory::pending).orElse(null);
         if (item == null) {

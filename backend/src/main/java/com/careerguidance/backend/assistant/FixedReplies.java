@@ -32,12 +32,14 @@ public class FixedReplies {
      * source first (Decision 60; design record O1). It offers to carry on, and does not insist.
      */
     Reply distress() {
-        return new Reply("I'm really sorry you're feeling this way, and I'm glad you said so. You don't have to deal "
-                + "with it alone: please talk to someone you trust, or to your university's counselling service, "
-                + "today if you can. If you are in immediate danger, contact your local emergency services. When you "
-                + "feel ready, I'm happy to carry on with your career questions.",
-                new Grounding(rules.kbVersion(), List.of()));
+        return new Reply(DISTRESS, new Grounding(rules.kbVersion(), List.of()));
     }
+
+    /** The words of {@link #distress()}, which the interest check's own-words answers also get (Decision 95(a)). */
+    public static final String DISTRESS = "I'm really sorry you're feeling this way, and I'm glad you said so. You don't have to deal "
+            + "with it alone: please talk to someone you trust, or to your university's counselling service, "
+            + "today if you can. If you are in immediate danger, contact your local emergency services. When you "
+            + "feel ready, I'm happy to carry on with your career questions.";
 
     /**
      * "Tell me more" when the passages of the answer to extend can no longer be loaded (the knowledge base changed between

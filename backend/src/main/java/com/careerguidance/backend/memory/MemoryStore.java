@@ -135,6 +135,26 @@ public interface MemoryStore {
      */
     int suggest(long userId, List<Suggestion> suggestions, String evidence);
 
+    /** An interest facet the student kept on their own press; {@code edited} when they changed the model's words first. */
+    record KeptInterest(String content, boolean edited) {
+    }
+
+    /** The evidence of an item kept from the say-back at the end of the interest check (Decision 95(c)). */
+    String INTEREST_CHECK = "interest-check";
+
+    /** The evidence of an interest item kept from a card in a guided exploration (Decision 95(f)). */
+    String INTEREST_FACET = "interest-facet";
+
+    /**
+     * Keeps the interest facets a student kept on their own press (Decision 95(c)) as kept items of kind interest: the press is the
+     * keep, so they are not pending. An edited facet counts as the student's own words. With {@code replacing}, the student's kept
+     * interest items of the same evidence that are not among these become no longer current, so a check taken again does not leave
+     * the old facets in use. A repeat of a kept item and anything past {@link #MAX_ITEMS} are skipped. Nothing when memory is off.
+     *
+     * @return how many were kept
+     */
+    int keepInterests(long userId, List<KeptInterest> facets, String evidence, boolean replacing);
+
     /** Keeps a pending item, applying its proposal; false if it is not the student's own pending item. */
     boolean keep(long userId, long itemId);
 

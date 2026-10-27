@@ -9,20 +9,25 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.careerguidance.backend.memory.MemoryStore;
+
 /**
- * The interest check (Decisions 83 and 89; where-to-start plan, Phase 2), student only. The result is always the caller's own: the
- * student comes from the token's subject, never from the request, so no student can read, replace or delete another's (NFR-05, DR-08).
- * A client sends the answers to the 30 activities and the answers to the task cards, and the server scores the first; only the six
- * sums, the card answers and the date are kept, never an answer to an activity (the pilot row, when the setting is on and the student
- * ticked its box, is the one exception, and it holds no user). There is no call to read another student's result, to list results,
+ * The interest check (Decisions 83, 89 and 95), student only. The result is always the caller's own: the student comes from the token's
+ * subject, never from the request, so no student can read, replace or delete another's (NFR-05, DR-08). A client sends the answers to
+ * the 30 activities and the facets the student kept from the say-back, and the server scores the first; only the six sums, the kept
+ * facets and the date are kept, never an answer to an activity or to an adaptive question (the pilot row, when the setting is on and
+ * the student ticked its box, holds the 30 answers and no user). There is no call to read another student's result, to list results,
  * or to export one: no requirement covers one.
  */
 @RestController
@@ -40,70 +45,70 @@ public class InterestController {
     /**
      * The check: its activities, its five answers, and the attribution its licence requires and the licence's address (shown at the
      * screen's foot). {@code pilotEnabled} is the server's setting: the box at the end of the check is shown only while it is on.
+     * {@code maxQuestions} is the most adaptive questions the second part asks.
      */
-    public record CheckView(String instrument, String attribution, String licenceUrl, boolean pilotEnabled, List<ItemView> items,
-            List<AnswerView> answers) {
+    public record CheckView(String instrument, String attribution, String licenceUrl, boolean pilotEnabled, int maxQuestions,
+            List<ItemView> items, List<AnswerView> answers) {
     }
 
     public record ScoreView(String type, String label, int score) {
     }
 
-    /** A task the student answered, with the card's words. */
-    public record TaskView(String cardId, String text) {
+    /** A facet the student kept: its words and where it was kept ({@code check} or {@code conversation}). */
+    public record FacetView(long id, String content, String source) {
     }
 
-    /** The tasks the student said they would enjoy and would not (Not sure is not shown), for the Profile panel. */
-    public record TasksView(List<TaskView> yes, List<TaskView> no) {
+    /** The six scores out of {@code outOf}, in O*NET's order, and when they were taken. */
+    public record ResultView(Instant takenAt, int outOf, List<ScoreView> scores) {
     }
 
-    /** The six scores out of {@code outOf}, in O*NET's order, when they were taken, and the tasks answered Yes and No. */
-    public record ResultView(Instant takenAt, int outOf, List<ScoreView> scores, TasksView tasks) {
-    }
-
-    /** One card answer: {@code id} is the card's identifier, {@code answer} -1 (No), 0 (Not sure) or 1 (Yes). */
-    public record CardAnswerRequest(String id, Integer answer) {
-    }
-
-    /** The careers ticked on the title card of one unit group; none ticked is a card that was shown and left alone. */
-    public record TitleRequest(String unitGroup, List<String> careers) {
+    /** A facet kept from the say-back: the words, and whether the student changed the model's words first. */
+    public record FacetRequest(String text, Boolean edited) {
     }
 
     /**
-     * {@code answers}: one choice (0 to 4) for each activity, in the order the screen showed them. {@code cards} and {@code titles}
-     * are the second part of the check and may be absent. {@code pilot} is the box at the end of the check; it is read only while
-     * the server's setting is on.
+     * {@code answers}: one choice (0 to 4) for each activity, in the order the screen showed them. {@code facets}: what the student
+     * kept from the say-back, or absent when the check ended without one. {@code pilot} is the box at the end of the check; it is read
+     * only while the server's setting is on.
      */
-    public record SaveRequest(List<Integer> answers, List<CardAnswerRequest> cards, List<TitleRequest> titles, Boolean pilot) {
+    public record SaveRequest(List<Integer> answers, List<FacetRequest> facets, Boolean pilot) {
     }
 
     /** {@code saved} false means a flat profile: nothing was saved and any earlier result is as it was. */
-    public record SavedView(boolean saved, ResultView result) {
+    public record SavedView(boolean saved, ResultView result, List<FacetView> facets) {
+    }
+
+    /** Facets kept from a card the assistant offered in a conversation. */
+    public record AddFacetsRequest(List<String> facets) {
     }
 
     private static final int OUT_OF = InterestItems.PER_TYPE * 4;
 
     private final InterestItems instrument;
     private final InterestResults results;
-    private final InterestCards cards;
-    private final TaskCards taskCards;
+    private final InterestFacets facets;
     private final InterestCheckService check;
     private final InterestPilot pilot;
+    private final MemoryStore memory;
+    private final InterestProperties properties;
     private final String attribution;
 
     public InterestController(InterestItems instrument, InterestResults results, InterestAttribution attribution,
-            InterestCards cards, TaskCards taskCards, InterestCheckService check, InterestPilot pilot) {
+            InterestFacets facets, InterestCheckService check, InterestPilot pilot, MemoryStore memory, InterestProperties properties) {
         this.instrument = instrument;
         this.results = results;
-        this.cards = cards;
-        this.taskCards = taskCards;
+        this.facets = facets;
         this.check = check;
         this.pilot = pilot;
+        this.memory = memory;
+        this.properties = properties;
         this.attribution = attribution.text();
     }
 
     @GetMapping("/check")
     public CheckView check() {
         return new CheckView(instrument.instrument(), attribution, instrument.licenceUrl(), pilot.enabled(),
+                properties.questions().maxQuestions(),
                 instrument.items().stream().map(item -> new ItemView(item.position(), item.text())).toList(),
                 instrument.answers().stream().map(answer -> new AnswerView(answer.score(), answer.label())).toList());
     }
@@ -111,69 +116,84 @@ public class InterestController {
     /** The caller's result, or 204 when they have none. */
     @GetMapping
     public ResponseEntity<ResultView> result(@AuthenticationPrincipal Jwt token) {
-        long owner = ownerOf(token);
-        return results.find(owner).map(found -> ResponseEntity.ok(view(found, tasksOf(owner))))
+        return results.find(ownerOf(token)).map(found -> ResponseEntity.ok(view(found)))
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     /**
-     * Scores the answers and keeps the six sums and the card answers in place of any earlier result. A flat profile saves nothing
-     * (Decision 83(c)); an answer list that is not 30 choices of the five, a card the check does not offer, more than 8 task cards or
-     * 2 title cards, an answer outside -1 to 1, and a tick of a career that is not in that card's unit group are refused, and
-     * nothing changes.
+     * Scores the answers and keeps the six sums and the kept facets in place of any earlier result. A flat profile saves nothing
+     * (Decision 83(c)); an answer list that is not 30 choices of the five, an empty or overlong facet and more facets than a say-back
+     * offers are refused, and nothing changes.
      */
     @PutMapping
     public SavedView save(@AuthenticationPrincipal Jwt token, @RequestBody SaveRequest request) {
         if (request == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Answer every one of the " + instrument.items().size() + " activities.");
         }
-        List<InterestCheckService.CardAnswer> sentCards = request.cards() == null ? null
-                : request.cards().stream().map(card -> card == null ? null : new InterestCheckService.CardAnswer(card.id(), card.answer())).toList();
-        List<InterestCheckService.Title> sentTitles = request.titles() == null ? null
-                : request.titles().stream().map(title -> title == null ? null : new InterestCheckService.Title(title.unitGroup(), title.careers())).toList();
+        List<InterestCheckService.KeptFacet> kept = request.facets() == null ? null
+                : request.facets().stream().map(facet -> facet == null ? null
+                        : new InterestCheckService.KeptFacet(facet.text(), Boolean.TRUE.equals(facet.edited()))).toList();
         long owner = ownerOf(token);
         try {
-            return check.save(owner, new InterestCheckService.Submission(request.answers(), sentCards, sentTitles,
-                    Boolean.TRUE.equals(request.pilot())))
-                    .map(saved -> new SavedView(true, view(saved, tasksOf(owner))))
-                    .orElseGet(() -> new SavedView(false, null));
+            return check.save(owner, new InterestCheckService.Submission(request.answers(), kept, Boolean.TRUE.equals(request.pilot())))
+                    .map(saved -> new SavedView(true, view(saved.result()), facetsOf(owner)))
+                    .orElseGet(() -> new SavedView(false, null, List.of()));
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
     }
 
-    /** Deletes the caller's result and, with it, their card answers; 204 whether or not they had one. */
+    /** Deletes the caller's result and, with it, their facets; 204 whether or not they had one. */
     @DeleteMapping
     public ResponseEntity<Void> delete(@AuthenticationPrincipal Jwt token) {
-        results.delete(ownerOf(token));
+        check.delete(ownerOf(token));
         return ResponseEntity.noContent().build();
     }
 
-    private TasksView tasksOf(long owner) {
-        List<TaskView> yes = new ArrayList<>();
-        List<TaskView> no = new ArrayList<>();
-        for (InterestCards.TaskAnswer answer : cards.tasks(owner)) {
-            TaskCards.Card card = taskCards.byId(answer.cardId());
-            if (card == null) {
-                continue;
-            }
-            if (answer.answer() == 1) {
-                yes.add(new TaskView(card.cardId(), card.text()));
-            } else if (answer.answer() == -1) {
-                no.add(new TaskView(card.cardId(), card.text()));
-            }
-        }
-        return new TasksView(List.copyOf(yes), List.copyOf(no));
+    /** The caller's facets, in the order they were kept. */
+    @GetMapping("/facets")
+    public List<FacetView> facets(@AuthenticationPrincipal Jwt token) {
+        return facetsOf(ownerOf(token));
     }
 
-    static ResultView view(InterestResults.Result result, TasksView tasks) {
+    /**
+     * Keeps facets from a card the assistant offered in a guided exploration (Decision 95(f)): the student's press is the keep. Added
+     * after those the student has, at most {@link InterestFacets#MAX} in all; a copy goes to memory when memory is on.
+     */
+    @PostMapping("/facets")
+    @Transactional
+    public List<FacetView> addFacets(@AuthenticationPrincipal Jwt token, @RequestBody AddFacetsRequest request) {
+        long owner = ownerOf(token);
+        List<String> sent = request == null || request.facets() == null ? List.of() : request.facets();
+        if (sent.isEmpty() || sent.size() > InterestFacets.MAX
+                || sent.stream().anyMatch(text -> text == null || text.isBlank() || text.strip().length() > InterestFacets.MAX_CONTENT)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Each thing you keep needs a few words, and at most "
+                    + InterestFacets.MAX_CONTENT + " characters.");
+        }
+        List<String> added = facets.add(owner, sent);
+        memory.keepInterests(owner, added.stream().map(text -> new MemoryStore.KeptInterest(text, false)).toList(),
+                MemoryStore.INTEREST_FACET, false);
+        return facetsOf(owner);
+    }
+
+    /** Deletes one of the caller's facets; 404 if it is not theirs. Its copy in memory is the memory panel's to delete. */
+    @DeleteMapping("/facets/{id}")
+    public ResponseEntity<Void> deleteFacet(@AuthenticationPrincipal Jwt token, @PathVariable long id) {
+        return facets.delete(ownerOf(token), id) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
+    }
+
+    private List<FacetView> facetsOf(long owner) {
+        return facets.list(owner).stream().map(facet -> new FacetView(facet.id(), facet.content(), facet.source())).toList();
+    }
+
+    static ResultView view(InterestResults.Result result) {
         int[] scores = result.scores();
         InterestType[] types = InterestType.values();
         List<ScoreView> views = new ArrayList<>();
         for (int i = 0; i < types.length; i++) {
             views.add(new ScoreView(String.valueOf(types[i].code()), types[i].label(), scores[i]));
         }
-        return new ResultView(result.takenAt(), OUT_OF, List.copyOf(views), tasks);
+        return new ResultView(result.takenAt(), OUT_OF, List.copyOf(views));
     }
 
     private static long ownerOf(Jwt token) {

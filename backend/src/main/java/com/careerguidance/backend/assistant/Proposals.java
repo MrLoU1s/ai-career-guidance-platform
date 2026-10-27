@@ -15,14 +15,12 @@ final class Proposals {
     static final String SET_PROGRAMME = "SET_PROGRAMME";
     static final String ADD_INTERESTS = "ADD_INTERESTS";
     static final String SET_ROUTES = "SET_ROUTES";
-    static final String SET_ASPIRATION = "SET_ASPIRATION";
+    static final String KEEP_FACET = "KEEP_FACET";
 
-    /**
-     * Decision 73: said wherever the note is offered or edited. Interface copy by Sonnet for Muiyuro's approval, not a model prompt.
-     * It states what the note is used for, who sees it, how to change it, and what removes it.
-     */
-    static final String ASPIRATION_CONSENT = "It stays on your profile, only you can see it, you can edit or delete it on the Profile "
-            + "screen, and it is erased if you delete your account.";
+    /** The route preferences in words, by the rule file's ids, for a card's question and the student block. */
+    static final Map<String, String> ROUTE_LABELS = Map.of(
+            "avoid-internship", "avoid a compulsory internship or pupillage",
+            "avoid-exam", "avoid extra professional or licensure exams");
 
     private Proposals() {
     }
@@ -35,12 +33,6 @@ final class Proposals {
         return card(ADD_INTERESTS, "interests", interests, "Add " + String.join(", ", interests) + " to the interests on your profile?");
     }
 
-    /** The student's own words about what they enjoy, offered for keeping so the Recommendations screen can show careers close to them. */
-    static Card aspiration(String note) {
-        return card(SET_ASPIRATION, "aspiration", note, "Keep this note about what you enjoy on your profile, so the Recommendations "
-                + "screen can also show careers close to it? \"" + note + "\" " + ASPIRATION_CONSENT);
-    }
-
     static Card programme(String programme) {
         return card(SET_PROGRAMME, "programme", programme, "Save \"" + programme + "\" as your programme?");
     }
@@ -48,6 +40,14 @@ final class Proposals {
     /** @param labels the preferences in words, for the question; @param ids what is stored (the rule file's ids) */
     static Card routes(List<String> ids, List<String> labels) {
         return card(SET_ROUTES, "constraints", ids, "Save these route preferences: " + String.join("; ", labels) + "?");
+    }
+
+    /**
+     * A facet of the work the student would enjoy, from a guided exploration (Decision 95(f)): kept on the profile, and in memory when
+     * memory is on, only on the student's press, through {@code POST /api/interests/facets}.
+     */
+    static Card facet(String facet) {
+        return card(KEEP_FACET, "facet", facet, "Keep this on your profile, about the work you enjoy? \u201c" + facet + "\u201d");
     }
 
     private static Card card(String action, String key, Object value, String prompt) {

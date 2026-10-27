@@ -28,6 +28,20 @@ public interface Flow {
         return false;
     }
 
+    /**
+     * Decision 95(f): the instructions for a message the model leads, added to the guidance turn's rules for that message, so the turn
+     * keeps every tool, check and authorisation rule of guidance; null when the flow answers the message itself (its fixed steps, and
+     * every way out of it).
+     */
+    default String lead(ConversationState state, String question) {
+        return null;
+    }
+
+    /** Decision 95(f): the reply of a led turn as the flow wants it stored: its state, and the buttons it adds. */
+    default Reply afterLed(Reply reply) {
+        return reply;
+    }
+
     /** The model's and retrieval's unavailability exceptions pass through untouched; nothing is stored on a failure. */
     Reply handle(TurnContext turn);
 }

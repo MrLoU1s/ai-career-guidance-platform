@@ -7,14 +7,19 @@ import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import com.careerguidance.backend.interest.InterestFacets;
+import com.careerguidance.backend.interest.InterestResults;
+import com.careerguidance.backend.interest.InterestScoring;
+import com.careerguidance.backend.interest.InterestType;
 import com.careerguidance.backend.profile.CourseHistory;
 import com.careerguidance.backend.profile.ProfileService;
 import com.careerguidance.backend.profile.ProfileView;
 
 /**
  * The block of the prompt that tells the model who it is talking to (design record items P1 and P2): the student's
- * programme, skills, interests and route preferences, the titles of their last recommendations and what their last CV
- * review found missing. It is there only so the answer can be tailored; it is never a source of facts about careers and
+ * programme, skills, interests, the kinds of work their interest check leans towards and what they kept from it (Decision 95(e),
+ * which reverses Decision 83(c)'s "never given to the model" under consent version 4), their route preferences, the titles of
+ * their last recommendations and what their last CV review found missing. It is there only so the answer can be tailored; it is never a source of facts about careers and
  * never the basis of a fit score (FR-04's non-outputs hold in chat).
  *
  * <p>Everything here is read for the one {@code userId} the turn carries, which comes from the token: no student's
@@ -60,11 +65,16 @@ public class StudentContext {
     private final ProfileService profiles;
     private final JdbcTemplate jdbc;
     private final AssistantProperties.StudentBlock settings;
+    private final InterestResults interestResults;
+    private final InterestFacets facets;
 
-    public StudentContext(ProfileService profiles, JdbcTemplate jdbc, AssistantProperties settings) {
+    public StudentContext(ProfileService profiles, JdbcTemplate jdbc, AssistantProperties settings, InterestResults interestResults,
+            InterestFacets facets) {
         this.profiles = profiles;
         this.jdbc = jdbc;
         this.settings = settings.studentBlock();
+        this.interestResults = interestResults;
+        this.facets = facets;
     }
 
     /** The titles of the top three of the caller's latest recommendation, best first; empty if they have none. */
@@ -89,21 +99,43 @@ public class StudentContext {
             cvCareer = (String) review.get(0).get("title");
             cvNotShown = (String) review.get(0).get("not_shown");
         }
-        return compose(profiles.view(userId), recommended, cvCareer, cvNotShown, settings.maxTokens());
+        List<String> leaning = interestResults.find(userId).map(result -> leaning(result.scores())).orElse(List.of());
+        return compose(profiles.view(userId), recommended, cvCareer, cvNotShown, leaning, facets.texts(userId), settings.maxTokens());
+    }
+
+    /** The kinds of work an interest result leans towards, strongest first, as words; none for a flat result. No number is given. */
+    static List<String> leaning(int[] scores) {
+        return InterestScoring.flat(scores) ? List.of() : InterestScoring.leaning(scores).stream().map(InterestType::label).toList();
+    }
+
+    /** As below, for a student with no interest result and no facet. */
+    static String compose(ProfileView profile, List<String> recommended, String cvCareer, String cvNotShown, int maxTokens) {
+        return compose(profile, recommended, cvCareer, cvNotShown, List.of(), List.of(), maxTokens);
     }
 
     /**
      * Builds the block from what was read. Parts, in the order they are kept when the budget is short: programme,
-     * skills, interests, route preferences, recent recommendations, last CV review. A list is cut item by item to fit;
-     * a part that cannot fit at all is left out. Null when nothing is left.
+     * skills, interests, the interest check's kinds of work, the facets kept from it, route preferences, recent recommendations,
+     * last CV review. A list is cut item by item to fit; a part that cannot fit at all is left out. Null when nothing is left.
      */
-    static String compose(ProfileView profile, List<String> recommended, String cvCareer, String cvNotShown,
-            int maxTokens) {
+    static String compose(ProfileView profile, List<String> recommended, String cvCareer, String cvNotShown, List<String> leaning,
+            List<String> keptFacets, int maxTokens) {
         List<String> parts = new ArrayList<>();
         CourseHistory history = profile.courseHistory();
         add(parts, maxTokens, "Programme: ", history == null ? List.of() : single(history.programme()));
         add(parts, maxTokens, "Skills: ", clean(profile.declaredSkills()));
         add(parts, maxTokens, "Interests: ", clean(profile.interests()));
+        add(parts, maxTokens, "Interest check leans towards: ", leaning);
+        List<String> kept = new ArrayList<>();
+        for (String facet : keptFacets) {
+            String text = InterestFacets.clean(facet).replaceAll("[.;\\s]+$", "");
+            if (!text.isEmpty()) {
+                kept.add(text);
+            }
+        }
+        if (!kept.isEmpty()) {
+            add(parts, maxTokens, "Kept about the work they enjoy: ", List.of(String.join("; ", kept)));
+        }
         List<String> routes = new ArrayList<>();
         for (String id : profile.personalConstraints()) {
             if (ROUTE_PREFERENCES.containsKey(id)) {

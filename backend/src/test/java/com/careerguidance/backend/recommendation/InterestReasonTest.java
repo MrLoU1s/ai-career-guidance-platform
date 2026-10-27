@@ -58,52 +58,28 @@ class InterestReasonTest {
                 .doesNotContain("%").doesNotContainIgnoringCase("score");
     }
 
-    // ===== Decision 89(e)(6): what the task cards add ===========================================================
+    // ===== Decision 95(d): the facet that lifted the career ========================================================
 
     private static final Occupation DEVELOPER = new Occupation("C001", "15-1252.00", "Software Developers",
             new double[] {3.61, 6.05, 2.37, 1.81, 1.87, 5.62}, List.of(InterestType.INVESTIGATIVE, InterestType.CONVENTIONAL));
 
-    private static final String TASK = "Designing, developing and integrating computer code with other specialized inputs";
     private static final String C2 = "Your strongest interests are investigating: studying and working out answers to problems "
             + "(Investigative) and organising information, records and procedures (Conventional). The O*NET database, from the United "
             + "States, rates the closest occupation it describes (Software Developers) highest on investigating: studying and working "
             + "out answers to problems (Investigative) and organising information, records and procedures (Conventional).";
-    private static final String YES = "You said you would enjoy designing, developing and integrating computer code with other "
-            + "specialized inputs, a task KeSCO-2022 lists for this career's occupational group.";
-    private static final String TICK = "You chose it from the careers KeSCO-2022 lists for that work.";
-    private static final String NOTE = "Of the careers ranked level with it, it is the closest to what you said you enjoy.";
-
-    private static String reason(String yes, boolean ticked, boolean note) {
-        return InterestReason.of(INVESTIGATIVE_THEN_CONVENTIONAL, DEVELOPER, new InterestReason.Basis(yes, ticked, note));
-    }
 
     @Test
-    void withNoneOfTheThreeTheReasonIsTheOldSentenceExactly() {
-        assertThat(reason(null, false, false)).isEqualTo(InterestReason.of(INVESTIGATIVE_THEN_CONVENTIONAL, DEVELOPER))
+    void withNoFacetTheReasonIsTheOldSentenceExactly() {
+        assertThat(InterestReason.of(INVESTIGATIVE_THEN_CONVENTIONAL, DEVELOPER, null))
+                .isEqualTo(InterestReason.of(INVESTIGATIVE_THEN_CONVENTIONAL, DEVELOPER))
                 .startsWith("Why it is listed: your strongest interests are ");
     }
 
     @Test
-    void afterAYesTheTaskIsQuotedWithItsFirstLetterInLowerCaseAndTheStrongestInterestsSentenceBeginsWithACapital() {
-        assertThat(reason(TASK, false, false)).isEqualTo("Why it is listed: " + YES + " " + C2);
-    }
-
-    @Test
-    void afterATickTheTitleCardSentenceComesBeforeTheStrongestInterests() {
-        assertThat(reason(null, true, false)).isEqualTo("Why it is listed: " + TICK + " " + C2);
-    }
-
-    @Test
-    void whenTheNotePlacedItAboveALevelCareerTheNoteSentenceComesBeforeTheStrongestInterests() {
-        assertThat(reason(null, false, true)).isEqualTo("Why it is listed: " + NOTE + " " + C2);
-    }
-
-    @Test
-    void theSentencesThatApplyKeepTheirOrderWhateverTheCombination() {
-        assertThat(reason(TASK, true, false)).isEqualTo("Why it is listed: " + YES + " " + TICK + " " + C2);
-        assertThat(reason(TASK, false, true)).isEqualTo("Why it is listed: " + YES + " " + NOTE + " " + C2);
-        assertThat(reason(null, true, true)).isEqualTo("Why it is listed: " + TICK + " " + NOTE + " " + C2);
-        assertThat(reason(TASK, true, true)).isEqualTo("Why it is listed: " + YES + " " + TICK + " " + NOTE + " " + C2);
+    void aFacetIsQuotedFirstWithoutItsFullStopAndTheStrongestInterestsSentenceBeginsWithACapital() {
+        assertThat(InterestReason.of(INVESTIGATIVE_THEN_CONVENTIONAL, DEVELOPER, "Prefers building new systems to keeping them running."))
+                .isEqualTo("Why it is listed: It is among the careers closest to something you kept about the work you enjoy: "
+                        + "\u201cPrefers building new systems to keeping them running\u201d. " + C2);
     }
 
     @Test
@@ -121,13 +97,10 @@ class InterestReasonTest {
 
     @Test
     void noVariantShowsAScorePercentageOrFitLabel() {
-        for (boolean ticked : new boolean[] {false, true}) {
-            for (boolean note : new boolean[] {false, true}) {
-                // the classification's name is the only digits a sentence may carry
-                String reason = reason(TASK, ticked, note).replace("KeSCO-2022", "KeSCO");
-                assertThat(reason).doesNotContainPattern("\\d").doesNotContain("%").doesNotContainIgnoringCase("match")
-                        .doesNotContainIgnoringCase("fit").doesNotContainIgnoringCase("score");
-            }
+        for (String facet : new String[] {null, "Wants outdoor, hands-on work with animals"}) {
+            assertThat(InterestReason.of(INVESTIGATIVE_THEN_CONVENTIONAL, DEVELOPER, facet)).doesNotContainPattern("\\d")
+                    .doesNotContain("%").doesNotContainIgnoringCase("match").doesNotContainIgnoringCase("fit")
+                    .doesNotContainIgnoringCase("score");
         }
     }
 }

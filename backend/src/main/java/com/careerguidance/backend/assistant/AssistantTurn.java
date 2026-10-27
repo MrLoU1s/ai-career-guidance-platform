@@ -84,12 +84,22 @@ public class AssistantTurn {
      */
     public Reply run(long userId, long conversationId, ConversationState state, String question, List<Message> history,
             InputScreen.Screened screened, TurnListener listener) {
+        return run(userId, conversationId, state, question, history, screened, listener, null);
+    }
+
+    /**
+     * As above, for a step of a flow the model leads (Decision 95(f)): {@code lead} is the flow's instructions, which follow the rules
+     * and the blocks in the system message, so everything else about the turn is guidance's.
+     */
+    public Reply run(long userId, long conversationId, ConversationState state, String question, List<Message> history,
+            InputScreen.Screened screened, TurnListener listener, String lead) {
         listener.status(TurnListener.Step.THINKING);
         TurnHistory.Window window = TurnHistory.of(history, settings.prompt().historyTokens(), settings.prompt().keepAfterDrop());
         PromptBuilder.Stable stable = new PromptBuilder.Stable(student.blockFor(userId), memoryContext.blockFor(userId, state),
                 summaries.covering(userId, conversationId, history, window.droppedExchanges()));
         List<Map<String, Object>> messages = new ArrayList<>();
-        messages.add(TurnHistory.message("system", AssistantPrompt.system(stable)));
+        String system = AssistantPrompt.system(stable);
+        messages.add(TurnHistory.message("system", lead == null ? system : system + "\n\n" + lead));
         messages.addAll(window.messages());
         messages.add(TurnHistory.message("user", InputScreen.neutralise(question)));
 

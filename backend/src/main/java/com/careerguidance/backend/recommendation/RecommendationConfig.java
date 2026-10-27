@@ -13,15 +13,20 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 
+import com.careerguidance.backend.assistant.InputScreen;
 import com.careerguidance.backend.careers.CareersImporter;
-import com.careerguidance.backend.interest.InterestCards;
+import com.careerguidance.backend.conversation.GenerationGuard;
+import com.careerguidance.backend.conversation.GenerationProperties;
+import com.careerguidance.backend.interest.InterestFacets;
 import com.careerguidance.backend.interest.InterestItems;
 import com.careerguidance.backend.interest.InterestProperties;
 import com.careerguidance.backend.interest.InterestResults;
 import com.careerguidance.backend.interest.OccupationInterests;
-import com.careerguidance.backend.interest.TaskCards;
+import com.careerguidance.backend.interest.UnitGroupTasks;
 import com.careerguidance.backend.knowledge.KnowledgeBaseProperties;
 import com.careerguidance.backend.knowledge.RetrievalRules;
+import com.careerguidance.backend.llm.ChatCompletions;
+import com.careerguidance.backend.profile.ProfileService;
 import com.careerguidance.backend.profile.StudentProfileRepository;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -74,16 +79,22 @@ class RecommendationConfig {
     @Bean
     RecommendationService recommendationService(StudentProfileRepository profiles, CareerRanking ranking,
             RouteNotes routeNotes, JdbcTemplate jdbc, PlatformTransactionManager transactions, Clock clock,
-            InterestResults interestResults, OccupationInterests occupationInterests, InterestCards interestCards,
-            TaskCards taskCards) {
+            InterestResults interestResults, OccupationInterests occupationInterests, InterestFacets interestFacets) {
         return new RecommendationService(profiles, ranking, routeNotes, jdbc, new TransactionTemplate(transactions),
-                clock, interestResults, occupationInterests, interestCards, taskCards);
+                clock, interestResults, occupationInterests, interestFacets);
     }
 
-    /** The second part of the interest check (Decision 89(b)): which card comes next. Stateless, stores and logs nothing. */
+    /** The interest check's second part (Decision 95(a)): the model's next question or the facets. Stateless, stores nothing. */
     @Bean
-    InterestCardService interestCardService(InterestItems instrument, OccupationInterests occupationInterests,
-            TaskCards taskCards, CareerRanking ranking, JdbcTemplate jdbc, InterestProperties properties) {
-        return new InterestCardService(instrument, occupationInterests, taskCards, ranking, jdbc, properties);
+    InterestQuestions interestQuestions(InterestItems instrument, OccupationInterests occupationInterests, UnitGroupTasks unitGroups,
+            CareerRanking ranking, JdbcTemplate jdbc, ProfileService profiles, InputScreen screen, GenerationGuard guard,
+            InterestQuestionModel model, InterestProperties properties) {
+        return new InterestQuestions(instrument, occupationInterests, unitGroups, ranking, jdbc, profiles, screen, guard, model,
+                properties);
+    }
+
+    @Bean
+    InterestQuestionModel interestQuestionModel(ChatCompletions completions, GenerationProperties generation) {
+        return new InterestQuestionModel.OpenAiCompatible(completions, generation);
     }
 }

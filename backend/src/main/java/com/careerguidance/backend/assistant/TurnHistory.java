@@ -9,7 +9,6 @@ import com.careerguidance.backend.conversation.Grounding;
 import com.careerguidance.backend.conversation.Message;
 import com.careerguidance.backend.conversation.MoreRequest;
 import com.careerguidance.backend.conversation.PassageNumbers;
-import com.careerguidance.backend.conversation.PromptBuilder;
 
 /**
  * The earlier turns of a guidance conversation as the model is shown them (v2 plan 6.5 step 2; Decision 92(c)). Each turn is
@@ -22,9 +21,8 @@ import com.careerguidance.backend.conversation.PromptBuilder;
  * while, not every turn; the turns dropped are covered by a summary (item M1), when the student's memory switch allows one. The
  * window is worked out from the stored messages alone, the same way every time, so two turns agree on where it starts.
  *
- * <p>A turn whose answer the platform composed from the student's interest result ({@link PromptBuilder#WITHHELD}) is left out,
- * as Decision 83(c) still says until Sprint 4. A turn stored before this version has no trace and is shown as its question and
- * answer alone; its markers then point at nothing shown, so the check takes out any the model repeats.
+ * <p>Since Decision 95(e) the model may read the student's interest result, so no turn is left out for holding it (Decision 83(c)'s
+ * withheld say-back is gone). A turn stored before this version has no trace and is shown as its question and answer alone; its markers then point at nothing shown, so the check takes out any the model repeats.
  */
 public final class TurnHistory {
 
@@ -66,9 +64,6 @@ public final class TurnHistory {
         Map<Integer, Grounding.WebSource> web = new LinkedHashMap<>();
         for (int i = start; i < exchanges.size(); i++) {
             Exchange exchange = exchanges.get(i);
-            if (withheld(exchange.answer())) {
-                continue;
-            }
             if (exchange.asked() != null) {
                 messages.add(message("user", studentText(exchange.asked())));
             }
@@ -157,10 +152,6 @@ public final class TurnHistory {
             return MoreRequest.QUESTION;
         }
         return InputScreen.neutralise(asked.getContent());
-    }
-
-    private static boolean withheld(Message answer) {
-        return answer != null && answer.getMeta() != null && Boolean.TRUE.equals(answer.getMeta().get(PromptBuilder.WITHHELD));
     }
 
     /** A stored round, as the provider expects it: the assistant's tool calls, then one tool message for each. */

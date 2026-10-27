@@ -2,19 +2,18 @@
 
 Reads the pilot table's answers and prints what Chapter 5 reports, and nothing about any one student: no row is printed, and a row
 holds no user in any case (Decision 89(d)). Per scale, Cronbach's alpha with its 95% interval (Feldt's, from the F distribution),
-to set against .74 to .81 in the Mini-IP's United States validation sample; the correlations of the six scales; how many task cards
-were answered, and the share of students who stopped before the rule ever stops (so pressed Finish now); and the share of "Not sure"
-for each card, a check of KeSCO-2022's wording for students. The order of the six scales against Holland's circular model is not
-tested here: its method's source enters Paper_Index.md first (Decision 89(i)), so only the descriptive averages are printed. Time taken
-is not in the table, by design (no time finer than the week is kept), and how often the cards changed the first five is not
-computed here.
+to set against .74 to .81 in the Mini-IP's United States validation sample; and the correlations of the six scales. The order of the
+six scales against Holland's circular model is not tested here: its method's source enters Paper_Index.md first (Decision 89(i)), so
+only the descriptive averages are printed. Time taken is not in the table, by design (no time finer than the week is kept). Since
+Decision 95 the pilot holds the Mini-IP part only: the task cards are gone, and the adaptive questions that replaced them are written
+for each student and carry no claim to validity, so there is nothing of them to measure here.
 
-No dependency beyond the standard library. The input is CSV with a header "items,cards" on standard input or in the file named: the
-30 answers of a student separated by spaces, in the order the check showed them, and the task-card answers as JSON by card identifier.
+No dependency beyond the standard library. The input is CSV with a header "items" on standard input or in the file named: the 30
+answers of a student separated by spaces, in the order the check showed them.
 From the repository root, with the stack running (RUNBOOK.md, "The Strathmore pilot of the interest check"):
 
     docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance --csv \
-      -c "SELECT array_to_string(item_answers, ' ') AS items, card_answers::text AS cards FROM interest_pilot_responses" \
+      -c "SELECT array_to_string(item_answers, ' ') AS items FROM interest_pilot_responses" \
       | python -I scripts/interest-pilot-export.py
 
 The 30 items' types are read from datasets/interest-check/mini-ip.json (override with --items).
@@ -30,8 +29,6 @@ from pathlib import Path
 
 TYPES = 'RIASEC'
 NAMES = {'R': 'Realistic', 'I': 'Investigative', 'A': 'Artistic', 'S': 'Social', 'E': 'Enterprising', 'C': 'Conventional'}
-# The rule never stops the task cards before this many unless nothing in the first ten is left to ask (Decision 89(b))
-MIN_BEFORE_STOP = 6
 ENOUGH = 30  # Decision 89(i): below this an alpha near .75 has an interval too wide to say anything
 REFERENCE = '.74 to .81'
 
@@ -125,12 +122,11 @@ def read_rows(handle):
     for number, row in enumerate(csv.DictReader(handle), start=2):
         try:
             answers = [int(a) for a in row['items'].split()]
-            cards = json.loads(row['cards'])
         except (KeyError, ValueError) as error:
-            sys.exit('line %d is not "items,cards" (%s)' % (number, error))
+            sys.exit('line %d is not "items" (%s)' % (number, error))
         if len(answers) != 30 or any(a < 0 or a > 4 for a in answers):
             sys.exit('line %d: expected 30 answers from 0 to 4' % number)
-        students.append((answers, cards))
+        students.append(answers)
     return students
 
 
@@ -149,7 +145,7 @@ def report(students, types):
     sums = {}
     for t in TYPES:
         positions = [i for i, kind in enumerate(types) if kind == t]
-        columns = [[answers[i] for answers, _ in students] for i in positions]
+        columns = [[answers[i] for answers in students] for i in positions]
         sums[t] = [sum(column[s] for column in columns) for s in range(n)]
         alpha = cronbach_alpha(columns)
         if alpha is None:
@@ -177,21 +173,7 @@ def report(students, types):
     print('  mean correlation of types one step apart %s, two steps apart %s, opposite %s (descriptive: the order test awaits its source in '
           'Paper_Index.md)' % tuple('%.2f' % statistics.fmean(by_distance[d]) if by_distance[d] else 'n/a' for d in (1, 2, 3)))
 
-    print('\nTask cards')
-    asked = [len(cards) for _, cards in students]
-    early = sum(1 for count in asked if count < MIN_BEFORE_STOP)
-    print('  answered per student: mean %.1f, from %d to %d' % (statistics.fmean(asked), min(asked), max(asked)))
-    print('  fewer than %d answered: %d of %d (%.0f%%); the rule stops sooner only when nothing in the first ten is left to ask, so at '
-          'least this share pressed Finish now' % (MIN_BEFORE_STOP, early, n, 100 * early / n))
-    per_card = defaultdict(lambda: [0, 0])
-    for _, cards in students:
-        for card, answer in cards.items():
-            per_card[card][0] += 1
-            per_card[card][1] += answer == 0
-    print('  "Not sure" rate of each card (the card, students asked, share Not sure), highest first:')
-    for card, (count, unsure) in sorted(per_card.items(), key=lambda item: (-item[1][1] / item[1][0], item[0])):
-        print('    %-8s asked %3d  Not sure %3.0f%%' % (card, count, 100 * unsure / count))
-    print('\nNot in the table, by design or computed elsewhere: time taken; how often the cards changed the first five.')
+    print('\nNot in the table, by design: time taken.')
 
 
 def main():

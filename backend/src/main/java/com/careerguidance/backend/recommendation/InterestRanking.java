@@ -7,45 +7,45 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.careerguidance.backend.interest.CardAnswers;
 import com.careerguidance.backend.interest.InterestScoring;
 import com.careerguidance.backend.interest.OccupationInterests.Occupation;
 import com.careerguidance.backend.recommendation.RecommenderClient.Ranked;
 
 /**
- * Which careers "Careers linked to your interests" lists, and in what order (Decisions 83(b) and 89(b), (c)): plain arithmetic over
- * plain values, with no recommender, no model and no network.
+ * Which careers "Careers linked to your interests" lists, and in what order (Decisions 83(b) and 95(d)): plain arithmetic over plain
+ * values, with no model and no network.
  *
  * <p><b>The pool</b> is the core's first {@code poolSize} careers: the student's six scores are compared with the six interest ratings of
  * each career's O*NET occupation by Pearson's correlation, as O*NET's own Career Returns does; a career whose correlation is negative
  * is left out (so is one with no shape to compare); the rest come in order of correlation, ties by career identifier.
  *
- * <p><b>The order</b> is, in turn: the answer to the task card of the career's unit group (Yes, then Not sure or not asked, then No);
- * ticked on a title card first; correlation; the place of the career in the ranking of the student's saved note (Decision 73), used
- * only when there is one; career identifier. A No moves a career down and never removes it. Decision 78's cap and the first
- * {@code topN} are then taken from that order. The correlation and the answers are used to order and then dropped: the
- * {@link Listed} this hands on has no field for either, and the view built from it has none.
+ * <p><b>The order</b> within the pool: with no kept facet, the pool's own. With facets, two orders of the pool are merged by reciprocal
+ * rank fusion (Cormack, Clarke and Buettcher, 2009), which needs no weights: the correlation order, and the order by closeness to the
+ * facets, where each career takes its best place under any one facet (each facet ranked on its own, so one facet the student kept
+ * can lift the careers it describes). A career's score is {@code 1/(k + its correlation place) + 1/(k + its facet place)}, with
+ * {@code k} = {@value #FUSION_K}, the usual constant; ties go to the higher correlation, then to the career identifier. Decision 78's
+ * cap and the first {@code topN} are then taken from that order. The places and the fused score are used to order and then dropped:
+ * the {@link Listed} this hands on has no field for either, and the view built from it has none.
  */
 final class InterestRanking {
 
+    /** Reciprocal rank fusion's constant: large enough that the first few places of either order do not swamp the other. */
+    static final int FUSION_K = 60;
+
     /** A career in the core's pool, in the core's order. */
     record PoolCareer(String careerId, String unitGroup, double correlation) {
+    }
 
-        /** The KeSCO sub-major group: the first two digits of the unit group. */
-        String subMajor() {
-            return unitGroup.substring(0, 2);
-        }
+    /** One kept facet and every active career in order of closeness to it, nearest first. */
+    record FacetOrder(String facet, List<String> careerIds) {
     }
 
     /**
-     * A career that is listed, and what decided that it is where it is, for the reason: the answer to its unit group's card (null when
-     * it was not asked), whether the student ticked it, and whether the note decided between it and a career otherwise level with it.
+     * A career that is listed, and the facet that lifted it, for the reason: the kept facet under which it is among the first
+     * {@code topN} of the pool, or null when none is.
      */
-    record Listed(String careerId, Integer answer, boolean ticked, boolean noteDecided) {
+    record Listed(String careerId, String facet) {
     }
-
-    /** A career the note did not place sorts after every one it did. */
-    static final int UNPLACED = Integer.MAX_VALUE;
 
     private InterestRanking() {
     }
@@ -72,24 +72,56 @@ final class InterestRanking {
         return List.copyOf(pool.subList(0, Math.min(poolSize, pool.size())));
     }
 
-    /** 0 for a Yes, 1 for a Not sure or a card not asked, 2 for a No. */
-    private static int answerRank(Integer answer) {
-        return answer == null || answer == 0 ? 1 : (answer > 0 ? 0 : 2);
+    /** Where each career of the pool stands under one facet, 1 for the nearest; a career the order does not name comes last. */
+    static Map<String, Integer> placesUnder(FacetOrder facet, List<PoolCareer> pool) {
+        Map<String, Integer> inPool = new HashMap<>();
+        pool.forEach(career -> inPool.put(career.careerId(), 0));
+        Map<String, Integer> places = new HashMap<>();
+        int place = 0;
+        for (String id : facet.careerIds()) {
+            if (inPool.containsKey(id) && !places.containsKey(id)) {
+                places.put(id, ++place);
+            }
+        }
+        for (PoolCareer career : pool) {
+            places.putIfAbsent(career.careerId(), pool.size() + 1);
+        }
+        return places;
     }
 
-    /**
-     * The pool in the order of Decision 89(c).
-     *
-     * @param notePlace the place of a career in the ranking of the student's saved note (1 is first), for the careers it placed; empty
-     *        when there is no note or the recommender did not answer
-     */
-    static List<PoolCareer> order(List<PoolCareer> pool, CardAnswers answers, Map<String, Integer> notePlace) {
+    /** Each career's best place under any facet, and the facet that gave it (the first kept, on a tie). */
+    private record Best(int place, String facet) {
+    }
+
+    private static Map<String, Best> best(List<PoolCareer> pool, List<FacetOrder> facets) {
+        Map<String, Best> best = new HashMap<>();
+        for (FacetOrder facet : facets) {
+            Map<String, Integer> places = placesUnder(facet, pool);
+            for (PoolCareer career : pool) {
+                int place = places.get(career.careerId());
+                Best before = best.get(career.careerId());
+                if (before == null || place < before.place()) {
+                    best.put(career.careerId(), new Best(place, facet.facet()));
+                }
+            }
+        }
+        return best;
+    }
+
+    /** The pool in the order of Decision 95(d): its own with no facet, fused with the facets' order otherwise. */
+    static List<PoolCareer> order(List<PoolCareer> pool, List<FacetOrder> facets) {
+        if (facets.isEmpty()) {
+            return List.copyOf(pool);
+        }
+        Map<String, Best> best = best(pool, facets);
+        Map<String, Double> fused = new HashMap<>();
+        for (int i = 0; i < pool.size(); i++) {
+            String id = pool.get(i).careerId();
+            fused.put(id, 1.0 / (FUSION_K + i + 1) + 1.0 / (FUSION_K + best.get(id).place()));
+        }
         List<PoolCareer> ordered = new ArrayList<>(pool);
-        ordered.sort(Comparator
-                .comparingInt((PoolCareer c) -> answerRank(answers.answerOf(c.unitGroup())))
-                .thenComparingInt(c -> answers.ticked().contains(c.careerId()) ? 0 : 1)
+        ordered.sort(Comparator.comparingDouble((PoolCareer c) -> -fused.get(c.careerId()))
                 .thenComparingDouble(c -> -c.correlation())
-                .thenComparingInt(c -> notePlace.getOrDefault(c.careerId(), UNPLACED))
                 .thenComparing(PoolCareer::careerId));
         return ordered;
     }
@@ -117,40 +149,17 @@ final class InterestRanking {
      * @param topN how many to list
      * @param maxPerUnitGroup the cap of Decision 78; 0 or less means none
      * @param poolSize the core's first this many careers are the pool ({@code recommender.diversity.pool})
-     * @param answers the task cards and title cards the student answered ({@link CardAnswers#NONE} for none)
-     * @param notePlace the places the student's saved note gave, or empty
+     * @param facets the student's kept facets with each one's order of the careers; empty for none, or when the recommender did not answer
      */
     static List<Listed> choose(int[] scores, Collection<Occupation> occupations, Map<String, String> unitGroupOf, int topN,
-            int maxPerUnitGroup, int poolSize, CardAnswers answers, Map<String, Integer> notePlace) {
+            int maxPerUnitGroup, int poolSize, List<FacetOrder> facets) {
         List<PoolCareer> pool = pool(scores, occupations, unitGroupOf, poolSize);
-        List<PoolCareer> ordered = order(pool, answers, notePlace);
+        Map<String, Best> best = facets.isEmpty() ? Map.of() : best(pool, facets);
         List<Listed> listed = new ArrayList<>();
-        for (PoolCareer career : capped(ordered, topN, maxPerUnitGroup)) {
-            listed.add(new Listed(career.careerId(), answers.answerOf(career.unitGroup()),
-                    answers.ticked().contains(career.careerId()), noteDecided(career, pool, answers, notePlace)));
+        for (PoolCareer career : capped(order(pool, facets), topN, maxPerUnitGroup)) {
+            Best lifted = best.get(career.careerId());
+            listed.add(new Listed(career.careerId(), lifted != null && lifted.place() <= topN ? lifted.facet() : null));
         }
         return List.copyOf(listed);
-    }
-
-    /**
-     * Whether the note placed this career above a career otherwise level with it: one in the pool with the same answer to its unit
-     * group's card, the same tick and exactly the same correlation (careers that share an occupation, which nothing else separates),
-     * which the note placed lower or not at all.
-     */
-    private static boolean noteDecided(PoolCareer career, List<PoolCareer> pool, CardAnswers answers, Map<String, Integer> notePlace) {
-        int place = notePlace.getOrDefault(career.careerId(), UNPLACED);
-        if (place == UNPLACED) {
-            return false;
-        }
-        for (PoolCareer other : pool) {
-            if (!other.careerId().equals(career.careerId())
-                    && answerRank(answers.answerOf(other.unitGroup())) == answerRank(answers.answerOf(career.unitGroup()))
-                    && answers.ticked().contains(other.careerId()) == answers.ticked().contains(career.careerId())
-                    && Double.compare(other.correlation(), career.correlation()) == 0
-                    && place < notePlace.getOrDefault(other.careerId(), UNPLACED)) {
-                return true;
-            }
-        }
-        return false;
     }
 }

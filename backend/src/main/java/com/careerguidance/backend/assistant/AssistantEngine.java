@@ -109,6 +109,19 @@ public class AssistantEngine {
             // A flow can give a message back (the exploration's triage ends with "Or tell me in your own words"): the conversation then
             // leaves the flow, never having finished it, and the message is a guidance turn like any other
             if (!active.declines(context)) {
+                String lead = active.lead(current, question);
+                if (lead != null) {
+                    // Decision 95(f): the model leads this step, as a guidance turn with the flow's instructions added
+                    Reply remembered = remember.offer(userId, question, current);
+                    if (remembered != null) {
+                        return remembered.state() == null ? remembered.withState(current) : remembered;
+                    }
+                    // a flow that owns the pay words ("a steady income") is not asking about pay
+                    InputScreen.Screened asked = active.ownsPayWords()
+                            ? new InputScreen.Screened(false, false, screened.tripwires()) : screened;
+                    Reply answered = turn.run(userId, conversationId, current, question, history, asked, listener, lead);
+                    return active.afterLed(answered.state() == null ? answered.withState(current) : answered);
+                }
                 if (screened.pay() && !active.ownsPayWords()) {
                     return fixed.payAndDemand();
                 }

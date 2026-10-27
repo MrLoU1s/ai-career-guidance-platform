@@ -99,7 +99,7 @@ class InterviewFlowTest {
     private InterviewFlow flowWithPlan(List<String> plan) {
         AssistantProperties settings = new AssistantProperties(null, null, null, null, null,
                 new AssistantProperties.Prompt(24000, 0.5, true, 6, 3), null, null, new AssistantProperties.Citations(true), null, null,
-                null, null, new AssistantProperties.Interview(5, 240, 1200, null, plan, null));
+                null, new AssistantProperties.Interview(5, 240, 1200, null, plan, null));
         FlowWriter guidance = new FlowWriter(retrieval, prompts, model, new GenerationGuard(1, 1), settings);
         RetrievalRules rules = RetrievalRules.load(Path.of("../datasets"), JsonMapper.builder().build());
         return new InterviewFlow(guidance, prompts, retrieval, careers, jdbc, settings, rules);
@@ -751,10 +751,10 @@ class InterviewFlowTest {
         AssistantProperties.Prompt prompt = new AssistantProperties.Prompt(24000, 0.5, true, 6, 3);
 
         assertThatThrownBy(() -> new AssistantProperties(null, null, null, null, null, prompt, null, null, null, null, null, null,
-                null, new AssistantProperties.Interview(7, 240, 1200, null, null, null)))
+                new AssistantProperties.Interview(7, 240, 1200, null, null, null)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("carried-exchanges");
         assertThatThrownBy(() -> new AssistantProperties(null, null, null, null, null,
-                new AssistantProperties.Prompt(24000, 0.5, false, 6, 3), null, null, null, null, null, null, null,
+                new AssistantProperties.Prompt(24000, 0.5, false, 6, 3), null, null, null, null, null, null,
                 new AssistantProperties.Interview(5, 240, 1200, null, null, null)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("carry-passages");
         assertThat(new AssistantProperties.Interview(5, 240, 1200, null, null, null).sections()).hasSize(4).first()

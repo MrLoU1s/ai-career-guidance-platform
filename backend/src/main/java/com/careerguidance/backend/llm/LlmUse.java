@@ -12,7 +12,9 @@ public enum LlmUse {
     /** An interview question or its feedback. */
     INTERVIEW("interview"),
     /** Jobs no student waits for: summaries and memory extraction. */
-    BACKGROUND("background");
+    BACKGROUND("background"),
+    /** The interest check's adaptive questions and the facets they end in (Decision 95). */
+    INTEREST("interest");
 
     private final String label;
 

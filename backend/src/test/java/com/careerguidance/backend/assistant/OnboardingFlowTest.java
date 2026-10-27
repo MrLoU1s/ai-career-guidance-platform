@@ -1,178 +1,100 @@
 package com.careerguidance.backend.assistant;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.careerguidance.backend.conversation.Grounding;
 import com.careerguidance.backend.knowledge.RetrievalRules;
-import com.careerguidance.backend.profile.CourseHistory;
-import com.careerguidance.backend.profile.ProfileService;
-import com.careerguidance.backend.profile.ProfileView;
 
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Item G1: the conversational onboarding. Its steps, that every answer comes back as a card to be pressed and nothing is
- * saved by the flow, that a question can be skipped and the flow left, and that it makes no model call (it has no model to call).
+ * Item G1 led by the model (Decision 95(f)): the fixed first question, the instructions the model leads with from the first answer,
+ * the turn after which it is told to wrap up, a stop that needs no model, and the rule that the flow ends once a profile card is
+ * offered and not before. The model's own turn is the guidance turn's, tested there.
  */
 class OnboardingFlowTest {
 
-    private static final long STUDENT = 7L;
+    private final OnboardingFlow flow = new OnboardingFlow(RetrievalRules.load(Path.of("../datasets"), JsonMapper.builder().build()));
 
-    private final ProfileService profiles = mock(ProfileService.class);
-    private final SkillSuggestions skills = mock(SkillSuggestions.class);
-    private OnboardingFlow flow;
-
-    @BeforeEach
-    void aFlowForAStudentWithAnEmptyProfile() {
-        flow = new OnboardingFlow(skills, profiles, RetrievalRules.load(Path.of("../datasets"), JsonMapper.builder().build()));
-        when(profiles.view(STUDENT)).thenReturn(new ProfileView(List.of(), List.of(), null, List.of()));
-    }
-
-    private TurnContext turn(String said, String step) {
-        ConversationState state = ConversationState.empty().inFlow(OnboardingFlow.NAME, step, null);
-        return new TurnContext(STUDENT, 1L, said, List.of(), state, List.of(), null, TurnListener.NONE);
+    private static ConversationState at(String step) {
+        return ConversationState.empty().inFlow(OnboardingFlow.NAME, step, null);
     }
 
     @SuppressWarnings("unchecked")
-    private static List<Map<String, Object>> cards(Reply reply) {
-        return (List<Map<String, Object>>) reply.meta().getOrDefault("cards", List.of());
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<String> buttons(Reply reply) {
+    static List<String> buttons(Reply reply) {
         return ((List<Map<String, Object>>) reply.meta().get("actions")).stream().map(a -> (String) a.get("label")).toList();
     }
 
-    @Test
-    void itBeginsByAskingForTheProgrammeAndSaysNothingIsSavedUntilAdd() {
-        Reply reply = flow.begin(ConversationState.empty());
-
-        assertThat(reply.text()).contains("Nothing is saved until you press Add").endsWith(OnboardingFlow.PROGRAMME_Q);
-        assertThat(reply.state().flow()).isEqualTo("onboarding");
-        assertThat(reply.state().step()).isEqualTo("PROGRAMME");
-        assertThat(buttons(reply)).containsExactly(OnboardingFlow.SKIP, OnboardingFlow.STOP);
-        assertThat(reply.grounding().passages()).isEmpty();
-    }
-
-    @Test
-    void theProgrammeAnswerComesBackAsACardAndTheNextQuestion() {
-        Reply reply = flow.handle(turn("BBIT, year 2", "PROGRAMME"));
-
-        assertThat(cards(reply)).hasSize(1);
-        assertThat(cards(reply).get(0)).containsEntry("action", "SET_PROGRAMME").containsEntry("programme", "BBIT, year 2");
-        assertThat(reply.text()).endsWith(OnboardingFlow.SKILLS_Q);
-        assertThat(reply.state().step()).isEqualTo("SKILLS");
-        verify(profiles, never()).save(any(), any());
-    }
-
-    @Test
-    void aProgrammeNameTooLongForTheProfileIsAskedAgain() {
-        Reply reply = flow.handle(turn("x".repeat(81), "PROGRAMME"));
-
-        assertThat(reply.text()).isEqualTo(OnboardingFlow.TOO_LONG);
-        assertThat(reply.state().step()).isEqualTo("PROGRAMME");
-        assertThat(cards(reply)).isEmpty();
-    }
-
-    @Test
-    void skippingAQuestionOffersNothingAndMovesOn() {
-        Reply reply = flow.handle(turn("skip", "PROGRAMME"));
-
-        assertThat(cards(reply)).isEmpty();
-        assertThat(reply.text()).startsWith("No problem.").endsWith(OnboardingFlow.SKILLS_Q);
-        assertThat(reply.state().step()).isEqualTo("SKILLS");
-    }
-
-    @Test
-    void theSkillsTheStudentNamedAreOfferedAsOneCardWithTheRoomTheProfileHas() {
-        when(skills.candidates("coding, maths", List.of(), true)).thenReturn(List.of("Programming", "Mathematics"));
-
-        Reply reply = flow.handle(turn("coding, maths", "SKILLS"));
-
-        assertThat(cards(reply).get(0)).containsEntry("action", "ADD_SKILLS").containsEntry("skills", List.of("Programming", "Mathematics"));
-        assertThat(reply.text()).endsWith(OnboardingFlow.INTERESTS_Q);
-        assertThat(reply.state().step()).isEqualTo("INTERESTS");
-    }
-
-    @Test
-    void theTypedWordIsKeptBesideItsNearestSkillAndOnlyTheRoomIsOffered() {
-        when(profiles.view(STUDENT)).thenReturn(new ProfileView(List.of("A", "B", "C", "D", "E", "F"), List.of(), null, List.of()));
-        when(skills.candidates("Biology, maths", List.of("A", "B", "C", "D", "E", "F"), true))
-                .thenReturn(List.of("Biology", "Science", "maths", "Mathematics"));
-
-        Reply reply = flow.handle(turn("Biology, maths", "SKILLS"));
-
-        assertThat(cards(reply).get(0)).containsEntry("skills", List.of("Biology", "Science"));
-    }
-
-    @Test
-    void ifNoSkillCanBePickedOutTheQuestionIsAskedAgain() {
-        when(skills.candidates(any(), anyList(), anyBoolean())).thenReturn(List.of());
-
-        Reply reply = flow.handle(turn("hmm", "SKILLS"));
-
-        assertThat(reply.text()).isEqualTo(OnboardingFlow.NO_SKILLS);
-        assertThat(reply.state().step()).isEqualTo("SKILLS");
-    }
-
-    @Test
-    void interestsAlreadyOnTheProfileAreNotOfferedAgain() {
-        when(profiles.view(STUDENT)).thenReturn(new ProfileView(List.of(), List.of("Maps"), null, List.of()));
-
-        Reply reply = flow.handle(turn("maps, football and chess", "INTERESTS"));
-
-        assertThat(cards(reply).get(0)).containsEntry("action", "ADD_INTERESTS").containsEntry("interests", List.of("football", "chess"));
-        assertThat(reply.state().step()).isEqualTo("ROUTES");
-    }
-
-    @Test
-    void bothRoutePreferencesAreOfferedUsingTheRuleFilesIdsAndTheFlowThenEnds() {
-        Reply reply = flow.handle(turn("Both", "ROUTES"));
-
-        assertThat(cards(reply).get(0)).containsEntry("action", "SET_ROUTES")
-                .containsEntry("constraints", List.of("avoid-internship", "avoid-exam"));
-        assertThat(reply.text()).isEqualTo(OnboardingFlow.FINISHED);
-        assertThat(reply.state().flow()).as("the flow has ended").isEqualTo(ConversationState.GUIDANCE);
-        assertThat(buttons(reply)).contains(OnboardingFlow.RECOMMEND);
-    }
-
-    @Test
-    void onePreferenceIsOfferedAlone_andNeitherOffersNone() {
-        assertThat(cards(flow.handle(turn("Avoid exams", "ROUTES"))).get(0)).containsEntry("constraints", List.of("avoid-exam"));
-        assertThat(cards(flow.handle(turn("internship please", "ROUTES"))).get(0)).containsEntry("constraints", List.of("avoid-internship"));
-        assertThat(cards(flow.handle(turn("Neither", "ROUTES")))).isEmpty();
-    }
-
-    @Test
-    void anAnswerThatIsNoneOfTheChoicesIsAskedAgain() {
-        Reply reply = flow.handle(turn("what do you mean", "ROUTES"));
-
-        assertThat(reply.text()).isEqualTo(OnboardingFlow.NO_ROUTES);
-        assertThat(reply.state().step()).isEqualTo("ROUTES");
-    }
-
-    @Test
-    void theStudentCanLeaveAtAnyStepAndNothingIsSaved() {
-        for (String step : List.of("PROGRAMME", "SKILLS", "INTERESTS", "ROUTES")) {
-            Reply reply = flow.handle(turn("Stop setting up my profile", step));
-
-            assertThat(reply.text()).isEqualTo(OnboardingFlow.STOPPED);
-            assertThat(reply.state().flow()).isEqualTo(ConversationState.GUIDANCE);
-            assertThat(cards(reply)).isEmpty();
+    /** A reply as the guidance turn would give it, with its own buttons and these cards. */
+    static Reply led(ConversationState state, List<Map<String, Object>> cards) {
+        Map<String, Object> meta = new java.util.LinkedHashMap<>();
+        meta.put("actions", List.of(NextStep.say("What skills do employers want?").toMap()));
+        if (!cards.isEmpty()) {
+            meta.put("cards", cards);
         }
-        verify(profiles, never()).save(any(), any());
+        return new Reply("Thanks. What are you good at?", new Grounding("v", List.of()), meta, state);
+    }
+
+    @Test
+    void itBeginsByAskingForTheProgrammeWithAStopButtonAndHandsTheNextMessageToTheModel() {
+        Reply opening = flow.begin(ConversationState.empty());
+
+        assertThat(opening.text()).isEqualTo(OnboardingFlow.OPENING).contains("Nothing is saved until you press Add");
+        assertThat(buttons(opening)).containsExactly(OnboardingFlow.STOP);
+        assertThat(opening.state().flow()).isEqualTo(OnboardingFlow.NAME);
+        assertThat(flow.lead(opening.state(), "BSc Computer Science")).isEqualTo(OnboardingFlow.LEAD);
+    }
+
+    @Test
+    void theModelIsToldToOfferTheCardsAfterSixMessagesAndAStopNeedsNoModel() {
+        assertThat(flow.lead(at("5"), "I like maths")).doesNotContain(OnboardingFlow.WRAP_UP.strip());
+        assertThat(flow.lead(at("6"), "I like maths")).endsWith(OnboardingFlow.WRAP_UP);
+        assertThat(flow.lead(at("2"), "Stop setting up my profile")).isNull();
+        assertThat(flow.lead(at("2"), "stop.")).isNull();
+    }
+
+    @Test
+    void aStopLeavesTheFlowWithFixedWords() {
+        TurnContext turn = new TurnContext(7L, 1L, "stop", List.of(), at("2"), List.of(), null, TurnListener.NONE);
+
+        Reply stopped = flow.handle(turn);
+
+        assertThat(stopped.text()).isEqualTo(OnboardingFlow.STOPPED);
+        assertThat(stopped.state().flow()).isEqualTo(ConversationState.GUIDANCE);
+    }
+
+    @Test
+    void aLedReplyWithNoProfileCardStaysInTheFlowWithItsCountRaisedAndAStopButtonAfterTheModelsOwn() {
+        Reply after = flow.afterLed(led(at("2"), List.of()));
+
+        assertThat(after.state().flow()).isEqualTo(OnboardingFlow.NAME);
+        assertThat(after.state().step()).isEqualTo("3");
+        assertThat(buttons(after)).containsExactly("What skills do employers want?", OnboardingFlow.STOP);
+    }
+
+    @Test
+    void aProfileCardEndsTheFlowAndARememberCardDoesNot() {
+        Map<String, Object> skills = Map.of("type", Card.CONFIRM, "action", Proposals.ADD_SKILLS, "skills", List.of("Python"));
+        Map<String, Object> remember = Map.of("type", Card.CONFIRM, "action", "REMEMBER", "note", "Lives in Kisumu");
+
+        Reply ended = flow.afterLed(led(at("3"), List.of(skills)));
+        Reply goesOn = flow.afterLed(led(at("3"), List.of(remember)));
+
+        assertThat(ended.state().flow()).isEqualTo(ConversationState.GUIDANCE);
+        assertThat(ended.state().endedFlow()).isEqualTo(OnboardingFlow.NAME);
+        assertThat(buttons(ended)).doesNotContain(OnboardingFlow.STOP);
+        assertThat(goesOn.state().flow()).isEqualTo(OnboardingFlow.NAME);
+    }
+
+    @Test
+    void theInstructionsAskForOneQuestionAtATimeAndTheCardsAndNeverSaySomethingIsSaved() {
+        assertThat(OnboardingFlow.LEAD).contains("one short question at a time").contains("propose_profile_change")
+                .contains("added only when they press Add").contains("Do not search or list careers");
     }
 }
