@@ -65,7 +65,7 @@ export function Recommendations() {
               state: 'ready',
               results: third.results,
               takenAt: third.takenAt,
-              ordered: third.orderedByTasks === true,
+              ordered: third.orderedByFacets === true,
               error: null,
             }),
           )

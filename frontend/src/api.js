@@ -312,20 +312,25 @@ export const recommend = () => request('/recommendations', { method: 'POST', tim
 export const recommendCloseToNote = () =>
   request('/recommendations/aspiration', { method: 'POST', timeoutMs: RECOMMEND_TIMEOUT_MS })
 
-// The interest check (Decision 83). The check is the same for every student: 30 activities, five answers and the attribution its
-// licence asks for. A result is the caller's own: its six sums and the date, never an answer to an activity (the server keeps none).
-// `getInterestResult` is null when the student has none. `saveInterestResult` sends the 30 choices (0 to 4) in the order shown and
-// the server scores them: `{saved: false}` means a flat profile and nothing was kept.
+// The interest check (Decisions 83 and 95). The check is the same for every student: 30 activities, five answers and the attribution
+// its licence asks for. A result is the caller's own: its six sums and the date, never an answer to an activity (the server keeps
+// none). `getInterestResult` is null when the student has none. `saveInterestResult` sends the 30 choices (0 to 4) in the order shown
+// and the facets the student kept from the say-back ([{text, edited}]); `facets` left out (null) means the check ended without a
+// say-back, and the facets the student had stay as they were. `{saved: false}` means a flat profile and nothing was kept.
 export const getInterestCheck = () => request('/interests/check')
 export const getInterestResult = () => request('/interests')
-export const saveInterestResult = ({ answers, cards = [], titles = [], pilot = false }) =>
-  request('/interests', { method: 'PUT', body: { answers, cards, titles, pilot } })
-// The second part of the check (Decision 89): given the 30 choices, the task cards answered so far ([{id, answer}], answer -1, 0 or 1),
-// the title cards shown ([{unitGroup, careers}], the careers ticked) and whether the student pressed Finish now, the next card:
-// {next: 'task', card: {id, text}}, {next: 'title', title: {unitGroup, careers: [{careerId, title}]}} or {next: 'done'}. The server
-// stores and logs nothing.
-export const nextInterestCard = ({ answers, cards = [], titles = [], finish = false }) =>
-  request('/interests/cards', { method: 'POST', body: { answers, cards, titles, finish } })
+export const saveInterestResult = ({ answers, facets = null, pilot = false }) =>
+  request('/interests', { method: 'PUT', body: { answers, ...(facets === null ? {} : { facets }), pilot } })
+// The second part of the check (Decision 95(a)): given the 30 choices, the questions asked so far with the student's answers
+// ([{question, choices, choice, ownWords}], choice the position from 0 or null) and whether the student pressed Finish now, the
+// model's next question {next: 'question', question: {number, of, text, choices}}, the facets to say back {next: 'facets', facets:
+// [{text, from: [question numbers]}]}, or {next: 'distress', message}. The server stores nothing. A model call, so the answer's wait.
+export const nextInterestQuestion = ({ answers, asked = [], finish = false }) =>
+  request('/interests/questions', { method: 'POST', body: { answers, asked, finish }, timeoutMs: ANSWER_TIMEOUT_MS })
+// The facets a student keeps (Decision 95(c)): listed, added from a card in a conversation, and deleted one at a time.
+export const getInterestFacets = () => request('/interests/facets')
+export const keepInterestFacets = (facets) => request('/interests/facets', { method: 'POST', body: { facets } })
+export const deleteInterestFacet = (id) => request(`/interests/facets/${encodeURIComponent(id)}`, { method: 'DELETE' })
 export const deleteInterestResult = () => request('/interests', { method: 'DELETE' })
 // "Careers linked to your interests" (Decision 83(b)): 409 when the student has not taken the check. Nothing is stored.
 export const recommendLinkedToInterests = () =>

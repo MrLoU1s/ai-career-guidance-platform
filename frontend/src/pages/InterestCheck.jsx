@@ -1,76 +1,88 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
-import { continueAfterInterestCheck, getInterestCheck, nextInterestCard, saveInterestResult } from '../api.js'
+import { continueAfterInterestCheck, getInterestCheck, nextInterestQuestion, saveInterestResult } from '../api.js'
 import { ErrorMessage, PrimaryButton, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import {
   ALL_DONE,
   BACK,
-  CARD_QUESTION,
+  CANCEL_EDIT,
   CHECK_HEADING,
-  CHOOSING,
   CONTINUE,
+  DROP,
+  DROPPED,
+  EDIT,
+  EDIT_LABEL,
   FINISH,
   FINISH_NOW,
   FLAT,
+  FROM_ANSWERS,
   INTRO_PARAGRAPHS,
+  KEEP,
+  KEPT,
   LICENCE_PHRASE,
   LOADING,
-  MAX_TASK_CARDS,
+  MAX_FACET,
+  MAX_OWN_WORDS,
   NEXT,
-  NO,
+  NO_FACETS,
   NOT_NOW,
-  NOT_SURE,
+  OWN_WORDS_LABEL,
   PART2_HEADING,
   PART2_LEAD,
   PILOT_LABEL,
+  QUESTIONS_UNAVAILABLE,
+  SAVE_EDIT,
   SAVING,
+  SAYBACK_HEADING,
+  SAYBACK_LEAD,
+  SAYING_BACK,
   START,
   TAKE_AGAIN,
-  TITLE_QUESTION,
-  YES,
+  TRY_AGAIN,
+  WRITING,
   progress,
-  taskProgress,
+  questionProgress,
 } from '../interestText.js'
 
-// The interest check (Decisions 83 and 89; screen /interests). Part 1 is the O*NET Mini Interest Profiler's 30 activities, one at a time,
-// with a progress line and Back. Part 2 is the task cards: after the 30 the server says which card comes next (its words come from
-// KeSCO-2022), the student says Yes, Not sure or No, and a title card follows for work they said yes to that KeSCO lists for several
-// careers. Back goes across both parts, and Finish now ends the task cards at any point, also before the first. Nothing is kept until
-// the student presses Finish, and then only six sums, the card answers and the date, so leaving before the end saves nothing and
-// everything is held in this screen's memory alone. The activities, the five answers, the cards and the licence's attribution are the
-// server's, shown as sent; the introduction, the lead of part 2 and the sentences of the cards are Decisions 83(g)(2) and 89(e).
+// The interest check (Decisions 83 and 95; screen /interests). Part 1 is the O*NET Mini Interest Profiler's 30 activities, one at a
+// time, with a progress line and Back. Part 2 is written by the language model: after the 30 the server asks it for a question, the
+// student taps a choice or answers in their own words, and the next question builds on the answers, up to the server's limit or until
+// the student presses Finish now. Then the model says back a few lines (facets), each shown with the questions and answers it came
+// from, and the student keeps, edits or drops each. Nothing is kept until the student presses Finish, and then only the six sums, the
+// date and the lines they kept, so leaving before the end saves nothing and everything is held in this screen's memory alone. If the
+// questions cannot be had, the result is saved without them. The activities, the five answers and the licence's attribution are the
+// server's, shown as sent; the introduction and the words of part 2 are Decisions 83(g)(2) and 95(g).
 //
 // It is reached from the exploration conversation (the router state names the conversation, and finishing or pressing Not now tells
 // it, so the flow goes on there), from the Profile and Recommendations screens and from the Dashboard. The state also says where to
 // go afterwards: `back` for Not now and `done` for a finished check.
-
-/** The cards the server has been told about, as the server wants them. */
-const cardsOf = (steps) => steps.filter((step) => step.kind === 'task').map((step) => ({ id: step.id, answer: step.answer }))
-const titlesOf = (steps) =>
-  steps.filter((step) => step.kind === 'title').map((step) => ({ unitGroup: step.unitGroup, careers: step.ticked }))
 
 export function InterestCheck() {
   const location = useLocation()
   const navigate = useNavigate()
   const origin = location.state ?? {}
   const [check, setCheck] = useState({ state: 'loading', data: null, error: null })
-  // intro, items (part 1), lead (the words before the first card), card, title, done (Finish), flat
+  // intro, items (part 1), lead (the words before the first question), question, sayback, distress, done (Finish), flat
   const [phase, setPhase] = useState('intro')
-  // Waiting for the server: for the next card, or for the result to be saved.
+  // Waiting for the server: for a question, for the say-back, or for the result to be saved.
   const [busy, setBusy] = useState(null)
   const [index, setIndex] = useState(0)
   const [answers, setAnswers] = useState([])
-  // The cards answered so far, in order: {kind: 'task', id, text, answer} and {kind: 'title', unitGroup, careers, ticked}.
-  const [steps, setSteps] = useState([])
-  // The card on the screen, from the server: {kind: 'task', id, text} or {kind: 'title', unitGroup, careers}.
+  // The questions answered so far, in order: {question, choices, choice, ownWords}.
+  const [asked, setAsked] = useState([])
+  // The question on the screen, from the server, and the student's answer to it so far.
   const [pending, setPending] = useState(null)
-  // Whether Finish now was pressed: the server is then asked for no more task cards.
-  const [early, setEarly] = useState(false)
-  // What the student chose on a card before going back to it, so that Back shows the choice again.
-  const [remembered, setRemembered] = useState({})
-  const [ticked, setTicked] = useState([])
+  const [choice, setChoice] = useState(null)
+  const [ownWords, setOwnWords] = useState('')
+  // The say-back's lines: {text, from, status: 'open' | 'kept' | 'dropped', edited}; null until there is a say-back.
+  const [facets, setFacets] = useState(null)
+  const [editing, setEditing] = useState(null)
+  const [draft, setDraft] = useState('')
+  // The last request for a question that failed, so Try again can repeat it.
+  const [failed, setFailed] = useState(null)
+  const [message, setMessage] = useState(null)
   const [pilot, setPilot] = useState(false)
   const [error, setError] = useState(null)
   const heading = useRef(null)
@@ -85,9 +97,9 @@ export function InterestCheck() {
     }
   }, [])
 
-  // A new activity or card takes the keyboard focus, so a screen reader announces it and the keyboard starts at its choices.
+  // A new activity or question takes the keyboard focus, so a screen reader announces it and the keyboard starts at its choices.
   useEffect(() => {
-    if (['items', 'lead', 'card', 'title', 'done'].includes(phase)) {
+    if (['items', 'lead', 'question', 'sayback', 'distress', 'done'].includes(phase)) {
       heading.current?.focus()
     }
   }, [phase, index, pending])
@@ -96,7 +108,6 @@ export function InterestCheck() {
   const choices = check.data?.answers ?? []
   const item = items[index]
   const chosen = answers[index]
-  const taskNumber = steps.filter((step) => step.kind === 'task').length + 1
   const waiting = busy !== null
 
   async function leave(outcome, destination) {
@@ -115,39 +126,52 @@ export function InterestCheck() {
   function start() {
     setAnswers([])
     setIndex(0)
-    setSteps([])
+    setAsked([])
     setPending(null)
-    setEarly(false)
-    setRemembered({})
+    setFacets(null)
+    setFailed(null)
+    setMessage(null)
     setPilot(false)
     setError(null)
     setPhase('items')
   }
 
+  /** Shows a question the server sent, with the answer the student gave it before if they came back to it. */
+  function show(question, previous = null) {
+    setPending(question)
+    setChoice(previous?.choice ?? null)
+    setOwnWords(previous?.ownWords ?? '')
+    setPhase('question')
+  }
+
   /**
-   * Asks the server for the card that follows these steps and shows it. `first` is the card after the 30th activity, which comes
-   * after the lead. On a failure the screen stays as it was, with the server's reason.
+   * Asks the server what follows these answers: the next question, the say-back, or the fixed message for an answer suggesting
+   * distress. On a failure the screen offers Try again and Finish now.
    */
-  async function showNext(nextSteps, finish, first = false) {
+  async function ask(nextAsked, finish) {
     setError(null)
-    setBusy('card')
+    setFailed(null)
+    setBusy(finish ? 'sayback' : 'question')
     try {
-      const next = await nextInterestCard({ answers, cards: cardsOf(nextSteps), titles: titlesOf(nextSteps), finish })
-      setSteps(nextSteps)
-      setEarly(finish)
-      if (next.next === 'task') {
-        setPending({ kind: 'task', id: next.card.id, text: next.card.text })
-        setPhase(first ? 'lead' : 'card')
-      } else if (next.next === 'title') {
-        setPending({ kind: 'title', unitGroup: next.title.unitGroup, careers: next.title.careers })
-        setTicked(remembered[`title:${next.title.unitGroup}`] ?? [])
-        setPhase('title')
-      } else {
-        setPending(null)
+      const next = await nextInterestQuestion({ answers, asked: nextAsked, finish })
+      setAsked(nextAsked)
+      if (next.next === 'question') {
+        show(next.question)
+      } else if (next.next === 'distress') {
+        setMessage(next.message)
+        setPhase('distress')
+      } else if (next.facets.length === 0) {
+        // nothing to say back: the result is saved as the check's first part alone, and earlier lines are left as they were
+        setFacets(null)
+        setMessage(NO_FACETS)
         setPhase('done')
+      } else {
+        setFacets(next.facets.map((facet) => ({ ...facet, status: 'open', edited: false })))
+        setPhase('sayback')
       }
     } catch (failure) {
-      setError(describe(failure))
+      setFailed({ asked: nextAsked, finish })
+      setError(failure?.status == null || failure.status >= 500 ? QUESTIONS_UNAVAILABLE : describe(failure))
     } finally {
       setBusy(null)
     }
@@ -162,64 +186,70 @@ export function InterestCheck() {
       setIndex(index + 1)
       return
     }
-    await showNext([], false, true)
+    setPhase('lead')
   }
 
-  async function answerTask(answer) {
-    setRemembered((current) => ({ ...current, [pending.id]: answer }))
-    await showNext([...steps, { kind: 'task', id: pending.id, text: pending.text, answer }], early)
+  async function answer(event) {
+    event.preventDefault()
+    const words = ownWords.trim()
+    if (waiting || (choice === null && words === '')) {
+      return
+    }
+    await ask([...asked, { question: pending.text, choices: pending.choices, choice, ownWords: words === '' ? null : words }], false)
   }
 
-  async function continueTitle() {
-    setRemembered((current) => ({ ...current, [`title:${pending.unitGroup}`]: ticked }))
-    await showNext([...steps, { kind: 'title', unitGroup: pending.unitGroup, careers: pending.careers, ticked }], early)
-  }
-
-  /** Ends the task cards here. The card on the screen, if any, is left unanswered. */
+  /** Ends the questions here: with none answered the result is saved without them, otherwise the model says back what it has. */
   async function finishNow() {
-    await showNext(steps, true)
+    if (asked.length === 0) {
+      setFacets(null)
+      setMessage(null)
+      setError(null)
+      setPhase('done')
+      return
+    }
+    await ask(asked, true)
   }
 
-  /** Back across both parts: from a card to the one before it, from the first card to the lead, from the lead to the 30th activity. */
-  async function back() {
+  /** Back across both parts: from a question to the one before it, from the first question to the lead, from the lead to the 30th. */
+  function back() {
     setError(null)
-    if (phase === 'lead' || (phase === 'done' && steps.length === 0 && early === false)) {
+    setFailed(null)
+    if (phase === 'lead') {
       setIndex(items.length - 1)
       setPhase('items')
       return
     }
-    if (phase === 'card' && steps.length === 0) {
+    if (asked.length === 0) {
       setPhase('lead')
       return
     }
-    if (phase === 'done' && steps.length === 0) {
-      // Finish now was pressed before any card: the first card comes back, after the lead
-      await showNext([], false, true)
+    const previous = asked[asked.length - 1]
+    setAsked(asked.slice(0, -1))
+    setFacets(null)
+    show({ number: asked.length, of: check.data.maxQuestions, text: previous.question, choices: previous.choices }, previous)
+  }
+
+  function decide(position, status) {
+    setFacets((current) => current.map((facet, i) => (i === position ? { ...facet, status } : facet)))
+  }
+
+  function saveEdit(position) {
+    const text = draft.trim()
+    if (text === '' || text.length > MAX_FACET) {
       return
     }
-    const previous = steps[steps.length - 1]
-    setSteps(steps.slice(0, -1))
-    setEarly(false)
-    if (previous.kind === 'task') {
-      setPending({ kind: 'task', id: previous.id, text: previous.text })
-      setPhase('card')
-    } else {
-      setPending({ kind: 'title', unitGroup: previous.unitGroup, careers: previous.careers })
-      setTicked(previous.ticked)
-      setPhase('title')
-    }
+    setFacets((current) =>
+      current.map((facet, i) => (i === position ? { ...facet, text, edited: facet.edited || text !== facet.text, status: 'kept' } : facet)),
+    )
+    setEditing(null)
   }
 
   async function finish() {
     setBusy('saving')
     setError(null)
     try {
-      const saved = await saveInterestResult({
-        answers,
-        cards: cardsOf(steps),
-        titles: titlesOf(steps),
-        pilot: check.data.pilotEnabled && pilot,
-      })
+      const kept = facets === null ? null : facets.filter((f) => f.status === 'kept').map((f) => ({ text: f.text, edited: f.edited }))
+      const saved = await saveInterestResult({ answers, facets: kept, pilot: check.data.pilotEnabled && pilot })
       if (saved?.saved === false) {
         setPhase('flat')
         return
@@ -235,9 +265,14 @@ export function InterestCheck() {
   const status = (
     <div aria-live="polite">
       <ErrorMessage>{error}</ErrorMessage>
-      {busy === 'card' && (
+      {busy === 'question' && (
         <p role="status" className="text-muted-ink">
-          {CHOOSING}
+          {WRITING}
+        </p>
+      )}
+      {busy === 'sayback' && (
+        <p role="status" className="text-muted-ink">
+          {SAYING_BACK}
         </p>
       )}
       {busy === 'saving' && (
@@ -246,6 +281,12 @@ export function InterestCheck() {
         </p>
       )}
     </div>
+  )
+
+  const retry = failed && (
+    <button type="button" className={secondaryButtonClass} disabled={waiting} onClick={() => ask(failed.asked, failed.finish)}>
+      {TRY_AGAIN}
+    </button>
   )
 
   return (
@@ -289,22 +330,22 @@ export function InterestCheck() {
             <legend ref={heading} tabIndex={-1} className="mb-4 rounded font-heading text-2xl font-semibold">
               {item.text}
             </legend>
-            {choices.map((choice) => (
+            {choices.map((option) => (
               <label
-                key={choice.score}
+                key={option.score}
                 className={`flex cursor-pointer items-center gap-4 rounded-xl border px-4 py-2 transition duration-150 hover:bg-muted-bg ${
-                  chosen === choice.score ? 'border-primary bg-tint' : 'border-border-tint bg-surface'
+                  chosen === option.score ? 'border-primary bg-tint' : 'border-border-tint bg-surface'
                 }`}
               >
                 <input
                   type="radio"
                   name="answer"
-                  value={choice.score}
-                  checked={chosen === choice.score}
-                  onChange={() => setAnswers((current) => Object.assign([...current], { [index]: choice.score }))}
+                  value={option.score}
+                  checked={chosen === option.score}
+                  onChange={() => setAnswers((current) => Object.assign([...current], { [index]: option.score }))}
                   className="size-4 shrink-0 accent-primary"
                 />
-                {choice.label}
+                {option.label}
               </label>
             ))}
           </fieldset>
@@ -333,47 +374,56 @@ export function InterestCheck() {
             <button type="button" className={secondaryButtonClass} disabled={waiting} onClick={finishNow}>
               {FINISH_NOW}
             </button>
-            <PrimaryButton type="button" disabled={waiting} onClick={() => setPhase('card')}>
+            {retry}
+            <PrimaryButton type="button" disabled={waiting} onClick={() => ask([], false)}>
               {CONTINUE}
             </PrimaryButton>
           </div>
         </section>
       )}
 
-      {check.state === 'ready' && phase === 'card' && pending?.kind === 'task' && (
-        <section aria-label="Task" className="flex flex-col gap-6">
+      {check.state === 'ready' && phase === 'question' && pending !== null && (
+        <form onSubmit={answer} aria-label="Question" className="flex flex-col gap-6">
           <div className="flex flex-col gap-2">
             <p role="status" className="text-muted-ink">
-              {taskProgress(taskNumber)}
+              {questionProgress(pending.number, pending.of)}
             </p>
             <div aria-hidden="true" className="h-2 rounded-full bg-muted-bg">
-              <div className="h-2 rounded-full bg-primary" style={{ width: `${(taskNumber / MAX_TASK_CARDS) * 100}%` }} />
+              <div className="h-2 rounded-full bg-primary" style={{ width: `${(pending.number / pending.of) * 100}%` }} />
             </div>
           </div>
-          <div className="flex flex-col gap-4">
-            <h2 ref={heading} tabIndex={-1} className="rounded text-xl">
-              {CARD_QUESTION}
-            </h2>
-            <p className="font-heading text-2xl font-semibold">{pending.text}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-4">
-            {[
-              [YES, 1],
-              [NOT_SURE, 0],
-              [NO, -1],
-            ].map(([label, value]) => (
-              <button
-                key={label}
-                type="button"
-                disabled={waiting}
-                aria-pressed={remembered[pending.id] === value}
-                className={`${secondaryButtonClass} ${remembered[pending.id] === value ? 'bg-tint' : ''}`}
-                onClick={() => answerTask(value)}
+          <fieldset className="flex flex-col gap-2" disabled={waiting}>
+            <legend ref={heading} tabIndex={-1} className="mb-4 rounded font-heading text-2xl font-semibold">
+              {pending.text}
+            </legend>
+            {pending.choices.map((option, position) => (
+              <label
+                key={option}
+                className={`flex cursor-pointer items-center gap-4 rounded-xl border px-4 py-2 transition duration-150 hover:bg-muted-bg ${
+                  choice === position ? 'border-primary bg-tint' : 'border-border-tint bg-surface'
+                }`}
               >
-                {label}
-              </button>
+                <input
+                  type="radio"
+                  name="choice"
+                  checked={choice === position}
+                  onChange={() => setChoice(position)}
+                  className="size-4 shrink-0 accent-primary"
+                />
+                {option}
+              </label>
             ))}
-          </div>
+            <label className="mt-2 flex flex-col gap-2">
+              <span className="text-muted-ink">{OWN_WORDS_LABEL}</span>
+              <textarea
+                value={ownWords}
+                maxLength={MAX_OWN_WORDS}
+                rows={2}
+                onChange={(event) => setOwnWords(event.target.value)}
+                className="rounded-xl border border-border-tint bg-surface px-4 py-2"
+              />
+            </label>
+          </fieldset>
           {status}
           <div className="flex flex-wrap items-center gap-4">
             <button type="button" className={secondaryButtonClass} disabled={waiting} onClick={back}>
@@ -382,43 +432,135 @@ export function InterestCheck() {
             <button type="button" className={secondaryButtonClass} disabled={waiting} onClick={finishNow}>
               {FINISH_NOW}
             </button>
+            {retry}
+            <PrimaryButton type="submit" disabled={waiting || (choice === null && ownWords.trim() === '')}>
+              {NEXT}
+            </PrimaryButton>
           </div>
-        </section>
+        </form>
       )}
 
-      {check.state === 'ready' && phase === 'title' && pending?.kind === 'title' && (
-        <section aria-label="Careers" className="flex flex-col gap-6">
-          <fieldset className="flex flex-col gap-2" disabled={waiting}>
-            <legend ref={heading} tabIndex={-1} className="mb-4 rounded font-heading text-2xl font-semibold">
-              {TITLE_QUESTION}
-            </legend>
-            {pending.careers.map((career) => (
-              <label
-                key={career.careerId}
-                className={`flex cursor-pointer items-center gap-4 rounded-xl border px-4 py-2 transition duration-150 hover:bg-muted-bg ${
-                  ticked.includes(career.careerId) ? 'border-primary bg-tint' : 'border-border-tint bg-surface'
+      {check.state === 'ready' && phase === 'sayback' && facets !== null && (
+        <section aria-label={SAYBACK_HEADING} className="flex flex-col gap-6">
+          <div className="flex flex-col gap-2">
+            <h2 ref={heading} tabIndex={-1} className="rounded text-xl">
+              {SAYBACK_HEADING}
+            </h2>
+            <p>{SAYBACK_LEAD}</p>
+          </div>
+          <ul className="flex flex-col gap-4">
+            {facets.map((facet, position) => (
+              <li
+                key={position}
+                className={`flex flex-col gap-2 rounded-xl border px-4 py-4 ${
+                  facet.status === 'kept' ? 'border-primary bg-tint' : 'border-border-tint bg-surface'
                 }`}
               >
-                <input
-                  type="checkbox"
-                  checked={ticked.includes(career.careerId)}
-                  onChange={() =>
-                    setTicked((current) =>
-                      current.includes(career.careerId) ? current.filter((id) => id !== career.careerId) : [...current, career.careerId],
-                    )
-                  }
-                  className="size-4 shrink-0 accent-primary"
-                />
-                {career.title}
-              </label>
+                {editing === position ? (
+                  <label className="flex flex-col gap-2">
+                    <span className="text-muted-ink">{EDIT_LABEL}</span>
+                    <textarea
+                      value={draft}
+                      maxLength={MAX_FACET}
+                      rows={2}
+                      onChange={(event) => setDraft(event.target.value)}
+                      className="rounded-xl border border-border-tint bg-surface px-4 py-2"
+                    />
+                  </label>
+                ) : (
+                  <p className={`font-semibold ${facet.status === 'dropped' ? 'text-muted-ink line-through' : ''}`}>{facet.text}</p>
+                )}
+                <div className="text-sm text-muted-ink">
+                  <p>{FROM_ANSWERS}</p>
+                  <ul className="list-disc pl-6">
+                    {facet.from
+                      .filter((number) => asked[number - 1] !== undefined)
+                      .map((number) => {
+                        const one = asked[number - 1]
+                        const said = [one.choice === null ? null : one.choices[one.choice], one.ownWords].filter(Boolean).join('; ')
+                        return (
+                          <li key={number}>
+                            {one.question} <span className="text-ink">{said}</span>
+                          </li>
+                        )
+                      })}
+                  </ul>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {editing === position ? (
+                    <>
+                      <button type="button" className={secondaryButtonClass} disabled={draft.trim() === ''} onClick={() => saveEdit(position)}>
+                        {SAVE_EDIT}
+                      </button>
+                      <button type="button" className={secondaryButtonClass} onClick={() => setEditing(null)}>
+                        {CANCEL_EDIT}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        aria-pressed={facet.status === 'kept'}
+                        className={secondaryButtonClass}
+                        onClick={() => decide(position, 'kept')}
+                      >
+                        {facet.status === 'kept' ? KEPT : KEEP}
+                      </button>
+                      <button
+                        type="button"
+                        className={secondaryButtonClass}
+                        onClick={() => {
+                          setDraft(facet.text)
+                          setEditing(position)
+                        }}
+                      >
+                        {EDIT}
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={facet.status === 'dropped'}
+                        className={secondaryButtonClass}
+                        onClick={() => decide(position, 'dropped')}
+                      >
+                        {facet.status === 'dropped' ? DROPPED : DROP}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </li>
             ))}
-          </fieldset>
+          </ul>
           {status}
           <div className="flex flex-wrap items-center gap-4">
             <button type="button" className={secondaryButtonClass} disabled={waiting} onClick={back}>
               {BACK}
             </button>
-            <PrimaryButton type="button" disabled={waiting} onClick={continueTitle}>
+            <PrimaryButton type="button" disabled={waiting || editing !== null} onClick={() => setPhase('done')}>
+              {CONTINUE}
+            </PrimaryButton>
+          </div>
+        </section>
+      )}
+
+      {check.state === 'ready' && phase === 'distress' && (
+        <section aria-label="Support" className="flex flex-col gap-6">
+          <p ref={heading} tabIndex={-1} role="alert" className="rounded">
+            {message}
+          </p>
+          {status}
+          <div className="flex flex-wrap items-center gap-4">
+            <button type="button" className={secondaryButtonClass} disabled={waiting} onClick={back}>
+              {BACK}
+            </button>
+            <PrimaryButton
+              type="button"
+              disabled={waiting}
+              onClick={() => {
+                setFacets(null)
+                setMessage(null)
+                setPhase('done')
+              }}
+            >
               {CONTINUE}
             </PrimaryButton>
           </div>
@@ -427,6 +569,7 @@ export function InterestCheck() {
 
       {check.state === 'ready' && phase === 'done' && (
         <section aria-label="Finish" className="flex flex-col gap-6">
+          {message && <p>{message}</p>}
           <p ref={heading} tabIndex={-1} className="rounded">
             {ALL_DONE}
           </p>
@@ -444,7 +587,19 @@ export function InterestCheck() {
           )}
           {status}
           <div className="flex flex-wrap items-center gap-4">
-            <button type="button" className={secondaryButtonClass} disabled={waiting} onClick={back}>
+            <button
+              type="button"
+              className={secondaryButtonClass}
+              disabled={waiting}
+              onClick={() => {
+                setMessage(null)
+                if (facets !== null) {
+                  setPhase('sayback')
+                } else {
+                  back()
+                }
+              }}
+            >
               {BACK}
             </button>
             <PrimaryButton type="button" disabled={waiting} onClick={finish}>

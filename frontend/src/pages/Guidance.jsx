@@ -6,6 +6,7 @@ import {
   getMessages,
   getProfile,
   getStarters,
+  keepInterestFacets,
   listConversations,
   rememberNote,
   saveProfile,
@@ -200,6 +201,11 @@ export function Guidance() {
     // "Remember that ..." (item M3): the note is kept only now, on the student's press, through the memory endpoint
     if (card?.action === 'REMEMBER') {
       await rememberNote(card.note, card.kind)
+      return 'added'
+    }
+    // a line about the work the student enjoys (Decision 95(f)): kept on the profile, and in memory when memory is on
+    if (card?.action === 'KEEP_FACET') {
+      await keepInterestFacets([card.facet])
       return 'added'
     }
     const { changed, request } = applyChange(await getProfile(), card)

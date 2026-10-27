@@ -21,6 +21,7 @@ import {
   CONFIRM_SAVING,
 } from '../chat/copy.js'
 import { describe } from '../errors.js'
+import { FACET_DECLINED, FACET_KEEP, FACET_KEPT } from '../interestText.js'
 import { REMEMBERED, REMEMBER_BUTTON, REMEMBER_DECLINED } from '../memoryText.js'
 import { ErrorMessage, TextLink, secondaryButtonClass } from './ui.jsx'
 
@@ -29,8 +30,9 @@ import { ErrorMessage, TextLink, secondaryButtonClass } from './ui.jsx'
 // or reason for the match (FR-04's non-outputs hold in chat). A card of a type this version does not know shows nothing.
 
 // The changes to the profile a card may offer; a card with any other action is not drawn.
-// REMEMBER keeps a note in the student's own words (item M3), through the memory endpoint rather than the profile.
-const OFFERS = ['ADD_SKILLS', 'ADD_INTERESTS', 'SET_PROGRAMME', 'SET_ROUTES', 'SET_ASPIRATION', 'REMEMBER']
+// REMEMBER keeps a note in the student's own words (item M3), through the memory endpoint rather than the profile; KEEP_FACET keeps
+// a line about the work the student enjoys (Decision 95(f)), through the interest check's facets endpoint.
+const OFFERS = ['ADD_SKILLS', 'ADD_INTERESTS', 'SET_PROGRAMME', 'SET_ROUTES', 'SET_ASPIRATION', 'REMEMBER', 'KEEP_FACET']
 
 const list = (value) => (Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [])
 
@@ -205,13 +207,14 @@ function ConfirmCard({ card, onConfirm }) {
 
   const done = ['added', 'already', 'declined'].includes(state.status)
   const remember = card.action === 'REMEMBER'
+  const facet = card.action === 'KEEP_FACET'
   return (
     <section aria-label={card.prompt} className={cardFrame}>
       <p className="font-semibold">{card.prompt}</p>
       {!done && (
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={add} disabled={state.status === 'saving' || !onConfirm} className={secondaryButtonClass}>
-            {state.status === 'saving' ? CONFIRM_SAVING : remember ? REMEMBER_BUTTON : CONFIRM_ADD}
+            {state.status === 'saving' ? CONFIRM_SAVING : remember ? REMEMBER_BUTTON : facet ? FACET_KEEP : CONFIRM_ADD}
           </button>
           <button
             type="button"
@@ -224,9 +227,9 @@ function ConfirmCard({ card, onConfirm }) {
         </div>
       )}
       <div aria-live="polite">
-        {state.status === 'added' && <p>{remember ? REMEMBERED : CONFIRM_ADDED}</p>}
+        {state.status === 'added' && <p>{remember ? REMEMBERED : facet ? FACET_KEPT : CONFIRM_ADDED}</p>}
         {state.status === 'already' && <p>{CONFIRM_ALREADY}</p>}
-        {state.status === 'declined' && <p>{remember ? REMEMBER_DECLINED : CONFIRM_DECLINED}</p>}
+        {state.status === 'declined' && <p>{remember ? REMEMBER_DECLINED : facet ? FACET_DECLINED : CONFIRM_DECLINED}</p>}
         <ErrorMessage>{state.error}</ErrorMessage>
       </div>
     </section>

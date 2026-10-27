@@ -1,11 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
-import { FLAT, INTRO_PARAGRAPHS } from '../interestText.js'
+import { FLAT, INTRO_PARAGRAPHS, NO_FACETS, PART2_LEAD, QUESTIONS_UNAVAILABLE, SAYBACK_LEAD } from '../interestText.js'
 import { reply, stubApi } from '../test/helpers.js'
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
@@ -29,33 +29,23 @@ const CHECK = {
 }
 const SAVED = reply(200, { saved: true, result: { takenAt: '2026-10-22T08:00:00Z', outOf: 20, scores: [] } })
 
-// Three task cards and then a title card for the second, as the server's rule might choose them (Decision 89(b)); the server's
-// choosing is tested on the backend, so this stands in for it: it answers from how many cards the client says it has had answered.
-const TASKS = [
-  { id: 'TC2511', text: 'Designing, developing and integrating computer code with other specialized inputs' },
-  { id: 'TC2543', text: 'Developing end-to-end lifecycle of a cloud environment' },
-  { id: 'TC2611', text: 'Accepting briefs and pleading in the higher court' },
+// Two questions and then the say-back, as the model might write them (Decision 95(a)); the model's writing and the server's checks are
+// tested on the backend, so this stands in for them: it answers from how many questions the client says were answered.
+const QUESTIONS = [
+  { number: 1, of: 8, text: 'Which Tuesday would you rather have?', choices: ['Tracing why a network is slow', 'Planning a school event'] },
+  { number: 2, of: 8, text: 'Where would you rather spend the day?', choices: ['Outdoors with animals', 'At a desk with data', 'In a workshop'] },
 ]
-const TITLE = {
-  unitGroup: '2543',
-  careers: [
-    { careerId: 'C088', title: 'Cloud Architect' },
-    { careerId: 'C093', title: 'Cloud Engineer' },
-    { careerId: 'C089', title: 'Cloud Security Analyst' },
-  ],
-}
-const deck = ({ title = false } = {}) => (init) => {
+const FACETS = [
+  { text: 'Prefers working out why systems fail to organising people', from: [1] },
+  { text: 'Likes quiet, focused work', from: [1, 2] },
+  { text: 'Would rather avoid outdoor work', from: [2] },
+]
+const asker = ({ facets = FACETS } = {}) => (init) => {
   const sent = JSON.parse(init.body)
-  if (sent.finish) {
-    return reply(200, { next: 'done' })
+  if (sent.finish || sent.asked.length >= QUESTIONS.length) {
+    return reply(200, { next: 'facets', facets })
   }
-  if (sent.cards.length < TASKS.length) {
-    return reply(200, { next: 'task', card: TASKS[sent.cards.length] })
-  }
-  if (title && sent.titles.length === 0) {
-    return reply(200, { next: 'title', title: TITLE })
-  }
-  return reply(200, { next: 'done' })
+  return reply(200, { next: 'question', question: QUESTIONS[sent.asked.length] })
 }
 
 let api
@@ -67,8 +57,6 @@ function open(routes, state = undefined, check = CHECK) {
   api = stubApi({
     'GET /api/interests/check': reply(200, check),
     'POST /api/recommendations': reply(409, { status: 409, detail: 'Recommendations need your programme and at least one skill.' }),
-    // unless a test says otherwise the server has no cards to show
-    'POST /api/interests/cards': reply(200, { next: 'done' }),
     ...routes,
   })
   return render(
@@ -99,19 +87,33 @@ async function answerActivities(special = {}) {
   }
 }
 
-/** Answers all thirty activities, then (the server having no cards) presses Finish. */
+/** Answers all thirty activities, then skips the questions with Finish now and presses Finish. */
 async function answerAll(special = {}) {
   await answerActivities(special)
+  await userEvent.click(await screen.findByRole('button', { name: 'Finish now' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Finish' }))
 }
 
 const toTheLead = async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Start' }))
   await answerActivities()
-  await screen.findByText('Part 2: tasks.')
+  await screen.findByText('Part 2: a few questions.')
 }
 
-describe('the interest check screen: part 1 (Decision 83(d), (g)(2); Decision 89(e)(1))', () => {
+/** From the lead, answers both questions by their first choice and reaches the say-back. */
+const toTheSayBack = async () => {
+  await toTheLead()
+  await press('Continue')
+  await screen.findByText(QUESTIONS[0].text)
+  await choose(QUESTIONS[0].choices[0])
+  await press('Next')
+  await screen.findByText(QUESTIONS[1].text)
+  await choose(QUESTIONS[1].choices[1])
+  await press('Next')
+  await screen.findByText(SAYBACK_LEAD)
+}
+
+describe('the interest check screen: part 1 (Decision 83(d), (g)(2); Decision 95(g))', () => {
   it("shows the introduction word for word with Start and Not now, and the licence's attribution at the foot", async () => {
     open({})
 
@@ -119,12 +121,12 @@ describe('the interest check screen: part 1 (Decision 83(d), (g)(2); Decision 89
     for (const paragraph of INTRO_PARAGRAPHS) {
       expect(screen.getByText(paragraph)).toBeInTheDocument()
     }
-    // Decision 89(e)(1): paragraphs 1 and 3 as the decision words them, paragraph 2 unchanged
-    expect(INTRO_PARAGRAPHS).toEqual([
-      "You'll see 30 work activities. For each, say how much you would like doing it. Then you'll see up to 8 tasks from careers your answers point to, and say whether you would enjoy each. It takes about seven minutes. There are no right or wrong answers, and you don't need training or experience: think only about whether you would enjoy it.",
-      'Your answers are added up into six kinds of work interest. The result is a starting point for exploring, not a test of ability, and it decides nothing for you. It was developed in the United States and has not been tested with students in Kenya.',
-      'If you finish, we keep your six scores, your answers to the tasks and the date, not your answers to each of the 30 activities, so we can list careers linked to your interests. You can see or delete them on your Profile screen, and they are erased if you delete your account.',
-    ])
+    // Decision 95(g): the questions are the model's and not a test, their answers are sent to it and not kept, and only kept lines are
+    expect(INTRO_PARAGRAPHS[0]).toContain('up to 8 short questions')
+    expect(INTRO_PARAGRAPHS[1]).toContain('has not been tested with students in Kenya')
+    expect(INTRO_PARAGRAPHS[1]).toContain('written for you by the language model: they help you say what you enjoy, and they are not a test')
+    expect(INTRO_PARAGRAPHS[2]).toContain('sent to the language model as you go, with your profile and your six kinds of interest but never your name, and are not kept')
+    expect(INTRO_PARAGRAPHS[2]).toContain('only the lines you choose to keep, not your answer to any activity or question')
     expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Not now' })).toBeInTheDocument()
     // the attribution is the server's text, whole, with only the licence's name made a link to the licence the server named
@@ -173,8 +175,8 @@ describe('the interest check screen: part 1 (Decision 83(d), (g)(2); Decision 89
     expect(sent.answers[1]).toBe(0)
     expect(sent.answers[2]).toBe(3)
     expect(sent.answers[29]).toBe(1)
-    // no card was shown: none is sent, and the pilot box was never offered
-    expect(sent).toMatchObject({ cards: [], titles: [], pilot: false })
+    // the questions were skipped: no lines are sent, so any the student kept before stay, and the pilot box was never offered
+    expect(sent).toEqual({ answers: sent.answers, pilot: false })
   }, 60_000)
 
   it('says a level profile points nowhere, saves nothing and offers to take it again', async () => {
@@ -192,226 +194,176 @@ describe('the interest check screen: part 1 (Decision 83(d), (g)(2); Decision 89
   }, 60_000)
 })
 
-describe('part 2: the task cards (Decision 89(e)(2) to (5))', () => {
-  it("opens with the lead word for word and the Back, Finish now and Continue buttons, and sends the thirty answers to ask for the first card", async () => {
-    open({ 'POST /api/interests/cards': deck() })
-
+describe('part 2: the questions and the say-back (Decision 95(a), (b))', () => {
+  it('opens with the lead and Back, Finish now and Continue, asks nothing before Continue, then sends the thirty answers', async () => {
+    open({ 'POST /api/interests/questions': asker() })
     await toTheLead()
 
-    expect(screen.getByText('Part 2: tasks.')).toHaveTextContent(/^Part 2: tasks\.$/)
-    expect(screen.getByText('Part 2: tasks.').closest('p')).toHaveTextContent(
-      'Part 2: tasks. These tasks come from the Kenya Standard Classification of Occupations (KeSCO-2022), for careers your answers point to. For each, say whether you would enjoy doing it. Your answers change the order of the careers linked to your interests; they do not change your six scores.',
-    )
+    expect(screen.getByText(PART2_LEAD)).toBeInTheDocument()
     for (const name of ['Back', 'Finish now', 'Continue']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument()
     }
-    expect(api.count('POST /api/interests/cards')).toBe(1)
-    expect(api.bodyOf('POST /api/interests/cards')).toEqual({ answers: Array(30).fill(3), cards: [], titles: [], finish: false })
-    // nothing is saved yet
-    expect(api.count('PUT /api/interests')).toBe(0)
-  }, 60_000)
-
-  it('shows a card with its question, its words, three answers, the progress line, Back and Finish now', async () => {
-    open({ 'POST /api/interests/cards': deck() })
-    await toTheLead()
+    expect(api.count('POST /api/interests/questions')).toBe(0)
 
     await press('Continue')
 
-    expect(await screen.findByText('Would you enjoy this?')).toBeInTheDocument()
-    expect(screen.getByText(TASKS[0].text)).toBeInTheDocument()
-    expect(screen.getByText('Task 1 of up to 8')).toBeInTheDocument()
-    expect(['Yes', 'Not sure', 'No', 'Back', 'Finish now'].map((name) => screen.getByRole('button', { name }))).toHaveLength(5)
+    expect(await screen.findByText(QUESTIONS[0].text)).toBeInTheDocument()
+    const sent = api.bodyOf('POST /api/interests/questions')
+    expect(sent.answers).toHaveLength(30)
+    expect(sent).toMatchObject({ asked: [], finish: false })
   }, 60_000)
 
-  it('sends each answer with the cards answered so far and shows the card the server chooses next', async () => {
-    open({ 'POST /api/interests/cards': deck() })
+  it('shows a question with its progress line, its choices and a box for own words, and Next waits for one of them', async () => {
+    open({ 'POST /api/interests/questions': asker() })
     await toTheLead()
     await press('Continue')
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Yes' }))
-    expect(await screen.findByText(TASKS[1].text)).toBeInTheDocument()
-    expect(screen.getByText('Task 2 of up to 8')).toBeInTheDocument()
-    await press('Not sure')
-    expect(await screen.findByText(TASKS[2].text)).toBeInTheDocument()
+    expect(await screen.findByText('Question 1 of up to 8')).toBeInTheDocument()
+    expect(screen.getAllByRole('radio').map((radio) => radio.closest('label').textContent)).toEqual(QUESTIONS[0].choices)
+    expect(screen.getByRole('textbox', { name: 'Or say it in your own words (optional)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
 
-    expect(api.bodyOf('POST /api/interests/cards', 2)).toMatchObject({
-      cards: [{ id: 'TC2511', answer: 1 }, { id: 'TC2543', answer: 0 }],
-      titles: [],
-      finish: false,
-    })
-  }, 60_000)
-
-  it('shows the title card word for word with the careers as tick-boxes, and sends the ticks when Continue is pressed', async () => {
-    open({ 'POST /api/interests/cards': deck({ title: true }) })
-    await toTheLead()
-    await press('Continue')
-    for (const name of ['Yes', 'Yes', 'No']) {
-      await userEvent.click(await screen.findByRole('button', { name }))
-    }
-
-    expect(
-      await screen.findByText('You said yes to work that KeSCO-2022 lists for several careers here. Which would you like to see in your list?'),
-    ).toBeInTheDocument()
-    expect(screen.getAllByRole('checkbox').map((box) => box.closest('label').textContent)).toEqual([
-      'Cloud Architect', 'Cloud Engineer', 'Cloud Security Analyst',
-    ])
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Cloud Engineer' }))
-    await press('Continue')
-
-    expect(await screen.findByRole('button', { name: 'Finish' })).toBeInTheDocument()
-    expect(api.bodyOf('POST /api/interests/cards', 4).titles).toEqual([{ unitGroup: '2543', careers: ['C093'] }])
-  }, 60_000)
-
-  it('sends the answers, the cards and the ticks together when Finish is pressed, and nothing sooner', async () => {
-    open({ 'POST /api/interests/cards': deck({ title: true }), 'PUT /api/interests': SAVED })
-    await toTheLead()
-    await press('Continue')
-    for (const name of ['Yes', 'Not sure', 'No']) {
-      await userEvent.click(await screen.findByRole('button', { name }))
-    }
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Cloud Architect' }))
-    await press('Continue')
-    expect(api.count('PUT /api/interests')).toBe(0)
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Finish' }))
-
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/recommendations'))
-    expect(api.bodyOf('PUT /api/interests')).toEqual({
-      answers: Array(30).fill(3),
-      cards: [{ id: 'TC2511', answer: 1 }, { id: 'TC2543', answer: 0 }, { id: 'TC2611', answer: -1 }],
-      titles: [{ unitGroup: '2543', careers: ['C088'] }],
-      pilot: false,
-    })
-  }, 60_000)
-
-  it('goes back across both parts: card to card, the first card to the lead, the lead to the thirtieth activity, keeping the answers', async () => {
-    open({ 'POST /api/interests/cards': deck() })
-    await toTheLead()
-    await press('Continue')
-    await userEvent.click(await screen.findByRole('button', { name: 'Yes' }))
-    expect(await screen.findByText('Task 2 of up to 8')).toBeInTheDocument()
-
-    await press('Back')
-    // the first card again, with the answer given still marked
-    expect(await screen.findByText('Task 1 of up to 8')).toBeInTheDocument()
-    expect(screen.getByText(TASKS[0].text)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Yes' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'No' })).toHaveAttribute('aria-pressed', 'false')
-
-    await press('Back')
-    expect(await screen.findByText('Part 2: tasks.')).toBeInTheDocument()
-
-    await press('Back')
-    expect(await screen.findByText('30 of 30')).toBeInTheDocument()
-    expect(screen.getByText('Activity number 30')).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'Like' })).toBeChecked()
-    // and forward again to the same card
+    await userEvent.type(screen.getByRole('textbox', { name: /own words/ }), 'Fixing things that break')
+    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled()
     await press('Next')
-    expect(await screen.findByText('Part 2: tasks.')).toBeInTheDocument()
-    expect(api.count('PUT /api/interests')).toBe(0)
-  }, 60_000)
 
-  it('takes a card back out of what is sent when the student goes back to it', async () => {
-    open({ 'POST /api/interests/cards': deck(), 'PUT /api/interests': SAVED })
-    await toTheLead()
-    await press('Continue')
-    await userEvent.click(await screen.findByRole('button', { name: 'Yes' }))
-    await screen.findByText('Task 2 of up to 8')
-    await press('Back')
-    await screen.findByText('Task 1 of up to 8')
-
-    // the student changes the first answer to No
-    await userEvent.click(screen.getByRole('button', { name: 'No' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Not sure' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Yes' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Finish' }))
-
-    await waitFor(() => expect(api.count('PUT /api/interests')).toBe(1))
-    expect(api.bodyOf('PUT /api/interests').cards).toEqual([
-      { id: 'TC2511', answer: -1 }, { id: 'TC2543', answer: 0 }, { id: 'TC2611', answer: 1 },
+    expect(await screen.findByText(QUESTIONS[1].text)).toBeInTheDocument()
+    // the answer goes back with its question and choices, in the student's own words with no choice
+    expect(JSON.parse(api.fetchMock.mock.calls.filter(([url]) => url === '/api/interests/questions')[1][1].body).asked).toEqual([
+      { question: QUESTIONS[0].text, choices: QUESTIONS[0].choices, choice: null, ownWords: 'Fixing things that break' },
     ])
   }, 60_000)
 
-  it('ends the cards at Finish now, also before the first, and sends only the cards answered', async () => {
-    open({ 'POST /api/interests/cards': deck(), 'PUT /api/interests': SAVED })
+  it('says back each line with the questions and answers it came from, and keeps nothing until the student presses Keep', async () => {
+    open({ 'POST /api/interests/questions': asker(), 'PUT /api/interests': SAVED })
+    await toTheSayBack()
+
+    expect(screen.getByRole('heading', { name: 'Here is what I learned' })).toBeInTheDocument()
+    const items = screen.getAllByRole('listitem').filter((item) => item.querySelector('p.font-semibold'))
+    expect(items.map((item) => item.querySelector('p.font-semibold').textContent)).toEqual(FACETS.map((facet) => facet.text))
+    // the second line came from both questions, each shown with the answer the student gave
+    expect(items[1]).toHaveTextContent(`${QUESTIONS[0].text} ${QUESTIONS[0].choices[0]}`)
+    expect(items[1]).toHaveTextContent(`${QUESTIONS[1].text} ${QUESTIONS[1].choices[1]}`)
+
+    // keep the first, drop the third, leave the second undecided
+    await userEvent.click(within(items[0]).getByRole('button', { name: 'Keep' }))
+    await userEvent.click(within(items[2]).getByRole('button', { name: 'Drop' }))
+    await press('Continue')
+    await press('Finish')
+
+    await waitFor(() => expect(api.count('PUT /api/interests')).toBe(1))
+    expect(api.bodyOf('PUT /api/interests').facets).toEqual([{ text: FACETS[0].text, edited: false }])
+  }, 60_000)
+
+  it('keeps an edited line as the student wrote it, marked as edited', async () => {
+    open({ 'POST /api/interests/questions': asker(), 'PUT /api/interests': SAVED })
+    await toTheSayBack()
+    const second = screen.getAllByRole('listitem').filter((item) => item.querySelector('p.font-semibold'))[1]
+
+    await userEvent.click(within(second).getByRole('button', { name: 'Edit' }))
+    const box = screen.getByRole('textbox', { name: 'Your version of this line' })
+    await userEvent.clear(box)
+    await userEvent.type(box, 'Likes quiet work with data')
+    await press('Keep this version')
+    await press('Continue')
+    await press('Finish')
+
+    await waitFor(() => expect(api.count('PUT /api/interests')).toBe(1))
+    expect(api.bodyOf('PUT /api/interests').facets).toEqual([{ text: 'Likes quiet work with data', edited: true }])
+  }, 60_000)
+
+  it('asks for the say-back at Finish now once a question is answered, and skips the questions before any', async () => {
+    open({ 'POST /api/interests/questions': asker(), 'PUT /api/interests': SAVED })
     await toTheLead()
     await press('Continue')
-    await userEvent.click(await screen.findByRole('button', { name: 'Yes' }))
-    await screen.findByText('Task 2 of up to 8')
-
-    await press('Finish now')
-
-    expect(await screen.findByRole('button', { name: 'Finish' })).toBeInTheDocument()
-    expect(screen.queryByText(TASKS[1].text)).not.toBeInTheDocument()
-    expect(api.bodyOf('POST /api/interests/cards', 2)).toMatchObject({ cards: [{ id: 'TC2511', answer: 1 }], finish: true })
-    await press('Finish')
-    await waitFor(() => expect(api.count('PUT /api/interests')).toBe(1))
-    expect(api.bodyOf('PUT /api/interests').cards).toEqual([{ id: 'TC2511', answer: 1 }])
-  }, 60_000)
-
-  it('ends the cards at Finish now on the lead, before the first card, and Back from there brings the lead back', async () => {
-    open({ 'POST /api/interests/cards': deck(), 'PUT /api/interests': SAVED })
-    await toTheLead()
-
-    await press('Finish now')
-
-    expect(await screen.findByRole('button', { name: 'Finish' })).toBeInTheDocument()
-    expect(api.bodyOf('POST /api/interests/cards', 1)).toMatchObject({ cards: [], finish: true })
-    await press('Back')
-    expect(await screen.findByText('Part 2: tasks.')).toBeInTheDocument()
-    await press('Finish now')
-    await press('Finish')
-    await waitFor(() => expect(api.count('PUT /api/interests')).toBe(1))
-    expect(api.bodyOf('PUT /api/interests').cards).toEqual([])
-  }, 60_000)
-
-  it('shows the reason a card could not be chosen, and stays on the thirtieth activity', async () => {
-    open({
-      'POST /api/interests/cards': [
-        reply(503, { status: 503, detail: 'The next task could not be chosen. Please try again.' }),
-        deck()({ body: JSON.stringify({ cards: [], titles: [], finish: false }) }),
-      ],
-    })
-    await userEvent.click(await screen.findByRole('button', { name: 'Start' }))
-
-    await answerActivities()
-
-    expect(await screen.findByText('The next task could not be chosen. Please try again.')).toBeInTheDocument()
-    expect(screen.getByText('30 of 30')).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: 'Like' })).toBeChecked()
+    await screen.findByText(QUESTIONS[0].text)
+    await choose(QUESTIONS[0].choices[1])
     await press('Next')
-    expect(await screen.findByText('Part 2: tasks.')).toBeInTheDocument()
+    await screen.findByText(QUESTIONS[1].text)
+
+    await press('Finish now')
+
+    expect(await screen.findByText(SAYBACK_LEAD)).toBeInTheDocument()
+    expect(JSON.parse(api.fetchMock.mock.calls.filter(([url]) => url === '/api/interests/questions').at(-1)[1].body)).toMatchObject({
+      finish: true,
+      asked: [{ question: QUESTIONS[0].text, choice: 1, ownWords: null }],
+    })
   }, 60_000)
 
-  it('shows the reason a save failed, keeps the answers and the cards and lets the student finish again', async () => {
+  it('goes back from a question to the one before with its answer, and from the first to the lead', async () => {
+    open({ 'POST /api/interests/questions': asker() })
+    await toTheLead()
+    await press('Continue')
+    await screen.findByText(QUESTIONS[0].text)
+    await choose(QUESTIONS[0].choices[1])
+    await press('Next')
+    await screen.findByText(QUESTIONS[1].text)
+
+    await press('Back')
+    expect(await screen.findByText(QUESTIONS[0].text)).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: QUESTIONS[0].choices[1] })).toBeChecked()
+
+    await press('Back')
+    expect(await screen.findByText(PART2_LEAD)).toBeInTheDocument()
+  }, 60_000)
+
+  it('offers Try again when a question cannot be had, and still lets the student finish without the questions', async () => {
+    let calls = 0
     open({
-      'POST /api/interests/cards': deck(),
-      'PUT /api/interests': [reply(503, { status: 503, detail: 'Your result could not be saved. Please try again.' }), SAVED],
+      'POST /api/interests/questions': () => {
+        calls += 1
+        return calls === 1 ? reply(503, { status: 503, detail: 'The assistant is unavailable.' }) : reply(200, { next: 'question', question: QUESTIONS[0] })
+      },
+      'PUT /api/interests': SAVED,
     })
     await toTheLead()
     await press('Continue')
-    for (const name of ['Yes', 'No', 'Not sure']) {
-      await userEvent.click(await screen.findByRole('button', { name }))
-    }
-    await userEvent.click(await screen.findByRole('button', { name: 'Finish' }))
 
-    expect(await screen.findByText('Your result could not be saved. Please try again.')).toBeInTheDocument()
-    await press('Finish')
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/recommendations'))
-    expect(api.count('PUT /api/interests')).toBe(2)
-    expect(api.bodyOf('PUT /api/interests', 1).cards).toHaveLength(3)
+    expect(await screen.findByText(QUESTIONS_UNAVAILABLE)).toBeInTheDocument()
+    await press('Try again')
+    expect(await screen.findByText(QUESTIONS[0].text)).toBeInTheDocument()
   }, 60_000)
 
-  it('saves nothing when the student leaves in the middle of the cards', async () => {
-    const view = open({ 'POST /api/interests/cards': deck() })
+  it('says when there was nothing to say back, and then saves no lines', async () => {
+    open({ 'POST /api/interests/questions': asker({ facets: [] }), 'PUT /api/interests': SAVED })
     await toTheLead()
     await press('Continue')
-    await userEvent.click(await screen.findByRole('button', { name: 'Yes' }))
-    expect(await screen.findByText('Task 2 of up to 8')).toBeInTheDocument()
+    await screen.findByText(QUESTIONS[0].text)
+    await choose(QUESTIONS[0].choices[0])
+    await press('Next')
+    await screen.findByText(QUESTIONS[1].text)
+    await press('Finish now')
+
+    expect(await screen.findByText(NO_FACETS)).toBeInTheDocument()
+    await press('Finish')
+    await waitFor(() => expect(api.count('PUT /api/interests')).toBe(1))
+    expect(api.bodyOf('PUT /api/interests')).not.toHaveProperty('facets')
+  }, 60_000)
+
+  it("shows the platform's fixed message when an answer suggests distress, and saves no lines", async () => {
+    const MESSAGE = "I'm really sorry you're feeling this way, and I'm glad you said so."
+    open({ 'POST /api/interests/questions': reply(200, { next: 'distress', message: MESSAGE }), 'PUT /api/interests': SAVED })
+    await toTheLead()
+    await press('Continue')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(MESSAGE)
+    await press('Continue')
+    await press('Finish')
+    await waitFor(() => expect(api.count('PUT /api/interests')).toBe(1))
+    expect(api.bodyOf('PUT /api/interests')).not.toHaveProperty('facets')
+  }, 60_000)
+
+  it('saves nothing when the student leaves in the middle of the questions', async () => {
+    const view = open({ 'POST /api/interests/questions': asker() })
+    await toTheLead()
+    await press('Continue')
+    await screen.findByText(QUESTIONS[0].text)
+    await choose(QUESTIONS[0].choices[0])
+    await press('Next')
+    await screen.findByText(QUESTIONS[1].text)
 
     view.unmount()
 
-    // choosing a card stores nothing on the server; no save or delete was made
     expect(api.calls.filter((call) => call.startsWith('PUT') || call.startsWith('DELETE'))).toEqual([])
   }, 60_000)
 
@@ -431,10 +383,10 @@ describe('part 2: the task cards (Decision 89(e)(2) to (5))', () => {
 })
 
 describe('the pilot box (Decision 89(e)(5))', () => {
-  const PILOT = 'Add my answers, without my name or email, to the Strathmore pilot of this check. Once added they cannot be withdrawn, because they cannot be linked to me.'
+  const PILOT = 'Add my answers to the 30 activities, without my name or email, to the Strathmore pilot of this check. Once added they cannot be withdrawn, because they cannot be linked to me.'
 
   it('is not offered while the pilot setting is off', async () => {
-    open({ 'POST /api/interests/cards': deck() })
+    open({})
     await toTheLead()
     await press('Finish now')
 
@@ -444,7 +396,7 @@ describe('the pilot box (Decision 89(e)(5))', () => {
   }, 60_000)
 
   it('is offered, unticked, above Finish while the setting is on, and sends the tick only when it is ticked', async () => {
-    open({ 'POST /api/interests/cards': deck(), 'PUT /api/interests': [SAVED, SAVED] }, undefined, { ...CHECK, pilotEnabled: true })
+    open({ 'PUT /api/interests': [SAVED, SAVED] }, undefined, { ...CHECK, pilotEnabled: true })
     await toTheLead()
     await press('Finish now')
 
@@ -460,7 +412,7 @@ describe('the pilot box (Decision 89(e)(5))', () => {
   }, 60_000)
 
   it('sends pilot false when the box is left unticked', async () => {
-    open({ 'POST /api/interests/cards': deck(), 'PUT /api/interests': SAVED }, undefined, { ...CHECK, pilotEnabled: true })
+    open({ 'PUT /api/interests': SAVED }, undefined, { ...CHECK, pilotEnabled: true })
     await toTheLead()
     await press('Finish now')
     await press('Finish')

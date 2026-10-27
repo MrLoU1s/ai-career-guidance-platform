@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
-import { deleteInterestResult, getInterestResult } from '../api.js'
+import { deleteInterestFacet, deleteInterestResult, getInterestFacets, getInterestResult } from '../api.js'
 import { describe } from '../errors.js'
 import {
   PANEL_CANCEL,
@@ -9,10 +9,11 @@ import {
   PANEL_DELETE_CONFIRM,
   PANEL_DELETE_WARNING,
   PANEL_EMPTY,
+  PANEL_FACETS,
+  PANEL_FACETS_NOTE,
+  PANEL_FACET_DELETE,
   PANEL_LOADING,
   PANEL_TAKE,
-  PANEL_TASKS_NO,
-  PANEL_TASKS_YES,
   PANEL_TITLE,
   TAKE_AGAIN,
   dayOf,
@@ -23,40 +24,51 @@ import { ErrorMessage, destructiveButtonClass, secondaryButtonClass } from './ui
 const linkClass =
   'rounded-lg border border-primary px-4 py-2 text-ink transition duration-200 hover:bg-muted-bg'
 
-/** The tasks of one answer, under a small heading; nothing at all when the student gave none. */
-function TaskList({ title, tasks }) {
-  if (tasks.length === 0) {
+/** What the student kept about the work they enjoy (Decision 95(c)), each line with its own delete; nothing when there is none. */
+function FacetList({ facets, busy, onDelete }) {
+  if (facets.length === 0) {
     return null
   }
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{title}</h3>
-      <ul aria-label={title} className="flex flex-col gap-2">
-        {tasks.map((task) => (
-          <li key={task.cardId} className="rounded-xl border border-border-tint bg-tint px-4 py-2">
-            {task.text}
+      <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{PANEL_FACETS}</h3>
+      <ul aria-label={PANEL_FACETS} className="flex flex-col gap-2">
+        {facets.map((facet) => (
+          <li
+            key={facet.id}
+            className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border-tint bg-tint px-4 py-2"
+          >
+            <span className="min-w-0 break-words">{facet.content}</span>
+            <button type="button" disabled={busy} onClick={() => onDelete(facet.id)} className={secondaryButtonClass}>
+              {PANEL_FACET_DELETE}
+            </button>
           </li>
         ))}
       </ul>
+      <p className="text-sm text-muted-ink">{PANEL_FACETS_NOTE}</p>
     </div>
   )
 }
 
 /**
- * The student's interest check result on the Profile screen (Decision 83(c), (g)(2); Decision 89(d)): the six scores, out of 20, and
- * the day they were taken, then the tasks they said they would enjoy and would not, with a link to take the check again and a control
- * that deletes the result and the tasks with it. The scores are the student's own and are shown to them here and nowhere else; the
+ * The student's interest check result on the Profile screen (Decision 83(c), (g)(2); Decision 95(c)): the six scores, out of 20, and
+ * the day they were taken, then what they kept about the work they enjoy, each line deletable on its own, with a link to take the
+ * check again and a control that deletes the result and the lines with it. The scores are the student's own and are shown to them here and nowhere else; the
  * lists the result makes show no score. Deleting asks once more on the panel itself, never in a browser dialog.
  */
 export function InterestPanel() {
   const [result, setResult] = useState({ state: 'loading', data: null })
+  const [facets, setFacets] = useState([])
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
 
   const load = useCallback(() => {
-    getInterestResult()
-      .then((found) => setResult({ state: 'ready', data: found ?? null }))
+    Promise.all([getInterestResult(), getInterestFacets()])
+      .then(([found, kept]) => {
+        setResult({ state: 'ready', data: found ?? null })
+        setFacets(Array.isArray(kept) ? kept : [])
+      })
       .catch((failure) => {
         setResult({ state: 'failed', data: null })
         setError(describe(failure))
@@ -72,6 +84,19 @@ export function InterestPanel() {
       await deleteInterestResult()
       setConfirming(false)
       load()
+    } catch (failure) {
+      setError(describe(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function removeFacet(id) {
+    setBusy(true)
+    setError(null)
+    try {
+      await deleteInterestFacet(id)
+      setFacets((current) => current.filter((facet) => facet.id !== id))
     } catch (failure) {
       setError(describe(failure))
     } finally {
@@ -98,6 +123,7 @@ export function InterestPanel() {
       {result.state === 'ready' && result.data === null && (
         <>
           <p className="text-muted-ink">{PANEL_EMPTY}</p>
+          <FacetList facets={facets} busy={busy} onDelete={removeFacet} />
           <div>
             <Link to="/interests" state={state} className={linkClass}>
               {PANEL_TAKE}
@@ -121,9 +147,8 @@ export function InterestPanel() {
               </li>
             ))}
           </ul>
-          {/* Decision 89(d): the tasks the student said they would, and would not, enjoy; their delete control below deletes both. */}
-          <TaskList title={PANEL_TASKS_YES} tasks={result.data.tasks?.yes ?? []} />
-          <TaskList title={PANEL_TASKS_NO} tasks={result.data.tasks?.no ?? []} />
+          {/* Decision 95(c): what the student kept; the delete control below deletes it with the scores. */}
+          <FacetList facets={facets} busy={busy} onDelete={removeFacet} />
           {!confirming && (
             <div className="flex flex-wrap items-center gap-4">
               <Link to="/interests" state={state} className={linkClass}>

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
-import { PANEL_DELETE_WARNING, PANEL_EMPTY } from '../interestText.js'
+import { PANEL_DELETE_WARNING, PANEL_EMPTY, PANEL_FACETS } from '../interestText.js'
 import { reply, stubApi } from '../test/helpers.js'
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
@@ -81,49 +81,48 @@ describe('the interest check on the Profile screen (Decision 83(c), (g)(2))', ()
     expect(within(section).getByRole('link', { name: 'Take it again' })).toHaveAttribute('href', '/interests')
   })
 
-  it('shows the tasks answered Yes and No under the six scores, and leaves Not sure out (Decision 89(d))', async () => {
+  it('lists what the student kept about the work they enjoy under the six scores, each with its own delete (Decision 95(c))', async () => {
+    let held = [
+      { id: 4, content: 'Prefers building new systems to keeping them running', source: 'check' },
+      { id: 5, content: 'Wants outdoor, hands-on work with animals', source: 'conversation' },
+    ]
     open({
-      'GET /api/interests': reply(200, {
-        ...RESULT,
-        tasks: {
-          yes: [{ cardId: 'TC2543', text: 'Developing end-to-end lifecycle of a cloud environment' }],
-          no: [
-            { cardId: 'TC2611', text: 'Accepting briefs and pleading in the higher court' },
-            { cardId: 'TC1330', text: 'Overseeing the security of ICT systems' },
-          ],
-        },
-      }),
+      'GET /api/interests': reply(200, RESULT),
+      'GET /api/interests/facets': () => reply(200, held),
+      'DELETE /api/interests/facets/4': () => {
+        held = held.filter((facet) => facet.id !== 4)
+        return reply(204)
+      },
     })
 
     const section = await panel()
-    const yes = await within(section).findByRole('list', { name: 'Tasks you said you would enjoy' })
-    const no = within(section).getByRole('list', { name: 'Tasks you said you would not enjoy' })
+    const kept = await within(section).findByRole('list', { name: PANEL_FACETS })
+    expect(within(kept).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Prefers building new systems to keeping them runningDelete',
+      'Wants outdoor, hands-on work with animalsDelete',
+    ])
 
-    expect(within(yes).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Developing end-to-end lifecycle of a cloud environment',
-    ])
-    expect(within(no).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Accepting briefs and pleading in the higher court',
-      'Overseeing the security of ICT systems',
-    ])
+    await userEvent.click(within(kept).getAllByRole('button', { name: 'Delete' })[0])
+
+    await waitFor(() => expect(within(kept).getAllByRole('listitem')).toHaveLength(1))
+    expect(within(kept).getByText('Wants outdoor, hands-on work with animals')).toBeInTheDocument()
   })
 
-  it('shows no heading for an answer the student never gave', async () => {
-    open({ 'GET /api/interests': reply(200, { ...RESULT, tasks: { yes: [], no: [] } }) })
+  it('shows no heading when the student kept nothing', async () => {
+    open({ 'GET /api/interests': reply(200, RESULT) })
 
     const section = await panel()
     await within(section).findByText('Taken on 22 October 2026')
 
-    expect(within(section).queryByText('Tasks you said you would enjoy')).not.toBeInTheDocument()
-    expect(within(section).queryByText('Tasks you said you would not enjoy')).not.toBeInTheDocument()
+    expect(within(section).queryByText(PANEL_FACETS)).not.toBeInTheDocument()
   })
 
-  it('says that deleting deletes the answers to the tasks too (Decision 89(d))', async () => {
+  it('says that deleting deletes what the student kept too (Decision 95(c))', async () => {
     open({ 'GET /api/interests': reply(200, RESULT) })
     const section = await panel()
     await userEvent.click(await within(section).findByRole('button', { name: 'Delete my interest check result' }))
 
-    expect(within(section).getByText(PANEL_DELETE_WARNING)).toHaveTextContent('your answers to the tasks')
+    expect(within(section).getByText(PANEL_DELETE_WARNING)).toHaveTextContent('what you kept about the work you enjoy')
   })
 
   it('deletes the result only after a second press on the panel, and then shows none', async () => {

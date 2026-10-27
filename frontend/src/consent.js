@@ -11,6 +11,11 @@
 // a conversation once it has ended (kept only on the student's press), writes a summary of each conversation and a greeting, and
 // sends what it remembers to the hosted model with the questions. The memory sentences say so; nothing else changed.
 //
+// VERSION 4 (Sprint 4A, Decision 95(g); User.CONSENT_VERSION is 4): the interest check's second part is written by the hosted model,
+// which is sent the student's answers to its questions (not kept) with their profile and six kinds of interest; the task-card answers
+// are no longer kept; the lines the student keeps about the work they enjoy are kept, used to order careers linked to their
+// interests, and read by the model. The interest sentences say so; nothing else changed.
+//
 // A DRAFT, built now and refactored after the supervisor's Friday review (Decision 41(c)). Every sentence
 // comes from a project file (the source is named in the specification's D9); nothing is invented. Where the
 // files do not say, the text carries a bracketed marker instead of a guess, and the marker is listed in
@@ -39,9 +44,10 @@ export const CONSENT_SECTIONS = [
       'experience you could use in an interview). A suggestion is kept only if you press Keep, and is not used until ' +
       'then. You can see all of this on your Profile screen, change or delete any of it, or switch memory off; switching ' +
       'it off deletes it. The assistant also writes a short summary of each conversation, so it can follow what you have ' +
-      'discussed and greet you when you return; the summary is kept with that conversation. If you take the interest check, your six interest scores, your answers to the tasks shown after ' +
-      'it, and the date you took it, not your answer to each of the 30 activities. You can see or delete them on your ' +
-      'Profile screen; taking the check again replaces them.',
+      'discussed and greet you when you return; the summary is kept with that conversation. If you take the interest check, your six ' +
+      'interest scores, the date you took it, and the lines you choose to keep about the work you enjoy, not your answer to ' +
+      'any of the 30 activities or to the questions after them. You can see or delete them on your Profile screen; taking ' +
+      'the check again replaces them.',
   },
   {
     heading: 'Where it is kept.',
@@ -56,8 +62,9 @@ export const CONSENT_SECTIONS = [
   {
     heading: 'How answers are produced.',
     text:
-      'By a language model hosted by Fireworks AI, a service outside Kenya. Your questions, your profile, and the text of ' +
-      'a CV you submit, and what it remembers about you, are sent to it so that it can write the answer. Before anything is sent, email addresses, phone ' +
+      'By a language model hosted by Fireworks AI, a service outside Kenya. Your questions, your profile, the text of ' +
+      'a CV you submit, what it remembers about you, and your interest check result with your answers to the questions it ' +
+      'asks after the 30 activities, are sent to it so that it can write the answer. Before anything is sent, email addresses, phone ' +
       'numbers, identity numbers and the contact lines of a CV are replaced with a marker, and your name is never sent. ' +
       "On 26 October 2026 Fireworks' published terms said that on the models this platform uses it keeps no prompt and no " +
       'answer by default, holds data in short-lived memory for a few minutes to answer faster, and logs only counts and ' +
@@ -90,8 +97,9 @@ export const CONSENT_SECTIONS = [
       'are reported. What the assistant remembers is used only to greet you when you return and to help it answer you: ' +
       'it is added to what the language model reads, and a conversation that has ended is read by the language model, ' +
       'like your questions, to write its summary and its suggestions. A conversation in which you said something ' +
-      'suggesting you might be in danger is not read for this. Your interest scores and task answers are used to list careers linked to your interests and to say ' +
-      'why each one is listed, and may be read by the language model when it answers you.',
+      'suggesting you might be in danger is not read for this. Your interest scores and the lines you keep are used to list ' +
+      'careers linked to your interests and to say why each one is listed, and are read by the language model when it asks ' +
+      "the interest check's questions and when it answers you.",
   },
   {
     heading: 'How long it is kept.',
