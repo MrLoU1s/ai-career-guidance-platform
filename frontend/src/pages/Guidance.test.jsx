@@ -562,6 +562,35 @@ describe('the starter questions of an empty conversation (item P3)', () => {
     expect(api.count('GET /api/conversations/starters')).toBe(0)
   })
 
+  // v2 plan 6.9, item 3.2: what the memory job suggested after the last conversation waits for the student's press
+  it('shows the greeting and the keep card, and keeps or deletes a suggestion only on a press', async () => {
+    open('/guidance', {
+      'GET /api/conversations': reply(200, []),
+      'GET /api/conversations/starters': reply(200, {
+        questions: starters,
+        welcome: 'Last time we looked at actuaries. Have you started the course?',
+        pending: [
+          { id: 7, kind: 'GOAL', content: 'Wants to become an actuary', proposal: 'ADD', replacing: null },
+          { id: 8, kind: 'CONCERN', content: 'Worried about maths', proposal: 'ADD', replacing: null },
+        ],
+      }),
+      'POST /api/memory/7/keep': reply(204),
+      'DELETE /api/memory/8': reply(204),
+    })
+    const user = userEvent.setup()
+
+    expect(await screen.findByText('Last time we looked at actuaries. Have you started the course?')).toBeInTheDocument()
+    const card = screen.getByRole('region', { name: 'I noted 2 things from our last conversation. Keep them?' })
+    expect(api.count('POST /api/memory/7/keep')).toBe(0)
+    await user.click(within(card).getByRole('button', { name: 'Keep: Wants to become an actuary' }))
+    await user.click(within(card).getByRole('button', { name: 'No: Worried about maths' }))
+
+    expect(api.count('POST /api/memory/7/keep')).toBe(1)
+    expect(api.count('DELETE /api/memory/8')).toBe(1)
+    expect(within(card).getByText('Kept.')).toBeInTheDocument()
+    expect(within(card).getByText('Not kept.')).toBeInTheDocument()
+  })
+
   it('shows the empty-conversation wording alone when the starters fail', async () => {
     open('/guidance', {
       'GET /api/conversations': reply(200, []),

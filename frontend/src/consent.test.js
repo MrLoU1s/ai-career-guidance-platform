@@ -66,11 +66,14 @@ describe('the consent statement (DR-06; Decision 53, D9)', () => {
     )
   })
 
-  it('describes the memory the assistant keeps, where it is seen, and that switching it off deletes it (Decision 80(a))', () => {
-    expect(fullText).toContain('Short notes the assistant keeps so it can pick up where you left off')
-    expect(fullText).toContain('switching them off deletes them')
+  it('describes the memory the assistant keeps, where it is seen, and that switching it off deletes it (Decisions 80(a), 93(h))', () => {
+    expect(fullText).toContain('What the assistant remembers about you, so it can pick up where you left off')
+    // memory version 2: suggestions are kept only on a press, and what is remembered is sent to the model with the questions
+    expect(fullText).toContain('A suggestion is kept only if you press Keep, and is not used until then.')
+    expect(fullText).toContain('and what it remembers about you, are sent to it')
+    expect(fullText).toContain('switching it off deletes it')
     expect(fullText).toContain('the summary is kept with that conversation')
-    expect(fullText).toContain('You do not need to withdraw to delete your notes.')
+    expect(fullText).toContain('You do not need to withdraw to delete what the assistant remembers.')
     // the store forgets all but the last five careers looked at, so the statement says so (S1)
     expect(fullText).toContain('of the careers you looked at, only the last five are kept.')
     // nothing is described that is not stored: the system keeps no goal in the student's own words

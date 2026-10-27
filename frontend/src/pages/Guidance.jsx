@@ -12,6 +12,7 @@ import {
   startConversation,
 } from '../api.js'
 import { AnswerProgress } from '../components/AnswerProgress.jsx'
+import { KeepCard } from '../components/KeepCard.jsx'
 import { Message } from '../components/Message.jsx'
 import { ErrorMessage, PrimaryButton, TextLink, inputClass } from '../components/ui.jsx'
 import { MEMORY_LINK } from '../memoryText.js'
@@ -69,8 +70,10 @@ export function Guidance() {
   // Three questions for a new conversation (item P3), from the student's own profile and recommendations. A failure
   // shows none: they are a convenience and nothing depends on them.
   const [starters, setStarters] = useState([])
-  // "Welcome back" (item M3): fixed text from the student's latest note, shown on an empty conversation; none when memory is off.
+  // "Welcome back" (v2 plan 6.9): the model's greeting from the student's kept items and last conversation, or the fixed one from
+  // their latest event, shown on an empty conversation; none when memory is off. With it, the suggestions waiting to be kept.
   const [welcome, setWelcome] = useState(null)
+  const [suggested, setSuggested] = useState([])
   const loadedFor = useRef(conversationId)
   const bottom = useRef(null)
 
@@ -122,6 +125,7 @@ export function Guidance() {
     if (conversationId !== null) {
       setStarters([])
       setWelcome(null)
+      setSuggested([])
       return undefined
     }
     let current = true
@@ -130,6 +134,7 @@ export function Guidance() {
         if (current) {
           setStarters(Array.isArray(found?.questions) ? found.questions : [])
           setWelcome(typeof found?.welcome === 'string' && found.welcome !== '' ? found.welcome : null)
+          setSuggested(Array.isArray(found?.pending) ? found.pending : [])
         }
       })
       .catch(() => current && setStarters([]))
@@ -194,7 +199,7 @@ export function Guidance() {
   const confirmChange = useCallback(async (card) => {
     // "Remember that ..." (item M3): the note is kept only now, on the student's press, through the memory endpoint
     if (card?.action === 'REMEMBER') {
-      await rememberNote(card.note)
+      await rememberNote(card.note, card.kind)
       return 'added'
     }
     const { changed, request } = applyChange(await getProfile(), card)
@@ -284,6 +289,7 @@ export function Guidance() {
         {view === 'ready' && (
           <>
             {!hasMessages && welcome && <p className="text-lg">{welcome}</p>}
+            {!hasMessages && <KeepCard items={suggested} />}
             {!hasMessages && <p className="text-muted-ink">{EMPTY_THREAD}</p>}
             {!hasMessages && starters.length > 0 && (
               <div className="flex flex-col gap-2">

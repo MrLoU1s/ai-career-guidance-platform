@@ -7,6 +7,10 @@
 // shown this again at its next sign-in. It claims only what each processor's own terms say, with the date they were read.
 // Raise User.CONSENT_VERSION in the same change as any change to the meaning of this text.
 //
+// VERSION 3 (Sprint 3, Decision 93(h); User.CONSENT_VERSION is 3): memory version 2 keeps more kinds of item, suggests items from
+// a conversation once it has ended (kept only on the student's press), writes a summary of each conversation and a greeting, and
+// sends what it remembers to the hosted model with the questions. The memory sentences say so; nothing else changed.
+//
 // A DRAFT, built now and refactored after the supervisor's Friday review (Decision 41(c)). Every sentence
 // comes from a project file (the source is named in the specification's D9); nothing is invented. Where the
 // files do not say, the text carries a bracketed marker instead of a guess, and the marker is listed in
@@ -28,12 +32,14 @@ export const CONSENT_SECTIONS = [
       'and the route preferences you tick. Your conversations with the careers assistant, together with a ' +
       'record of which passages each answer was based on. As further parts of the platform open, your career ' +
       'recommendations, the text of CVs you submit for review with the feedback given, and your ' +
-      'interview-practice sessions. A CV file you upload is read and not kept. Short notes the assistant keeps so it ' +
-      'can pick up where you left off: the careers you looked at, that you reviewed a CV or practised an interview for ' +
-      'a career, and anything you ask it to remember. You can see these notes on your Profile screen, delete any of ' +
-      'them, or switch them off; switching them off deletes them. In a long conversation the assistant also writes a ' +
-      'short summary of the earlier part, so it can follow what you have discussed; the summary is kept with that ' +
-      'conversation. If you take the interest check, your six interest scores, your answers to the tasks shown after ' +
+      'interview-practice sessions. A CV file you upload is read and not kept. What the assistant remembers about you, so ' +
+      'it can pick up where you left off: the careers you looked at, that you reviewed a CV or practised an interview for ' +
+      'a career, anything you ask it to remember, and things it suggests from a conversation once it has ended (a goal, ' +
+      'an interest, a strength, a limit on your plans, a worry about your career, a decision, your progress, or an ' +
+      'experience you could use in an interview). A suggestion is kept only if you press Keep, and is not used until ' +
+      'then. You can see all of this on your Profile screen, change or delete any of it, or switch memory off; switching ' +
+      'it off deletes it. The assistant also writes a short summary of each conversation, so it can follow what you have ' +
+      'discussed and greet you when you return; the summary is kept with that conversation. If you take the interest check, your six interest scores, your answers to the tasks shown after ' +
       'it, and the date you took it, not your answer to each of the 30 activities. You can see or delete them on your ' +
       'Profile screen; taking the check again replaces them.',
   },
@@ -51,7 +57,7 @@ export const CONSENT_SECTIONS = [
     heading: 'How answers are produced.',
     text:
       'By a language model hosted by Fireworks AI, a service outside Kenya. Your questions, your profile, and the text of ' +
-      'a CV you submit are sent to it so that it can write the answer. Before anything is sent, email addresses, phone ' +
+      'a CV you submit, and what it remembers about you, are sent to it so that it can write the answer. Before anything is sent, email addresses, phone ' +
       'numbers, identity numbers and the contact lines of a CV are replaced with a marker, and your name is never sent. ' +
       "On 26 October 2026 Fireworks' published terms said that on the models this platform uses it keeps no prompt and no " +
       'answer by default, holds data in short-lived memory for a few minutes to answer faster, and logs only counts and ' +
@@ -81,25 +87,26 @@ export const CONSENT_SECTIONS = [
     text:
       'Only to give you career guidance. It is never used to train any model, by this platform or, on the terms ' +
       'above, by Fireworks. Only anonymised results (usability scores, technical measurements and de-identified feedback) ' +
-      'are reported. Your notes are used only to greet you when you return and to help the assistant answer you; the most ' +
-      "recent ones are added to what the language model reads. A conversation's summary is used only within that " +
-      'conversation. Your interest scores and task answers are used to list careers linked to your interests and to say ' +
+      'are reported. What the assistant remembers is used only to greet you when you return and to help it answer you: ' +
+      'it is added to what the language model reads, and a conversation that has ended is read by the language model, ' +
+      'like your questions, to write its summary and its suggestions. A conversation in which you said something ' +
+      'suggesting you might be in danger is not read for this. Your interest scores and task answers are used to list careers linked to your interests and to say ' +
       'why each one is listed, and may be read by the language model when it answers you.',
   },
   {
     heading: 'How long it is kept.',
     text:
       "Until you withdraw, and for everyone until after the project's final defence, when it is deleted " +
-      "[retention terms awaiting the supervisor's confirmation]. Notes are kept until you delete them or switch them " +
-      'off, and otherwise for as long as the rest of your data; of the careers you looked at, only the last five are ' +
-      'kept.',
+      "[retention terms awaiting the supervisor's confirmation]. What the assistant remembers is kept until you delete " +
+      'it or switch memory off, and otherwise for as long as the rest of your data; of the careers you looked at, only ' +
+      'the last five are kept.',
   },
   {
     heading: 'Withdrawing.',
     text:
       'You may withdraw at any time and have your data deleted [how to withdraw to be stated before the ' +
-      'evaluation]. You do not need to withdraw to delete your notes. Withdrawing deletes them, and your summaries, ' +
-      'with everything else.',
+      'evaluation]. You do not need to withdraw to delete what the assistant remembers. Withdrawing deletes it, and ' +
+      'your summaries, with everything else.',
   },
 ]
 

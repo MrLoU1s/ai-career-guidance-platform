@@ -270,10 +270,11 @@ export const getInterview = (conversationId) => request(`/interviews/${encodeURI
 // Item P3: three questions for an empty conversation, from the caller's own profile and latest recommendations.
 export const getStarters = () => request('/conversations/starters')
 
-// The assistant's memory (item M3; Decision 80): always the caller's own notes. A note in the student's words is kept only by
-// their press of Remember; switching memory off deletes every note.
+// The assistant's memory (v2 plan 6.9; Decision 93): always the caller's own items. An item in the student's words is kept only by
+// their press of Remember, a suggestion only by their press of Keep; switching memory off deletes everything.
 export const getMemory = () => request('/memory')
-export const rememberNote = (content) => request('/memory', { method: 'POST', body: { content } })
+export const rememberNote = (content, kind) => request('/memory', { method: 'POST', body: kind ? { content, kind } : { content } })
+export const editNote = (id, content) => request(`/memory/${encodeURIComponent(id)}`, { method: 'PUT', body: { content } })
 export const keepNote = (id) => request(`/memory/${encodeURIComponent(id)}/keep`, { method: 'POST' })
 export const deleteNote = (id) => request(`/memory/${encodeURIComponent(id)}`, { method: 'DELETE' })
 export const clearNotes = () => request('/memory', { method: 'DELETE' })

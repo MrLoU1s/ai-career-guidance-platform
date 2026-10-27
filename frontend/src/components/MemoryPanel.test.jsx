@@ -21,8 +21,14 @@ const NOTES = {
   available: true,
   enabled: true,
   notes: [
-    { id: 1, kind: 'STATED', content: 'I want to work in Mombasa', pending: false, updatedAt: '2026-10-21T08:00:00Z' },
-    { id: 2, kind: 'EXTRACTED', content: 'Worried about maths', pending: true, updatedAt: '2026-10-21T07:00:00Z' },
+    { id: 1, kind: 'GOAL', source: 'STATED', status: 'KEPT', content: 'I want to work in Mombasa', pending: false,
+      updatedAt: '2026-10-21T08:00:00Z' },
+    { id: 2, kind: 'CONCERN', source: 'INFERRED', status: 'PENDING', proposal: 'ADD', content: 'Worried about maths',
+      pending: true, updatedAt: '2026-10-21T07:00:00Z' },
+    { id: 3, kind: 'PROGRESS', source: 'EVENT', status: 'KEPT', content: 'Looked at Actuary', pending: false,
+      updatedAt: '2026-10-21T06:00:00Z' },
+    { id: 4, kind: 'CONSTRAINT', source: 'STATED', status: 'RETIRED', content: 'Must stay in Kisumu', pending: false,
+      updatedAt: '2026-10-21T05:00:00Z' },
   ],
 }
 
@@ -37,8 +43,37 @@ function open(routes) {
   return api
 }
 
-describe('the "What I remember about you" panel (item M3; Decision 80)', () => {
-  it('lists the notes, marks a pending suggestion as unused until kept, and deletes or keeps one', async () => {
+describe('the "What I remember about you" panel (v2 plan 6.9, item 3.5; Decision 93)', () => {
+  it('lists suggestions first, then kept items under their kind, then those no longer current', async () => {
+    open({ 'GET /api/memory': reply(200, NOTES) })
+
+    expect(await screen.findByRole('list', { name: 'Suggested from your conversations' })).toHaveTextContent('Worried about maths')
+    expect(screen.getByRole('list', { name: 'Goals' })).toHaveTextContent('I want to work in Mombasa')
+    expect(screen.getByRole('list', { name: 'Goals' })).toHaveTextContent('In your own words.')
+    expect(screen.getByRole('list', { name: 'Progress' })).toHaveTextContent('From what you did on the platform.')
+    expect(screen.getByRole('list', { name: 'No longer current' })).toHaveTextContent('Must stay in Kisumu')
+    expect(screen.queryByRole('button', { name: 'Edit: Must stay in Kisumu' })).not.toBeInTheDocument()
+  })
+
+  it("changes an item's words, and sends nothing for an empty edit", async () => {
+    const api = open({
+      'GET /api/memory': [reply(200, NOTES), reply(200, NOTES)],
+      'PUT /api/memory/1': reply(204),
+    })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit: I want to work in Mombasa' }))
+    const box = screen.getByRole('textbox', { name: 'Change the words' })
+    await userEvent.clear(box)
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    await userEvent.type(box, 'I want to work in Kilifi')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(api.count('PUT /api/memory/1')).toBe(1)
+    expect(api.bodyOf('PUT /api/memory/1')).toEqual({ content: 'I want to work in Kilifi' })
+    expect(api.unexpected).toEqual([])
+  })
+
+  it('marks a pending suggestion as unused until kept, and deletes or keeps one', async () => {
     const api = open({
       'GET /api/memory': reply(200, NOTES),
       'DELETE /api/memory/1': reply(204),
