@@ -74,21 +74,27 @@ public record AssistantProperties(@DefaultValue Screen screen, @DefaultValue Ent
     /**
      * @param enabled off, nothing is remembered across conversations and the panel says memory is unavailable; on, each student
      *        still has their own switch (Decision 80(b))
-     * @param maxTokens the memory block's cap in the prompt, in estimated tokens (about 1.7 a word)
-     * @param extraction {@code off} on this server (M2 costs a model call); {@code idle} runs it in idle time
+     * @param maxTokens the memory block's cap in the prompt, in estimated tokens: the core, the items nearest the first message and
+     *        the last conversation's summary (v2 plan 6.9's "about 800"; plan M-09 and M-25)
+     * @param extraction {@code quiet}: once a conversation has gone quiet, a background job summarises it, proposes items the student
+     *        must keep and writes "Welcome back" (Decision 93); {@code off}: none of that
+     * @param quietAfter how long after its last message a conversation counts as quiet
+     * @param maxReadTokens the most of a conversation the background job reads at once, newest first, in estimated tokens
+     * @param digestEvery how often quiet conversations are looked for (read by {@link ConversationDigest}'s schedule)
      */
-    public record Memory(@DefaultValue("true") boolean enabled, @DefaultValue("80") int maxTokens,
-            @DefaultValue("off") String extraction) {
+    public record Memory(@DefaultValue("true") boolean enabled, @DefaultValue("800") int maxTokens,
+            @DefaultValue("quiet") String extraction, @DefaultValue("30m") java.time.Duration quietAfter,
+            @DefaultValue("12000") int maxReadTokens, @DefaultValue("5m") java.time.Duration digestEvery) {
 
         public Memory {
-            if (!"off".equals(extraction) && !"idle".equals(extraction)) {
-                throw new IllegalStateException("app.assistant.memory.extraction must be off or idle.");
+            if (!"off".equals(extraction) && !"quiet".equals(extraction)) {
+                throw new IllegalStateException("app.assistant.memory.extraction must be off or quiet.");
             }
         }
 
-        /** Whether extracted notes are proposed in idle time (item M2). */
+        /** Whether quiet conversations are read for items, a summary and a greeting (v2 plan 6.9). */
         public boolean extracting() {
-            return enabled && "idle".equals(extraction);
+            return enabled && "quiet".equals(extraction);
         }
     }
 
@@ -100,7 +106,7 @@ public record AssistantProperties(@DefaultValue Screen screen, @DefaultValue Ent
      *        with their passages; with {@code prompt.carry-passages} on, Decision 65's sawtooth decides, and the summary covers
      *        the turns it drops (Decision 80(c))
      */
-    public record Summary(@DefaultValue("on") String mode, @DefaultValue("120") int maxTokens,
+    public record Summary(@DefaultValue("on") String mode, @DefaultValue("300") int maxTokens,
             @DefaultValue("2") int verbatimExchanges) {
 
         public Summary {

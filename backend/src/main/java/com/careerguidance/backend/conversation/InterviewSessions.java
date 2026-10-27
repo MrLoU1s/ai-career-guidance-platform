@@ -59,7 +59,8 @@ public class InterviewSessions {
             return describe(saved, titleOf(careerId));
         });
         // remembered for later conversations, when the student's memory is on (item M3)
-        memory.noteCareer(userId, MemoryStore.Topic.INTERVIEW_PRACTISED, opening.state().focusCareerId());
+        memory.noteCareer(userId, MemoryStore.Topic.INTERVIEW_PRACTISED, opening.state().focusCareerId(),
+                "interview:" + started.conversationId());
         return started;
     }
 

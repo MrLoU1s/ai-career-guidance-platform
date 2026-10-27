@@ -33,12 +33,31 @@ public class StarterQuestions {
         this.memory = memory;
     }
 
+    /** A suggestion waiting for the student, as the keep card shows it. */
+    public record Suggested(long id, String kind, String content, String proposal, String replacing) {
+    }
+
     /**
-     * "Welcome back" (item M3): a fixed greeting from the student's latest note about a career, with no model call. Null when
-     * memory is off for them or they have no such note.
+     * "Welcome back" (v2 plan 6.9): the greeting the memory job wrote from the student's kept items and their last conversation;
+     * else the fixed one from their latest event (item M3). Null when memory is off for them or there is neither.
      */
     public String welcome(long userId) {
-        return memory.latestCareerNote(userId).map(StarterQuestions::welcome).orElse(null);
+        return memory.welcome(userId).map(MemoryStore.Welcome::greeting)
+                .or(() -> memory.latestCareerNote(userId).map(StarterQuestions::welcome)).orElse(null);
+    }
+
+    /** The suggestions waiting for the student to keep, oldest first; none when memory is off. */
+    public List<Suggested> pending(long userId) {
+        if (!memory.enabled(userId)) {
+            return List.of();
+        }
+        List<com.careerguidance.backend.memory.Memory> items = memory.list(userId);
+        java.util.Map<Long, String> texts = new java.util.HashMap<>();
+        items.forEach(item -> texts.put(item.id(), item.content()));
+        return items.reversed().stream().filter(com.careerguidance.backend.memory.Memory::pending)
+                .map(item -> new Suggested(item.id(), item.kind().name(), item.content(), item.proposal().name(),
+                        item.replaces() == null ? null : texts.get(item.replaces())))
+                .toList();
     }
 
     static String welcome(MemoryStore.CareerNote note) {
@@ -50,8 +69,18 @@ public class StarterQuestions {
         };
     }
 
+    /** The greeting's own questions first, then those built from the profile and recommendations: three at most. */
     public List<String> forUser(long userId) {
-        return compose(profiles.view(userId).declaredSkills(), context.lastRecommendedCareers(userId));
+        List<String> questions = new ArrayList<>(memory.welcome(userId).map(MemoryStore.Welcome::followUps).orElse(List.of()));
+        for (String question : compose(profiles.view(userId).declaredSkills(), context.lastRecommendedCareers(userId))) {
+            if (questions.size() >= 3) {
+                break;
+            }
+            if (!questions.contains(question)) {
+                questions.add(question);
+            }
+        }
+        return questions.subList(0, Math.min(3, questions.size()));
     }
 
     /** At most three: a first career, a first skill, a second career, then general questions. */

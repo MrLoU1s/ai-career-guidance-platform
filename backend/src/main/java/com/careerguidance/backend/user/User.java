@@ -54,10 +54,10 @@ public class User {
     private int consentVersion;
 
     /**
-     * The current consent statement: 1 was version 1's (a model on the same server), 2 is version 2's (Decision 90). Raised in
-     * the same change as the statement's text, so an older account is asked again.
+     * The current consent statement: 1 was version 1's (a model on the same server), 2 is version 2's (Decision 90), 3 adds memory
+     * version 2 (Decision 93(h)). Raised in the same change as the statement's text, so an older account is asked again.
      */
-    public static final int CONSENT_VERSION = 2;
+    public static final int CONSENT_VERSION = 3;
 
     protected User() {
         // for JPA

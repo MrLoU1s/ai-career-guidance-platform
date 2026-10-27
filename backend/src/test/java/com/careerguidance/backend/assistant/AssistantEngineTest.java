@@ -56,7 +56,7 @@ class AssistantEngineTest {
         engine = new AssistantEngine(new GenerationGuard(2, 2), messages, embeddings, student, screen, fixed, turn, flows, memoryContext,
                 summaries, remember, memory);
         when(messages.findByConversationIdOrderByIdAsc(anyLong())).thenReturn(List.of());
-        when(memoryContext.choose(anyLong(), any())).thenAnswer(call -> call.getArgument(1));
+        when(memoryContext.choose(anyLong(), anyLong(), any(), any())).thenAnswer(call -> call.getArgument(2));
         when(embeddings.embed(any())).thenReturn(List.of(new float[] {1f}));
         when(fixed.distress()).thenReturn(new Reply("The support message.", new Grounding("v", List.of())));
         when(fixed.payAndDemand()).thenReturn(new Reply("The pay reply.", new Grounding("v", List.of())));
@@ -147,6 +147,6 @@ class AssistantEngineTest {
 
         assertThat(reply.state().focusCareerId()).isEqualTo("C014");
         assertThat(reply.meta()).containsEntry("focus", "C014");
-        verify(memory).noteCareer(STUDENT, MemoryStore.Topic.LOOKED_AT, "C014");
+        verify(memory).noteCareer(STUDENT, MemoryStore.Topic.LOOKED_AT, "C014", "conversation:1");
     }
 }

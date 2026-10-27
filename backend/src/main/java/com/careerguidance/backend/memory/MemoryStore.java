@@ -1,31 +1,35 @@
 package com.careerguidance.backend.memory;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * What the assistant remembers about a student across conversations (items M2 and M3; Decision 80), behind an interface so
- * the store can move (design record 3.6) without the assistant noticing.
+ * What the assistant knows about a student across conversations (v2 plan 6.9; Decision 93), behind an interface so the store can
+ * move (design record 3.6) without the assistant noticing.
  *
- * <p>Every method takes the student from the caller, and the caller takes it from the verified token: no method reads or
- * changes another student's notes (design record 3.9). With memory off, for the server or for the student, nothing is
- * written and nothing is read for a prompt.
+ * <p>Every method takes the student from the caller, and the caller takes it from the verified token or from a row the student
+ * owns: no method reads or changes another student's items (design record 3.9). With memory off, for the server or for the
+ * student, nothing is written and nothing is read for a prompt or a greeting. A pending item is never read for either.
  */
 public interface MemoryStore {
 
-    /** The longest a note's text may be, in characters. */
-    int MAX_CONTENT = 200;
+    /** The longest an item's text may be, in characters (the plan's 400). */
+    int MAX_CONTENT = 400;
 
-    /** The most notes a student may keep in their own words. */
-    int MAX_STATED = 20;
+    /** The most items a student may keep in their own words. */
+    int MAX_STATED = 40;
 
-    /** The most careers in focus remembered; older ones are forgotten first. The consent statement names this number (S1). */
+    /** The most items a student may have in all, pending and retired included. */
+    int MAX_ITEMS = 120;
+
+    /** The most careers in focus remembered; older ones are forgotten first. The consent statement names this number. */
     int MAX_CAREERS_LOOKED_AT = 5;
 
-    /** The most suggestions waiting for the student at once (item M2). */
+    /** The most suggestions waiting for the student at once. */
     int MAX_PENDING = 10;
 
-    /** What a derived note is about, with the words its text starts with. */
+    /** What an event is about, with the words its text starts with. */
     enum Topic {
         LOOKED_AT("focus", "Looked at "),
         CV_REVIEWED("cv", "Reviewed a CV for "),
@@ -47,7 +51,7 @@ public interface MemoryStore {
             return lead;
         }
 
-        /** The stored topic of a note about this career, for example {@code focus:C014}. */
+        /** The stored topic of an event about this career, for example {@code focus:C014}. */
         public String of(String careerId) {
             return key + ":" + careerId;
         }
@@ -67,8 +71,24 @@ public interface MemoryStore {
         }
     }
 
-    /** The latest derived note about a career, with the career's title, for the fixed "Welcome back" greeting. */
+    /** The latest event about a career, with the career's title, for the fixed "Welcome back" greeting. */
     record CareerNote(Topic topic, String careerTitle) {
+    }
+
+    /**
+     * One change the background job proposes (v2 plan 6.9): an item to add, or an update or retirement of a kept item it names.
+     *
+     * @param target the kept item an update or retirement changes; null for an addition
+     */
+    record Suggestion(Memory.Proposal proposal, Memory.Kind kind, String content, Long target) {
+    }
+
+    /** The model-written "Welcome back" and the questions offered with it (v2 plan 6.9). */
+    record Welcome(String greeting, List<String> followUps) {
+    }
+
+    /** A conversation's summary (v2 plan 6.9), with the day the conversation started. */
+    record Recap(long conversationId, String content, java.time.Instant startedAt) {
     }
 
     /** Whether memory is on for this student: the server's setting and their own switch. */
@@ -77,51 +97,94 @@ public interface MemoryStore {
     /** The student's own switch, whatever the server's setting. */
     boolean switchedOn(long userId);
 
-    /** Switches memory on or off for the student; off deletes every note they have (Decision 80(a)). */
+    /** Switches memory on or off for the student; off deletes every item, summary of a conversation and greeting they have. */
     void setEnabled(long userId, boolean on);
 
-    /** Every note the student has, pending suggestions included, newest first. */
+    /** Every item the student has, pending and retired included, newest first. */
     List<Memory> list(long userId);
 
-    /** The notes the assistant may use, newest first; empty when memory is off. */
+    /** One of the student's own items, in any status. */
+    Optional<Memory> find(long userId, long itemId);
+
+    /** The items the assistant may use (kept), newest first; empty when memory is off. */
     List<Memory> usable(long userId);
 
-    /** The usable notes among {@code ids}, in the order of {@code ids}; a deleted one is simply absent. Empty when memory is off. */
+    /** The usable items among {@code ids}, in the order of {@code ids}; a deleted one is simply absent. Empty when memory is off. */
     List<Memory> usableByIds(long userId, List<Long> ids);
 
-    /** Remembers that something happened about a career; a repeat refreshes the same note. Nothing when memory is off. */
-    void noteCareer(long userId, Topic topic, String careerId);
+    /**
+     * The usable items closest in meaning to {@code vector}, nearest first, leaving out {@code excluded}; items with no embedding
+     * yet are not found. Empty when memory is off.
+     */
+    List<Memory> nearest(long userId, float[] vector, int limit, Collection<Long> excluded);
+
+    /** Remembers that something happened about a career; a repeat refreshes the same item. Nothing when memory is off. */
+    void noteCareer(long userId, Topic topic, String careerId, String evidence);
 
     /**
-     * Keeps a note in the student's own words, after their click. Empty when memory is off, the words are empty once cleaned,
-     * or the student already keeps {@link #MAX_STATED} such notes; an identical note is returned as it is.
+     * Keeps an item in the student's own words, after their click. Empty when memory is off, the words are empty once cleaned, or
+     * the student already keeps {@link #MAX_STATED} such items; an identical item is returned as it is.
      */
-    Optional<Memory> remember(long userId, String words);
+    Optional<Memory> remember(long userId, Memory.Kind kind, String words);
 
-    /** Stores the model's suggestions as pending notes (item M2; Decision 80(d)); repeats of an existing note are skipped. */
-    int suggest(long userId, List<String> notes);
+    /**
+     * Stores the background job's proposals as pending items (Decision 80(d)): a repeat of an item the student has, an update or
+     * retirement of anything but their own kept item, and anything past {@link #MAX_PENDING} waiting are skipped.
+     *
+     * @return how many were stored
+     */
+    int suggest(long userId, List<Suggestion> suggestions, String evidence);
 
-    /** Keeps a pending suggestion; false if it is not the student's own pending note. */
-    boolean keep(long userId, long memoryId);
+    /** Keeps a pending item, applying its proposal; false if it is not the student's own pending item. */
+    boolean keep(long userId, long itemId);
 
-    /** Deletes one note; false if it is not the student's own. */
-    boolean delete(long userId, long memoryId);
+    /**
+     * Changes the text of one of the student's own pending or kept items; a kept item becomes their own words. False if it is not
+     * theirs, is retired, or the words are empty once cleaned.
+     */
+    boolean edit(long userId, long itemId, String words);
 
-    /** Deletes every note the student has; the number deleted. */
+    /** Deletes one item; false if it is not the student's own. */
+    boolean delete(long userId, long itemId);
+
+    /** Deletes every item, conversation summary and greeting the student has; the number of items deleted. */
     int clear(long userId);
 
-    /** The latest derived note about a career, for "Welcome back"; empty when memory is off or there is none. */
+    /** The latest event about a career, for the fixed "Welcome back"; empty when memory is off or there is none. */
     Optional<CareerNote> latestCareerNote(long userId);
 
+    /** The model-written greeting, if one is current; empty when memory is off. */
+    Optional<Welcome> welcome(long userId);
+
+    /** Stores the student's greeting, replacing any before; nothing when memory is off. */
+    void writeWelcome(long userId, long conversationId, Welcome welcome);
+
+    /** The summary of the student's latest summarised conversation other than {@code excluded}; empty when memory is off. */
+    Optional<Recap> latestRecap(long userId, long excluded);
+
+    /** The summary of one of the student's own conversations; empty when memory is off or it has none. */
+    Optional<Recap> recap(long userId, long conversationId);
+
     /**
-     * A student's words made safe to keep and to sit in a prompt: no brackets, braces, angle brackets, backticks or control
-     * characters (so nothing can close a block or pose as a marker), one line, at most {@link #MAX_CONTENT} characters.
+     * Records that the background job has read one of the student's own conversations up to message {@code through}, with the
+     * conversation's summary when it wrote one (null leaves the summary as it was). Nothing when memory is off.
+     */
+    void saveDigest(long userId, long conversationId, String recap, long through);
+
+    /**
+     * A student's or a model's words made safe to keep and to sit in a prompt: no brackets, braces, angle brackets, backticks or
+     * control characters (so nothing can close a block or pose as a marker), one line, at most {@link #MAX_CONTENT} characters.
      */
     static String clean(String words) {
+        return clean(words, MAX_CONTENT);
+    }
+
+    /** As {@link #clean(String)}, cut at {@code max} characters. */
+    static String clean(String words, int max) {
         if (words == null) {
             return "";
         }
         String text = words.replaceAll("[\\p{Cntrl}\\[\\]{}<>`]", " ").replaceAll("\\s+", " ").strip();
-        return text.length() > MAX_CONTENT ? text.substring(0, MAX_CONTENT).strip() : text;
+        return text.length() > max ? text.substring(0, max).strip() : text;
     }
 }

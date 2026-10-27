@@ -55,6 +55,8 @@ services:
       APP_WEBSEARCH_API_KEY: ${APP_WEBSEARCH_API_KEY:-}
       # Decision 89(d): off unless the researcher turns on the anonymous Strathmore pilot box at the end of the interest check.
       APP_INTEREST_PILOT_ENABLED: ${INTEREST_PILOT_ENABLED:-false}
+      # Decision 93: "quiet" reads each finished conversation once for memory (one background model call); "off" stops it.
+      APP_ASSISTANT_MEMORY_EXTRACTION: ${MEMORY_EXTRACTION:-quiet}
       # IR-03: the recommender, by service name (Decision 56).
       APP_RECOMMENDER_BASE_URL: http://recommender:8000
     volumes:

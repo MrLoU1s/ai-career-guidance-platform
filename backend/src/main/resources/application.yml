@@ -201,14 +201,20 @@ app:
     student-block: # P1, P2; 80 was the slow model's (plan M-09)
       enabled: true
       max-tokens: 400
-    memory: # M2, M3 (Decision 80): each student also has their own switch, on the Profile screen
+    memory: # v2 plan 6.9 (Decision 93): each student also has their own switch, on the Profile screen
       enabled: true
-      max-tokens: 80
-      # M2 costs a model call per finished conversation; "idle" proposes notes the student must keep before they are used
-      extraction: "off"
+      # the core, the items nearest the first message and the last conversation's summary (80 was the slow model's: M-25)
+      max-tokens: 800
+      # "quiet": a conversation quiet this long (or followed by a new one) is read once in the background for its summary,
+      # suggested items the student must keep before they are used, and "Welcome back"; "off": none of that
+      extraction: "quiet"
+      quiet-after: 30m
+      digest-every: 5m
+      max-read-tokens: 12000
     summary: # M1 (Decision 80(c)): covers the turns a prompt leaves out, written when a prompt first needs it (Decision 92(c))
       mode: "on"
-      max-tokens: 120
+      # 120 was the slow model's (M-09); the summary now keeps both sides (Decision 93(f))
+      max-tokens: 300
       verbatim-exchanges: 2
     prompt: # section 3.4; freeze
       # Decision 92(c): a guidance turn replays its earlier turns as they were sent, tool rounds and all, within this many tokens

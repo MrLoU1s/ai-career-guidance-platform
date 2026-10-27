@@ -162,7 +162,7 @@ public class CvReviewService {
                     career == null ? null : career.careerId(), text, feedback, grounding, Instant.now(clock))));
             if (career != null) {
                 // remembered for later conversations, when the student's memory is on (item M3)
-                memory.noteCareer(userId, MemoryStore.Topic.CV_REVIEWED, career.careerId());
+                memory.noteCareer(userId, MemoryStore.Topic.CV_REVIEWED, career.careerId(), "cv-review:" + saved.getId());
             }
             return view(saved, careerTitles());
         } catch (DataIntegrityViolationException e) {

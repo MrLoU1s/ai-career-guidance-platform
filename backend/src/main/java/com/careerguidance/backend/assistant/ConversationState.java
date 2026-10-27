@@ -22,9 +22,11 @@ import java.util.Map;
  * @param memoryIds the notes chosen for this conversation's prompt at its first turn with memory on, in the order they are
  *        shown; null until they are chosen, empty when there were none (Decision 80(e))
  * @param endedFlow the flow the conversation last left, finished or stopped, until it enters a flow again; null if none
+ * @param recapFrom the earlier conversation whose summary this conversation's prompt carries, chosen with the items (v2 plan 6.9;
+ *        Decision 93); null for none. An identifier, never the summary's text
  */
 public record ConversationState(String focusCareerId, List<String> listedCareerIds, String goal, String flow,
-        String step, String lastIntent, List<Long> memoryIds, String endedFlow) {
+        String step, String lastIntent, List<Long> memoryIds, String endedFlow, Long recapFrom) {
 
     public static final String GUIDANCE = "guidance";
 
@@ -32,6 +34,12 @@ public record ConversationState(String focusCareerId, List<String> listedCareerI
         listedCareerIds = listedCareerIds == null ? List.of() : List.copyOf(listedCareerIds);
         flow = flow == null ? GUIDANCE : flow;
         memoryIds = memoryIds == null ? null : List.copyOf(memoryIds);
+    }
+
+    /** A state that carries no earlier conversation's summary. */
+    public ConversationState(String focusCareerId, List<String> listedCareerIds, String goal, String flow, String step,
+            String lastIntent, List<Long> memoryIds, String endedFlow) {
+        this(focusCareerId, listedCareerIds, goal, flow, step, lastIntent, memoryIds, endedFlow, null);
     }
 
     /** A state that has finished no flow. */
@@ -47,7 +55,7 @@ public record ConversationState(String focusCareerId, List<String> listedCareerI
     }
 
     public static ConversationState empty() {
-        return new ConversationState(null, List.of(), null, GUIDANCE, null, null, null, null);
+        return new ConversationState(null, List.of(), null, GUIDANCE, null, null, null, null, null);
     }
 
     /** Reads the stored map; a missing key, or a stored value of an unexpected kind, reads as empty. */
@@ -68,9 +76,10 @@ public record ConversationState(String focusCareerId, List<String> listedCareerI
                 }
             }
         }
+        Long recap = stored.get("recap") instanceof Number number ? number.longValue() : null;
         return new ConversationState(text(stored.get("focus")), listed, text(stored.get("goal")),
                 text(stored.get("flow")), text(stored.get("step")), text(stored.get("last_intent")), memory,
-                text(stored.get("ended")));
+                text(stored.get("ended")), recap);
     }
 
     /** The map stored in {@code conversations.state}; absent values are left out. */
@@ -98,23 +107,27 @@ public record ConversationState(String focusCareerId, List<String> listedCareerI
         if (endedFlow != null) {
             map.put("ended", endedFlow);
         }
+        if (recapFrom != null) {
+            map.put("recap", recapFrom);
+        }
         return map;
     }
 
     /** The state with another career in focus (a tool read it: Decision 92(b)). */
     public ConversationState withFocus(String careerId) {
-        return new ConversationState(careerId, listedCareerIds, goal, flow, step, lastIntent, memoryIds, endedFlow);
+        return new ConversationState(careerId, listedCareerIds, goal, flow, step, lastIntent, memoryIds, endedFlow, recapFrom);
     }
 
     /** The state of a conversation that has entered a flow (items G1, G2, G4) at the given step. */
     public ConversationState inFlow(String newFlow, String newStep, String newGoal) {
-        return new ConversationState(focusCareerId, listedCareerIds, newGoal, newFlow, newStep, lastIntent, memoryIds, null);
+        return new ConversationState(focusCareerId, listedCareerIds, newGoal, newFlow, newStep, lastIntent, memoryIds, null,
+                recapFrom);
     }
 
     /** The state of a conversation that has left its flow and is guidance again, remembering which flow it left. */
     public ConversationState leaveFlow() {
         return new ConversationState(focusCareerId, listedCareerIds, null, GUIDANCE, null, lastIntent, memoryIds,
-                GUIDANCE.equals(flow) ? endedFlow : flow);
+                GUIDANCE.equals(flow) ? endedFlow : flow, recapFrom);
     }
 
     /**
@@ -122,16 +135,22 @@ public record ConversationState(String focusCareerId, List<String> listedCareerI
      * remembered as finished, so a later "what now?" does not say the student finished what they only began (Decision 83(g)(1)).
      */
     public ConversationState abandonFlow() {
-        return new ConversationState(focusCareerId, listedCareerIds, null, GUIDANCE, null, lastIntent, memoryIds, null);
+        return new ConversationState(focusCareerId, listedCareerIds, null, GUIDANCE, null, lastIntent, memoryIds, null,
+                recapFrom);
     }
 
     public ConversationState withListed(List<String> careerIds) {
-        return new ConversationState(focusCareerId, careerIds, goal, flow, step, lastIntent, memoryIds, endedFlow);
+        return new ConversationState(focusCareerId, careerIds, goal, flow, step, lastIntent, memoryIds, endedFlow, recapFrom);
     }
 
-    /** The state with this conversation's notes chosen (Decision 80(e)). */
+    /** The state with this conversation's items chosen (Decision 80(e)), and no earlier conversation's summary. */
     public ConversationState withMemory(List<Long> ids) {
-        return new ConversationState(focusCareerId, listedCareerIds, goal, flow, step, lastIntent, ids, endedFlow);
+        return withMemory(ids, null);
+    }
+
+    /** The state with this conversation's items and the earlier conversation whose summary it carries chosen (Decision 93). */
+    public ConversationState withMemory(List<Long> ids, Long recap) {
+        return new ConversationState(focusCareerId, listedCareerIds, goal, flow, step, lastIntent, ids, endedFlow, recap);
     }
 
     private static String text(Object value) {

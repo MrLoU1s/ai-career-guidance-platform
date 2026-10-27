@@ -10,7 +10,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.careerguidance.backend.assistant.AssistantEngine;
 import com.careerguidance.backend.assistant.ConversationState;
-import com.careerguidance.backend.assistant.MemoryExtraction;
+import com.careerguidance.backend.assistant.ConversationDigest;
 import com.careerguidance.backend.assistant.Reply;
 import com.careerguidance.backend.assistant.TurnListener;
 import com.careerguidance.backend.knowledge.DocumentRegister;
@@ -31,29 +31,29 @@ public class ConversationService {
     private final AssistantEngine assistant;
     private final GenerationGuard guard;
     private final TransactionTemplate tx;
-    private final MemoryExtraction extraction;
+    private final ConversationDigest digest;
     private final GapLog gaps;
 
     public ConversationService(ConversationRepository conversations, MessageRepository messages,
             DocumentRegister register, AssistantEngine assistant, GenerationGuard guard, TransactionTemplate tx,
-            MemoryExtraction extraction, GapLog gaps) {
+            ConversationDigest digest, GapLog gaps) {
         this.conversations = conversations;
         this.messages = messages;
         this.register = register;
         this.assistant = assistant;
         this.guard = guard;
         this.tx = tx;
-        this.extraction = extraction;
+        this.digest = digest;
         this.gaps = gaps;
     }
 
     /** The words stored for the student's press of "Show me a stronger version": the server's own, whatever the client sent. */
     static final String REWRITE_QUESTION = "Show me a stronger version";
 
-    /** A new conversation; the student's previous one is now finished, so its notes may be proposed in idle time (item M2). */
+    /** A new conversation; the student's earlier ones are now finished, so they are read for memory (v2 plan 6.9). */
     public ConversationView start(long userId) {
         Conversation saved = conversations.save(new Conversation(userId, Instant.now()));
-        extraction.afterNewConversation(userId, saved.getId());
+        digest.afterNewConversation(userId, saved.getId());
         return ConversationView.of(saved, null);
     }
 
@@ -75,7 +75,7 @@ public class ConversationService {
             messages.save(Message.fromAssistant(saved.getId(), opening.text(), opening.grounding(), opening.meta(), Instant.now()));
             return ConversationView.of(saved, null);
         });
-        extraction.afterNewConversation(userId, started.conversationId());
+        digest.afterNewConversation(userId, started.conversationId());
         return started;
     }
 

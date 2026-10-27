@@ -115,7 +115,7 @@ class PersonalDataSchemaTest {
         // recommendation tables Sprint 2 adds (task 5.3), which hang from the profile, not from users directly, and
         // the CV reviews of Sprint 3 (task 5.4), whose key to career_records does not cascade and is allowed to.
         assertThat(covered(edges)).contains("users", "student_profiles", "password_tokens", "conversations", "messages",
-                "recommendations", "recommendation_items", "cv_reviews", "student_memory", "conversation_summaries",
+                "recommendations", "recommendation_items", "cv_reviews", "student_facts", "student_welcome", "conversation_summaries",
                 "interest_results", "interest_cards");
         // and the pilot's anonymous table is the one table outside the cascade, named above with its reason
         assertThat(covered(edges)).doesNotContain("interest_pilot_responses");
@@ -141,7 +141,8 @@ class PersonalDataSchemaTest {
 
         for (String column : List.of("conversations.state", "conversations.kind", "conversations.career_id", "messages.meta",
                 "messages.trace",
-                "messages.helpful", "messages.grounding", "student_memory.content", "conversation_summaries.content",
+                "messages.helpful", "messages.grounding", "student_facts.content", "student_facts.embedding", "student_facts.evidence",
+                "student_welcome.greeting", "student_welcome.follow_ups", "conversations.recap", "conversation_summaries.content",
                 "users.memory_enabled", "interest_results.score_r", "interest_results.score_i", "interest_results.score_a",
                 "interest_results.score_s", "interest_results.score_e", "interest_results.score_c",
                 "interest_results.instrument", "interest_results.scale", "interest_results.taken_at", "interest_cards.position",

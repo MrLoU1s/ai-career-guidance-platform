@@ -2,6 +2,9 @@ package com.careerguidance.backend.memory;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,21 +24,28 @@ import org.springframework.web.server.ResponseStatusException;
 import com.careerguidance.backend.assistant.AssistantProperties;
 
 /**
- * The "What I remember about you" panel (item M3; Decision 80), student only. The notes are always the caller's own: the
- * student comes from the token's subject, never from the request, so no student can name another's note (NFR-05, DR-08).
- * The panel lists the notes, deletes one, clears them all, keeps a pending suggestion, and switches memory off, which deletes
- * them. A note in the student's own words is added only by their press of Remember under the chat's offer.
+ * The "What I remember about you" panel (v2 plan 6.9; Decision 93), student only. The items are always the caller's own: the
+ * student comes from the token's subject, never from the request, so no student can name another's item (NFR-05, DR-08). The
+ * panel lists the items by kind, edits one, deletes one, deletes them all, keeps a pending suggestion, and switches memory off,
+ * which deletes them. An item in the student's own words is added only by their press of Remember under the chat's offer.
  */
 @RestController
 @RequestMapping("/api/memory")
 @PreAuthorize("hasRole('STUDENT')")
 public class MemoryController {
 
-    /** One note as the panel shows it; {@code pending} marks a suggestion the student has not kept (Decision 80(d)). */
-    public record NoteView(long id, String kind, String content, boolean pending, Instant updatedAt) {
+    /**
+     * One item as the panel shows it. {@code pending} marks a suggestion the student has not kept (Decision 80(d)); for a pending
+     * update or retirement, {@code replacing} is the text of the student's own kept item it would change.
+     */
+    public record NoteView(long id, String kind, String content, String source, String status, boolean pending,
+            String proposal, String replacing, Instant updatedAt) {
 
-        static NoteView of(Memory note) {
-            return new NoteView(note.id(), note.kind().name(), note.content(), !note.confirmed(), note.updatedAt());
+        static NoteView of(Memory item, Map<Long, Memory> byId) {
+            Memory target = item.replaces() == null ? null : byId.get(item.replaces());
+            return new NoteView(item.id(), item.kind().name(), item.content(), item.source().name(), item.status().name(),
+                    item.pending(), item.proposal() == null ? null : item.proposal().name(),
+                    target == null ? null : target.content(), item.updatedAt());
         }
     }
 
@@ -46,7 +56,11 @@ public class MemoryController {
     public record MemoryView(boolean available, boolean enabled, List<NoteView> notes) {
     }
 
-    public record RememberRequest(String content) {
+    /** @param kind one of {@link Memory.Kind}'s names; a note when absent */
+    public record RememberRequest(String content, String kind) {
+    }
+
+    public record EditRequest(String content) {
     }
 
     public record SwitchRequest(Boolean enabled) {
@@ -63,10 +77,12 @@ public class MemoryController {
     @GetMapping
     public MemoryView view(@AuthenticationPrincipal Jwt token) {
         long userId = ownerOf(token);
-        return new MemoryView(available, memory.switchedOn(userId), memory.list(userId).stream().map(NoteView::of).toList());
+        List<Memory> items = memory.list(userId);
+        Map<Long, Memory> byId = items.stream().collect(Collectors.toMap(Memory::id, Function.identity()));
+        return new MemoryView(available, memory.switchedOn(userId), items.stream().map(item -> NoteView.of(item, byId)).toList());
     }
 
-    /** The student pressed Remember under the chat's offer. Refused when memory is off, the note is empty, or the list is full. */
+    /** The student pressed Remember under the chat's offer. Refused when memory is off, the item is empty, or the list is full. */
     @PostMapping
     public ResponseEntity<NoteView> remember(@AuthenticationPrincipal Jwt token, @RequestBody RememberRequest request) {
         long userId = ownerOf(token);
@@ -77,7 +93,9 @@ public class MemoryController {
         if (MemoryStore.clean(words).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "There is nothing to remember.");
         }
-        return memory.remember(userId, words).map(note -> ResponseEntity.status(HttpStatus.CREATED).body(NoteView.of(note)))
+        Memory.Kind kind = request.kind() == null ? Memory.Kind.NOTE : Memory.Kind.parse(request.kind())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "That is not a kind of note."));
+        return memory.remember(userId, kind, words).map(item -> ResponseEntity.status(HttpStatus.CREATED).body(NoteView.of(item, Map.of())))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "You already keep " + MemoryStore.MAX_STATED
                         + " notes in your own words. Delete one on your Profile screen first."));
     }
@@ -85,6 +103,16 @@ public class MemoryController {
     @PostMapping("/{id}/keep")
     public ResponseEntity<Void> keep(@AuthenticationPrincipal Jwt token, @PathVariable long id) {
         return memory.keep(ownerOf(token), id) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
+    }
+
+    /** The student changed an item's words in the panel. Not found for anything but their own pending or kept item. */
+    @PutMapping("/{id}")
+    public ResponseEntity<Void> edit(@AuthenticationPrincipal Jwt token, @PathVariable long id, @RequestBody EditRequest request) {
+        String words = request == null ? null : request.content();
+        if (MemoryStore.clean(words).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A note cannot be empty. Delete it instead.");
+        }
+        return memory.edit(ownerOf(token), id, words) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
 
     @DeleteMapping("/{id}")
@@ -98,7 +126,7 @@ public class MemoryController {
         return ResponseEntity.noContent().build();
     }
 
-    /** Switching memory off deletes every note (Decision 80(a)); switching it on keeps nothing from before. */
+    /** Switching memory off deletes every item (Decision 80(a)); switching it on keeps nothing from before. */
     @PutMapping("/switch")
     public MemoryView setSwitch(@AuthenticationPrincipal Jwt token, @RequestBody SwitchRequest request) {
         if (request == null || request.enabled() == null) {

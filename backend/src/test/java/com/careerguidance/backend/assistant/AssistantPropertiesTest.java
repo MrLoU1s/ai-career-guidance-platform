@@ -22,9 +22,10 @@ class AssistantPropertiesTest {
         runner.run(context -> {
             AssistantProperties settings = context.getBean(AssistantProperties.class);
             assertThat(settings.studentBlock().maxTokens()).isEqualTo(400);
-            assertThat(settings.memory().maxTokens()).isEqualTo(80);
-            assertThat(settings.memory().extraction()).isEqualTo("off");
-            assertThat(settings.summary().maxTokens()).isEqualTo(120);
+            assertThat(settings.memory().maxTokens()).isEqualTo(800);
+            assertThat(settings.memory().extraction()).isEqualTo("quiet");
+            assertThat(settings.memory().quietAfter()).isEqualTo(java.time.Duration.ofMinutes(30));
+            assertThat(settings.summary().maxTokens()).isEqualTo(300);
             assertThat(settings.summary().on()).isTrue();
             assertThat(settings.answer().maxTokens()).isEqualTo(1200);
             assertThat(settings.tools().maxRounds()).isEqualTo(4);

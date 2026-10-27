@@ -51,16 +51,17 @@ public class ConversationController {
     }
 
     /**
-     * Three questions for an empty conversation (item P3), from the caller's own profile and recommendations, and the fixed
-     * "Welcome back" greeting from their latest note (item M3), or null for none.
+     * What an empty conversation offers, all the caller's own: three questions (item P3; the greeting's own first, v2 plan 6.9),
+     * "Welcome back" (the model's from their kept items and last conversation, else the fixed one from their latest event; null for
+     * none), and the items the memory job suggested that wait for them to keep (Decision 80(d)), for the keep card.
      */
-    public record StartersView(List<String> questions, String welcome) {
+    public record StartersView(List<String> questions, String welcome, List<StarterQuestions.Suggested> pending) {
     }
 
     @GetMapping("/starters")
     public StartersView starters(@AuthenticationPrincipal Jwt token) {
         long userId = ownerOf(token);
-        return new StartersView(starters.forUser(userId), starters.welcome(userId));
+        return new StartersView(starters.forUser(userId), starters.welcome(userId), starters.pending(userId));
     }
 
     @PostMapping

@@ -76,7 +76,7 @@ public class AssistantEngine {
     public Reply run(long userId, long conversationId, ConversationState state, String question, TurnListener listener) {
         return guard.forStudent(userId, () -> {
             List<Message> history = messages.findByConversationIdOrderByIdAsc(conversationId);
-            ConversationState chosen = memoryContext.choose(userId, state);
+            ConversationState chosen = memoryContext.choose(userId, conversationId, state, question);
             InputScreen.Screened screened = screen.screen(question);
             Reply reply = decide(userId, conversationId, chosen, question, history, screened, listener);
             ConversationState next = reply.state() != null ? reply.state() : chosen;
@@ -84,7 +84,7 @@ public class AssistantEngine {
             if (next.focusCareerId() != null) {
                 notes.put("focus", next.focusCareerId());
                 if (!Objects.equals(next.focusCareerId(), chosen.focusCareerId())) {
-                    memory.noteCareer(userId, MemoryStore.Topic.LOOKED_AT, next.focusCareerId());
+                    memory.noteCareer(userId, MemoryStore.Topic.LOOKED_AT, next.focusCareerId(), "conversation:" + conversationId);
                 }
             }
             if (!reply.meta().containsKey("actions")) {

@@ -3,12 +3,15 @@ package com.careerguidance.backend.conversation;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 import com.careerguidance.backend.knowledge.DocumentRegister;
 import com.careerguidance.backend.knowledge.NotCoveredReply;
 import com.careerguidance.backend.llm.ChatCompletions;
 
+/** Scheduling is on for the memory job that reads quiet conversations (v2 plan 6.9). */
 @Configuration
+@EnableScheduling
 @EnableConfigurationProperties(GenerationProperties.class)
 class ConversationConfig {
 

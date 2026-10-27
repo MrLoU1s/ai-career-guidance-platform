@@ -248,6 +248,26 @@ card's Not-sure rate; no row is printed):
 
 FR-10's purge of every student empties the table too; deleting one student cannot, because no row says whose it is.
 
+## Memory (Decision 93)
+
+What the assistant knows about a student is in `student_facts` (V16): items of nine kinds, each stated, inferred or an event, and
+pending, kept or retired, with an embedding from `nomic-embed-text` for recall by meaning. A background job reads a conversation
+once it has gone quiet (`app.assistant.memory.quiet-after`, 30 minutes, looked for every 5 minutes, and at once when the student
+starts another): one model call under the `background` use writes the conversation's summary (`conversations.recap`), proposes items
+the student must keep before they are used, and writes "Welcome back" (`student_welcome`). Only a student whose memory switch is on
+and who agreed to the current consent statement is read. The backend logs one line per conversation read, with counts and never text
+("Conversation read for memory: 1 proposed, summary written, greeting written").
+
+- **Switching the job off** (it costs one call per finished conversation): `MEMORY_EXTRACTION=off` in `.env`, then
+  `docker compose up -d backend`. Memory itself keeps working without it; nothing new is suggested and no greeting is written.
+- **Counts only, never text** (the items are personal data):
+
+      docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
+        -c "SELECT kind, source, status, count(*), count(embedding) AS embedded FROM student_facts GROUP BY 1, 2, 3 ORDER BY 1, 2, 3"
+
+- **Embeddings** are written by a background job after each change and once after start-up; an item without one is still read into
+  the core of a prompt. If `embedded` stays behind `count`, check that Ollama is up (`bash scripts/health-check.sh`).
+
 ## Web search (Decision 92)
 
 The assistant searches the web through Tavily's search API when the knowledge base does not cover a question about careers, courses,
