@@ -87,12 +87,21 @@ public class AssistantToolbox {
     static final String RAISE_CONCERN = "raise_concern";
     static final String OPEN = "open";
 
+    /** The tools whose only effect is a button or a card under the answer: text written beside them is the answer itself. */
+    static final java.util.Set<String> ADDS_A_CARD = java.util.Set.of(OPEN, REMEMBER, PROPOSE_PROFILE_CHANGE);
+
     /** The knowledge base's parts a search may be limited to: the categories of {@code curation-rules.json}. */
     static final List<String> CATEGORIES = List.of("career-profile", "cv-preparation", "interview-practice", "career-planning",
             "sector-overview", "platform-guide");
 
     /** The kinds of item {@code remember} and {@code recall_memory} name (v2 plan 6.9). */
     static final List<String> KINDS = java.util.Arrays.stream(Memory.Kind.values()).map(Enum::name).toList();
+
+    /**
+     * Added to what a button or a card tells the model: in Sprint 3's real-model pass an answer after {@code open} or
+     * {@code remember} was often only a sentence about the button, though the rules say a button never replaces the answer.
+     */
+    static final String STILL_ANSWER = " It does not answer the message: still answer the student's message in full.";
 
     /** The most items one {@code recall_memory} returns. */
     static final int RECALLED = 8;
@@ -657,6 +666,9 @@ public class AssistantToolbox {
             addAction(session, next);
             text.append("\nThe platform's suggested next step, shown as a button: ").append(next.label()).append('.');
         }
+        // Sprint 3: the next step is the platform's; what the student is working towards is in what it remembers about them
+        text.append("\nAnswer with what the student could work on, from their goals, decisions and progress in what the platform "
+                + "remembers about them, and mention the platform's step where it helps; the button alone is not an answer.");
         return text.toString();
     }
 
@@ -707,7 +719,7 @@ public class AssistantToolbox {
                     + " skills and " + ProfileLimits.MAX_INTERESTS + " interests).";
         }
         return "A card offers the student to add " + String.join("; ", said)
-                + ". Nothing changes unless they press Add; do not say it is saved.";
+                + ". Nothing changes unless they press Add; do not say it is saved." + STILL_ANSWER;
     }
 
     /** The offered entries the profile lacks, cleaned, compared without regard to capitals, within the room the profile has. */
@@ -766,7 +778,8 @@ public class AssistantToolbox {
         data.put("kind", kind.name());
         data.put("prompt", "Remember “" + words + "”?");
         session.cards.add(new Card(Card.CONFIRM, data));
-        return "A card asks the student whether to remember: " + words + ". Nothing is kept unless they press Remember.";
+        return "A card asks the student whether to remember: " + words + ". Nothing is kept unless they press Remember."
+                + STILL_ANSWER;
     }
 
     /**
@@ -821,7 +834,7 @@ public class AssistantToolbox {
             case PROFILE_SETUP -> NextStep.start(NextStep.ONBOARDING, "Set up my profile in a conversation");
             case EXPLORATION -> NextStep.start(NextStep.EXPLORATION, "Explore what might suit me");
         };
-        return addAction(session, step) ? "A button \"" + step.label() + "\" is shown under your answer."
+        return addAction(session, step) ? "A button \"" + step.label() + "\" is shown under your answer." + STILL_ANSWER
                 : "No more buttons can be shown for this answer.";
     }
 

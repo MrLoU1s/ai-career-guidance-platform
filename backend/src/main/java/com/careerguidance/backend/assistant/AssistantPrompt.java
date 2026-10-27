@@ -33,7 +33,8 @@ public final class AssistantPrompt {
             remembered anything.
             3. Use open to offer one of the platform's tools (the interest check, CV review, interview practice, recommendations, \
             the profile, a guided start) when it would help the student; the student presses the button. If you suggest one of \
-            them, call open so the button is there; do not only say that you can open it.
+            them, call open so the button is there; do not only say that you can open it. A button or card you add is shown \
+            under your answer and never replaces it: still answer the student's message in full.
 
             Where facts come from
             4. For any fact about careers, courses, training, regulators, requirements or this platform, use the platform's \

@@ -46,6 +46,11 @@ public class AssistantTurn {
     static final String NOTHING_SOURCED = "I couldn't put together an answer I can back with a source. Could you ask it another way, "
             + "or tell me a little more about what you need?";
 
+    /** Said to the model before the round that offers no tools. */
+    static final String LAST_ROUND = "No more tools can be called for this message. Answer the student's latest message in full "
+            + "now, from what the tools have returned and the conversation, following the rules above. A button or card you added "
+            + "is shown under your answer and does not answer the message.";
+
     private final ChatModel model;
     private final AssistantToolbox toolbox;
     private final GenerationGuard guard;
@@ -94,12 +99,35 @@ public class AssistantTurn {
         ChatModel.Round answer = null;
         for (int round = 0; round <= maxRounds; round++) {
             List<Map<String, Object>> offered = round < maxRounds ? toolbox.definitions() : List.of();
-            ChatModel.Round result = ask(userId, messages, offered, listener);
+            // the last round is offered no tools; told so, the model answers instead of returning nothing (found in Sprint 3's
+            // real-model pass: a broad question used all four rounds and the fifth came back empty). Sent for that call only.
+            List<Map<String, Object>> sent = messages;
+            if (offered.isEmpty() && round > 0) {
+                sent = new ArrayList<>(messages);
+                sent.add(TurnHistory.message("system", LAST_ROUND));
+            }
+            ChatModel.Round result = ask(userId, sent, offered, listener);
+            if (!result.callsTools() && result.content().isBlank()) {
+                log.info("Round {} came back empty: finish {}, {} tokens written", round, result.finishReason(),
+                        result.completionTokens());
+            }
+            if (!result.callsTools() && result.content().isBlank() && !trace.isEmpty() && !offered.isEmpty()) {
+                // after a tool (often open, whose button it takes for the answer) the model may stop with nothing to say; asked
+                // once more, told to answer and offered no tools, it writes the answer (Sprint 3's real-model pass)
+                List<Map<String, Object>> retry = new ArrayList<>(messages);
+                retry.add(TurnHistory.message("system", LAST_ROUND));
+                result = ask(userId, retry, List.of(), listener);
+            }
             if (!result.callsTools() || round == maxRounds) {
                 answer = result;
                 break;
             }
-            if (!result.content().isEmpty()) {
+            // a round whose calls only add a button or a card, written beside an answer, is that answer: the text stays on the
+            // screen and no further call is made (Sprint 3's real-model pass: the model answered in full beside open, the text
+            // was withdrawn as a preamble, and the next round said only that a button was there)
+            boolean answeredBeside = !result.content().isBlank()
+                    && result.toolCalls().stream().allMatch(call -> AssistantToolbox.ADDS_A_CARD.contains(call.name()));
+            if (!result.content().isEmpty() && !answeredBeside) {
                 listener.reset();
             }
             Map<String, Object> stored = runRound(round, result, messages, session, listener);
@@ -107,6 +135,13 @@ public class AssistantTurn {
             if (session.concern) {
                 log.info("The assistant raised a concern; the fixed support reply is sent");
                 return fixed.distress().withMeta(Map.of("tool", AssistantToolbox.RAISE_CONCERN, "covered", true, "actions", List.of()));
+            }
+            if (answeredBeside) {
+                // stored without its text, so a later turn replays the answer once, after the round
+                stored.put("content", "");
+                answer = new ChatModel.Round(result.content(), "stop", List.of(), result.promptTokens(), result.cachedTokens(),
+                        result.completionTokens());
+                break;
             }
             listener.status(TurnListener.Step.WRITING);
         }

@@ -553,6 +553,65 @@ class MemoryIntegrationTest {
         assertThat(chat.lastSystem()).doesNotContain("[summary]").doesNotContain("Kisumu.");
     }
 
+    // ---- found in Sprint 3's real-model pass: the round that offers no tools says so -----------------------------------------
+
+    @Test
+    void theRoundThatOffersNoToolsTellsTheModelToAnswerAndThatInstructionIsNotReplayedLater() throws Exception {
+        long conversation = start(amara);
+        ChatModel.Round search = ChatModel.Round.calls(StubChatModel.search("CVs"));
+        chat.behaviour = StubChatModel.script(search, search, search, search, ChatModel.Round.answer("Start with your contact details."));
+
+        ask(amara, conversation, "Tell me everything about CVs");
+
+        assertThat(chat.calls.get()).isEqualTo(5);
+        assertThat(chat.offered.get(4)).as("the fifth round offers no tools").isEmpty();
+        assertThat(chat.prompts.get(4).getLast()).containsEntry("role", "system").containsEntry("content", AssistantTurn.LAST_ROUND);
+        assertThat(chat.prompts.get(3)).noneMatch(message -> AssistantTurn.LAST_ROUND.equals(message.get("content")));
+
+        chat.behaviour = StubChatModel.script(ChatModel.Round.answer("Two pages at most."));
+        ask(amara, conversation, "How long?");
+        assertThat(chat.prompts.getLast()).as("the next turn replays the turn as stored, without it")
+                .noneMatch(message -> AssistantTurn.LAST_ROUND.equals(message.get("content")));
+    }
+
+    @Test
+    void aModelThatStopsWithNothingToSayAfterAToolIsAskedOnceMoreToAnswerWithNoTools() throws Exception {
+        long conversation = start(amara);
+        chat.behaviour = StubChatModel.script(
+                ChatModel.Round.calls(StubChatModel.call("c1", "open", "{\"target\": \"CV_REVIEW\"}")),
+                ChatModel.Round.answer(""),
+                ChatModel.Round.answer("CV Review reads your CV against a career; the button opens it."));
+
+        mvc.perform(post("/api/conversations/" + conversation + "/messages").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"question\": \"Can you check my CV?\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("CV Review reads your CV against a career; the button opens it."));
+
+        assertThat(chat.calls.get()).isEqualTo(3);
+        assertThat(chat.offered.get(2)).isEmpty();
+        assertThat(chat.prompts.get(2).getLast()).containsEntry("content", AssistantTurn.LAST_ROUND);
+    }
+
+    @Test
+    void anAnswerWrittenBesideACallThatOnlyAddsAButtonIsTheAnswerAndNoFurtherCallIsMade() throws Exception {
+        long conversation = start(amara);
+        chat.behaviour = StubChatModel.script(new ChatModel.Round("This week, write up your dashboard project.", "tool_calls",
+                List.of(StubChatModel.call("c1", "open", "{\"target\": \"CV_REVIEW\"}")), 0, 0, 0));
+
+        mvc.perform(post("/api/conversations/" + conversation + "/messages").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"question\": \"What should I work on this week?\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("This week, write up your dashboard project."))
+                .andExpect(jsonPath("$.actions[0].label").value("Review my CV"));
+        assertThat(chat.calls.get()).isEqualTo(1);
+
+        chat.behaviour = StubChatModel.script(ChatModel.Round.answer("Two pages at most."));
+        ask(amara, conversation, "How long should it be?");
+        long said = chat.prompts.getLast().stream()
+                .filter(message -> "This week, write up your dashboard project.".equals(message.get("content"))).count();
+        assertThat(said).as("the answer is replayed once, not also inside the round").isEqualTo(1);
+    }
+
     // ---- helpers ------------------------------------------------------------------------------------------------------------
 
     /** The memory block itself, between its markers on lines of their own (the section's introduction names them too). */
