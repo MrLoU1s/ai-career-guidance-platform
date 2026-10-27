@@ -75,7 +75,8 @@ The same steps each time. Run on the server, in `/opt/careerguidance`; detach an
    (`*.sql.gz` is git-ignored and nothing in it leaves the server).
 3. **Pull.** `git pull` (the deploy key is read-only). Compare `.env.example` with `.env` (next section).
 4. **Rebuild, detached.** `nohup docker compose build > build.log 2>&1 &` then `tail -f build.log`; then `docker compose up -d`.
-5. **Health.** `bash scripts/health-check.sh` must read 7 / 7.
+5. **Health.** `bash scripts/health-check.sh` must read 7 / 7. Then free the build's leftovers: `docker image prune -f && docker builder prune -f`
+   (Sprint 3: 2.5 GB of build cache on a root of 30 GB; the root cannot grow without enlarging the boot volume, ledger V-29).
 6. **Verify by effect, never by the log** (AGENTS.md section 6): sign in at `https://careers.stream.sarl`; ask a question and watch it
    stream; and read what the model call recorded:
    `docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance -c "SELECT day, use, count(*), sum(tokens_in) AS read, sum(tokens_cached) AS cached, sum(tokens_out) AS written FROM llm_usage GROUP BY 1, 2 ORDER BY 1 DESC, 2"`.
