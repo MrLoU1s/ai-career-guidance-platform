@@ -22,7 +22,7 @@ import com.careerguidance.backend.conversation.Message;
 import com.careerguidance.backend.conversation.PromptBuilder;
 import com.careerguidance.backend.conversation.PromptBuilder.Prompt;
 import com.careerguidance.backend.conversation.RewriteNotAvailableException;
-import com.careerguidance.backend.cvreview.CvReviewChecks;
+import com.careerguidance.backend.cvcoaching.CoachingChecks;
 import com.careerguidance.backend.knowledge.KnowledgeBaseUnavailableException;
 import com.careerguidance.backend.knowledge.RetrievalRules;
 import com.careerguidance.backend.knowledge.RetrievalService;
@@ -224,10 +224,10 @@ public class InterviewFlow implements Flow {
         Parts parts = split(checked.text(), last, nextType == null ? FALLBACK_QUESTION : fallbackFor(nextType));
         Map<String, Object> notes = new LinkedHashMap<>();
         String advice = parts.guidance();
-        if (CvReviewChecks.putsNewWordsInQuotes(advice, said)) {
+        if (CoachingChecks.putsNewWordsInQuotes(advice, said)) {
             advice = WRITES_ANSWER;
             notes.put("answer_written_dropped", true);
-        } else if (CvReviewChecks.usesBannedWording(advice) || READINESS.matcher(advice).find()) {
+        } else if (CoachingChecks.usesBannedWording(advice) || READINESS.matcher(advice).find()) {
             advice = LOOK_AT;
             notes.put("wording_dropped", true);
         }

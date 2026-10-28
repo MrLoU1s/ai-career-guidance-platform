@@ -1,43 +1,50 @@
 # Big Data Developer/Engineer/Architect: career profile
 
-> Scope: generated from careers record C084 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C084 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Big Data Developer/Engineer/Architect: Artificial Intelligence (AI)/Machine Learning (ML) Professionals design, build and manage AI/ML software; collect, analyze and interpret data; design, build and test robotic systems.
+Big Data Developer/Engineer/Architect: Design, model, or implement corporate data warehousing activities. Program and configure warehouses of database information and provide support to warehouse users.
 
 ## Skills the work draws on
 
 The work of a Big Data Developer/Engineer/Architect draws on these skills:
 
-- Reading Comprehension
-- Critical Thinking
 - Programming
+- Systems Analysis
+- Systems Evaluation
+- Mathematics
 - Complex Problem Solving
-- Active Listening
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Data Warehousing Specialists:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Data Warehousing Specialists, than in most occupations:
 
 - Computers and Electronics
-- Mathematics
-- English Language
 - Design
-- Engineering and Technology
+- Mathematics
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Data Warehousing Specialists:
+Among the work activities O*NET links to the most important tasks of Data Warehousing Specialists:
 
-- Amazon DynamoDB
-- Amazon Elastic Compute Cloud EC2
-- Amazon Redshift
-- Amazon Web Services AWS software
-- Apache Cassandra
-- Apache Hadoop
-- Apache Hive
-- Apache Kafka
+- Evaluate data quality
+- Develop models of information or communications systems
+- Develop diagrams or flow charts of system operation
+- Develop procedures for data management
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Data Warehousing Specialists, among those typical of its field:
+
+- Python
+- Tableau
+- Microsoft Power BI
+- Oracle Java
+- Microsoft SQL Server
+- Perl
+- C++
+- C
 
 ## Related fields of study
 
@@ -55,4 +62,4 @@ Big Data Developer/Engineer/Architect is KeSCO-2022 occupational title 2542-13. 
 
 Training in Data Science, Computer Science or Information Systems; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C084 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C084 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

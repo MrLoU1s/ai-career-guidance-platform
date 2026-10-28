@@ -1,6 +1,6 @@
 # Statistical Assistant: career profile
 
-> Scope: generated from careers record C017 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C017 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
@@ -11,20 +11,41 @@ Statistical Assistant: Assists in planning the collection, processing and presen
 The work of a Statistical Assistant draws on these skills:
 
 - Mathematics
-- Reading Comprehension
-- Critical Thinking
+- Programming
 - Active Learning
 - Complex Problem Solving
+- Writing
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Statistical Assistants:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Statistical Assistants, than in most occupations:
 
 - Mathematics
-- English Language
 - Computers and Electronics
-- Administrative
 - Law and Government
+- Administrative
+- English Language
+
+## What the work involves
+
+Among the work activities O*NET links to the most important tasks of Statistical Assistants:
+
+- Analyze operational or research data
+- File documents or records
+- Enter information into databases or software programs
+- Compile data or documentation
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Statistical Assistants, among those typical of its field:
+
+- Avidian Technologies Prophet
+- dBASE
+- GGY AXIS
+- Harvard Graphics
+- PolySystems Asset Delphi
+- QSR International NVivo
+- Towers Perrin MoSes
 
 ## Related fields of study
 
@@ -42,4 +63,4 @@ Statistical Assistant is KeSCO-2022 occupational title 3314-13. Its KeSCO sub-ma
 
 Middle level training in economics, mathematics, demography and statistics, with operations research, survey techniques and computer literacy; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C017 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C017 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

@@ -1,30 +1,52 @@
 # Marketing Manager: career profile
 
-> Scope: generated from careers record C175 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C175 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Marketing Manager: Sales and Marketing Managers plan, direct and coordinate the sales and marketing activities of an organization, or of enterprises that provide sales and marketing services to other enterprises and organizations.
+Marketing Manager: Develop pricing strategies with the goal of maximising the firm's profits or share of the market while ensuring the firm's customers are satisfied. Oversee product development or monitor trends that indicate the need for new products and services.
 
 ## Skills the work draws on
 
 The work of a Marketing Manager draws on these skills:
 
-- Active Listening
-- Speaking
+- Systems Evaluation
+- Negotiation
 - Persuasion
+- Operations Analysis
 - Active Learning
-- Critical Thinking
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Marketing Managers:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Marketing Managers, than in most occupations:
 
 - Sales and Marketing
-- English Language
-- Customer and Personal Service
 - Communications and Media
 - Administration and Management
+- Customer and Personal Service
+- English Language
+
+## What the work involves
+
+Among the work activities O*NET links to the most important tasks of Marketing Managers:
+
+- Direct sales, marketing, or customer service activities
+- Develop marketing plans or strategies
+- Analyze market research data
+- Monitor external affairs or events affecting business operations
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Marketing Managers, among those typical of its field:
+
+- Salesforce software
+- Oracle PeopleSoft
+- Intuit QuickBooks
+- Microsoft SQL Server
+- IBM SPSS Statistics
+- SAS
+- Yardi software
+- Tableau
 
 ## Related fields of study
 
@@ -41,4 +63,4 @@ Marketing Manager is KeSCO-2022 occupational title 1221-12. Its KeSCO sub-major 
 
 Training in Business Administration in Marketing or Public Relations and Advertising; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C175 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C175 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

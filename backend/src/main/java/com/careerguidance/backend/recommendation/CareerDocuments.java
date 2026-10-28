@@ -32,35 +32,50 @@ public final class CareerDocuments {
             String relatedFields, String entryRoutes) {
     }
 
+    /** The columns of occupation-extras.csv the text may read: the work settings (Decision 94) and D2's three (Decision 98). */
+    static final List<String> EXTRA_COLUMNS = List.of("settings", "knowledge", "tools", "activities");
+
     private final List<String> fields;
     private final UnitGroupTasks unitGroups;
-    private final Map<String, String> settings;
+    private final Map<String, Map<String, String>> extras;
     private final Pattern sentenceSplit;
 
+    /** With work settings only, as the tests of Decision 96 build it. */
     CareerDocuments(List<String> fields, UnitGroupTasks unitGroups, Map<String, String> settings, Pattern sentenceSplit) {
+        this(fields, unitGroups, Map.of("settings", settings), sentenceSplit, true);
+    }
+
+    /** {@code extras}: column -> career -> value. */
+    CareerDocuments(List<String> fields, UnitGroupTasks unitGroups, Map<String, Map<String, String>> extras, Pattern sentenceSplit,
+            boolean byColumn) {
         this.fields = List.copyOf(fields);
         this.unitGroups = unitGroups;
-        this.settings = Map.copyOf(settings);
+        Map<String, Map<String, String>> copy = new HashMap<>();
+        extras.forEach((column, values) -> copy.put(column, Map.copyOf(values)));
+        this.extras = Map.copyOf(copy);
         this.sentenceSplit = sentenceSplit;
     }
 
     public static CareerDocuments load(Path datasetsDir, RankingV2Rules rules, UnitGroupTasks unitGroups, Pattern sentenceSplit) {
         Path file = datasetsDir.resolve(EXTRAS_FILE);
-        Map<String, String> settings = new HashMap<>();
+        Map<String, Map<String, String>> extras = new HashMap<>();
         try {
             for (Map<String, String> row : Csv.read(Files.readString(file))) {
-                String value = row.get("settings");
-                if (value == null) {
-                    throw new IllegalStateException(file + " has no settings column: run tools/occupation_extras.py (Decision 94)");
-                }
-                if (!value.isBlank()) {
-                    settings.put(row.get("career_id"), value.strip());
+                for (String column : EXTRA_COLUMNS) {
+                    String value = row.get(column);
+                    if (value == null) {
+                        throw new IllegalStateException(file + " has no " + column
+                                + " column: run tools/occupation_extras.py (Decisions 94 and 98)");
+                    }
+                    if (!value.isBlank()) {
+                        extras.computeIfAbsent(column, c -> new HashMap<>()).put(row.get("career_id"), value.strip());
+                    }
                 }
             }
         } catch (IOException e) {
             throw new UncheckedIOException("cannot read " + file + ": check app.datasets.dir (APP_DATASETS_DIR)", e);
         }
-        return new CareerDocuments(rules.documentFields(), unitGroups, settings, sentenceSplit);
+        return new CareerDocuments(rules.documentFields(), unitGroups, extras, sentenceSplit, true);
     }
 
     /** The career's text, without the task label (the recommender puts it before every career's text). */
@@ -73,7 +88,10 @@ public final class CareerDocuments {
                 case "tasks" -> labelled("Tasks", tasks(career));
                 case "required_skills" -> labelled("Skills", career.requiredSkills());
                 case "related_fields" -> labelled("Fields of study", career.relatedFields());
-                case "settings" -> labelled("Work settings", settings.get(career.careerId()));
+                case "settings" -> labelled("Work settings", extra("settings", career));
+                case "knowledge" -> labelled("Knowledge areas", extra("knowledge", career));
+                case "activities" -> labelled("Work activities", extra("activities", career));
+                case "tools" -> labelled("Tools and technology", extra("tools", career));
                 case "route" -> labelled("Entry route", route(career.entryRoutes()));
                 default -> null;
             };
@@ -82,6 +100,10 @@ public final class CareerDocuments {
             }
         }
         return String.join(" ", parts);
+    }
+
+    private String extra(String column, Record career) {
+        return extras.getOrDefault(column, Map.of()).get(career.careerId());
     }
 
     private String tasks(Record career) {

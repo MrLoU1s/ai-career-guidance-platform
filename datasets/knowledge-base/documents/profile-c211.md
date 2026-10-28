@@ -1,6 +1,6 @@
 # Ship Chief Engineer: career profile
 
-> Scope: generated from careers record C211 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C211 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
@@ -10,21 +10,38 @@ Ship Chief Engineer: Ship engineers are responsible for maintaining and repairin
 
 The work of a Ship Chief Engineer draws on these skills:
 
-- Critical Thinking
+- Repairing
+- Equipment Maintenance
+- Troubleshooting
 - Operation and Control
 - Operations Monitoring
-- Repairing
-- Troubleshooting
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Ship Engineers:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Ship Engineers, than in most occupations:
 
 - Mechanical
-- English Language
+- Transportation
 - Engineering and Technology
 - Public Safety and Security
-- Transportation
+- Mathematics
+
+## What the work involves
+
+Among the work activities O*NET links to the most important tasks of Ship Engineers:
+
+- Monitor engine operation or functioning
+- Report vehicle or equipment malfunctions
+- Monitor availability of equipment or supplies
+- Operate ships or other watercraft
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Ship Engineers, among those typical of its field:
+
+- Oracle Database
+- Kongsberg Maritime K-LOG Electronic Logbooks
+- Wonderware software
 
 ## Related fields of study
 
@@ -41,4 +58,4 @@ Ship Chief Engineer is KeSCO-2022 occupational title 3151-11. Its KeSCO sub-majo
 
 Training in Marine Engineering or Mechanical Engineering; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C211 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C211 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

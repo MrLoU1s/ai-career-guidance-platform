@@ -22,12 +22,16 @@ export const EDIT_PROFILE = 'Edit profile'
 
 export const SKILLS_LABEL = 'Required skills'
 export const ROUTES_LABEL = 'Kenyan routes'
+// Decision 98, D2: what sets a career apart, from its O*NET occupation; each shown only when the career has some.
+export const KNOWLEDGE_LABEL = 'Knowledge it draws on'
+export const ACTIVITIES_LABEL = 'What the work involves'
+export const TOOLS_LABEL = 'Tools and technology'
 
 // The three links at the foot of an open card (G-c point 7). "Practise an interview" opens interview practice with the career chosen.
 // The CV link takes G-b's wording, not Figure 4.12's "Review my CV": a drawing is not a build source (Decision 57;
 // cv-review-sprint-specification.md, RS1).
 export const PRACTISE_AN_INTERVIEW = 'Practise an interview'
-export const REVIEW_MY_CV = 'Review my CV for this career'
+export const REVIEW_MY_CV = 'Coach my CV for this career'
 export const ASK_IN_CHAT = 'Ask in chat'
 
 /** The editable question "Ask in chat" puts in the box. It is not sent: the student presses Send (G-c test 8). */

@@ -65,7 +65,7 @@ public class AssistantFlows {
      * @throws IllegalArgumentException for a flow this version does not have
      * @throws com.careerguidance.backend.conversation.ConversationNotFoundException for a review that is not the caller's own
      */
-    public Reply opening(String flow, long userId, Long cvReviewId) {
+    public Reply opening(String flow, long userId, Long coachingRunId) {
         if (OnboardingFlow.NAME.equals(flow)) {
             return onboarding.begin(ConversationState.empty());
         }
@@ -73,7 +73,7 @@ public class AssistantFlows {
             return exploration.begin(ConversationState.empty());
         }
         if (CvCoachingFlow.NAME.equals(flow)) {
-            return coaching.begin(userId, cvReviewId);
+            return coaching.begin(userId, coachingRunId);
         }
         throw new IllegalArgumentException("unknown flow: " + flow);
     }

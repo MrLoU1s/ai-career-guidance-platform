@@ -1,43 +1,52 @@
 # Industrial Engineer: career profile
 
-> Scope: generated from careers record C125 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C125 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Industrial Engineer: Industrial and Production Engineers and Related Technologist conduct research and design construction of production systems and processes; and advise on their functioning, maintenance and repairs; study, supervise and guide on technological aspects of particular materials, products or processes; and assess cost effectiveness and safety.
+Industrial Engineer: Design, develop, test, and evaluate integrated systems for managing industrial production processes, including human work factors, quality control, inventory control, logistics and material flow, cost analysis, and production coordination.
 
 ## Skills the work draws on
 
 The work of a Industrial Engineer draws on these skills:
 
-- Reading Comprehension
-- Active Listening
-- Critical Thinking
+- Mathematics
 - Complex Problem Solving
-- Speaking
+- Systems Evaluation
+- Writing
+- Systems Analysis
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Industrial Engineers:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Industrial Engineers, than in most occupations:
 
 - Engineering and Technology
-- Production and Processing
-- Mechanical
 - Design
-- English Language
+- Mechanical
+- Production and Processing
+- Physics
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Industrial Engineers:
+Among the work activities O*NET links to the most important tasks of Industrial Engineers:
 
-- Autodesk AutoCAD
-- Bentley MicroStation
+- Estimate operational costs
+- Determine operational methods
+- Analyze project data to determine specifications or requirements
+- Communicate technical information to suppliers, contractors, or regulatory agencies
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Industrial Engineers, among those typical of its field:
+
+- The MathWorks MATLAB
+- Python
 - C++
 - Dassault Systemes SolidWorks
+- Bentley MicroStation
+- Microsoft Visual Basic
 - Extensible markup language XML
-- GitHub
-- JUnit
-- Linux
+- R
 
 ## Related fields of study
 
@@ -54,4 +63,4 @@ Industrial Engineer is KeSCO-2022 occupational title 2155-12. Its KeSCO sub-majo
 
 Training in Mechanical and Industrial Engineering or Manufacturing Engineering and Technology; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Engineers Act: a citizen or permanent resident with an engineering degree from a recognised university may register as a graduate engineer (s. 18); practising needs a licence (s. 32). Confirm with the Board and KUCCPS.
 
-*Generated from careers record C125 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C125 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

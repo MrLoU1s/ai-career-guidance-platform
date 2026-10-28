@@ -12,7 +12,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.careerguidance.backend.conversation.InterviewMethods;
-import com.careerguidance.backend.cvreview.CvReviewChecks;
+import com.careerguidance.backend.cvcoaching.CoachingChecks;
 
 /**
  * "Show me a stronger version" in interview practice (Decision 81(e); Decision 83(e) and (g)(8)): on request, one model call rewrites the
@@ -146,7 +146,7 @@ final class StrongerVersion {
         if (wordCount(text) > w + SLACK) {
             return Optional.of("it is longer than " + (w + SLACK) + " words");
         }
-        if (CvReviewChecks.usesBannedWording(text) || READINESS.matcher(text).find()) {
+        if (CoachingChecks.usesBannedWording(text) || READINESS.matcher(text).find()) {
             return Optional.of("it uses wording the guidance may not use");
         }
         Set<Long> inAnswer = numbersIn(answer);

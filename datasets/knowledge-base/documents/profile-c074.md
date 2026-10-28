@@ -1,6 +1,6 @@
 # Systems Administrator: career profile
 
-> Scope: generated from careers record C074 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C074 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
@@ -10,34 +10,42 @@ Systems Administrator: Systems Administrators are responsible for the upkeep, co
 
 The work of a Systems Administrator draws on these skills:
 
-- Systems Evaluation
-- Judgment and Decision Making
 - Troubleshooting
-- Active Listening
-- Systems Analysis
+- Programming
+- Repairing
+- Equipment Maintenance
+- Systems Evaluation
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Network and Computer Systems Administrators:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Network and Computer Systems Administrators, than in most occupations:
 
 - Computers and Electronics
 - Telecommunications
-- Customer and Personal Service
-- English Language
+- Administrative
 - Administration and Management
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Network and Computer Systems Administrators:
+Among the work activities O*NET links to the most important tasks of Network and Computer Systems Administrators:
 
-- AJAX
-- Amazon DynamoDB
-- Amazon Elastic Compute Cloud EC2
-- Amazon Redshift
-- Amazon Web Services AWS CloudFormation
+- Develop computer or information security policies or procedures
+- Implement security measures for computer or information systems
+- Create electronic data backup to prevent loss of information
+- Resolve computer network problems
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Network and Computer Systems Administrators, among those typical of its field:
+
+- Python
 - Amazon Web Services AWS software
+- Microsoft Azure software
+- Microsoft PowerShell
 - Ansible software
-- Apache Cassandra
+- Microsoft Active Directory
+- ServiceNow
+- Oracle Java
 
 ## Related fields of study
 
@@ -55,4 +63,4 @@ Systems Administrator is KeSCO-2022 occupational title 2522-11. Its KeSCO sub-ma
 
 Training in Information Technology, Computer Science or Information Systems; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C074 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C074 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

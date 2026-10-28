@@ -269,10 +269,38 @@ changes. To see what it costs:
     docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
       -c "SELECT day, count(*), sum(tokens_in) AS read, sum(tokens_out) AS written FROM llm_usage WHERE use = 'recommend' GROUP BY 1 ORDER BY 1 DESC"
 
+Since Sprint 5A (Decision 98) the career text also carries each career's distinctive knowledge areas, work activities and tools
+(`occupation-extras.csv`'s `knowledge`, `activities` and `tools`), so the first refresh after a careers dataset change embeds longer
+texts; `app.recommender.refresh-timeout` (300 s) covers it.
+
 The sealed evaluation (32 personas, tag `recommender-eval-v2.0` in the documentation repository) runs once, at the freeze: the
 documentation repository's `tools/run_recommender_v2.py` drives a development stack through the public API with throwaway accounts
 (one run per setting, restarting the backend between them), and `tools/eval_recommender_v2.py --score` judges the lists. Its
 `--check` loads the sealed set without ranking anything.
+
+## The careers data and CV coaching (Decisions 97 and 98)
+
+**The careers data is distinct by rule** (Sprint 5A). Each career's `required_skills` are the O*NET skills its occupation rates
+important and needs more than most occupations; `occupation-extras.csv` holds its distinctive knowledge areas, tools and technology
+and detailed work activities; a career whose KeSCO description another career shared takes its own O*NET occupation's description,
+or a written one (`Resources/Datasets/extracts/career-descriptions.csv` in the documentation repository) where careers share an
+occupation. The import loads the three extra fields into `career_records` (V19). Change any of it only through the documentation
+repository's `tools/distinct_careers.py --write` and `tools/occupation_extras.py`, then `tools/grow_gate.py`, which refuses two
+active careers with one description; the backend's validator refuses them too.
+
+**CV coaching** is a background job (`/api/cv-coaching`; `coaching_runs` and `job_descriptions`, V20). Starting a run reads the CV,
+stores its text and answers at once; each part (requirements, evidence, projects, rewrites, what a strong CV shows) is stored as it
+is ready, so a closed tab loses nothing. One run at a time per student; each step is one call under use `coaching` in `llm_usage`,
+with `app.llm.coaching-timeout` as its limit. A run still `RUNNING` when the backend restarts is closed as `FAILED` at start-up,
+keeping its parts. Limits are `app.cv-coaching` in `application.yml` (no environment variables). What a run cost:
+
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
+      -c "SELECT day, count(*), sum(tokens_in) AS read, sum(tokens_out) AS written FROM llm_usage WHERE use = 'coaching' GROUP BY 1 ORDER BY 1 DESC"
+
+Its two data files are `datasets/coaching/vocabulary.json` (the ways of writing one term, added to by hand when a run marks missing
+what a CV shows in other words) and `datasets/coaching/open-data.json` (the open Kenyan data a project may use, checked by the
+documentation repository's `tools/open_data_catalogue.py --check`, with `--live` to ask each address). The old `cv_reviews` table is
+kept, read by nothing, and still deleted with its account; dropping it is a later decision.
 
 ## The Strathmore pilot of the interest check (Decision 89)
 

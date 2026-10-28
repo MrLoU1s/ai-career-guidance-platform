@@ -1,39 +1,52 @@
 # Surveyor: career profile
 
-> Scope: generated from careers record C128 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C128 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Surveyor: Surveyors and cartographers apply surveying methods and techniques to determine the exact position of natural and constructed features and boundaries of land, seas, underground areas and celestial bodies, and prepare or revise digital, graphic and pictorial representations.
+Surveyor: Make exact measurements and determine property boundaries. Provide data relevant to the shape, contour, gravitation, location, elevation, or dimension of land or land features on or near the earth's surface for engineering, mapmaking, mining, land evaluation, construction, and other purposes.
 
 ## Skills the work draws on
 
 The work of a Surveyor draws on these skills:
 
 - Mathematics
-- Reading Comprehension
-- Critical Thinking
 - Writing
-- Speaking
+- Reading Comprehension
+- Coordination
+- Learning Strategies
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Surveyors:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Surveyors, than in most occupations:
 
-- Mathematics
-- Engineering and Technology
 - Geography
-- Computers and Electronics
+- Engineering and Technology
+- Building and Construction
+- Mathematics
 - Design
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Surveyors:
+Among the work activities O*NET links to the most important tasks of Surveyors:
 
-- Autodesk AutoCAD
-- Autodesk AutoCAD Civil 3D
+- Direct surveying activities
+- Create maps
+- Document technical design details
+- Verify mathematical calculations
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Surveyors, among those typical of its field:
+
 - Bentley MicroStation
+- Autodesk AutoCAD Civil 3D
 - ESRI ArcGIS software
+- Computer aided design and drafting software CADD
+- Geographic information system GIS systems
+- Geographic information system GIS software
+- ESRI ArcView
+- Geomechanical design analysis GDA software
 
 ## Related fields of study
 
@@ -51,4 +64,4 @@ Surveyor is KeSCO-2022 occupational title 2172-11. Its KeSCO sub-major group is 
 
 Training in Surveying and Geomatics Engineering, Geomatic Engineering or Land Administration; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Survey Act s. 10: a person is licensed by the Land Surveyors' Board only if qualified as the Act provides. Confirm with the Board and KUCCPS.
 
-*Generated from careers record C128 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C128 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

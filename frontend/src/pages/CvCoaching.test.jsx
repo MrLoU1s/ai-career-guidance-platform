@@ -1,0 +1,162 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { App } from '../App.jsx'
+import { saveSession } from '../auth/session.js'
+import * as text from '../coachingText.js'
+import { deferred, reply, stubApi } from '../test/helpers.js'
+
+const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+const at = '2026-10-28T10:00:00Z'
+const CAREERS = [
+  { careerId: 'C014', title: 'Actuary' },
+  { careerId: 'C001', title: 'Software Engineer' },
+]
+const JOB = { jobDescriptionId: 3, title: 'Junior Data Analyst', createdAt: at, words: 120 }
+
+let api
+
+function open(entry, routes = {}) {
+  saveSession({ accessToken: 't', expiresAt: future, role: 'STUDENT' }, false)
+  api = stubApi({
+    'GET /api/careers': reply(200, CAREERS),
+    'GET /api/job-descriptions': reply(200, [JOB]),
+    'GET /api/cv-coaching': reply(200, []),
+    ...routes,
+  })
+  return render(
+    <MemoryRouter initialEntries={[entry]}>
+      <App />
+    </MemoryRouter>,
+  )
+}
+
+afterEach(() => {
+  expect(api.unexpected).toEqual([])
+})
+
+const cvFile = () => new File(['%PDF-1.4 a CV'], 'my-cv.pdf', { type: 'application/pdf' })
+
+describe('CV coaching: starting a run (Decision 98)', () => {
+  it('needs a career or a job description, and says so without sending anything', async () => {
+    const user = userEvent.setup()
+    open('/cv-coaching', { 'GET /api/job-descriptions': reply(200, []) })
+    await screen.findByRole('option', { name: 'Actuary' })
+
+    await user.upload(screen.getByLabelText(text.FILE_LABEL), cvFile())
+    await user.click(screen.getByRole('button', { name: text.SUBMIT }))
+
+    expect(await screen.findByText(text.NEEDS_TARGET)).toBeInTheDocument()
+    expect(api.calls.filter((c) => c.startsWith('POST'))).toEqual([])
+  })
+
+  it('sends the CV with the chosen career and job description, then opens the run', async () => {
+    const user = userEvent.setup()
+    open('/cv-coaching', {
+      'POST /api/cv-coaching?careerId=C014&jobDescriptionId=3': reply(202, { coachingRunId: 11 }),
+      'GET /api/cv-coaching/11': reply(200, { coachingRunId: 11, createdAt: at, status: 'RUNNING', career: CAREERS[0],
+        jobTitle: JOB.title, parts: {} }),
+    })
+    await screen.findByRole('option', { name: 'Actuary' })
+
+    await user.upload(screen.getByLabelText(text.FILE_LABEL), cvFile())
+    await user.selectOptions(screen.getByLabelText(text.CAREER_LABEL), 'C014')
+    await user.click(screen.getByRole('radio', { name: text.jobOption(JOB) }))
+    await user.click(screen.getByRole('button', { name: text.SUBMIT }))
+
+    expect(await screen.findByText(text.RUNNING)).toBeInTheDocument()
+    expect(api.calls).toContain('POST /api/cv-coaching?careerId=C014&jobDescriptionId=3')
+  })
+
+  it('keeps a pasted job description and chooses it, and deletes one', async () => {
+    const user = userEvent.setup()
+    const kept = { jobDescriptionId: 4, title: 'Analyst', createdAt: at, words: 40 }
+    open('/cv-coaching', {
+      'POST /api/job-descriptions': reply(201, kept),
+      'DELETE /api/job-descriptions/3': reply(204),
+    })
+    await screen.findByRole('radio', { name: text.jobOption(JOB) })
+
+    await user.type(screen.getByLabelText(text.JOB_TITLE_LABEL), 'Analyst')
+    await user.type(screen.getByLabelText(text.JOB_TEXT_LABEL), 'We need SQL and Tableau for reporting.')
+    await user.click(screen.getByRole('button', { name: text.KEEP_JOB }))
+
+    expect(await screen.findByRole('radio', { name: text.jobOption(kept) })).toBeChecked()
+    expect(api.bodyOf('POST /api/job-descriptions')).toEqual({ title: 'Analyst', text: 'We need SQL and Tableau for reporting.' })
+
+    await user.click(screen.getByRole('button', { name: text.deleteJobLabel(JOB) }))
+    await waitFor(() => expect(screen.queryByRole('radio', { name: text.jobOption(JOB) })).not.toBeInTheDocument())
+  })
+})
+
+const RUN = {
+  coachingRunId: 11,
+  createdAt: at,
+  status: 'DONE',
+  career: null,
+  jobTitle: 'Junior Data Analyst',
+  parts: {
+    requirements: { status: 'done', from: 'job', items: [
+      { id: 'R1', text: 'SQL for reporting', kind: 'tool', need: 'required', quote: 'strong SQL skills' },
+      { id: 'R2', text: 'Tableau dashboards', kind: 'tool', need: 'preferred', quote: 'dashboards in Tableau' },
+    ] },
+    evidence: { status: 'done', items: [
+      { requirement: 'R1', status: 'partly', quotes: ['Skills: SQL, Python, Excel'], note: 'Your CV names SQL.' },
+      { requirement: 'R2', status: 'missing', quotes: [], note: '' },
+    ] },
+    projects: { status: 'done', items: [
+      { requirement: 'R2', title: 'County budget dashboard', build: 'A Tableau dashboard of county spending.', proves: 'Tableau.',
+        stack: ['Tableau'], weeks: 4, milestones: ['Collect', 'Build'], show: 'A public link.', cvLine: 'Built [number] dashboards.',
+        data: { id: 'cob', name: 'Controller of Budget reports', publisher: 'Office of the Controller of Budget', url: 'https://cob.go.ke/' } },
+    ] },
+    rewrites: { status: 'done', refused: 1, items: [
+      { original: 'Made an attendance app in Django.', rewrite: 'Built a Django attendance app for [add the number] students.',
+        requirement: null, why: 'Leads with the verb.' },
+    ] },
+    strongCv: { status: 'failed', message: 'The knowledge base holds no CV guidance to ground this part in.' },
+    analysis: { status: 'done', analysis: { shows: ['An education section.'], lookAt: [] } },
+  },
+}
+
+describe('CV coaching: a run (Decision 98, C6)', () => {
+  it('shows every part as the server sent it, a failed part in its own words, and no score anywhere', async () => {
+    open('/cv-coaching/11', { 'GET /api/cv-coaching/11': reply(200, RUN) })
+
+    const evidence = await screen.findByRole('region', { name: text.PART_TITLES.evidence })
+    expect(within(evidence).getByText('· Partly shown')).toBeInTheDocument()
+    expect(within(evidence).getByText('· Not shown yet')).toBeInTheDocument()
+    expect(within(evidence).getByText(text.yourLine('Skills: SQL, Python, Excel'))).toBeInTheDocument()
+    expect(screen.getByText(text.theJobSays('strong SQL skills'))).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Controller of Budget reports' })).toHaveAttribute('href', 'https://cob.go.ke/')
+    expect(screen.getByText(text.refusedNote(1))).toBeInTheDocument()
+    expect(screen.getByText('The knowledge base holds no CV guidance to ground this part in.')).toBeInTheDocument()
+    expect(screen.getByRole('main').textContent).not.toMatch(/score|percent|%|rating|readiness|\bfit\b/i)
+  })
+
+  it('reads a running run again until it is done, showing each part when it arrives', async () => {
+    const running = { ...RUN, status: 'RUNNING', parts: { requirements: RUN.parts.requirements, evidence: { status: 'running' } } }
+    open('/cv-coaching/11', { 'GET /api/cv-coaching/11': [reply(200, running), reply(200, RUN)] })
+
+    expect(await screen.findByText(text.RUNNING)).toBeInTheDocument()
+    expect(screen.getByText(text.PART_RUNNING)).toBeInTheDocument()
+    expect(await screen.findByText('County budget dashboard', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByText(text.RUNNING)).not.toBeInTheDocument()
+  })
+
+  it("shows the server's words for a run that is not the student's", async () => {
+    const held = deferred()
+    open('/cv-coaching/12', { 'GET /api/cv-coaching/12': () => held.promise })
+    held.resolve(reply(404, { status: 404, detail: 'That coaching or job description was not found.' }))
+
+    expect(await screen.findByText('That coaching or job description was not found.')).toBeInTheDocument()
+  })
+})
+
+describe('the words coaching adds (FR-05 non-outputs, kept)', () => {
+  it('never name a score, a percentage, a rating, readiness or a hiring chance', () => {
+    const words = Object.values(text).filter((value) => typeof value === 'string').join(' ')
+    expect(words).not.toMatch(/score|percent|rating|readiness|hired|employab|chance/i)
+  })
+})

@@ -1,43 +1,52 @@
 # Epidemiologist: career profile
 
-> Scope: generated from careers record C134 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C134 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Epidemiologist: Specialist Medical Practitioners diagnose, treat and prevent illness, disease, injury, and other physical and mental impairments in humans, using specialized testing, diagnostic, medical, surgical, physical and psychiatric techniques, through application of the principles and procedures of modern medicine.
+Epidemiologist: Investigate and describe the determinants and distribution of disease, disability, or health outcomes. May develop the means for prevention and control.
 
 ## Skills the work draws on
 
 The work of a Epidemiologist draws on these skills:
 
-- Reading Comprehension
-- Critical Thinking
-- Complex Problem Solving
-- Judgment and Decision Making
 - Science
+- Systems Evaluation
+- Systems Analysis
+- Mathematics
+- Complex Problem Solving
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Epidemiologists:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Epidemiologists, than in most occupations:
 
-- Mathematics
 - Biology
-- English Language
 - Medicine and Dentistry
-- Computers and Electronics
+- Mathematics
+- Sociology and Anthropology
+- Communications and Media
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Epidemiologists:
+Among the work activities O*NET links to the most important tasks of Epidemiologists:
 
-- ESRI ArcGIS software
-- Facebook
-- IBM SPSS Statistics
-- Microsoft Access
-- Python
-- R
+- Communicate with government agencies
+- Prepare scientific or technical reports or presentations
+- Direct medical science or healthcare programs
+- Research diseases or parasites
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Epidemiologists, among those typical of its field:
+
 - SAS
-- Structured query language SQL
+- R
+- ESRI ArcGIS software
+- Python
+- IBM SPSS Statistics
+- Geographic information system GIS software
+- ESRI ArcView
+- Statistical software
 
 ## Related fields of study
 
@@ -54,4 +63,4 @@ Epidemiologist is KeSCO-2022 occupational title 2212-35. Its KeSCO sub-major gro
 
 Extended tertiary training in specialized medical education at Masters level and above (KeSCO). Related degrees such as Epidemiology and Biostatistics or Public Health are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C134 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C134 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

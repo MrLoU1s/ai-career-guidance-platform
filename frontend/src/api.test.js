@@ -112,10 +112,8 @@ describe('the api module (AGENTS.md section 8; the specification rule R1)', () =
     expect(api.ANSWER_TIMEOUT_MS).toBeGreaterThan(2 * 60_000)
   })
 
-  it('waits for a CV review as long as the worst case on the server: a wait for a place, then its own (390 s)', () => {
-    // Two limits of 180 s and a 30 s margin.
-    expect(api.REVIEW_TIMEOUT_MS).toBe(390_000)
-    expect(api.REVIEW_TIMEOUT_MS).toBeGreaterThan(2 * 180_000)
+  it('waits only for the upload when coaching starts, because the run is a background job (Decision 98, C6)', () => {
+    expect(api.UPLOAD_TIMEOUT_MS).toBe(60_000)
   })
 })
 
@@ -124,13 +122,13 @@ describe('the raw-body upload path (Decision 58, R1 and R5)', () => {
 
   beforeEach(() => {
     saveSession({ accessToken: 'abc', expiresAt: future, role: 'STUDENT' }, false)
-    fetchMock.mockReturnValue(reply(201, { cvReviewId: 1 }))
+    fetchMock.mockImplementation(() => reply(202, { coachingRunId: 1 }))
   })
 
   it('sends the file itself as the body: no JSON, no form, no field around it', async () => {
-    await api.reviewCv(cv, null)
+    await api.startCoaching(cv, { careerId: 'C001' })
     const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe('/api/cv-reviews')
+    expect(url).toBe('/api/cv-coaching?careerId=C001')
     expect(init.method).toBe('POST')
     expect(init.body).toBe(cv)
     expect(init.body).not.toBeInstanceOf(FormData)
@@ -139,14 +137,18 @@ describe('the raw-body upload path (Decision 58, R1 and R5)', () => {
   })
 
   it('never puts the file name in the request: not in the address, not in a header', async () => {
-    await api.reviewCv(cv, 'C001')
+    await api.startCoaching(cv, { careerId: 'C001' })
     const [url, init] = fetchMock.mock.calls[0]
     expect(`${url} ${JSON.stringify(init.headers)}`).not.toMatch(/my-private-cv|\.pdf/i)
   })
 
-  it('names the career, when there is one, as the query parameter and nothing else', async () => {
-    await api.reviewCv(cv, 'C001')
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/cv-reviews?careerId=C001')
+  it('names the career and the job description, when there are any, as query parameters and nothing else', async () => {
+    await api.startCoaching(cv, { careerId: 'C001', jobDescriptionId: 7 })
+    await api.startCoaching(cv, { jobDescriptionId: 7 })
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/cv-coaching?careerId=C001&jobDescriptionId=7',
+      '/api/cv-coaching?jobDescriptionId=7',
+    ])
   })
 
   it('leaves the JSON calls as they were: a JSON body and a JSON content type', async () => {
@@ -157,10 +159,10 @@ describe('the raw-body upload path (Decision 58, R1 and R5)', () => {
     expect(JSON.parse(init.body)).toEqual({ declaredSkills: [] })
   })
 
-  it('gives a CV review its own wait of 390 s, and the default wait to nothing it did not ask for', async () => {
+  it('gives the upload its own wait of 60 s', async () => {
     const timers = vi.spyOn(globalThis, 'setTimeout')
-    await api.reviewCv(cv, null)
-    expect(timers.mock.calls.map((call) => call[1])).toContain(390_000)
+    await api.startCoaching(cv, { careerId: 'C001' })
+    expect(timers.mock.calls.map((call) => call[1])).toContain(60_000)
   })
 
   it('gives a chat question the 130 s wait', async () => {
@@ -170,17 +172,17 @@ describe('the raw-body upload path (Decision 58, R1 and R5)', () => {
     expect(timers.mock.calls.map((call) => call[1])).toContain(130_000)
   })
 
-  it('lists past reviews and opens one with plain GETs: no body, so nothing is stored by looking', async () => {
+  it('lists past coaching and opens one with plain GETs: no body, so nothing is stored by looking', async () => {
     fetchMock.mockImplementation(() => reply(200, []))
-    await api.listCvReviews()
-    await api.getCvReview(7)
-    await api.getCvReview('../conversations')
+    await api.listCoachingRuns()
+    await api.getCoachingRun(7)
+    await api.getCoachingRun('../conversations')
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      '/api/cv-reviews',
-      '/api/cv-reviews/7',
+      '/api/cv-coaching',
+      '/api/cv-coaching/7',
       // An identifier is encoded, so it can never reach a different route.
-      '/api/cv-reviews/..%2Fconversations',
+      '/api/cv-coaching/..%2Fconversations',
     ])
     for (const [, init] of fetchMock.mock.calls) {
       expect(init.method ?? 'GET').toBe('GET')
@@ -196,7 +198,7 @@ describe('the raw-body upload path (Decision 58, R1 and R5)', () => {
 
   it('shows the server text of a refused upload as sent, with the status', async () => {
     fetchMock.mockReturnValue(reply(413, { status: 413, detail: 'This file is larger than 5 MB, so it cannot be read.' }))
-    await expect(api.reviewCv(cv, null)).rejects.toMatchObject({
+    await expect(api.startCoaching(cv, { careerId: 'C001' })).rejects.toMatchObject({
       status: 413,
       detail: 'This file is larger than 5 MB, so it cannot be read.',
     })
@@ -394,7 +396,7 @@ describe('reads that try again (ledger V-31; Decision 97, S1)', () => {
   it('tries a read once more after a lost connection or an edge failure, and not after a refusal', async () => {
     fetchMock.mockReturnValueOnce(Promise.reject(new TypeError('Failed to fetch')))
     fetchMock.mockReturnValueOnce(reply(200, []))
-    expect(await api.listCvReviews()).toEqual([])
+    expect(await api.listCoachingRuns()).toEqual([])
     expect(fetchMock).toHaveBeenCalledTimes(2)
 
     fetchMock.mockReset()

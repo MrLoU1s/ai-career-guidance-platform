@@ -602,7 +602,7 @@ class MemoryIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"question\": \"What should I work on this week?\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").value("This week, write up your dashboard project."))
-                .andExpect(jsonPath("$.actions[0].label").value("Review my CV"));
+                .andExpect(jsonPath("$.actions[0].label").value("Coach my CV"));
         assertThat(chat.calls.get()).isEqualTo(1);
 
         chat.behaviour = StubChatModel.script(ChatModel.Round.answer("Two pages at most."));

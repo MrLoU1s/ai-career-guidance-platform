@@ -78,7 +78,7 @@ describe('cards, choices and a profile change on offer (items A1, A3, U4)', () =
     expect(card.textContent).not.toMatch(/score|percent|%|match|fit/i)
     await user.click(within(card).getByText('Actuary'))
     expect(await within(card).findByText('Assesses risk.')).toBeVisible()
-    expect(within(card).getAllByRole('link', { name: 'Review my CV for this career' })[0]).toHaveAttribute('href', '/cv-review')
+    expect(within(card).getAllByRole('link', { name: 'Coach my CV for this career' })[0]).toHaveAttribute('href', '/cv-coaching')
   })
 
   it('offers a profile change as Add and No thanks, and saves nothing until Add is pressed', async () => {
@@ -199,29 +199,20 @@ describe('cards, choices and a profile change on offer (items A1, A3, U4)', () =
     expect(await screen.findByText('What do you enjoy?')).toBeInTheDocument()
   })
 
-  it('opens a conversation about a CV review from "Discuss this review" (item J4)', async () => {
-    const review = {
-      cvReviewId: 7,
-      createdAt: at,
-      career: null,
-      content: [],
-      structure: [],
-      presentation: [],
-      relevance: null,
-      retrievedFrom: [],
-    }
-    open('/cv-review/7', {
-      'GET /api/cv-reviews/7': reply(200, review),
+  it('opens a conversation about a coaching run from "Discuss this coaching" (item J4; Decision 98)', async () => {
+    const run = { coachingRunId: 7, createdAt: at, status: 'DONE', career: null, jobTitle: 'Junior analyst', parts: {} }
+    open('/cv-coaching/7', {
+      'GET /api/cv-coaching/7': reply(200, run),
       'POST /api/conversations': reply(201, { conversationId: 9, startedAt: at, title: null }),
       'GET /api/conversations': reply(200, [conversation(9)]),
-      'GET /api/conversations/9/messages': reply(200, [assistant('I have your CV review open. Ask me to explain any suggestion in it.', {}, 1)]),
+      'GET /api/conversations/9/messages': reply(200, [assistant('I have your CV coaching for Junior analyst open.', {}, 1)]),
     })
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: 'Discuss this review' }))
+    await user.click(await screen.findByRole('button', { name: 'Discuss this coaching' }))
 
-    expect(api.bodyOf('POST /api/conversations')).toEqual({ flow: 'cv-coaching', cvReviewId: 7 })
-    expect(await screen.findByText(/I have your CV review open/)).toBeInTheDocument()
+    expect(api.bodyOf('POST /api/conversations')).toEqual({ flow: 'cv-coaching', coachingRunId: 7 })
+    expect(await screen.findByText(/I have your CV coaching for Junior analyst open/)).toBeInTheDocument()
   })
 
   it('does not follow a START button for a flow it does not know', async () => {

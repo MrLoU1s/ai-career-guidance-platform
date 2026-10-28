@@ -1,30 +1,52 @@
 # Forestry Manager: career profile
 
-> Scope: generated from careers record C180 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C180 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Forestry Manager: Forestry and Environmental Managers plan, organize, direct, control and co-ordinate operations of forestry, environment, wildlife, park and culling on their own behalf or on behalf of the management
+Forestry Manager: Plans, directs and coordinates research, development and operations in forestry, setting technical goals, preparing budgets and reports, and supervising scientists, technicians and other staff.
 
 ## Skills the work draws on
 
 The work of a Forestry Manager draws on these skills:
 
 - Science
-- Reading Comprehension
-- Active Listening
-- Critical Thinking
+- Operations Analysis
+- Management of Personnel Resources
+- Learning Strategies
 - Monitoring
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Natural Sciences Managers:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Natural Sciences Managers, than in most occupations:
 
 - Biology
-- English Language
-- Administration and Management
-- Computers and Electronics
+- Chemistry
+- Personnel and Human Resources
 - Administrative
+- Administration and Management
+
+## What the work involves
+
+Among the work activities O*NET links to the most important tasks of Natural Sciences Managers:
+
+- Hire personnel
+- Evaluate employee performance
+- Develop organizational methods or procedures
+- Direct organizational operations, projects, or services
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Natural Sciences Managers, among those typical of its field:
+
+- IBM SPSS Statistics
+- SAS
+- Oracle Database
+- R
+- The MathWorks MATLAB
+- SAP Business Objects
+- StataCorp Stata
+- Graphics software
 
 ## Related fields of study
 
@@ -41,4 +63,4 @@ Forestry Manager is KeSCO-2022 occupational title 1312-11. Its KeSCO sub-major g
 
 Training in Forestry or Natural Resource Management; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C180 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C180 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

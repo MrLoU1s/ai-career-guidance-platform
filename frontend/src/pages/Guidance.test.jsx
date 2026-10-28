@@ -543,7 +543,7 @@ describe('the next steps under the latest answer (item A2)', () => {
     const links = within(nextSteps).getAllByRole('link')
 
     expect(links.map((link) => link.textContent)).toEqual(['Review my CV for Actuary', 'See my recommendations'])
-    expect(links[0]).toHaveAttribute('href', '/cv-review')
+    expect(links[0]).toHaveAttribute('href', '/cv-coaching')
     expect(links[1]).toHaveAttribute('href', '/recommendations')
     expect(screen.queryByText('Older button')).not.toBeInTheDocument()
     expect(screen.queryByText('A place this version does not know')).not.toBeInTheDocument()

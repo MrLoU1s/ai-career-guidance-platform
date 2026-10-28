@@ -42,7 +42,7 @@ class NextStepSuggestionTest {
     }
 
     private void reviews(int count) {
-        when(jdbc.queryForObject(contains("cv_reviews"), eq(Integer.class), eq(7L))).thenReturn(count);
+        when(jdbc.queryForObject(contains("coaching_runs"), eq(Integer.class), eq(7L))).thenReturn(count);
     }
 
     private void interviews(int count) {
@@ -76,7 +76,7 @@ class NextStepSuggestionTest {
 
         assertThat(step.target()).isEqualTo(NextStep.CV_REVIEW);
         assertThat(step.careerId()).isEqualTo("C014");
-        assertThat(step.label()).isEqualTo("Review your CV for Actuary");
+        assertThat(step.label()).isEqualTo("Coach your CV for Actuary");
     }
 
     @Test

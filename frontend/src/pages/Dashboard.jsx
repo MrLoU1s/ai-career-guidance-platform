@@ -27,10 +27,10 @@ const MODULES = [
     path: '/recommendations',
   },
   {
-    title: 'CV Review',
-    description: 'Upload a CV and read section-by-section suggestions.',
+    title: 'CV Coaching',
+    description: 'Coach your CV against a real job: what it asks for, what your CV shows, and projects for the gaps.',
     icon: FileText,
-    path: '/cv-review',
+    path: '/cv-coaching',
   },
   {
     title: 'Interview Practice',

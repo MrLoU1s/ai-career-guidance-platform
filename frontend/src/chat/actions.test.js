@@ -11,12 +11,12 @@ describe('where a next-step button may go (item A2)', () => {
     expect(destinationOf({ kind: 'OPEN', target: 'toString', label: 'x' })).toBeNull()
   })
 
-  it('carries the career into the CV review in router state, not in the address', () => {
+  it('carries the career into CV coaching in router state, not in the address', () => {
     expect(destinationOf({ kind: 'OPEN', target: 'CV_REVIEW', label: 'Review my CV for Actuary', careerId: 'C014' })).toEqual({
-      to: '/cv-review',
+      to: '/cv-coaching',
       state: { careerId: 'C014' },
     })
-    expect(destinationOf({ kind: 'OPEN', target: 'CV_REVIEW', label: 'Review my CV' })).toEqual({ to: '/cv-review' })
+    expect(destinationOf({ kind: 'OPEN', target: 'CV_REVIEW', label: 'Review my CV' })).toEqual({ to: '/cv-coaching' })
   })
 
   it('carries the career into interview practice the same way, and opens it with none when there is none', () => {

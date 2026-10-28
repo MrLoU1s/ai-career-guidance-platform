@@ -340,7 +340,7 @@ class RecommendationEndpointIntegrationTest {
         List<Map<String, Object>> results = JsonPath.read(body, "$.results");
         assertThat(results).hasSize(5).allSatisfy(result -> assertThat(new TreeSet<>(result.keySet()))
                 .containsExactlyInAnyOrder("rank", "careerId", "title", "industry", "description", "requiredSkills",
-                        "entryRoutes", "routeNotes", "mark"));
+                        "entryRoutes", "routeNotes", "mark", "knowledge", "tools", "activities"));
         // Not the number, in any form, and not a word that would name one. (No career's own text holds these words
         // today; if the dataset ever does, this check should be narrowed, not the response widened.)
         assertThat(body).doesNotContain("987654").doesNotContain("0.98").doesNotContain("98.7")
@@ -350,7 +350,7 @@ class RecommendationEndpointIntegrationTest {
         // The view type itself has no such component to fill in by mistake.
         assertThat(Arrays.stream(RecommendationView.Result.class.getRecordComponents()).map(RecordComponent::getName))
                 .containsExactly("rank", "careerId", "title", "industry", "description", "requiredSkills",
-                        "entryRoutes", "routeNotes", "mark");
+                        "entryRoutes", "routeNotes", "mark", "knowledge", "tools", "activities");
         assertThat(Arrays.stream(RecommendationView.class.getRecordComponents()).map(RecordComponent::getName))
                 .containsExactly("results", "different", "setAside", "marking");
         assertThat(Arrays.stream(RecommendationView.SetAside.class.getRecordComponents()).map(RecordComponent::getName))

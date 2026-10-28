@@ -52,7 +52,7 @@ public class CareerExplanations {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     /** Raised with the prompt's meaning, so a kept explanation written by an older prompt is written again. */
-    static final String PROMPT_VERSION = "1";
+    static final String PROMPT_VERSION = "2";
 
     static final Map<String, Object> SCHEMA;
 
@@ -71,7 +71,8 @@ public class CareerExplanations {
             experience, results or achievements. If little connects, say plainly what does.
             what_it_takes: two or three sentences under the heading "What it would take". Name the skills in [skills_not_shown] that \
             the student has not shown yet, if any, and one or two concrete ways a student could build them (a course unit, a \
-            project, a club, volunteering, an attachment). Do not describe entry requirements, grades, fees, pay, demand or \
+            project, a club, volunteering, an attachment); where it helps, name a knowledge area or a tool from [career] to start \
+            with. Do not describe entry requirements, grades, fees, pay, demand or \
             anyone's chances: the platform shows the career's recorded entry route beside your text.
             Never give a score, a percentage, a number, a rating, a fit or match label, or a prediction. Do not use the words fit, \
             match, score, percent, chance, likely, guarantee, salary, demand or grade. Write to the student as "you", in plain \
@@ -94,7 +95,7 @@ public class CareerExplanations {
     }
 
     private record Career(String careerId, String title, String description, String requiredSkills, String entryRoutes,
-            String kescoCode) {
+            String kescoCode, String knowledge, String tools) {
     }
 
     private final StudentProfileRepository profiles;
@@ -129,10 +130,11 @@ public class CareerExplanations {
      * @throws ModelUnavailableException the model could not write a usable explanation; nothing was kept
      */
     public Explanation explain(long userId, String careerId) {
-        Career career = jdbc.query("SELECT career_id, title, description, required_skills, entry_routes, kesco_code "
-                + "FROM career_records WHERE career_id = ? AND status = 'active'", (rs, i) -> new Career(rs.getString("career_id"),
+        Career career = jdbc.query("SELECT career_id, title, description, required_skills, entry_routes, kesco_code, knowledge, "
+                + "tools FROM career_records WHERE career_id = ? AND status = 'active'", (rs, i) -> new Career(rs.getString("career_id"),
                         rs.getString("title"), rs.getString("description"), rs.getString("required_skills"),
-                        rs.getString("entry_routes"), rs.getString("kesco_code")), careerId).stream().findFirst()
+                        rs.getString("entry_routes"), rs.getString("kesco_code"), rs.getString("knowledge"), rs.getString("tools")),
+                        careerId).stream().findFirst()
                 .orElseThrow(CareerNotListedException::new);
         StudentProfile profile = profiles.findByUserId(userId).orElseThrow(ProfileInsufficientException::new);
         CourseHistory history = profile.getCourseHistory();
@@ -229,6 +231,22 @@ public class CareerExplanations {
     }
 
     /**
+     * "What it would take"'s skills not shown, for one student and one active career, by the same rule as the explanation (Decision
+     * 96(g)); CV coaching's career-level gap calls this, so the two never disagree (Decision 97, C4). Empty when the career is not
+     * active or the student has no profile.
+     */
+    public List<String> skillsNotShownFor(long userId, String careerId) {
+        List<String> skills = jdbc.queryForList("SELECT required_skills FROM career_records WHERE career_id = ? AND status = 'active'",
+                String.class, careerId);
+        if (skills.isEmpty()) {
+            return List.of();
+        }
+        return profiles.findByUserId(userId)
+                .map(profile -> skillsNotShown(skills.get(0), profile.getDeclaredSkills(), memory.usable(userId), commonSkills()))
+                .orElse(List.of());
+    }
+
+    /**
      * The career's skills the confirmed data does not show (option 6): a skill the student did not declare, that none of their kept
      * strengths names, and that is not one most careers ask for. Worked out by rule, so the model cannot claim a skill the student has
      * or lacks.
@@ -288,6 +306,9 @@ public class CareerExplanations {
             line(text, "Tasks (KeSCO-2022)", group.tasks().subList(0, Math.min(6, group.tasks().size())));
         }
         line(text, "Skills it asks for", List.of(career.requiredSkills()));
+        // Decision 98, D2: the knowledge areas and tools that set this career apart, so "What it would take" can name them
+        line(text, "Knowledge areas it draws on", List.of(career.knowledge()));
+        line(text, "Tools and technology used", List.of(career.tools()));
         return text.append("[/career]").toString();
     }
 

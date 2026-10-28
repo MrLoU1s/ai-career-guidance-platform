@@ -1,43 +1,50 @@
 # Cyber Security Engineer: career profile
 
-> Scope: generated from careers record C078 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C078 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Cyber Security Engineer: Software Security Professionals monitor, test, analyze and implement security protocols for greater efficiency against any threat or malfunctions.
+Cyber Security Engineer: Develops and oversees information security policies and controls, identifies weaknesses in systems through penetration tests, builds security technology to protect digital files and infrastructure, and investigates breaches to find what was exploited and damaged.
 
 ## Skills the work draws on
 
 The work of a Cyber Security Engineer draws on these skills:
 
+- Programming
+- Quality Control Analysis
+- Systems Evaluation
+- Systems Analysis
 - Reading Comprehension
-- Critical Thinking
-- Active Listening
-- Writing
-- Monitoring
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Information Security Engineers:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Information Security Engineers, than in most occupations:
 
-- Computers and Electronics
 - Engineering and Technology
-- English Language
+- Computers and Electronics
 - Telecommunications
-- Customer and Personal Service
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Information Security Engineers:
+Among the work activities O*NET links to the most important tasks of Information Security Engineers:
 
-- Amazon Web Services AWS CloudFormation
+- Analyze security of systems, network, or data
+- Manage information technology projects or system activities
+- Evaluate utility of software or hardware technologies
+- Supervise information technology personnel
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Information Security Engineers, among those typical of its field:
+
+- Python
+- Oracle Java
 - Amazon Web Services AWS software
-- Ansible software
-- Apple iOS
-- Apple macOS
-- Atlassian Confluence
-- Atlassian JIRA
-- Bash
+- Microsoft Azure software
+- Splunk Enterprise
+- Microsoft PowerShell
+- Kubernetes
+- Microsoft Active Directory
 
 ## Related fields of study
 
@@ -55,4 +62,4 @@ Cyber Security Engineer is KeSCO-2022 occupational title 2532-11. Its KeSCO sub-
 
 Training in Cyber Security, Computer Security and Forensics or Information Security and Forensics; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C078 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C078 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

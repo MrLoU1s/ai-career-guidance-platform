@@ -1,6 +1,6 @@
 # Hotel Manager: career profile
 
-> Scope: generated from careers record C185 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C185 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
@@ -10,21 +10,40 @@ Hotel Manager: Hotel Managers plan, organize and direct the operations of hotels
 
 The work of a Hotel Manager draws on these skills:
 
-- Service Orientation
-- Active Listening
 - Management of Personnel Resources
-- Speaking
-- Social Perceptiveness
+- Negotiation
+- Service Orientation
+- Management of Material Resources
+- Persuasion
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Lodging Managers:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Lodging Managers, than in most occupations:
 
-- English Language
-- Administration and Management
 - Personnel and Human Resources
-- Customer and Personal Service
-- Mathematics
+- Sales and Marketing
+- Economics and Accounting
+- Administration and Management
+- Administrative
+
+## What the work involves
+
+Among the work activities O*NET links to the most important tasks of Lodging Managers:
+
+- Provide basic information to guests, visitors, or clients
+- Resolve customer complaints or problems
+- Manage organizational or project budgets
+- Confer with organizational members to accomplish work activities
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Lodging Managers, among those typical of its field:
+
+- Property management system PMS software
+- Oracle JD Edwards EnterpriseOne
+- Delphi Technology
+- Payroll software
+- Enablez ResortSuite
 
 ## Related fields of study
 
@@ -41,4 +60,4 @@ Hotel Manager is KeSCO-2022 occupational title 1411-11. Its KeSCO sub-major grou
 
 Training in Hotel Management or Hospitality Management; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C185 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C185 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

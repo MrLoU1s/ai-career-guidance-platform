@@ -295,24 +295,32 @@ app:
         strength-evidence-value:
           - strengths-question-method#the-three-steps
           - strengths-question-method#mistakes-to-avoid
-  cv-review:
-    # FR-05 (Decision 58, specification R1). The limits a student is told on the screen.
+  cv-coaching:
+    # CV coaching (v2 plan 6.11; Decisions 97 and 98). The limits a student is told on the screen. Version 1's 4 pages and 1,000
+    # words were set by a model reading seven tokens a second (Decision 58); these are set by what a student needs (M-32).
     max-bytes: 5MB
-    max-pages: 4
-    # Fewer words than this is what a scan's empty text layer looks like; more would crowd the prompt (about 1.7 tokens a
-    # word, measured 2026-10-10). Sprint 5 lifts the ceiling (v2 plan M-32).
+    max-pages: 8
+    # Fewer words than this is what a scan's empty text layer looks like.
     min-words: 20
-    max-words: 1000
-    # R2: one model call, with its own output cap. A reply that reaches the cap fails rather than being trimmed, because cut-off
-    # JSON is not a review. The time limit is app.llm.coaching-timeout. Sprint 5 relaxes the suggestions and the word limits (v2 plan M-32).
-    max-suggestions-per-panel: 3
-    max-tokens: 2000
-    # Decision 60 and 68(h): the review is grounded in these documents, not in every CV-preparation passage, so adding CV
-    # documents to the knowledge base does not lengthen the prompt (each passage costs about 12 s of reading, Decision 50).
-    # A document is added here on purpose.
+    max-words: 3000
+    # A job description: long enough to hold requirements, short enough to be one job's description.
+    job-min-words: 30
+    job-max-chars: 20000
+    # C1 to C5: the most requirements read, the CV lines judged for each, the gaps given a project, the lines rewritten.
+    max-requirements: 15
+    evidence-lines: 3
+    max-projects: 4
+    max-rewrites: 5
+    # Each step's output cap; a reply it cuts off is refused, because cut-off JSON is not a part. The time limit of each call is
+    # app.llm.coaching-timeout; no request waits for them, because the run is a background job (C6).
+    max-tokens: 4000
+    # "What a strong CV shows" is grounded in these documents and the career's profile (Decision 60, 68(h)). A document is added
+    # here on purpose.
     guidance-documents:
       - cv-content
       - cv-structure
       - cv-presentation
       - cv-tailoring
       - cv-kenyan-recruiter-advice
+    # A run still RUNNING this long after its last part was stored was interrupted; it is closed, keeping its parts.
+    stale-after: 10m

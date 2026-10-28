@@ -21,10 +21,19 @@ public record RecommendationView(List<Result> results, Result different, List<Se
      * One career, as the card shows it. {@code requiredSkills} is the dataset's list, split on its own separator;
      * {@code entryRoutes} is the recorded text exactly as it is (it is prose, and splitting it would rewrite a
      * sourced field); {@code routeNotes} is always present and empty when there are none; {@code mark} is
-     * {@code "interested"} when the student marked the career so, and null otherwise.
+     * {@code "interested"} when the student marked the career so, and null otherwise. {@code knowledge}, {@code tools} and
+     * {@code activities} are the career's distinctive knowledge areas, tools and technology and work activities from its O*NET
+     * occupation (Decision 98, D2), each the dataset's list, empty when it has none.
      */
     public record Result(int rank, String careerId, String title, String industry, String description,
-            List<String> requiredSkills, String entryRoutes, List<String> routeNotes, String mark) {
+            List<String> requiredSkills, String entryRoutes, List<String> routeNotes, String mark, List<String> knowledge,
+            List<String> tools, List<String> activities) {
+
+        public Result(int rank, String careerId, String title, String industry, String description, List<String> requiredSkills,
+                String entryRoutes, List<String> routeNotes, String mark) {
+            this(rank, careerId, title, industry, description, requiredSkills, entryRoutes, routeNotes, mark, List.of(), List.of(),
+                    List.of());
+        }
 
         public Result(int rank, String careerId, String title, String industry, String description, List<String> requiredSkills,
                 String entryRoutes, List<String> routeNotes) {

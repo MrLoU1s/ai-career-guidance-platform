@@ -114,9 +114,9 @@ describe('the navigation (Figures 4.10, 4.11, 4.15; Decision 53, D1)', () => {
     const links = within(nav)
       .getAllByRole('link')
       .map((link) => link.textContent)
-    expect(links).toEqual(['Dashboard', 'Guidance', 'Recommendations', 'CV Review', 'Interview Practice', 'Profile'])
+    expect(links).toEqual(['Dashboard', 'Guidance', 'Recommendations', 'CV Coaching', 'Interview Practice', 'Profile'])
     expect(within(nav).getByRole('link', { name: 'Recommendations' })).toHaveAttribute('href', '/recommendations')
-    expect(within(nav).getByRole('link', { name: 'CV Review' })).toHaveAttribute('href', '/cv-review')
+    expect(within(nav).getByRole('link', { name: 'CV Coaching' })).toHaveAttribute('href', '/cv-coaching')
     // Interview Practice is built (item G3): a link to its screen, and no module is labelled "Not available yet".
     expect(within(nav).getByRole('link', { name: 'Interview Practice' })).toHaveAttribute('href', '/interview')
     expect(nav.textContent).not.toContain('Not available yet')
@@ -130,7 +130,7 @@ describe('the navigation (Figures 4.10, 4.11, 4.15; Decision 53, D1)', () => {
     expect(within(main).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/guidance',
       '/recommendations',
-      '/cv-review',
+      '/cv-coaching',
       '/interview',
       // Decision 83(d): the interest check is reached from the Dashboard, apart from the four modules
       '/interests',
@@ -139,12 +139,12 @@ describe('the navigation (Figures 4.10, 4.11, 4.15; Decision 53, D1)', () => {
     expect(main.querySelector('[aria-disabled="true"]')).toBeNull()
   })
 
-  it('opens the CV Review screen from its navigation entry', async () => {
+  it('opens the CV Coaching screen from its navigation entry', async () => {
     stubApi({ 'GET /api/careers': reply(200, []), 'GET /api/profile': reply(200, {}) })
     signedInAs('STUDENT')
     renderAt('/dashboard')
-    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'CV Review' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'CV review' })).toBeInTheDocument()
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'CV Coaching' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'CV coaching' })).toBeInTheDocument()
   })
 
   it('shows the saved programme, loaded from the profile (UC-01; the Figure 4.10 interpretation)', async () => {

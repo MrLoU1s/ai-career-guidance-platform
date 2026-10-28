@@ -1,6 +1,6 @@
 # Quality Assurance Analyst: career profile
 
-> Scope: generated from careers record C027 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C027 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
@@ -10,34 +10,43 @@ Quality Assurance Analyst: Software Auditors specialize in quality assurance in 
 
 The work of a Quality Assurance Analyst draws on these skills:
 
-- Reading Comprehension
-- Active Listening
-- Speaking
-- Critical Thinking
+- Programming
+- Operations Analysis
+- Quality Control Analysis
+- Systems Evaluation
 - Writing
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Software Quality Assurance Analysts and Testers:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Software Quality Assurance Analysts and Testers, than in most occupations:
 
 - Computers and Electronics
-- English Language
-- Mathematics
 - Engineering and Technology
 - Design
+- Mathematics
+- English Language
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Software Quality Assurance Analysts and Testers:
+Among the work activities O*NET links to the most important tasks of Software Quality Assurance Analysts and Testers:
 
-- Adobe After Effects
-- AJAX
-- Amazon DynamoDB
-- Amazon Elastic Compute Cloud EC2
-- Amazon Redshift
-- Amazon Web Services AWS CloudFormation
+- Troubleshoot issues with computer applications or systems
+- Analyze data to identify or resolve operational problems
+- Document operational activities
+- Report maintenance or equipment problems to appropriate personnel
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Software Quality Assurance Analysts and Testers, among those typical of its field:
+
+- Python
+- Oracle Java
+- C++
+- C#
+- JavaScript
 - Amazon Web Services AWS software
-- Ansible software
+- Microsoft Azure software
+- Git
 
 ## Related fields of study
 
@@ -53,4 +62,4 @@ Quality Assurance Analyst is KeSCO-2022 occupational title 2515-11. Its KeSCO su
 
 Training in Information Communication Technology; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C027 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C027 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

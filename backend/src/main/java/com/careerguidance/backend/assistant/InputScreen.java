@@ -37,11 +37,11 @@ public class InputScreen {
 
     /** The tags the platform's prompts use to fence data, and chat-template tokens; any of them in untrusted text is removed. */
     private static final Pattern TAGS = Pattern.compile("(?i)\\[/?\\s*(?:student|student-data|notes|summary|review|conversation|web"
-            + "|data|tool|system|passage|source|careers|answers)\\b[^\\]\\n]{0,60}\\]|<\\|[a-z_]{1,20}\\|>|<<\\s*/?sys\\s*>>|\\[/?inst\\]");
+            + "|data|tool|system|passages?|source|careers?|answers|job_description|cv_lines|requirements|gaps|catalogue)\\b[^\\]\\n]{0,60}\\]|<\\|[a-z_]{1,20}\\|>|<<\\s*/?sys\\s*>>|\\[/?inst\\]");
 
     /** The tools' names, which a web page may not spell as a call: an underscore becomes a space in web text. */
     static final List<String> TOOL_NAMES = List.of("search_knowledge_base", "search_web", "get_profile", "get_recommendations",
-            "get_career", "get_interest_result", "get_cv_review", "next_steps", "propose_profile_change", "raise_concern");
+            "get_career", "get_interest_result", "get_cv_coaching", "next_steps", "propose_profile_change", "raise_concern");
 
     /**
      * What the screen found in one message.

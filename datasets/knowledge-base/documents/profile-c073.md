@@ -1,43 +1,51 @@
 # Database Architect: career profile
 
-> Scope: generated from careers record C073 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C073 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Database Architect: Database designers and administrators design, develop, control, maintain and support the optimal performance and security of databases.
+Database Architect: Design strategies for enterprise databases, data warehouse systems, and multidimensional networks. Set standards for database operations, programming, query processes, and security. Model, design, and construct large relational databases or data warehouses. Create and optimise data models for warehouse infrastructure and workflow.
 
 ## Skills the work draws on
 
 The work of a Database Architect draws on these skills:
 
-- Reading Comprehension
-- Complex Problem Solving
-- Critical Thinking
-- Judgment and Decision Making
+- Programming
+- Technology Design
+- Operations Analysis
 - Systems Analysis
+- Complex Problem Solving
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Database Architects:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Database Architects, than in most occupations:
 
-- Computers and Electronics
 - Engineering and Technology
 - Design
+- Computers and Electronics
 - Mathematics
-- English Language
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Database Architects:
+Among the work activities O*NET links to the most important tasks of Database Architects:
 
-- AJAX
-- Amazon DynamoDB
-- Amazon Elastic Compute Cloud EC2
-- Amazon Redshift
-- Amazon Web Services AWS CloudFormation
+- Document technical specifications or requirements
+- Create databases to store electronic data
+- Collaborate with others to determine design specifications or details
+- Develop procedures for data management
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Database Architects, among those typical of its field:
+
+- Python
+- Oracle Java
 - Amazon Web Services AWS software
-- Ansible software
-- Apache Airflow
+- Microsoft Azure software
+- Tableau
+- Apache Kafka
+- Apache Spark
+- Microsoft Power BI
 
 ## Related fields of study
 
@@ -55,4 +63,4 @@ Database Architect is KeSCO-2022 occupational title 2521-13. Its KeSCO sub-major
 
 Training in Computer Science, Information Systems or Information Technology; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C073 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C073 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

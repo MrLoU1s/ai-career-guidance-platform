@@ -1,6 +1,6 @@
 # Economist: career profile
 
-> Scope: generated from careers record C037 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C037 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
@@ -10,34 +10,43 @@ Economist: Economists conduct research to improve and develop economic concepts,
 
 The work of a Economist draws on these skills:
 
-- Critical Thinking
-- Reading Comprehension
 - Mathematics
-- Speaking
 - Writing
+- Judgment and Decision Making
+- Reading Comprehension
+- Active Learning
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Economists:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Economists, than in most occupations:
 
-- Mathematics
 - Economics and Accounting
-- English Language
+- Mathematics
 - Computers and Electronics
+- English Language
 - Education and Training
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Economists:
+Among the work activities O*NET links to the most important tasks of Economists:
 
-- C++
+- Review professional literature to maintain professional knowledge
+- Forecast economic, political, or social trends
+- Conduct research on social issues
+- Present information to the public
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Economists, among those typical of its field:
+
+- Python
+- SAS
+- R
 - IBM SPSS Statistics
-- Microsoft Access
-- Microsoft Power BI
-- Microsoft SQL Server
+- The MathWorks MATLAB
+- C++
+- Oracle Java
 - Microsoft Visual Basic
-- Microsoft Visual Basic for Applications VBA
-- Mozilla Firefox
 
 ## Related fields of study
 
@@ -53,4 +62,4 @@ Economist is KeSCO-2022 occupational title 2631-23. Its KeSCO sub-major group is
 
 Training in Economics; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C037 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C037 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

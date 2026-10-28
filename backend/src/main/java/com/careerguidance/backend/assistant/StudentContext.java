@@ -19,7 +19,7 @@ import com.careerguidance.backend.profile.ProfileView;
  * The block of the prompt that tells the model who it is talking to (design record items P1 and P2): the student's
  * programme, skills, interests, the kinds of work their interest check leans towards and what they kept from it (Decision 95(e),
  * which reverses Decision 83(c)'s "never given to the model" under consent version 4), their route preferences, the titles of
- * their last recommendations and what their last CV review found missing. It is there only so the answer can be tailored; it is never a source of facts about careers and
+ * their last recommendations and what their last CV coaching found missing. It is there only so the answer can be tailored; it is never a source of facts about careers and
  * never the basis of a fit score (FR-04's non-outputs hold in chat).
  *
  * <p>Everything here is read for the one {@code userId} the turn carries, which comes from the token: no student's
@@ -50,16 +50,19 @@ public class StudentContext {
             ORDER BY i.rank
             LIMIT 3""";
 
-    /** The latest CV review of the caller: its career, and the required skills it could not find shown. */
+    /**
+     * The latest CV coaching of the caller (Decision 98): the career or the job it was for, and the requirements it found not shown,
+     * or only partly. A run whose evidence is not stored yet says nothing.
+     */
     private static final String LAST_CV_REVIEW = """
-            SELECT c.title,
-                   CASE WHEN jsonb_typeof(r.structured_feedback->'relevance') = 'array'
-                        THEN (SELECT string_agg(e->>'skill', '; ')
-                              FROM jsonb_array_elements(r.structured_feedback->'relevance') e
-                              WHERE (e->>'shown')::boolean = false) END AS not_shown
-            FROM cv_reviews r LEFT JOIN career_records c ON c.career_id = r.career_id
-            WHERE r.user_id = ?
-            ORDER BY r.created_at DESC, r.cv_review_id DESC
+            SELECT COALESCE(r.job_title, c.title) AS title,
+                   (SELECT string_agg(req->>'text', '; ')
+                    FROM jsonb_array_elements(COALESCE(r.parts->'requirements'->'items', '[]'::jsonb)) req
+                    WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(r.parts->'evidence'->'items', '[]'::jsonb)) e
+                                      WHERE e->>'requirement' = req->>'id' AND e->>'status' = 'shown')) AS not_shown
+            FROM coaching_runs r LEFT JOIN career_records c ON c.career_id = r.career_id
+            WHERE r.user_id = ? AND r.parts->'evidence'->>'status' = 'done'
+            ORDER BY r.created_at DESC, r.coaching_run_id DESC
             LIMIT 1""";
 
     private final ProfileService profiles;
@@ -145,7 +148,7 @@ public class StudentContext {
         add(parts, maxTokens, "Would like to ", routes);
         add(parts, maxTokens, "Last recommended careers: ", clean(recommended));
         if (cvCareer != null && cvNotShown != null && !cvNotShown.isBlank()) {
-            add(parts, maxTokens, "Last CV review, for " + clean(cvCareer) + ", did not clearly show: ",
+            add(parts, maxTokens, "Last CV coaching, for " + clean(cvCareer) + ", did not show yet: ",
                     clean(List.of(cvNotShown.split(";"))));
         }
         return parts.isEmpty() ? null : String.join(" ", parts);

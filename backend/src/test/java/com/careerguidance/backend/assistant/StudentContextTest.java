@@ -29,7 +29,7 @@ class StudentContextTest {
         assertThat(block).isEqualTo("Programme: BBIT. Skills: Python, SQL. Interests: data analysis. "
                 + "Would like to avoid a compulsory internship or pupillage. "
                 + "Last recommended careers: Actuary, Statistical Assistant. "
-                + "Last CV review, for Actuary, did not clearly show: Mathematics, Writing.");
+                + "Last CV coaching, for Actuary, did not show yet: Mathematics, Writing.");
     }
 
     @Test

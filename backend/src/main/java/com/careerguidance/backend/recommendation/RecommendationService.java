@@ -80,7 +80,7 @@ public class RecommendationService {
 
     /** What the card needs from a career record, plus the two flags the notes are checked against. */
     private record Career(String careerId, String title, String industry, String description, String requiredSkills,
-            String entryRoutes, boolean routeInternship, boolean routeExam) {
+            String entryRoutes, boolean routeInternship, boolean routeExam, String knowledge, String tools, String activities) {
     }
 
     /**
@@ -191,7 +191,8 @@ public class RecommendationService {
         List<String> notes = new ArrayList<>(routeNotes.notesFor(ticked, flags, career.entryRoutes()));
         notes.addAll(routeNotes.constraintNotes(constraints, ranking.v2().constraintNotes(), career.entryRoutes()));
         return new RecommendationView.Result(rank, career.careerId(), career.title(), career.industry(), career.description(),
-                skillsOf(career.requiredSkills()), career.entryRoutes(), List.copyOf(notes), interested ? "interested" : null);
+                skillsOf(career.requiredSkills()), career.entryRoutes(), List.copyOf(notes), interested ? "interested" : null,
+                skillsOf(career.knowledge()), skillsOf(career.tools()), skillsOf(career.activities()));
     }
 
     /**
@@ -320,7 +321,8 @@ public class RecommendationService {
                     "route_exam", career.routeExam());
             results.add(new RecommendationView.Result(i + 1, career.careerId(), career.title(), career.industry(),
                     career.description(), skillsOf(career.requiredSkills()), career.entryRoutes(),
-                    routeNotes.notesFor(ticked, flags, career.entryRoutes())));
+                    routeNotes.notesFor(ticked, flags, career.entryRoutes()), null, skillsOf(career.knowledge()),
+                    skillsOf(career.tools()), skillsOf(career.activities())));
         }
         return new RecommendationView(List.copyOf(results));
     }
@@ -342,12 +344,14 @@ public class RecommendationService {
         }
         String placeholders = String.join(", ", ranked.stream().map(r -> "?").toList());
         jdbc.query("SELECT career_id, title, industry, description, required_skills, entry_routes, route_internship, "
-                + "route_exam FROM career_records WHERE status = 'active' AND career_id IN (" + placeholders + ")",
+                + "route_exam, knowledge, tools, activities FROM career_records WHERE status = 'active' AND career_id IN ("
+                + placeholders + ")",
                 rs -> {
                     careers.put(rs.getString("career_id"), new Career(rs.getString("career_id"),
                             rs.getString("title"), rs.getString("industry"), rs.getString("description"),
                             rs.getString("required_skills"), rs.getString("entry_routes"),
-                            rs.getBoolean("route_internship"), rs.getBoolean("route_exam")));
+                            rs.getBoolean("route_internship"), rs.getBoolean("route_exam"), rs.getString("knowledge"),
+                            rs.getString("tools"), rs.getString("activities")));
                 }, ranked.stream().map(Ranked::careerId).toArray());
         return careers;
     }

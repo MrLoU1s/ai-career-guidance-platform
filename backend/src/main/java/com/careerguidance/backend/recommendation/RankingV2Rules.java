@@ -33,7 +33,8 @@ public record RankingV2Rules(String documentPrefix, String queryPrefix, List<Str
         int queryMaxChars, int fusionK, int rerankPool, Pattern ruledOutCue, List<ConstraintRule> constraintNotes) {
 
     /** The parts a career's text may be made of. */
-    static final Set<String> FIELDS = Set.of("title", "description", "tasks", "required_skills", "related_fields", "settings", "route");
+    static final Set<String> FIELDS = Set.of("title", "description", "tasks", "required_skills", "knowledge", "activities", "tools",
+            "related_fields", "settings", "route");
 
     /** One kind of constraint: words in the student's kept item, and the words in a route sentence that bear on it. */
     public record ConstraintRule(String id, Pattern constraint, Pattern route) {

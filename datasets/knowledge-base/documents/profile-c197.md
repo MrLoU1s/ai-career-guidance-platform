@@ -1,6 +1,6 @@
 # Insurance Underwriter: career profile
 
-> Scope: generated from careers record C197 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C197 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
@@ -10,21 +10,42 @@ Insurance Underwriter: Insurance Representatives advise on and sell life, accide
 
 The work of a Insurance Underwriter draws on these skills:
 
-- Active Listening
-- Critical Thinking
-- Reading Comprehension
 - Writing
-- Speaking
+- Reading Comprehension
+- Judgment and Decision Making
+- Critical Thinking
+- Active Listening
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Insurance Underwriters:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Insurance Underwriters, than in most occupations:
 
-- English Language
-- Customer and Personal Service
-- Mathematics
 - Sales and Marketing
-- Administrative
+- Customer and Personal Service
+- English Language
+- Mathematics
+
+## What the work involves
+
+Among the work activities O*NET links to the most important tasks of Insurance Underwriters:
+
+- Assess financial status of clients
+- Analyze health-related data
+- Authorize financial actions
+- Assess risks to business operations
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Insurance Underwriters, among those typical of its field:
+
+- C++
+- LexisNexis
+- Delphi Technology
+- Fannie Mae Desktop Underwriter
+- Anodas Software Limited Phoenix
+- Consilience Software Maven Insurance Automation Suite
+- CSC nbAccelerator
+- Fair Isaac Enterprise Decision Management for Insurance
 
 ## Related fields of study
 
@@ -41,4 +62,4 @@ Insurance Underwriter is KeSCO-2022 occupational title 3321-17. Its KeSCO sub-ma
 
 Training in Actuarial Science or Finance; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C197 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C197 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

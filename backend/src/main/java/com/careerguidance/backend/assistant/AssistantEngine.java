@@ -161,8 +161,8 @@ public class AssistantEngine {
     }
 
     /** The first message of a conversation started in a flow (items G1, G2, G4), with the state it starts in. */
-    public Reply opening(String flow, long userId, Long cvReviewId) {
-        return flows.opening(flow, userId, cvReviewId);
+    public Reply opening(String flow, long userId, Long coachingRunId) {
+        return flows.opening(flow, userId, coachingRunId);
     }
 
     /**

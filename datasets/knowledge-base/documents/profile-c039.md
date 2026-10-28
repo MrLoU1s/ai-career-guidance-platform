@@ -1,43 +1,52 @@
 # Astronomer: career profile
 
-> Scope: generated from careers record C039 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C039 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Astronomer: Physicists and astronomers conduct research and improve or develop concepts, theories and operational methods concerning matter, space, time, energy, forces and fields and the interrelationship between these physical phenomena.
+Astronomer: Observe, research, and interpret astronomical phenomena to increase basic knowledge or apply such information to practical problems.
 
 ## Skills the work draws on
 
 The work of a Astronomer draws on these skills:
 
-- Reading Comprehension
 - Science
 - Mathematics
+- Learning Strategies
 - Writing
-- Critical Thinking
+- Active Learning
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Astronomers:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Astronomers, than in most occupations:
 
 - Physics
 - Mathematics
 - Computers and Electronics
-- English Language
-- Education and Training
+- Chemistry
+- Engineering and Technology
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Astronomers:
+Among the work activities O*NET links to the most important tasks of Astronomers:
 
-- Apache Hadoop
-- C
-- C++
-- IBM SPSS Statistics
-- Linux
-- Oracle Java
+- Analyze operational or research data
+- Prepare scientific or technical reports or presentations
+- Direct scientific activities
+- Collaborate on research activities with scientists or technical specialists
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Astronomers, among those typical of its field:
+
 - Python
+- The MathWorks MATLAB
+- C++
+- C
+- SAS
 - R
+- IBM SPSS Statistics
+- Oracle Java
 
 ## Related fields of study
 
@@ -53,4 +62,4 @@ Astronomer is KeSCO-2022 occupational title 2111-11. Its KeSCO sub-major group i
 
 Training in Physics; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C039 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C039 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

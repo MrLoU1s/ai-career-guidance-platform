@@ -37,7 +37,7 @@ describe('the dashboard suggested next step (item J2)', () => {
 
     const link = await screen.findByRole('link', { name: 'Review your CV for Actuary' })
 
-    expect(link).toHaveAttribute('href', '/cv-review')
+    expect(link).toHaveAttribute('href', '/cv-coaching')
     expect(screen.getByRole('heading', { name: 'Suggested next step' })).toBeInTheDocument()
     expect(screen.getByText('Career Guidance')).toBeInTheDocument()
   })

@@ -1,0 +1,160 @@
+{
+  "_about": [
+    "Open Kenyan data and sources a gap project may be built on (Decision 97, C4; Decision 98). A project the model proposes for a missing requirement may name one entry by its id; an id not in this file is dropped. Each entry is cited by its publisher's own address, which answered on the date in checked_on.",
+    "suits names the kinds of work an entry fits, in plain words the model reads; it does not restrict which careers may use it.",
+    "Gated by the documentation repository's tools/open_data_catalogue.py --check: the fields present, the ids unique, the addresses https or the publisher's own http, the publisher a Kenyan public body, regulator, exchange or an international open-data host, and a date for each. Added to by a person, one entry at a time, after reading the publisher's page."
+  ],
+  "version": "1.0.0",
+  "entries": [
+    {
+      "id": "knbs-statistics",
+      "name": "Kenya National Bureau of Statistics: Economic Survey, Statistical Abstract and statistical releases",
+      "publisher": "Kenya National Bureau of Statistics",
+      "url": "https://www.knbs.or.ke/",
+      "holds": "national statistics tables: GDP by sector, employment by industry, prices and inflation, trade, education and health indicators",
+      "formats": "PDF reports with tables; some tables in Excel",
+      "suits": "economics, statistics, finance, business analysis, data analysis, public policy",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "knbs-census-2019",
+      "name": "2019 Kenya Population and Housing Census volumes",
+      "publisher": "Kenya National Bureau of Statistics",
+      "url": "https://www.knbs.or.ke/",
+      "holds": "population by county, sub-county, age and sex; households and their amenities; distribution of the population by socio-economic characteristics",
+      "formats": "PDF volumes with tables",
+      "suits": "statistics, demography, geography, urban planning, public health, social work, mapping and GIS",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "knbs-statistics-portal",
+      "name": "KNBS statistics portal",
+      "publisher": "Kenya National Bureau of Statistics",
+      "url": "https://statistics.knbs.or.ke/",
+      "holds": "indicator tables that can be browsed and downloaded",
+      "formats": "web tables, downloadable files",
+      "suits": "data analysis, dashboards, software development, statistics",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "cob-budget-implementation",
+      "name": "Controller of Budget: budget implementation review reports",
+      "publisher": "Office of the Controller of Budget",
+      "url": "https://cob.go.ke/",
+      "holds": "national and county budget implementation reports: allocations, exchequer releases, spending and absorption by county and department",
+      "formats": "PDF reports with tables",
+      "suits": "accounting, auditing, public finance, economics, data analysis, journalism, governance",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "treasury-budget",
+      "name": "National Treasury: budget estimates and Budget Policy Statements",
+      "publisher": "The National Treasury and Economic Planning",
+      "url": "https://www.treasury.go.ke/",
+      "holds": "programme-based budget estimates, Budget Policy Statements, debt and fiscal reports",
+      "formats": "PDF documents with tables",
+      "suits": "economics, public finance, accounting, policy analysis",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "cra-revenue-allocation",
+      "name": "Commission on Revenue Allocation: county revenue sharing",
+      "publisher": "Commission on Revenue Allocation",
+      "url": "https://cra.go.ke/",
+      "holds": "the basis and amounts of revenue shared among the 47 counties, and county fiscal information",
+      "formats": "PDF reports with tables",
+      "suits": "public finance, economics, data analysis, governance",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "kenya-law",
+      "name": "Kenya Law: the Laws of Kenya and court judgments",
+      "publisher": "National Council for Law Reporting (Kenya Law)",
+      "url": "https://new.kenyalaw.org/",
+      "holds": "Acts of Parliament, subsidiary legislation and judgments of Kenyan courts, searchable",
+      "formats": "web pages and PDF documents",
+      "suits": "law, legal research, compliance, governance, text analysis and search software",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "parliament-hansard",
+      "name": "Parliament of Kenya: Hansard, bills and committee reports",
+      "publisher": "Parliament of Kenya",
+      "url": "http://www.parliament.go.ke/",
+      "holds": "the record of debates in the National Assembly and the Senate, bills and committee reports",
+      "formats": "PDF documents",
+      "suits": "law, political science, journalism, text analysis, public policy",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "cbk-statistics",
+      "name": "Central Bank of Kenya: exchange rates, interest rates and financial statistics",
+      "publisher": "Central Bank of Kenya",
+      "url": "https://www.centralbank.go.ke/",
+      "holds": "daily exchange rates, interest rates, inflation, government securities, mobile payments and other monetary statistics",
+      "formats": "web tables, Excel and CSV downloads, PDF reports",
+      "suits": "finance, banking, economics, data analysis, software development",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "nse-market",
+      "name": "Nairobi Securities Exchange: listed companies and market reports",
+      "publisher": "Nairobi Securities Exchange",
+      "url": "https://www.nse.co.ke/",
+      "holds": "listed companies, their announcements and financial statements, and market statistics",
+      "formats": "web pages and PDF reports",
+      "suits": "finance, investment analysis, accounting, data analysis",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "epra-fuel-prices",
+      "name": "Energy and Petroleum Regulatory Authority: pump prices and energy statistics",
+      "publisher": "Energy and Petroleum Regulatory Authority",
+      "url": "https://www.epra.go.ke/",
+      "holds": "the monthly maximum retail prices of petrol, diesel and kerosene by town, and energy sector statistics",
+      "formats": "PDF notices and reports",
+      "suits": "economics, energy engineering, logistics, data analysis",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "iebc-elections",
+      "name": "Independent Electoral and Boundaries Commission: voters and results",
+      "publisher": "Independent Electoral and Boundaries Commission",
+      "url": "https://www.iebc.or.ke/",
+      "holds": "registered voters and election results by county, constituency and ward, and electoral boundaries",
+      "formats": "web pages and PDF documents",
+      "suits": "political science, statistics, mapping and GIS, journalism, data analysis",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "kmd-weather",
+      "name": "Kenya Meteorological Department: forecasts and seasonal outlooks",
+      "publisher": "Kenya Meteorological Department",
+      "url": "https://meteo.go.ke/",
+      "holds": "daily and weekly forecasts, seasonal rainfall outlooks and agrometeorological bulletins",
+      "formats": "web pages and PDF bulletins",
+      "suits": "meteorology, agriculture, environmental science, data analysis, software development",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "kuccps-programmes",
+      "name": "KUCCPS: degree and diploma programmes and their cut-offs",
+      "publisher": "Kenya Universities and Colleges Central Placement Service",
+      "url": "https://kuccps.ac.ke/",
+      "holds": "programmes offered by universities and colleges, with past cut-off points by institution",
+      "formats": "PDF lists and web pages",
+      "suits": "education, data analysis, software development, careers guidance",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "hdx-kenya",
+      "name": "Humanitarian Data Exchange: Kenya",
+      "publisher": "United Nations Office for the Coordination of Humanitarian Affairs (HDX)",
+      "url": "https://data.humdata.org/group/ken",
+      "holds": "datasets about Kenya from many organisations: administrative boundaries, health facilities, schools, population and food security",
+      "formats": "CSV, Excel, shapefiles and GeoJSON",
+      "suits": "mapping and GIS, public health, data analysis, software development, humanitarian work",
+      "checked_on": "2026-10-28"
+    }
+  ]
+}

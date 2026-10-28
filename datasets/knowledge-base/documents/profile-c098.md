@@ -1,6 +1,6 @@
 # Network Support Technician: career profile
 
-> Scope: generated from careers record C098 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C098 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
@@ -10,34 +10,43 @@ Network Support Technician: Computer Network and Systems Technicians establish, 
 
 The work of a Network Support Technician draws on these skills:
 
+- Troubleshooting
+- Operations Monitoring
+- Systems Analysis
+- Systems Evaluation
 - Critical Thinking
-- Active Listening
-- Reading Comprehension
-- Judgment and Decision Making
-- Monitoring
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Computer Network Support Specialists:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Computer Network Support Specialists, than in most occupations:
 
 - Computers and Electronics
 - Telecommunications
-- Customer and Personal Service
 - Engineering and Technology
-- English Language
+- Administration and Management
+- Customer and Personal Service
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Computer Network Support Specialists:
+Among the work activities O*NET links to the most important tasks of Computer Network Support Specialists:
 
-- Apache Tomcat
-- Apple macOS
-- Bash
-- Border Gateway Protocol BGP
-- Linux
-- Microsoft Access
+- Create electronic data backup to prevent loss of information
+- Implement security measures for computer or information systems
+- Analyze security of systems, network, or data
+- Resolve computer network problems
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Computer Network Support Specialists, among those typical of its field:
+
 - Microsoft Active Directory
+- ServiceNow
+- Python
+- Oracle Java
+- Microsoft SQL Server
+- Perl
 - Microsoft Azure software
+- Microsoft Visual Basic
 
 ## Related fields of study
 
@@ -55,4 +64,4 @@ Network Support Technician is KeSCO-2022 occupational title 3513-15. Its KeSCO s
 
 Training in Information Technology, Networks and Communication Systems or Computer Science; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C098 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C098 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

@@ -1,43 +1,52 @@
 # Railway Construction Engineer: career profile
 
-> Scope: generated from careers record C120 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C120 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Railway Construction Engineer: Civil Engineers and Technologists conduct research, advice on design, direct construction, manage the operation and maintenance of civil engineering structures, or study and advise on technological aspects of particular materials.
+Railway Construction Engineer: Develop plans for surface transportation projects, according to established engineering standards and state or federal construction policy. Prepare designs, specifications, or estimates for transportation facilities. Plan modifications of existing streets, highways, or freeways to improve traffic flow.
 
 ## Skills the work draws on
 
 The work of a Railway Construction Engineer draws on these skills:
 
-- Reading Comprehension
-- Speaking
-- Writing
-- Critical Thinking
+- Operations Analysis
 - Mathematics
+- Systems Evaluation
+- Science
+- Systems Analysis
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Transportation Engineers:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Transportation Engineers, than in most occupations:
 
-- Engineering and Technology
 - Design
+- Engineering and Technology
 - Transportation
 - Building and Construction
-- Mathematics
+- Physics
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Transportation Engineers:
+Among the work activities O*NET links to the most important tasks of Transportation Engineers:
 
-- Autodesk AutoCAD
-- Autodesk AutoCAD Civil 3D
+- Design civil structures or systems
+- Evaluate designs or specifications to ensure quality
+- Prepare technical or operational reports
+- Prepare detailed work plans
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Transportation Engineers, among those typical of its field:
+
 - Bentley MicroStation
-- ESRI ArcGIS software
-- Microsoft Project
-- Oracle Primavera Enterprise Project Portfolio Management
+- Autodesk AutoCAD Civil 3D
 - Python
-- Structured query language SQL
+- ESRI ArcGIS software
+- Oracle Primavera Enterprise Project Portfolio Management
+- OpenRoads Designer
+- Cubic Synchro Studio
+- PTV Vissim
 
 ## Related fields of study
 
@@ -54,4 +63,4 @@ Railway Construction Engineer is KeSCO-2022 occupational title 2151-21. Its KeSC
 
 Training in Civil Engineering or Civil Engineering Technology; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Engineers Act: a citizen or permanent resident with an engineering degree from a recognised university may register as a graduate engineer (s. 18); practising needs a licence (s. 32). Confirm with the Board and KUCCPS.
 
-*Generated from careers record C120 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C120 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

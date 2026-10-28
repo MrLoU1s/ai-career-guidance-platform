@@ -67,7 +67,7 @@ public class ConversationService {
         if (request == null || request.flow() == null) {
             return start(userId);
         }
-        Reply opening = assistant.opening(request.flow(), userId, request.cvReviewId());
+        Reply opening = assistant.opening(request.flow(), userId, request.coachingRunId());
         ConversationView started = tx.execute(status -> {
             Conversation conversation = new Conversation(userId, Instant.now());
             conversation.changeState(opening.state().toMap());

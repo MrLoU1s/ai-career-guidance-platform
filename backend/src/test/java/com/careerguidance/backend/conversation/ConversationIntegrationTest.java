@@ -770,10 +770,18 @@ class ConversationIntegrationTest {
 
     // --- flows (items G1, G4): a conversation started in one -----------------------------------------------------------
 
-    private static final String REVIEW_FEEDBACK = """
-            {"content":[{"section":"Experience","quote":"Built a school website.","change":"Say what the website was for."}],
-             "structure":[],"presentation":[],"relevance":null,
-             "checks":{"produced":1,"kept":1,"quotesNotFound":0,"rewritesDropped":0,"wordingDropped":0,"skillsDowngraded":0,"labelsDropped":0}}""";
+    /** A finished coaching run's parts (Decision 98): one requirement the CV does not show yet, and a project for it. */
+    private static final String RUN_PARTS = """
+            {"requirements":{"status":"done","items":[{"id":"R1","text":"Web development for a library","kind":"skill","need":"required","quote":null}]},
+             "evidence":{"status":"done","items":[{"requirement":"R1","status":"missing","quotes":[],"note":""}]},
+             "projects":{"status":"done","items":[{"requirement":"R1","title":"Say what the website was for"}]}}""";
+
+    /** A coaching run of the student's, with the parts above; its id. */
+    private long coachingRun(long owner) {
+        return jdbc.queryForObject("INSERT INTO coaching_runs (user_id, cv_text, job_title, job_text, status, parts, created_at, "
+                + "updated_at) VALUES (?, 'Built a school website.', 'Library assistant', 'job', 'DONE', CAST(? AS jsonb), now(), now()) "
+                + "RETURNING coaching_run_id", Long.class, owner, RUN_PARTS);
+    }
 
     private long startIn(String token, String body) throws Exception {
         String created = mvc.perform(post("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
@@ -817,24 +825,21 @@ class ConversationIntegrationTest {
     }
 
     @Test
-    void aConversationAboutAReviewIsOpenedOnlyForItsOwnerAndOnlyTheOwnersPromptCarriesIt() throws Exception {
+    void aConversationAboutACoachingRunIsOpenedOnlyForItsOwnerAndOnlyTheOwnersPromptCarriesIt() throws Exception {
         String baraka = studentToken("baraka@strathmore.edu");
         long owner = jdbc.queryForObject("SELECT user_id FROM users WHERE email = ?", Long.class, "amara@strathmore.edu");
-        jdbc.update("INSERT INTO cv_reviews (user_id, career_id, submitted_cv, structured_feedback, grounding, created_at) "
-                + "VALUES (?, NULL, 'Built a school website.', CAST(? AS jsonb), '{}'::jsonb, now())", owner, REVIEW_FEEDBACK);
-        long review = jdbc.queryForObject("SELECT max(cv_review_id) FROM cv_reviews", Long.class);
-        embeddings.vectors.put("Explain the first suggestion", embeddings.axis(0));
+        long run = coachingRun(owner);
+        embeddings.vectors.put("What should I work on first?", embeddings.axis(0));
 
-        long id = startIn(amara, "{\"flow\": \"cv-coaching\", \"cvReviewId\": " + review + "}");
-        ask(amara, id, "Explain the first suggestion").andExpect(status().isOk());
+        long id = startIn(amara, "{\"flow\": \"cv-coaching\", \"coachingRunId\": " + run + "}");
+        ask(amara, id, "What should I work on first?").andExpect(status().isOk());
 
         String rules = generation.prompts.getLast().get(0).content();
-        assertThat(rules).contains("[review]").contains("Say what the website was for")
-                .contains("Never write, rewrite or correct a line of the student's CV")
-                .contains("rule 1 has one addition: you may also use the review");
+        assertThat(rules).contains("[review]").contains("Web development for a library: not shown yet")
+                .contains("Suggested project: Say what the website was for").contains("Job: Library assistant.");
 
         mvc.perform(post("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + baraka)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"flow\": \"cv-coaching\", \"cvReviewId\": " + review + "}"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"flow\": \"cv-coaching\", \"coachingRunId\": " + run + "}"))
                 .andExpect(status().isNotFound());
         long theirs = start(baraka);
         ask(baraka, theirs, COVERED).andExpect(status().isOk());
@@ -844,37 +849,16 @@ class ConversationIntegrationTest {
     }
 
     @Test
-    void aReviewTagTheModelWritesAsIfItWereACitationIsTakenOutBeforeTheAnswerIsStoredAndCounted() throws Exception {
-        long owner = jdbc.queryForObject("SELECT user_id FROM users WHERE email = ?", Long.class, "amara@strathmore.edu");
-        jdbc.update("INSERT INTO cv_reviews (user_id, career_id, submitted_cv, structured_feedback, grounding, created_at) "
-                + "VALUES (?, NULL, 'Built a school website.', CAST(? AS jsonb), '{}'::jsonb, now())", owner, REVIEW_FEEDBACK);
-        long review = jdbc.queryForObject("SELECT max(cv_review_id) FROM cv_reviews", Long.class);
-        embeddings.vectors.put("What should I fix first?", embeddings.axis(0));
-        generation.behaviour = messages -> new Generation("Your review suggests saying what the website was for [review]. "
-                + "It matters because a reader looks for results [1].", "stop", 900, 30);
-        long id = startIn(amara, "{\"flow\": \"cv-coaching\", \"cvReviewId\": " + review + "}");
-
-        ask(amara, id, "What should I fix first?").andExpect(status().isOk())
-                .andExpect(jsonPath("$.content").value("Your review suggests saying what the website was for. "
-                        + "It matters because a reader looks for results [1]."));
-
-        assertThat(jdbc.queryForObject("SELECT meta->>'review_tags_removed' FROM messages WHERE conversation_id = ? "
-                + "AND sender = 'ASSISTANT' ORDER BY message_id DESC LIMIT 1", String.class, id)).isEqualTo("1");
-    }
-
-    @Test
     void aWordingFailureInACoachingAnswerGetsItsOwnSentenceNotTheOneAboutWritingLines() throws Exception {
         long owner = jdbc.queryForObject("SELECT user_id FROM users WHERE email = ?", Long.class, "amara@strathmore.edu");
-        jdbc.update("INSERT INTO cv_reviews (user_id, career_id, submitted_cv, structured_feedback, grounding, created_at) "
-                + "VALUES (?, NULL, 'Built a school website.', CAST(? AS jsonb), '{}'::jsonb, now())", owner, REVIEW_FEEDBACK);
-        long review = jdbc.queryForObject("SELECT max(cv_review_id) FROM cv_reviews", Long.class);
+        long run = coachingRun(owner);
         embeddings.vectors.put("How good is it?", embeddings.axis(0));
         generation.behaviour = messages -> new Generation("Your CV would score 7 out of 10.", "stop", 900, 12);
-        long id = startIn(amara, "{\"flow\": \"cv-coaching\", \"cvReviewId\": " + review + "}");
+        long id = startIn(amara, "{\"flow\": \"cv-coaching\", \"coachingRunId\": " + run + "}");
 
         ask(amara, id, "How good is it?").andExpect(status().isOk())
-                .andExpect(jsonPath("$.content").value("I can't put that in terms of marks or chances. Ask me about any suggestion in "
-                        + "your review, and I will explain it."));
+                .andExpect(jsonPath("$.content").value("I can't put that in terms of marks or chances. Ask me about any part of "
+                        + "your coaching, and I will explain it."));
     }
 
     @Test

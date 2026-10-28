@@ -1,43 +1,51 @@
 # Computer Programmer: career profile
 
-> Scope: generated from careers record C063 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C063 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Computer Programmer: Software developers research, analyze and evaluate requirements for existing or new software applications and operating systems, and design, develop, test and maintain software solutions to meet these requirements.
+Computer Programmer: Create, modify, and test the code and scripts that allow computer applications to run. Work from specifications drawn up by software and web developers or other individuals. May develop and write computer programs to store, locate, and retrieve specific documents, data, and information.
 
 ## Skills the work draws on
 
 The work of a Computer Programmer draws on these skills:
 
 - Programming
-- Active Listening
-- Complex Problem Solving
-- Critical Thinking
+- Operations Analysis
 - Quality Control Analysis
+- Systems Analysis
+- Mathematics
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Computer Programmers:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Computer Programmers, than in most occupations:
 
 - Computers and Electronics
-- Mathematics
 - Engineering and Technology
-- English Language
-- Customer and Personal Service
+- Mathematics
+- Administration and Management
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Computer Programmers:
+Among the work activities O*NET links to the most important tasks of Computer Programmers:
 
-- AJAX
-- Amazon DynamoDB
-- Amazon Elastic Compute Cloud EC2
-- Amazon Redshift
-- Amazon Web Services AWS CloudFormation
-- Amazon Web Services AWS software
-- Ansible software
-- Apache Cassandra
+- Modify software programs to improve performance
+- Write computer programming code
+- Resolve computer software problems
+- Test software performance
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Computer Programmers, among those typical of its field:
+
+- Python
+- Oracle Java
+- Microsoft SQL Server
+- C++
+- C#
+- Extensible markup language XML
+- JavaScript
+- SAS
 
 ## Related fields of study
 
@@ -53,4 +61,4 @@ Computer Programmer is KeSCO-2022 occupational title 2512-11. Its KeSCO sub-majo
 
 Training in Computer Science; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C063 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C063 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

@@ -1,8 +1,11 @@
 import { useState } from 'react'
 
 import {
+  CARD_ACTIVITIES,
   CARD_COMPARISON,
   CARD_FIELDS,
+  CARD_KNOWLEDGE,
+  CARD_TOOLS,
   CARD_LAST_REVIEW,
   CARD_NOT_SHOWN,
   CARD_OPEN_REVIEW,
@@ -62,6 +65,10 @@ function Labelled({ label, children }) {
 /** The record's own fields for one career, as the Recommendations screen lays them out. */
 function CareerBody({ career }) {
   const skills = list(career.requiredSkills)
+  // Decision 98, D2: the career facts the assistant reads name them one way, the Recommendations screen's cards the other
+  const knowledge = list(career.knowledge ?? career.knowledgeAreas)
+  const activities = list(career.activities ?? career.workActivities)
+  const tools = list(career.tools ?? career.toolsAndTechnology)
   const fields = list(career.relatedFields)
   const notes = list(career.routeNotes)
   return (
@@ -70,6 +77,25 @@ function CareerBody({ career }) {
       {skills.length > 0 && (
         <Labelled label={CARD_SKILLS}>
           <Chips items={skills} />
+        </Labelled>
+      )}
+      {knowledge.length > 0 && (
+        <Labelled label={CARD_KNOWLEDGE}>
+          <Chips items={knowledge} />
+        </Labelled>
+      )}
+      {activities.length > 0 && (
+        <Labelled label={CARD_ACTIVITIES}>
+          <ul className="list-disc pl-6">
+            {activities.map((activity) => (
+              <li key={activity}>{activity}</li>
+            ))}
+          </ul>
+        </Labelled>
+      )}
+      {tools.length > 0 && (
+        <Labelled label={CARD_TOOLS}>
+          <Chips items={tools} />
         </Labelled>
       )}
       {career.entryRoutes && (
@@ -118,7 +144,7 @@ function RecommendationsCard({ items }) {
               </summary>
               <div className="flex flex-col gap-4 px-4 pb-4 pt-2">
                 <CareerBody career={career} />
-                <TextLink to="/cv-review" state={{ careerId: career.careerId }}>
+                <TextLink to="/cv-coaching" state={{ careerId: career.careerId }}>
                   {CARD_REVIEW_CV}
                 </TextLink>
               </div>
@@ -136,7 +162,7 @@ function FactsCard({ card }) {
       <h3 className="text-xl">{card.title}</h3>
       {card.industry && <p className="text-muted-ink">{card.industry}</p>}
       <CareerBody career={card} />
-      <TextLink to="/cv-review" state={{ careerId: card.careerId }}>
+      <TextLink to="/cv-coaching" state={{ careerId: card.careerId }}>
         {CARD_REVIEW_CV}
       </TextLink>
     </section>
@@ -167,9 +193,9 @@ function LastReviewCard({ card }) {
   return (
     <section aria-label={CARD_LAST_REVIEW} className={cardFrame}>
       <h3 className={heading}>{CARD_LAST_REVIEW}</h3>
-      {card.careerTitle && (
+      {(card.jobTitle || card.careerTitle) && (
         <p>
-          {CARD_REVIEW_FOR} {card.careerTitle}
+          {CARD_REVIEW_FOR} {card.jobTitle ?? card.careerTitle}
         </p>
       )}
       {shown.length > 0 && (
@@ -182,7 +208,9 @@ function LastReviewCard({ card }) {
           <Chips items={notShown} />
         </Labelled>
       )}
-      {card.cvReviewId !== undefined && <TextLink to={`/cv-review/${card.cvReviewId}`}>{CARD_OPEN_REVIEW}</TextLink>}
+      {card.coachingRunId !== undefined && (
+        <TextLink to={`/cv-coaching/${card.coachingRunId}`}>{CARD_OPEN_REVIEW}</TextLink>
+      )}
     </section>
   )
 }

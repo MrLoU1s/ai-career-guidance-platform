@@ -50,7 +50,12 @@ public class CareersImporter {
 
     /** The columns compared to decide what changed; also the order they are written in. */
     static final List<String> CONTENT_FIELDS = List.of("kesco_code", "title", "description", "required_skills",
-            "related_fields", "industry", "entry_routes", "route_internship", "route_exam", "status");
+            "related_fields", "industry", "entry_routes", "route_internship", "route_exam", "status", "knowledge", "tools",
+            "activities");
+
+    /** Decision 98, D2: the O*NET extras of each career, written beside careers.csv by tools/occupation_extras.py. */
+    static final String EXTRAS_FILE = "occupation-extras.csv";
+    static final List<String> EXTRA_FIELDS = List.of("knowledge", "tools", "activities");
 
     public enum Outcome { APPLIED, NO_CHANGE, REFUSED }
 
@@ -131,7 +136,7 @@ public class CareersImporter {
             return refusal(versionBefore, report.errors(), report.warnings());
         }
 
-        Map<String, Map<String, String>> incoming = CareersValidator.byId(copy.careers());
+        Map<String, Map<String, String>> incoming = withExtras(CareersValidator.byId(copy.careers()), copyDir);
         List<Problem> errors = new ArrayList<>();
 
         // Rule 1: retire, never delete.
@@ -185,7 +190,7 @@ public class CareersImporter {
             rows.add(new Object[] {r.get("career_id"), r.get("kesco_code"), r.get("title"), r.get("description"),
                     r.get("required_skills"), r.get("related_fields"), r.get("industry"), r.get("entry_routes"),
                     Boolean.parseBoolean(r.get("route_internship")), Boolean.parseBoolean(r.get("route_exam")),
-                    r.get("status"), rules.datasetVersion()});
+                    r.get("status"), rules.datasetVersion(), r.get("knowledge"), r.get("tools"), r.get("activities")});
         }
         return new Plan(Outcome.APPLIED, versionBefore, rules.datasetVersion(), added, updated, retiredNow, List.of(),
                 report.warnings(), rows);
@@ -197,13 +202,14 @@ public class CareersImporter {
             return;
         }
         jdbc.batchUpdate("INSERT INTO career_records (career_id, kesco_code, title, description, required_skills, "
-                + "related_fields, industry, entry_routes, route_internship, route_exam, status, dataset_version) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (career_id) DO UPDATE SET "
+                + "related_fields, industry, entry_routes, route_internship, route_exam, status, dataset_version, knowledge, tools, "
+                + "activities) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (career_id) DO UPDATE SET "
                 + "kesco_code = EXCLUDED.kesco_code, title = EXCLUDED.title, description = EXCLUDED.description, "
                 + "required_skills = EXCLUDED.required_skills, related_fields = EXCLUDED.related_fields, "
                 + "industry = EXCLUDED.industry, entry_routes = EXCLUDED.entry_routes, "
                 + "route_internship = EXCLUDED.route_internship, route_exam = EXCLUDED.route_exam, "
-                + "status = EXCLUDED.status, dataset_version = EXCLUDED.dataset_version", plan.rows());
+                + "status = EXCLUDED.status, dataset_version = EXCLUDED.dataset_version, knowledge = EXCLUDED.knowledge, "
+                + "tools = EXCLUDED.tools, activities = EXCLUDED.activities", plan.rows());
     }
 
     /** The report for a plan, with the counts as they now are in the table (so after {@link #apply}, if it ran). */
@@ -275,6 +281,30 @@ public class CareersImporter {
         return problems;
     }
 
+    /**
+     * The careers with their O*NET extras (Decision 98, D2) added from the copy's {@code occupation-extras.csv}; a copy without the
+     * file, or a career without a row, has them empty.
+     */
+    private static Map<String, Map<String, String>> withExtras(Map<String, Map<String, String>> careers, Path copyDir) {
+        Map<String, Map<String, String>> extras = new HashMap<>();
+        Path file = copyDir.resolve(EXTRAS_FILE);
+        if (Files.exists(file)) {
+            for (Map<String, String> row : Csv.read(read(file))) {
+                extras.put(CareersValidator.get(row, "career_id").strip(), row);
+            }
+        }
+        Map<String, Map<String, String>> out = new LinkedHashMap<>();
+        careers.forEach((id, row) -> {
+            Map<String, String> merged = new HashMap<>(row);
+            Map<String, String> extra = extras.getOrDefault(id, Map.of());
+            for (String field : EXTRA_FIELDS) {
+                merged.put(field, CareersValidator.get(extra, field).strip());
+            }
+            out.put(id, merged);
+        });
+        return out;
+    }
+
     /** The values as stored: text exactly as in the file, the identifier, flags and status stripped. */
     private static Map<String, String> normalised(Map<String, String> row) {
         Map<String, String> r = new HashMap<>();
@@ -291,7 +321,8 @@ public class CareersImporter {
     private Map<String, Map<String, String>> loadedRows() {
         Map<String, Map<String, String>> rows = new LinkedHashMap<>();
         jdbc.query("SELECT career_id, kesco_code, title, description, required_skills, related_fields, industry, "
-                + "entry_routes, route_internship, route_exam, status FROM career_records ORDER BY career_id", rs -> {
+                + "entry_routes, route_internship, route_exam, status, knowledge, tools, activities FROM career_records "
+                + "ORDER BY career_id", rs -> {
                     Map<String, String> row = new HashMap<>();
                     for (String f : CONTENT_FIELDS) {
                         row.put(f, rs.getString(f));

@@ -1,43 +1,52 @@
 # Landscape Architect: career profile
 
-> Scope: generated from careers record C053 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C053 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Landscape Architect: Architects and Town Planners conduct research and advise on/and design buildings, layout of towns, landscapes, drainage and traffic systems; plan and monitor construction projects, maintenance and rehabilitation.
+Landscape Architect: Plan and design land areas for projects such as parks and other recreational facilities, airports, highways, hospitals, schools, land subdivisions, and commercial, industrial, and residential sites.
 
 ## Skills the work draws on
 
 The work of a Landscape Architect draws on these skills:
 
-- Active Listening
-- Reading Comprehension
-- Speaking
+- Operations Analysis
 - Complex Problem Solving
-- Critical Thinking
+- Reading Comprehension
+- Coordination
+- Speaking
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Landscape Architects:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Landscape Architects, than in most occupations:
 
 - Design
 - Building and Construction
 - Geography
+- Biology
 - Engineering and Technology
-- English Language
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Landscape Architects:
+Among the work activities O*NET links to the most important tasks of Landscape Architects:
 
-- Autodesk AutoCAD
+- Discuss designs or plans with clients
+- Analyze physical, survey, or geographic data
+- Create maps
+- Inspect facilities or sites to determine if they meet specifications or standards
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Landscape Architects, among those typical of its field:
+
+- ESRI ArcGIS software
 - Autodesk AutoCAD Civil 3D
 - Autodesk Revit
-- Bentley MicroStation
-- ESRI ArcGIS software
-- Microsoft Access
-- Microsoft Project
+- Adobe Illustrator
 - Trimble SketchUp Pro
+- Adobe Creative Cloud software
+- Bentley MicroStation
+- ESRI ArcView
 
 ## Related fields of study
 
@@ -54,4 +63,4 @@ Landscape Architect is KeSCO-2022 occupational title 2171-13. Its KeSCO sub-majo
 
 Formal training at tertiary level and above in either architecture or urban/building planning; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). KeSCO notes that registration with a professional body may be required. Confirm current requirements with KUCCPS.
 
-*Generated from careers record C053 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C053 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

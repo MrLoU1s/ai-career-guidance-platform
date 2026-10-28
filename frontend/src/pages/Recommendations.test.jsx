@@ -10,6 +10,9 @@ import { CLOSE_HEADING, CLOSE_LOADING, CLOSE_NONE } from '../aspiration.js'
 import { LIST_HEADING, PANEL_TAKE } from '../interestText.js'
 import { NETWORK_MESSAGE } from '../errors.js'
 import {
+  ACTIVITIES_LABEL,
+  KNOWLEDGE_LABEL,
+  TOOLS_LABEL,
   ASK_IN_CHAT,
   EDIT_PROFILE,
   LOADING,
@@ -123,6 +126,26 @@ describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
     const link = await screen.findByRole('link', { name: EDIT_PROFILE })
     expect(link).toHaveAttribute('href', '/profile')
     expect(link.className).toContain('bg-accent')
+  })
+
+  it('shows what sets a career apart: its knowledge areas, work activities and tools (Decision 98, D2)', async () => {
+    const results = [
+      career(1, 'Accountant', {
+        knowledge: ['Economics and Accounting', 'Law and Government'],
+        activities: ['Examine financial records'],
+        tools: ['Intuit QuickBooks'],
+      }),
+      ...FIVE.slice(1),
+    ]
+    open(ranked(results))
+    await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
+
+    expect(screen.getByRole('list', { name: KNOWLEDGE_LABEL })).toHaveTextContent('Economics and Accounting')
+    expect(screen.getByRole('list', { name: ACTIVITIES_LABEL })).toHaveTextContent('Examine financial records')
+    expect(screen.getByRole('list', { name: TOOLS_LABEL })).toHaveTextContent('Intuit QuickBooks')
+    // a career with none of them shows no empty heading
+    await userEvent.setup().click(card('Actuary'))
+    expect(screen.getAllByRole('heading', { name: KNOWLEDGE_LABEL })).toHaveLength(1)
   })
 
   it('opens the first card and closes the others', async () => {
@@ -243,9 +266,9 @@ describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
     expect(details.textContent).not.toContain('Not available yet')
     // The CV review is built (Sprint 3): a link to its screen, worded as G-b words it, and no "Not available yet".
     const review = within(details).getByRole('link', { name: REVIEW_MY_CV })
-    expect(review).toHaveAttribute('href', '/cv-review')
+    expect(review).toHaveAttribute('href', '/cv-coaching')
     expect(review.closest('[aria-disabled="true"]')).toBeNull()
-    expect(REVIEW_MY_CV).toBe('Review my CV for this career')
+    expect(REVIEW_MY_CV).toBe('Coach my CV for this career')
     expect(within(details).getByRole('link', { name: ASK_IN_CHAT })).toHaveAttribute('href', '/guidance')
   })
 
@@ -332,13 +355,14 @@ describe('the Recommendations screen while waiting and when it cannot show caree
   })
 })
 
-describe('"Review my CV for this career" (G-b point 3 and acceptance test 8; RS1)', () => {
+describe('"Coach my CV for this career" (G-b point 3 and acceptance test 8; RS1; Decision 98)', () => {
   const careers = (list) => ({
     'GET /api/careers': reply(200, list),
-    'GET /api/cv-reviews': reply(200, []),
+    'GET /api/cv-coaching': reply(200, []),
+    'GET /api/job-descriptions': reply(200, []),
   })
 
-  it('opens the CV Review screen with that career chosen, and sends nothing', async () => {
+  it('opens the CV Coaching screen with that career chosen, and sends nothing', async () => {
     const user = userEvent.setup()
     open({ ...ranked(), ...careers(FIVE.map((c) => ({ careerId: c.careerId, title: c.title }))) })
     await screen.findByRole('region', { name: /Accountant/ })
@@ -348,8 +372,8 @@ describe('"Review my CV for this career" (G-b point 3 and acceptance test 8; RS1
 
     await user.click(within(actuary).getByRole('link', { name: REVIEW_MY_CV }))
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'CV review' })).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByLabelText('Target career (optional)')).toHaveValue('C020'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'CV coaching' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('Career (optional)')).toHaveValue('C020'))
     // Nothing was reviewed: no write of any kind except the recommendation that opened the first screen.
     expect(api.calls.filter((call) => call.startsWith('POST') && !READS.includes(call))).toEqual([])
   })
@@ -360,14 +384,14 @@ describe('"Review my CV for this career" (G-b point 3 and acceptance test 8; RS1
     const details = await screen.findByRole('region', { name: /Accountant/ })
 
     await user.click(within(details).getByRole('link', { name: REVIEW_MY_CV }))
-    await screen.findByRole('heading', { level: 1, name: 'CV review' })
+    await screen.findByRole('heading', { level: 1, name: 'CV coaching' })
 
     await waitFor(() => expect(screen.getByTestId('location-state')).toHaveTextContent('null'))
-    expect(screen.getByLabelText('Target career (optional)')).toHaveValue('C010')
+    expect(screen.getByLabelText('Career (optional)')).toHaveValue('C010')
     expect(api.calls.some((call) => /C010/.test(call))).toBe(false)
   })
 
-  it('leaves "No target career" chosen when the career is no longer on the active list', async () => {
+  it('leaves "No career" chosen when the career is no longer on the active list', async () => {
     const user = userEvent.setup()
     open({ ...ranked(), ...careers([{ careerId: 'C020', title: 'Actuary' }]) })
     const details = await screen.findByRole('region', { name: /Accountant/ })
@@ -375,7 +399,7 @@ describe('"Review my CV for this career" (G-b point 3 and acceptance test 8; RS1
     await user.click(within(details).getByRole('link', { name: REVIEW_MY_CV }))
 
     await screen.findByRole('option', { name: 'Actuary' })
-    expect(screen.getByLabelText('Target career (optional)')).toHaveValue('')
+    expect(screen.getByLabelText('Career (optional)')).toHaveValue('')
   })
 })
 

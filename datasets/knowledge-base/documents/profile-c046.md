@@ -1,42 +1,52 @@
 # Animal Scientist: career profile
 
-> Scope: generated from careers record C046 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C046 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Animal Scientist: Biologist, Botanist, Zoologists and Related Professionals conduct research, improve and develop concepts, theories and operational methods.
+Animal Scientist: Conducts research on the genetics, nutrition, reproduction and development of domestic farm animals, and applies the findings to how such animals are bred, fed and managed.
 
 ## Skills the work draws on
 
 The work of a Animal Scientist draws on these skills:
 
-- Reading Comprehension
-- Judgment and Decision Making
-- Critical Thinking
+- Science
+- Systems Analysis
+- Mathematics
 - Writing
 - Complex Problem Solving
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Animal Scientists:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Animal Scientists, than in most occupations:
 
 - Biology
-- Mathematics
-- English Language
-- Chemistry
 - Food Production
+- Chemistry
+- Mathematics
+- Sales and Marketing
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Animal Scientists:
+Among the work activities O*NET links to the most important tasks of Animal Scientists:
 
-- Autodesk AutoCAD
+- Research livestock management methods
+- Prepare scientific or technical reports or presentations
+- Develop agricultural methods
+- Advise others on ways to improve processes or products
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Animal Scientists, among those typical of its field:
+
 - ESRI ArcGIS software
-- Microsoft Access
-- Oracle PeopleSoft
 - SAS
-- Structured query language SQL
-- Tableau
+- Oracle PeopleSoft
+- Deoxyribonucleic acid DNA sequence analysis software
+- Best Linear Unbiased Prediction BLUP
+- Cowculator
+- COWGAME
+- DAGRIS
 
 ## Related fields of study
 
@@ -54,4 +64,4 @@ Animal Scientist is KeSCO-2022 occupational title 2130-37. Its KeSCO sub-major g
 
 Training in Biology, Botany or Zoology; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C046 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C046 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

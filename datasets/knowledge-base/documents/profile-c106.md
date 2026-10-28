@@ -1,6 +1,6 @@
 # Geologist: career profile
 
-> Scope: generated from careers record C106 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C106 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
@@ -10,34 +10,43 @@ Geologist: Geologist and Geophysicists conduct research and improve or develop c
 
 The work of a Geologist draws on these skills:
 
-- Reading Comprehension
 - Science
+- Operations Analysis
+- Mathematics
 - Writing
-- Critical Thinking
-- Speaking
+- Reading Comprehension
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Geoscientists, Except Hydrologists and Geographers:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Geoscientists, Except Hydrologists and Geographers, than in most occupations:
 
 - Geography
-- Mathematics
 - Chemistry
-- English Language
 - Physics
+- Engineering and Technology
+- Mathematics
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Geoscientists, Except Hydrologists and Geographers:
+Among the work activities O*NET links to the most important tasks of Geoscientists, Except Hydrologists and Geographers:
 
-- Autodesk AutoCAD
+- Review professional literature to maintain professional knowledge
+- Communicate results of environmental research
+- Instruct college students in physical or life sciences
+- Prepare scientific or technical reports or presentations
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Geoscientists, Except Hydrologists and Geographers, among those typical of its field:
+
 - ESRI ArcGIS software
-- Git
-- Microsoft Access
-- Microsoft Active Server Pages ASP
-- Microsoft Project
-- MySQL
 - Python
+- SAS
+- The MathWorks MATLAB
+- Microsoft Active Server Pages ASP
+- MySQL
+- Geographic information system GIS systems
+- Geographic information system GIS software
 
 ## Related fields of study
 
@@ -55,4 +64,4 @@ Geologist is KeSCO-2022 occupational title 2112-12. Its KeSCO sub-major group is
 
 Training in Geology, Geophysics or Earth Sciences; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C106 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C106 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

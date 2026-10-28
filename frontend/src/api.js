@@ -14,9 +14,8 @@ const DEFAULT_TIMEOUT_MS = 30_000
 // The server abandons a chat answer after 60 s (Decision 90; app.llm.chat-timeout). A question queued behind a full set of
 // the guard's places waits for one to finish, so the browser allows a queue wait of the same length and a 10 s margin.
 export const ANSWER_TIMEOUT_MS = 130_000
-// A CV review has its own 180 s limit on the server (app.llm.coaching-timeout) and may wait for a place that long: two
-// limits and a 30 s margin. It was 1,230 s when a review was allowed 600 s (Decision 61(e)).
-export const REVIEW_TIMEOUT_MS = 390_000
+// Starting CV coaching reads the CV and returns at once; the run is a background job read again by the screen (Decision 98, C6).
+export const UPLOAD_TIMEOUT_MS = 60_000
 // Ledger V-31 (Decision 97, S1): the leg from a Kenyan network through Cloudflare can stall a response for minutes after the
 // server has finished. A stream sends a comment every 8 s, so 20 s with nothing at all is a stall, not a slow answer: the
 // browser stops waiting and the caller reads the stored answer.
@@ -157,7 +156,7 @@ export const saveProfile = (profile) => request('/profile', { method: 'PUT', bod
 
 // FR-03.
 export const listConversations = () => request('/conversations')
-// With a flow (items G1, G2, G4) the conversation begins in it: {flow: 'onboarding' | 'exploration' | 'cv-coaching', cvReviewId?}.
+// With a flow (items G1, G2, G4) the conversation begins in it: {flow: 'onboarding' | 'exploration' | 'cv-coaching', coachingRunId?}.
 export const startConversation = (options) =>
   options === undefined ? request('/conversations', { method: 'POST' }) : request('/conversations', { method: 'POST', body: options })
 export const getMessages = (conversationId) => request(`/conversations/${encodeURIComponent(conversationId)}/messages`)
@@ -329,27 +328,41 @@ export const clearNotes = () => request('/memory', { method: 'DELETE' })
 export const setMemorySwitch = (enabled) => request('/memory/switch', { method: 'PUT', body: { enabled } })
 // Item J2: the dashboard's one suggestion, {step: {kind, target, label, career_id?}} or {step: null}.
 export const getNextStep = () => request('/assistant/next-step')
-// Decision 53, D5: the caller's own request, NONE, WAITING or ANSWERING. Polled only while a question or a CV review is
+// Decision 53, D5: the caller's own request, NONE, WAITING or ANSWERING. Polled only while a question is
 // in flight (a review runs inside the same one-at-a-time guard, so the status describes it too: Decision 58, R2).
 // A poll asks again by itself, so it is not one of the reads that try twice.
 export const getAnswerStatus = () => request('/conversations/answer-status', { read: false })
 export const getCredits = () => request('/knowledge-base/credits')
 
-// FR-05 (UC-05). The active careers the optional target is chosen from: identifiers and titles only (Decision 58, R6).
+// The active careers coaching and interview practice choose from: identifiers and titles only (Decision 58, R6).
 export const listCareers = () => request('/careers')
-// The CV travels as the raw request body: no multipart, no file name, nothing but the bytes (R1, R5). The server reads
-// it in memory and keeps only the extracted text and the feedback. The career, if any, is a dataset identifier in the
-// query. The reply is the whole review.
-export const reviewCv = (file, careerId) =>
-  request(`/cv-reviews${careerId ? `?careerId=${encodeURIComponent(careerId)}` : ''}`, {
+// CV coaching (v2 plan 6.11; Decision 98). The CV travels as the raw request body: no multipart, no file name, nothing but the bytes
+// (Decision 58, R1, R5). The server reads it in memory, keeps only its text, starts the run as a background job and answers at once
+// with {coachingRunId}; the run is then read again until its status is no longer RUNNING. Another student's run is a 404.
+export const startCoaching = (file, { careerId = null, jobDescriptionId = null } = {}) => {
+  const query = new URLSearchParams()
+  if (careerId) {
+    query.set('careerId', careerId)
+  }
+  if (jobDescriptionId) {
+    query.set('jobDescriptionId', jobDescriptionId)
+  }
+  const suffix = query.toString() ? `?${query}` : ''
+  return request(`/cv-coaching${suffix}`, { method: 'POST', file, timeoutMs: UPLOAD_TIMEOUT_MS })
+}
+export const listCoachingRuns = () => request('/cv-coaching')
+export const getCoachingRun = (coachingRunId) => request(`/cv-coaching/${encodeURIComponent(coachingRunId)}`)
+// The job descriptions the student keeps: pasted ({title?, text}) or uploaded (a PDF, Word or text file as the raw body), listed,
+// opened and deleted. Always the caller's own.
+export const keepJobDescription = (title, text) => request('/job-descriptions', { method: 'POST', body: { title, text } })
+export const uploadJobDescription = (file, title) =>
+  request(`/job-descriptions/upload${title ? `?title=${encodeURIComponent(title)}` : ''}`, {
     method: 'POST',
     file,
-    timeoutMs: REVIEW_TIMEOUT_MS,
+    timeoutMs: UPLOAD_TIMEOUT_MS,
   })
-// G-h point 1 (Stage 3). The caller's own past reviews, newest first: identifier, time and career only. Opening one is
-// a read: it stores nothing, and another student's identifier is a 404 with the server's own words.
-export const listCvReviews = () => request('/cv-reviews')
-export const getCvReview = (cvReviewId) => request(`/cv-reviews/${encodeURIComponent(cvReviewId)}`)
+export const listJobDescriptions = () => request('/job-descriptions')
+export const deleteJobDescription = (id) => request(`/job-descriptions/${encodeURIComponent(id)}`, { method: 'DELETE' })
 
 // FR-04 (UC-04). Opening the Recommendations screen is the request: the server ranks the caller's stored profile and
 // stores the result (recommender-sprint-specification.md, Part 4). It takes no body, so nothing the client sends can

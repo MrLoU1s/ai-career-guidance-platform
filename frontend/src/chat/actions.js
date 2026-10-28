@@ -4,7 +4,7 @@
 
 const MODULES = {
   RECOMMENDATIONS: '/recommendations',
-  CV_REVIEW: '/cv-review',
+  CV_REVIEW: '/cv-coaching',
   INTERVIEW: '/interview',
   PROFILE: '/profile',
   // The interest check (Decision 83): a screen of its own, opened from the exploration conversation.
@@ -16,7 +16,7 @@ const TAKES_A_CAREER = new Set(['CV_REVIEW', 'INTERVIEW'])
 
 /**
  * Where a next-step button goes, as the props of a router link, or null for a button this version cannot take. The career
- * travels in router state, not in the address, as the Recommendations screen carries it into the CV review and into interview
+ * travels in router state, not in the address, as the Recommendations screen carries it into CV coaching and into interview
  * practice; each of those screens checks it against the active careers when it loads. The interest check takes the conversation
  * it was opened from, so that finishing it (or pressing Not now) returns there and the exploration goes on
  * (Decision 83(d)); opened from anywhere that has no conversation it takes none.

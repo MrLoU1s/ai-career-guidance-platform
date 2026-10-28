@@ -1,6 +1,6 @@
 # Passenger Aircraft Pilot: career profile
 
-> Scope: generated from careers record C213 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C213 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
@@ -12,19 +12,41 @@ The work of a Passenger Aircraft Pilot draws on these skills:
 
 - Operation and Control
 - Operations Monitoring
-- Active Listening
+- Troubleshooting
 - Monitoring
-- Critical Thinking
+- Time Management
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Airline Pilots, Copilots, and Flight Engineers:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Airline Pilots, Copilots, and Flight Engineers, than in most occupations:
 
 - Transportation
-- English Language
-- Public Safety and Security
 - Geography
 - Mechanical
+- Physics
+- Public Safety and Security
+
+## What the work involves
+
+Among the work activities O*NET links to the most important tasks of Airline Pilots, Copilots, and Flight Engineers:
+
+- Pilot aircraft
+- Respond to transportation emergencies
+- Report vehicle or equipment malfunctions
+- Notify others of emergencies, problems, or hazards
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Airline Pilots, Copilots, and Flight Engineers, among those typical of its field:
+
+- Airline Pilots Daily Aviation Log PPC
+- AirSmith FlightPrompt
+- doXstor Flight Level Logbook
+- Electronic aircraft information databases
+- MJICCS PilotLog
+- Nimblefeet Technologies Captain's Keeper
+- Polaris Microsystems AeroLog Pro
+- Polaris Microsystems CharterLog
 
 ## Related fields of study
 
@@ -41,4 +63,4 @@ Passenger Aircraft Pilot is KeSCO-2022 occupational title 3153-11. Its KeSCO sub
 
 Training in Aeronautical Engineering or Civil Aviation Management; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Civil Aviation Act s. 7: the Kenya Civil Aviation Authority licenses and monitors aeronautical personnel. Confirm with the Authority and KUCCPS.
 
-*Generated from careers record C213 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C213 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

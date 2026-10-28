@@ -43,13 +43,13 @@ describe('cards (item A3)', () => {
     expect(screen.getByRole('article', { name: 'Software Engineer' })).toBeInTheDocument()
   })
 
-  it('draws the last CV review with the skills it showed and the ones it did not, and a link to it', () => {
-    show([{ type: 'LAST_CV_REVIEW', cvReviewId: 5, careerTitle: 'Actuary', shownSkills: ['Writing'], notShownSkills: ['Mathematics'] }])
+  it('draws the last CV coaching with what the CV showed and what it did not, and a link to it', () => {
+    show([{ type: 'LAST_CV_REVIEW', coachingRunId: 5, careerTitle: 'Actuary', shownSkills: ['Writing'], notShownSkills: ['Mathematics'] }])
 
-    const card = screen.getByRole('region', { name: 'Your last CV review' })
+    const card = screen.getByRole('region', { name: 'Your last CV coaching' })
     expect(within(card).getByText('Writing')).toBeInTheDocument()
     expect(within(card).getByText('Mathematics')).toBeInTheDocument()
-    expect(within(card).getByRole('link', { name: 'Open that review' })).toHaveAttribute('href', '/cv-review/5')
+    expect(within(card).getByRole('link', { name: 'Open that coaching' })).toHaveAttribute('href', '/cv-coaching/5')
   })
 
   it('shows nothing for a card of a type it does not know, or an offer it cannot make', () => {

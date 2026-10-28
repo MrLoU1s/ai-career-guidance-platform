@@ -1,18 +1,17 @@
-import { Route, Routes } from 'react-router'
+import { Navigate, Route, Routes } from 'react-router'
 
 import { AuthProvider } from './auth/AuthContext.jsx'
 import { ChatProvider } from './chat/ChatContext.jsx'
 import { HomeRedirect, RequireRole, SignedOutOnly } from './auth/guards.jsx'
 import { AdminLayout } from './components/AdminLayout.jsx'
 import { StudentLayout } from './components/StudentLayout.jsx'
-import { ReviewProvider } from './review/ReviewContext.jsx'
 import { AdminAccounts } from './pages/AdminAccounts.jsx'
 import { AdminDatasets } from './pages/AdminDatasets.jsx'
 import { AdminHome } from './pages/AdminHome.jsx'
 import { AdminPersonalData } from './pages/AdminPersonalData.jsx'
 import { CreateAccount } from './pages/CreateAccount.jsx'
-import { CvReview } from './pages/CvReview.jsx'
-import { CvReviewOpened } from './pages/CvReviewOpened.jsx'
+import { CvCoaching } from './pages/CvCoaching.jsx'
+import { CvCoachingRun } from './pages/CvCoachingRun.jsx'
 import { Dashboard } from './pages/Dashboard.jsx'
 import { ForgotPassword } from './pages/ForgotPassword.jsx'
 import { Guidance } from './pages/Guidance.jsx'
@@ -28,13 +27,12 @@ import { Sources } from './pages/Sources.jsx'
 // The routes of the frontend screen specification (rule R5). Interview Practice is FR-06, built on the assistant engine as
 // item G3 of task 5.13 (Decision 64; Decision 69(c)): a start-and-list screen and one screen for a session. Accounts and
 // Personal data are task 5.12 (Decision 55); Recommendations and the administrator's careers and knowledge-base screen are
-// task 5.3, Stages 3 and 4 (Decisions 54 and 56); CV Review is task 5.4 (Decision 58).
+// task 5.3, Stages 3 and 4 (Decisions 54 and 56); CV coaching is version 2's rebuild of task 5.4 (Decision 98).
 // The router itself (BrowserRouter, or MemoryRouter in tests) wraps this component.
 export function App() {
   return (
     <AuthProvider>
       <ChatProvider>
-        <ReviewProvider>
           <Routes>
             <Route
               path="/sign-in"
@@ -93,8 +91,10 @@ export function App() {
               <Route path="/guidance/:conversationId?" element={<Guidance />} />
               <Route path="/sources" element={<Sources />} />
               <Route path="/recommendations" element={<Recommendations />} />
-              <Route path="/cv-review" element={<CvReview />} />
-              <Route path="/cv-review/:cvReviewId" element={<CvReviewOpened />} />
+              <Route path="/cv-coaching" element={<CvCoaching />} />
+              <Route path="/cv-coaching/:coachingRunId" element={<CvCoachingRun />} />
+              {/* The old address, kept so a bookmark or an old message's link still arrives (Decision 98). */}
+              <Route path="/cv-review/*" element={<Navigate to="/cv-coaching" replace />} />
               <Route path="/interview" element={<Interview />} />
               <Route path="/interview/:conversationId" element={<InterviewSession />} />
               {/* Decision 83: a screen of its own, not in the navigation; the conversation, Profile, Recommendations and Dashboard open it. */}
@@ -103,7 +103,6 @@ export function App() {
             </Route>
             <Route path="*" element={<HomeRedirect />} />
           </Routes>
-        </ReviewProvider>
       </ChatProvider>
     </AuthProvider>
   )

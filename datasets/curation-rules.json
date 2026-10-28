@@ -10,7 +10,7 @@
     "source, never typed from memory."
   ],
   "schema_version": "0.1.0",
-  "dataset_version": "0.14.0",
+  "dataset_version": "0.15.0",
 
   "careers": {
     "columns": [
@@ -629,7 +629,7 @@
       "Documents are Markdown files under knowledge-base/documents/, registered in knowledge-base/documents.csv, with one provenance row per section in knowledge-base/kb-provenance.csv.",
       "Decision 60: a source may be used if sources.csv records its terms as read and it has a terms identifier below. A source that grants no text reuse (permits_academic_reuse false) is used for facts and reworded text; tools/validate_kb.py refuses a quotation from it longer than fidelity.max_paraphrase_run_words."
     ],
-    "kb_version": "0.25.0",
+    "kb_version": "0.26.0",
     "document_id_pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
     "register_columns": [
       "document_id",
@@ -819,16 +819,22 @@
           "",
           "?knowledge ## Knowledge the work draws on",
           "?knowledge ",
-          "?knowledge O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, {soc_title}:",
+          "?knowledge O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, {soc_title}, than in most occupations:",
           "?knowledge ",
           "?knowledge {knowledge|bullets}",
           "?knowledge ",
-          "?software ## Software used in the work",
-          "?software ",
-          "?software O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, {soc_title}:",
-          "?software ",
-          "?software {software|bullets}",
-          "?software ",
+          "?activities ## What the work involves",
+          "?activities ",
+          "?activities Among the work activities O*NET links to the most important tasks of {soc_title}:",
+          "?activities ",
+          "?activities {activities|bullets}",
+          "?activities ",
+          "?tools ## Tools and technology used in the work",
+          "?tools ",
+          "?tools O*NET lists these tools and technology for {soc_title}, among those typical of its field:",
+          "?tools ",
+          "?tools {tools|bullets}",
+          "?tools ",
           "## Related fields of study",
           "",
           "Fields of study related to the work of a {title}:",
@@ -843,7 +849,7 @@
           "",
           "{entry_routes}",
           "",
-          "*Generated from careers record {career_id} (dataset version {dataset_version}). Skills adapted from the O\\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*"
+          "*Generated from careers record {career_id} (dataset version {dataset_version}). Skills, knowledge areas, work activities and tools adapted from the O\\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*"
         ]
       },
       "sector_overview": {
@@ -1114,14 +1120,14 @@
       "_about": [
         "Decision 94 (v2 plan 6.12), built in Sprint 4B (Decision 96): the ranking app.recommender.method fused-v2 uses. The values above stay the sealed method (sealed-v1), unchanged.",
         "document_prefix and query_prefix are nomic-embed-text's task labels (option 2), put before each career's text and each text ranked against it, in the recommender only; the knowledge base's retrieval keeps raw text.",
-        "document_fields: the career text of option 1, in this order, each part labelled and skipped when empty: the record's title, description, skills and fields; its KeSCO-2022 unit group's tasks (interest-check/unit-group-tasks.json); its O*NET work settings (occupation-extras.csv's settings); and its entry route's first clause (entry_routes up to the first ';' or sentence end).",
+        "document_fields: the career text of option 1, in this order, each part labelled and skipped when empty: the record's title, description, skills and fields; its KeSCO-2022 unit group's tasks (interest-check/unit-group-tasks.json); its O*NET work settings (occupation-extras.csv's settings); and its entry route's first clause (entry_routes up to the first ';' or sentence end). Sprint 5A (Decision 98, D2) adds, after the skills, the career's distinctive knowledge areas, its work activities and its tools and technology (occupation-extras.csv's knowledge, activities and tools).",
         "query_kinds: the kinds of kept memory item the query reads (option 3), never a pending or retired one; a constraint, a concern and a decision are rules, never text. query_max_chars caps the query; parts are taken whole in the order StudentQuery gives until the next would pass it.",
         "fusion_k: reciprocal rank fusion's constant (option 4; Cormack, Clarke and Buettcher, 2009), the same 60 as the interest list's. rerank_pool: how many of a fused list the model may re-order when app.recommender.rerank is on (option 8).",
         "ruled_out_cue (option 5): a kept decision item rules out a career whose title (or the title plus s) it names AFTER one of these words in the same clause; clauses split at . , ; ! ? and 'but'. constraint_notes: a kept constraint whose text matches 'constraint' adds a note to a career whose entry route has a sentence matching 'route', quoting that sentence, in route_preferences' note_template with the student's own words as the label."
       ],
       "document_prefix": "search_document: ",
       "query_prefix": "search_query: ",
-      "document_fields": ["title", "description", "tasks", "required_skills", "related_fields", "settings", "route"],
+      "document_fields": ["title", "description", "tasks", "required_skills", "knowledge", "activities", "tools", "related_fields", "settings", "route"],
       "query_kinds": ["GOAL", "INTEREST", "STRENGTH", "STORY"],
       "query_max_chars": 2000,
       "fusion_k": 60,

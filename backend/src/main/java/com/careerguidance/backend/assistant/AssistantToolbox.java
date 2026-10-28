@@ -80,7 +80,7 @@ public class AssistantToolbox {
     static final String GET_RECOMMENDATIONS = "get_recommendations";
     static final String GET_CAREER = "get_career";
     static final String GET_INTEREST_RESULT = "get_interest_result";
-    static final String GET_CV_REVIEW = "get_cv_review";
+    static final String GET_CV_REVIEW = "get_cv_coaching";
     static final String NEXT_STEPS = "next_steps";
     static final String PROPOSE_PROFILE_CHANGE = "propose_profile_change";
     static final String PROPOSE_FACETS = "propose_facets";
@@ -119,24 +119,16 @@ public class AssistantToolbox {
     }
 
     private static final String LAST_CV_REVIEW = """
-            SELECT r.cv_review_id, c.title, r.created_at,
-                   (SELECT string_agg(e->>'skill', '; ') FROM jsonb_array_elements(
-                        CASE WHEN jsonb_typeof(r.structured_feedback->'relevance') = 'array'
-                             THEN r.structured_feedback->'relevance' ELSE '[]'::jsonb END) e
-                    WHERE (e->>'shown')::boolean = true) AS shown,
-                   (SELECT string_agg(e->>'skill', '; ') FROM jsonb_array_elements(
-                        CASE WHEN jsonb_typeof(r.structured_feedback->'relevance') = 'array'
-                             THEN r.structured_feedback->'relevance' ELSE '[]'::jsonb END) e
-                    WHERE (e->>'shown')::boolean = false) AS not_shown
-            FROM cv_reviews r LEFT JOIN career_records c ON c.career_id = r.career_id
+            SELECT r.coaching_run_id, c.title, r.job_title, CAST(r.parts AS text) AS parts
+            FROM coaching_runs r LEFT JOIN career_records c ON c.career_id = r.career_id
             WHERE r.user_id = ?
-            ORDER BY r.created_at DESC, r.cv_review_id DESC
+            ORDER BY r.created_at DESC, r.coaching_run_id DESC
             LIMIT 1""";
 
     private static final String PROGRESS = """
             SELECT (SELECT count(*) FROM recommendations r JOIN student_profiles p ON p.student_profile_id = r.student_profile_id
                     WHERE p.user_id = ?) AS rankings,
-                   (SELECT count(*) FROM cv_reviews WHERE user_id = ?) AS reviews,
+                   (SELECT count(*) FROM coaching_runs WHERE user_id = ?) AS reviews,
                    (SELECT count(*) FROM conversations WHERE user_id = ? AND kind = 'INTERVIEW') AS interviews,
                    (SELECT count(*) FROM interest_results WHERE user_id = ?) AS interests""";
 
@@ -245,9 +237,10 @@ public class AssistantToolbox {
                 List.of("career")));
         tools.add(function(GET_INTEREST_RESULT, "Read the student's latest interest check result: the kinds of work they lean "
                 + "towards, strongest first, with no scores, and what they kept about the work they enjoy.", Map.of(), List.of()));
-        tools.add(function(GET_CV_REVIEW, "Read the student's latest CV review: the career it was for, which of that career's skills "
-                + "the CV clearly showed and which it did not. Also shows the student the review's summary.", Map.of(), List.of()));
-        tools.add(function(NEXT_STEPS, "Read where the student is on the platform (profile, recommendations, CV reviews, interview "
+        tools.add(function(GET_CV_REVIEW, "Read the student's latest CV coaching: the job or career it was for, which of the "
+                + "requirements the CV shows and which it does not show yet, and the projects suggested. Also shows the student its "
+                + "summary.", Map.of(), List.of()));
+        tools.add(function(NEXT_STEPS, "Read where the student is on the platform (profile, recommendations, CV coaching, interview "
                 + "practice, interest check) and the platform's suggested next step, which is shown as a button. Use it when the "
                 + "student asks what to do now or next.", Map.of(), List.of()));
         tools.add(function(PROPOSE_PROFILE_CHANGE, "Offer to add skills or interests to the student's profile, to set their "
@@ -644,25 +637,48 @@ public class AssistantToolbox {
                 .toString();
     }
 
+    @SuppressWarnings("unchecked")
     private String cvReview(Session session) {
         List<Map<String, Object>> found = jdbc.queryForList(LAST_CV_REVIEW, session.userId);
         if (found.isEmpty()) {
-            addAction(session, NextStep.open(NextStep.CV_REVIEW, "Review my CV", null));
-            return "The student has no CV review yet. A button to CV review is shown.";
+            addAction(session, NextStep.open(NextStep.CV_REVIEW, "Coach my CV", null));
+            return "The student has no CV coaching yet. A button to CV coaching is shown.";
         }
         Map<String, Object> row = found.get(0);
-        List<String> shown = list((String) row.get("shown"));
-        List<String> notShown = list((String) row.get("not_shown"));
+        Map<String, Object> parts = JSON.readValue((String) row.get("parts"), Map.class);
+        Map<String, String> status = new LinkedHashMap<>();
+        for (Map<String, Object> e : itemsOf(parts.get("evidence"))) {
+            status.put(String.valueOf(e.get("requirement")), String.valueOf(e.get("status")));
+        }
+        List<String> shown = new ArrayList<>();
+        List<String> notShown = new ArrayList<>();
+        for (Map<String, Object> r : itemsOf(parts.get("requirements"))) {
+            String text = InputScreen.neutralise(String.valueOf(r.get("text")));
+            ("shown".equals(status.get(String.valueOf(r.get("id")))) ? shown : notShown).add(text);
+        }
+        List<String> projects = itemsOf(parts.get("projects")).stream().map(p -> InputScreen.neutralise(String.valueOf(p.get("title"))))
+                .toList();
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("cvReviewId", row.get("cv_review_id"));
+        data.put("coachingRunId", row.get("coaching_run_id"));
         data.put("careerTitle", row.get("title"));
+        data.put("jobTitle", row.get("job_title"));
         data.put("shownSkills", shown);
         data.put("notShownSkills", notShown);
         if (session.cards.stream().noneMatch(card -> Card.LAST_CV_REVIEW.equals(card.type()))) {
             session.cards.add(new Card(Card.LAST_CV_REVIEW, data));
         }
-        return "[student-data]\nLatest CV review, for " + orNone((String) row.get("title")) + ".\nSkills the CV clearly showed: "
-                + listOrNone(shown) + "\nSkills it did not clearly show: " + listOrNone(notShown) + "\n[/student-data]";
+        String about = row.get("job_title") != null ? InputScreen.neutralise((String) row.get("job_title")) : orNone((String) row.get("title"));
+        return "[student-data]\nLatest CV coaching, for " + about + ".\nRequirements the CV shows: " + listOrNone(shown)
+                + "\nRequirements it does not show yet, or only partly: " + listOrNone(notShown) + "\nProjects suggested: "
+                + listOrNone(projects) + "\n[/student-data]";
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> itemsOf(Object part) {
+        if (part instanceof Map<?, ?> map && map.get("items") instanceof List<?> list) {
+            return list.stream().filter(Map.class::isInstance).map(m -> (Map<String, Object>) m).toList();
+        }
+        return List.of();
     }
 
     private String nextSteps(Session session) {
@@ -678,7 +694,7 @@ public class AssistantToolbox {
         text.append("\n- Programme and at least one skill on the profile: ").append(programme && !profile.declaredSkills().isEmpty()
                 ? "yes" : "no");
         text.append("\n- Careers ranked from the profile: ").append(count(progress, "rankings") > 0 ? "yes" : "not yet");
-        text.append("\n- CV reviews done: ").append(count(progress, "reviews"));
+        text.append("\n- CV coaching runs done: ").append(count(progress, "reviews"));
         text.append("\n- Practice interviews done: ").append(count(progress, "interviews"));
         text.append("\n- Interest check taken: ").append(count(progress, "interests") > 0 ? "yes" : "no");
         text.append("\n- Just finished in this conversation: ").append(ExplorationFlow.NAME.equals(ended) ? "the guided exploration"
@@ -894,8 +910,8 @@ public class AssistantToolbox {
         String title = careerId == null ? null : vocabulary.current().titles().get(careerId);
         NextStep step = switch (which) {
             case INTEREST_CHECK -> NextStep.open(NextStep.INTERESTS, "Take the interest check", null);
-            case CV_REVIEW -> title == null ? NextStep.open(NextStep.CV_REVIEW, "Review my CV", null)
-                    : NextStep.open(NextStep.CV_REVIEW, "Review my CV for " + title, careerId);
+            case CV_REVIEW -> title == null ? NextStep.open(NextStep.CV_REVIEW, "Coach my CV", null)
+                    : NextStep.open(NextStep.CV_REVIEW, "Coach my CV for " + title, careerId);
             case INTERVIEW -> title == null ? NextStep.open(NextStep.INTERVIEW, "Practise an interview", null)
                     : NextStep.open(NextStep.INTERVIEW, "Practise an interview for " + title, careerId);
             case RECOMMENDATIONS -> NextStep.open(NextStep.RECOMMENDATIONS, "See my recommendations", null);

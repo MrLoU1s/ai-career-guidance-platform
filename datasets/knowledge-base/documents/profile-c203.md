@@ -1,6 +1,6 @@
 # Civil Engineering Technician: career profile
 
-> Scope: generated from careers record C203 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C203 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
@@ -10,33 +10,43 @@ Civil Engineering Technician: Civil Engineering Technicians perform technical ta
 
 The work of a Civil Engineering Technician draws on these skills:
 
+- Mathematics
 - Critical Thinking
 - Reading Comprehension
 - Active Listening
-- Mathematics
-- Speaking
+- Writing
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Civil Engineering Technologists and Technicians:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Civil Engineering Technologists and Technicians, than in most occupations:
 
-- Engineering and Technology
-- Mathematics
 - Building and Construction
+- Engineering and Technology
 - Design
-- Administrative
+- Mathematics
+- Transportation
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Civil Engineering Technologists and Technicians:
+Among the work activities O*NET links to the most important tasks of Civil Engineering Technologists and Technicians:
 
-- Autodesk AutoCAD
-- Autodesk AutoCAD Civil 3D
-- Autodesk Revit
+- Estimate technical or resource requirements for development or production projects
+- Review technical documents to plan work
+- Create graphical representations of civil structures
+- Confer with technical personnel to prepare designs or operational plans
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Civil Engineering Technologists and Technicians, among those typical of its field:
+
 - Bentley MicroStation
 - ESRI ArcGIS software
+- Autodesk AutoCAD Civil 3D
 - Microsoft Visual Basic
-- SAP software
+- Autodesk Revit
+- Geographic information system GIS systems
+- National Instruments LabVIEW
+- Computer aided design and drafting software CADD
 
 ## Related fields of study
 
@@ -53,4 +63,4 @@ Civil Engineering Technician is KeSCO-2022 occupational title 3112-11. Its KeSCO
 
 Training in Civil Engineering Technology or Building and Civil Technology; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C203 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C203 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

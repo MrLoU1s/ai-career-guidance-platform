@@ -35,7 +35,7 @@ public class CareerFacts {
     /** The career's facts, or empty if it is not an active career. */
     public Optional<Map<String, Object>> of(String careerId) {
         List<Map<String, Object>> found = jdbc.queryForList("SELECT career_id, title, industry, description, "
-                + "required_skills, related_fields, entry_routes FROM career_records WHERE career_id = ? "
+                + "required_skills, related_fields, entry_routes, knowledge, tools, activities FROM career_records WHERE career_id = ? "
                 + "AND status = 'active'", careerId);
         if (found.isEmpty()) {
             return Optional.empty();
@@ -49,6 +49,10 @@ public class CareerFacts {
         facts.put("requiredSkills", split((String) row.get("required_skills")));
         facts.put("relatedFields", split((String) row.get("related_fields")));
         facts.put("entryRoutes", row.get("entry_routes"));
+        // Decision 98, D2: what the work draws on and involves, from the career's O*NET occupation
+        facts.put("knowledgeAreas", split((String) row.get("knowledge")));
+        facts.put("toolsAndTechnology", split((String) row.get("tools")));
+        facts.put("workActivities", split((String) row.get("activities")));
         String document = "profile-" + careerId.toLowerCase(Locale.ROOT);
         String title = register.title(document);
         if (title != null) {

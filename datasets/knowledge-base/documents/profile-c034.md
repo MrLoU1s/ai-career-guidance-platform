@@ -1,6 +1,6 @@
 # Secondary School Teacher: career profile
 
-> Scope: generated from careers record C034 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C034 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
@@ -12,19 +12,41 @@ The work of a Secondary School Teacher draws on these skills:
 
 - Instructing
 - Learning Strategies
-- Speaking
-- Active Listening
-- Reading Comprehension
+- Social Perceptiveness
+- Active Learning
+- Coordination
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Secondary School Teachers, Except Special and Career/Technical Education:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Secondary School Teachers, Except Special and Career/Technical Education, than in most occupations:
 
 - Education and Training
-- English Language
-- Customer and Personal Service
-- Computers and Electronics
+- History and Archeology
+- Sociology and Anthropology
 - Psychology
+- English Language
+
+## What the work involves
+
+Among the work activities O*NET links to the most important tasks of Secondary School Teachers, Except Special and Career/Technical Education:
+
+- Encourage students
+- Apply multiple teaching methods
+- Establish rules or policies governing student behavior
+- Set up classroom materials or equipment
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Secondary School Teachers, Except Special and Career/Technical Education, among those typical of its field:
+
+- Blackboard software
+- Moodle
+- Google Classroom
+- Schoology
+- Flipgrid
+- Common Curriculum
+- Nearpod
+- Video editing software
 
 ## Related fields of study
 
@@ -41,4 +63,4 @@ Secondary School Teacher is KeSCO-2022 occupational title 2330-12. Its KeSCO sub
 
 Training in Education Arts or Education Science; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Teachers Service Commission Act s. 23: no one may engage in the teaching service unless registered as a teacher, and the Commission registers only those with the prescribed qualifications (s. 27). Confirm with the Commission and KUCCPS.
 
-*Generated from careers record C034 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C034 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

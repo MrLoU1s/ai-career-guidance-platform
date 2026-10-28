@@ -23,7 +23,7 @@ import com.careerguidance.backend.knowledge.Csv;
  * The run-time half of Decision 28's "one rule file, two implementations": a port of {@code validate()} in the
  * documentation repository's {@code tools/validate_careers.py}, check for check, reading every rule from the copy's
  * own {@link CareerRules}. Both implementations are held to the same planted faults
- * ({@code datasets/fixtures/careers-invalid}: 29 errors, 0 warnings), so a copy the curation validator rejects cannot
+ * ({@code datasets/fixtures/careers-invalid}: 30 errors, 0 warnings), so a copy the curation validator rejects cannot
  * be loaded (Decision 56, R2).
  *
  * <p>An error refuses an import; a warning is reported and refuses nothing, exactly as the validator's exit code
@@ -226,6 +226,24 @@ public final class CareersValidator {
 
                 if (!kesco.isEmpty()) {
                     families.merge(kesco.substring(0, Math.min(2, kesco.length())), 1, Integer::sum);
+                }
+            }
+        }
+
+        // Decision 98, D4: no two active careers share a description (a look-alike the curation gate refuses too). Compared without
+        // case or punctuation, so a copy that differs only in a comma is still the same text.
+        if (headerOk) {
+            Map<String, List<String>> byDescription = new HashMap<>();
+            for (Map<String, String> row : copy.careers()) {
+                if ("active".equals(get(row, "status").strip()) && !get(row, "description").isBlank()) {
+                    String key = get(row, "description").toLowerCase(Locale.ROOT).replaceAll("\\W+", " ").strip();
+                    byDescription.computeIfAbsent(key, k -> new ArrayList<>()).add(get(row, "career_id").strip());
+                }
+            }
+            for (List<String> ids : byDescription.values()) {
+                if (ids.size() > 1) {
+                    errors.add(new Problem(String.join(", ", ids), "description",
+                            "these active careers share one description; each needs its own (Decision 98, D4)"));
                 }
             }
         }

@@ -1,43 +1,52 @@
 # Cloud Engineer: career profile
 
-> Scope: generated from careers record C093 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C093 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Cloud Engineer: Cloud Computing Professionals plan, design, develop, manage and monitor cloud computing applications.
+Cloud Engineer: Builds, configures and maintains cloud computing systems, configuring servers to specification, installing and upgrading software, applying patches and fixes, and monitoring the systems' operation to detect problems.
 
 ## Skills the work draws on
 
 The work of a Cloud Engineer draws on these skills:
 
-- Active Listening
-- Critical Thinking
-- Reading Comprehension
+- Programming
+- Operations Analysis
 - Systems Evaluation
-- Speaking
+- Systems Analysis
+- Science
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Computer Systems Engineers/Architects:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Computer Systems Engineers/Architects, than in most occupations:
 
 - Computers and Electronics
-- English Language
 - Telecommunications
-- Customer and Personal Service
 - Engineering and Technology
+- Customer and Personal Service
+- English Language
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Computer Systems Engineers/Architects:
+Among the work activities O*NET links to the most important tasks of Computer Systems Engineers/Architects:
 
-- AJAX
-- Amazon DynamoDB
-- Amazon Elastic Compute Cloud EC2
-- Amazon Redshift
-- Amazon Web Services AWS CloudFormation
+- Collaborate with others to determine design specifications or details
+- Evaluate utility of software or hardware technologies
+- Recommend changes to improve computer or information systems
+- Develop guidelines for system implementation
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Computer Systems Engineers/Architects, among those typical of its field:
+
+- Python
+- Oracle Java
+- C++
+- JavaScript
 - Amazon Web Services AWS software
-- Ansible software
-- Apache Airflow
+- Microsoft Azure software
+- Git
+- Atlassian JIRA
 
 ## Related fields of study
 
@@ -55,4 +64,4 @@ Cloud Engineer is KeSCO-2022 occupational title 2543-16. Its KeSCO sub-major gro
 
 Training in Cloud Computing and Information Security, Computer Science or Information Technology; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C093 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C093 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

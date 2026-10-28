@@ -31,8 +31,8 @@ import com.careerguidance.backend.conversation.MoreNotAvailableException;
 import com.careerguidance.backend.conversation.RewriteNotAvailableException;
 import com.careerguidance.backend.conversation.ServiceBusyException;
 import com.careerguidance.backend.conversation.StudentBusyException;
-import com.careerguidance.backend.cvreview.CvReviewExceptions;
-import com.careerguidance.backend.cvreview.CvUnreadableException;
+import com.careerguidance.backend.cvcoaching.CoachingExceptions;
+import com.careerguidance.backend.cvcoaching.CvUnreadableException;
 import com.careerguidance.backend.datasets.DatasetImportUnavailableException;
 import com.careerguidance.backend.knowledge.KnowledgeBaseUnavailableException;
 import com.careerguidance.backend.knowledge.ModelUnavailableException;
@@ -166,27 +166,34 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(ex.reason().status(), ex.reason().message());
     }
 
-    /** G-b exceptions: a retired or unknown career cannot be reviewed against; nothing was stored. */
-    @ExceptionHandler(CvReviewExceptions.CareerNotSelectable.class)
-    ProblemDetail handleCareerNotSelectable(CvReviewExceptions.CareerNotSelectable ex) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT,
-                CvReviewExceptions.CareerNotSelectable.MESSAGE);
+    /** A retired or unknown career cannot be coached against; nothing was stored. */
+    @ExceptionHandler(CoachingExceptions.CareerNotSelectable.class)
+    ProblemDetail handleCareerNotSelectable(CoachingExceptions.CareerNotSelectable ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, CoachingExceptions.CareerNotSelectable.MESSAGE);
     }
 
-    /** G-h acceptance test 2: no such review for this student; another student's looks exactly the same (NFR-05). */
-    @ExceptionHandler(CvReviewExceptions.NotFound.class)
-    ProblemDetail handleCvReviewNotFound(CvReviewExceptions.NotFound ex) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, CvReviewExceptions.NotFound.MESSAGE);
+    /** No such coaching run or job description for this student; another student's looks exactly the same (NFR-05). */
+    @ExceptionHandler(CoachingExceptions.NotFound.class)
+    ProblemDetail handleCoachingNotFound(CoachingExceptions.NotFound ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, CoachingExceptions.NotFound.MESSAGE);
     }
 
-    /**
-     * FR-05 exceptions: no review could be produced now. One message for every cause; nothing was stored and nothing is
-     * retried. Only the cause is logged, never the CV.
-     */
-    @ExceptionHandler(CvReviewExceptions.Unavailable.class)
-    ProblemDetail handleCvReviewUnavailable(CvReviewExceptions.Unavailable ex) {
-        log.warn("No CV review produced: {}", ex.getMessage());
-        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, CvReviewExceptions.Unavailable.MESSAGE);
+    /** Coaching needs a career or a job description to coach against. */
+    @ExceptionHandler(CoachingExceptions.NoTarget.class)
+    ProblemDetail handleNoTarget(CoachingExceptions.NoTarget ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, CoachingExceptions.NoTarget.MESSAGE);
+    }
+
+    /** One coaching run at a time for a student. */
+    @ExceptionHandler(CoachingExceptions.RunInProgress.class)
+    ProblemDetail handleRunInProgress(CoachingExceptions.RunInProgress ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, CoachingExceptions.RunInProgress.MESSAGE);
+    }
+
+    /** A job description too short or too long to read; the words say which. */
+    @ExceptionHandler(CoachingExceptions.JobDescriptionUnusable.class)
+    ProblemDetail handleJobDescriptionUnusable(CoachingExceptions.JobDescriptionUnusable ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
     }
 
     /**

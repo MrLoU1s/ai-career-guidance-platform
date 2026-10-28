@@ -37,15 +37,16 @@ export const OTHER_CONVERSATION = 'Your question in another conversation is stil
 
 // Cards under an answer (items A1 and A3). The data in a card is the server's; these are the labels the screen puts on it.
 export const CARD_SKILLS = 'Skills'
+export { ACTIVITIES_LABEL as CARD_ACTIVITIES, KNOWLEDGE_LABEL as CARD_KNOWLEDGE, TOOLS_LABEL as CARD_TOOLS } from '../recommendationsText.js'
 export const CARD_ROUTES = 'How to enter'
 export const CARD_FIELDS = 'Related fields of study'
 export const CARD_SOURCE = 'Source'
-export const CARD_REVIEW_CV = 'Review my CV for this career'
-export const CARD_LAST_REVIEW = 'Your last CV review'
+export const CARD_REVIEW_CV = 'Coach my CV for this career'
+export const CARD_LAST_REVIEW = 'Your last CV coaching'
 export const CARD_REVIEW_FOR = 'For'
-export const CARD_SHOWN = 'Clearly shown'
-export const CARD_NOT_SHOWN = 'Not clearly shown'
-export const CARD_OPEN_REVIEW = 'Open that review'
+export const CARD_SHOWN = 'Your CV shows'
+export const CARD_NOT_SHOWN = 'Not shown yet, or only partly'
+export const CARD_OPEN_REVIEW = 'Open that coaching'
 export const CARD_RECOMMENDED = 'Your recommended careers'
 export const CARD_COMPARISON = 'Side by side'
 

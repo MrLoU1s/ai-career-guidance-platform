@@ -52,8 +52,7 @@ class StudentContextIntegrationTest {
         profile(amara, "[\"Python\", \"SQL\"]", "[\"data analysis\"]", "BBIT", "[\"avoid-exam\"]");
         recommendation(amara, "C004", "C003"); // an older one, to be ignored
         recommendation(amara, "C001", "C002", "C003", "C004"); // the latest: only its top three count
-        cvReview(amara, "C002", "[{\"skill\": \"Mathematics\", \"shown\": false, \"quote\": \"\"}, "
-                + "{\"skill\": \"Writing\", \"shown\": true, \"quote\": \"I wrote\"}]");
+        coachingRun(amara, "C002");
 
         profile(brian, "[\"Welding\"]", "[\"ships\"]", "Marine Engineering", "[]");
     }
@@ -65,7 +64,7 @@ class StudentContextIntegrationTest {
         assertThat(block).isEqualTo("Programme: BBIT. Skills: Python, SQL. Interests: data analysis. "
                 + "Would like to avoid extra professional or licensure exams. "
                 + "Last recommended careers: Career 1, Career 2, Career 3. "
-                + "Last CV review, for Career 2, did not clearly show: Mathematics.");
+                + "Last CV coaching, for Career 2, did not show yet: Mathematics.");
     }
 
     @Test
@@ -105,8 +104,8 @@ class StudentContextIntegrationTest {
         assertThat(review.target()).isEqualTo(NextStep.CV_REVIEW);
         assertThat(review.careerId()).as("brian's own top career").isEqualTo("C003");
         assertThat(suggestion.forUser(amara)).as("brian's recommendations do not reach amara").isNull();
-        jdbc.update("INSERT INTO cv_reviews (user_id, career_id, submitted_cv, structured_feedback, grounding, created_at) "
-                + "VALUES (?, NULL, 'cv', '{}'::jsonb, '{}'::jsonb, now())", brian);
+        jdbc.update("INSERT INTO coaching_runs (user_id, career_id, cv_text, status, created_at, updated_at) "
+                + "VALUES (?, 'C001', 'cv', 'DONE', now(), now())", brian);
         assertThat(suggestion.forUser(brian).target()).as("amara's interview session is not brian's").isEqualTo(NextStep.INTERVIEW);
     }
 
@@ -127,9 +126,9 @@ class StudentContextIntegrationTest {
                 AssistantToolbox.GET_INTEREST_RESULT, "{\"user_id\": " + amara + "}"), brians, TurnListener.NONE);
 
         assertThat(profile).contains("Marine Engineering", "Welding", "ships").doesNotContain("BBIT").doesNotContain("Python");
-        assertThat(review).as("brian has no review, and amara's is not his").contains("no CV review").doesNotContain("Mathematics");
+        assertThat(review).as("brian has no review, and amara's is not his").contains("no CV coaching").doesNotContain("Mathematics");
         assertThat(brians.cards).as("so no review card either").isEmpty();
-        assertThat(next).contains("CV reviews done: 0").doesNotContain("Career 1");
+        assertThat(next).contains("CV coaching runs done: 0").doesNotContain("Career 1");
         assertThat(interests).contains("has not taken the interest check");
 
         AssistantToolbox.Session amaras = new AssistantToolbox.Session(amara, ConversationState.empty(), 1, 1);
@@ -180,9 +179,13 @@ class StudentContextIntegrationTest {
         }
     }
 
-    private void cvReview(long user, String career, String relevance) {
-        jdbc.update("INSERT INTO cv_reviews (user_id, career_id, submitted_cv, structured_feedback, grounding, created_at) "
-                + "VALUES (?, ?, 'cv text', CAST(? AS jsonb), '{}'::jsonb, now())", user, career,
-                "{\"content\": [], \"structure\": [], \"presentation\": [], \"relevance\": " + relevance + "}");
+    /** A finished coaching run for the career: Mathematics not shown, Writing shown (Decision 98's parts). */
+    private void coachingRun(long user, String career) {
+        jdbc.update("INSERT INTO coaching_runs (user_id, career_id, cv_text, status, parts, created_at, updated_at) "
+                + "VALUES (?, ?, 'cv text', 'DONE', CAST(? AS jsonb), now(), now())", user, career,
+                "{\"requirements\": {\"status\": \"done\", \"items\": [{\"id\": \"R1\", \"text\": \"Mathematics\"}, "
+                        + "{\"id\": \"R2\", \"text\": \"Writing\"}]}, \"evidence\": {\"status\": \"done\", \"items\": "
+                        + "[{\"requirement\": \"R1\", \"status\": \"missing\", \"quotes\": []}, {\"requirement\": \"R2\", "
+                        + "\"status\": \"shown\", \"quotes\": [\"I wrote\"]}]}}");
     }
 }

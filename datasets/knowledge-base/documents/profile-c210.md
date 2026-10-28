@@ -1,43 +1,52 @@
 # Robotics Technician: career profile
 
-> Scope: generated from careers record C210 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C210 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Robotics Technician: This unit group covers Other Physical and Engineering Science Technicians who assist scientists and engineers engaged in developing procedures or conducting research on Safety in biomedical, environmental or industrial and production engineering.
+Robotics Technician: Build, install, test, or maintain robotic equipment or related automated production systems.
 
 ## Skills the work draws on
 
 The work of a Robotics Technician draws on these skills:
 
 - Repairing
-- Troubleshooting
-- Critical Thinking
-- Reading Comprehension
 - Equipment Maintenance
+- Troubleshooting
+- Installation
+- Equipment Selection
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Robotics Technicians:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Robotics Technicians, than in most occupations:
 
-- Computers and Electronics
 - Engineering and Technology
 - Mechanical
 - Design
-- Mathematics
+- Computers and Electronics
+- Physics
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Robotics Technicians:
+Among the work activities O*NET links to the most important tasks of Robotics Technicians:
 
-- Autodesk AutoCAD
-- Bentley MicroStation
-- C
-- C#
+- Maintain electromechanical equipment
+- Assemble equipment or components
+- Repair electronic equipment
+- Determine causes of operational problems or failures
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Robotics Technicians, among those typical of its field:
+
+- The MathWorks MATLAB
+- Python
 - C++
 - Dassault Systemes SolidWorks
-- Git
-- JavaScript
+- Bentley MicroStation
+- C
+- Oracle Java
+- C#
 
 ## Related fields of study
 
@@ -54,4 +63,4 @@ Robotics Technician is KeSCO-2022 occupational title 3119-25. Its KeSCO sub-majo
 
 Training in Mechatronic Engineering or Control and Instrumentation; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C210 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C210 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

@@ -20,7 +20,7 @@ import com.careerguidance.backend.profile.ProfileView;
 public class NextStepSuggestion {
 
     /** The start of the two suggestions about the top career; the career's title follows (the next_steps tool reads it back). */
-    static final String REVIEW_FOR = "Review your CV for ";
+    static final String REVIEW_FOR = "Coach your CV for ";
     static final String PRACTISE_FOR = "Practise an interview for ";
 
     private static final String TOP_RECOMMENDED = """
@@ -57,7 +57,7 @@ public class NextStepSuggestion {
         }
         String title = (String) top.get(0).get("title");
         String careerId = (String) top.get(0).get("career_id");
-        Integer reviews = jdbc.queryForObject("SELECT count(*) FROM cv_reviews WHERE user_id = ?", Integer.class, userId);
+        Integer reviews = jdbc.queryForObject("SELECT count(*) FROM coaching_runs WHERE user_id = ?", Integer.class, userId);
         if (reviews == null || reviews == 0) {
             return NextStep.open(NextStep.CV_REVIEW, REVIEW_FOR + title, careerId);
         }

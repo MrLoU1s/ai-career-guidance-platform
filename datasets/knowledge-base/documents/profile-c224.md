@@ -1,6 +1,6 @@
 # Police Officer: career profile
 
-> Scope: generated from careers record C224 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C224 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
@@ -10,21 +10,43 @@ Police Officer: Police Officers maintain law and order, protect persons and prop
 
 The work of a Police Officer draws on these skills:
 
-- Active Listening
 - Social Perceptiveness
-- Critical Thinking
-- Speaking
+- Persuasion
 - Active Learning
+- Service Orientation
+- Active Listening
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Police and Sheriff's Patrol Officers:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Police and Sheriff's Patrol Officers, than in most occupations:
 
-- Public Safety and Security
 - Law and Government
-- Customer and Personal Service
-- English Language
+- Public Safety and Security
 - Psychology
+- Therapy and Counseling
+- Geography
+
+## What the work involves
+
+Among the work activities O*NET links to the most important tasks of Police and Sheriff's Patrol Officers:
+
+- Maintain public order or security
+- Respond to emergencies to provide assistance
+- Apprehend criminal suspects
+- Investigate legal issues
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Police and Sheriff's Patrol Officers, among those typical of its field:
+
+- National Crime Information Center (NCIC) database
+- Integrated Automated Fingerprint Identification System IAFIS
+- Law enforcement information databases
+- Computer aided composite drawing software
+- Crime mapping software
+- DesignWare 3D EyeWitness
+- National Integrated Ballistics Information Network NIBIN
+- SmartDraw Legal
 
 ## Related fields of study
 
@@ -42,4 +64,4 @@ Police Officer is KeSCO-2022 occupational title 5412-13. Its KeSCO sub-major gro
 
 Training in Criminology and Security Studies, Security Science and Management or Criminology; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C224 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C224 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

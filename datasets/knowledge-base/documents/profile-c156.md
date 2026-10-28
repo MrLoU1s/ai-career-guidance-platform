@@ -1,30 +1,50 @@
 # Author: career profile
 
-> Scope: generated from careers record C156 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C156 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Author: Authors and Related writers plan, research and write books, scripts, storyboards, plays, essays, speeches, manuals, specifications and other non-journalistic articles (excluding material for newspapers, magazines and other periodicals) for publication or presentation.
+Author: Originate and prepare written material, such as scripts, stories, advertisements, and other material.
 
 ## Skills the work draws on
 
 The work of a Author draws on these skills:
 
 - Writing
-- Reading Comprehension
-- Active Listening
-- Speaking
 - Time Management
+- Reading Comprehension
+- Persuasion
+- Speaking
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Writers and Authors:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Writers and Authors, than in most occupations:
 
-- English Language
 - Communications and Media
+- English Language
 - Administrative
-- Sales and Marketing
-- Computers and Electronics
+
+## What the work involves
+
+Among the work activities O*NET links to the most important tasks of Writers and Authors:
+
+- Write material for artistic or entertainment purposes
+- Edit written materials
+- Present work to clients for approval
+- Conduct research to inform art, designs, or other work
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Writers and Authors, among those typical of its field:
+
+- Adobe Creative Cloud software
+- TikTok
+- Canva
+- Adobe InDesign
+- Adobe Illustrator
+- Adobe After Effects
+- Hypertext markup language HTML
+- WordPress
 
 ## Related fields of study
 
@@ -42,4 +62,4 @@ Author is KeSCO-2022 occupational title 2641-11. Its KeSCO sub-major group is "L
 
 Training in Literature, English or Linguistics and Literature; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C156 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C156 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

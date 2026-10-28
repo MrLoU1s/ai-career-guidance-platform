@@ -14,8 +14,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Decision 28's two implementations held to one set of planted faults (Decision 56, R2). The documentation
- * repository's {@code tools/validate_careers.py --dir datasets/fixtures/careers-invalid --expect-errors 29} reports
- * 29 errors and 0 warnings on this same folder; the run-time port must report exactly the same counts, and must
+ * repository's {@code tools/validate_careers.py --dir datasets/fixtures/careers-invalid --expect-errors 30} reports
+ * 30 errors and 0 warnings on this same folder (29 before Decision 98 added the look-alike rule); the run-time port must report exactly the same counts, and must
  * pass the real copy that the curation validator passes (0 errors, 0 warnings).
  */
 class CareersValidatorTest {
@@ -29,10 +29,10 @@ class CareersValidatorTest {
     }
 
     @Test
-    void theSharedFixtureFailsWithTheSame29ErrorsTheCurationValidatorFinds() {
+    void theSharedFixtureFailsWithTheSame30ErrorsTheCurationValidatorFinds() {
         Report report = validate(FIXTURE);
 
-        assertThat(report.errors()).hasSize(29);
+        assertThat(report.errors()).hasSize(30);
         assertThat(report.warnings()).isEmpty();
         // UC-07's alternate flow: every error names its record and its field.
         assertThat(report.errors()).allSatisfy(p -> {
@@ -74,6 +74,8 @@ class CareersValidatorTest {
         assertThat(found).anyMatch(e -> e.contains("family '77' is not covered"));
         assertThat(found).anyMatch(e -> e.contains("mapped to no family"));
         assertThat(found).anyMatch(e -> e.contains("basis 'guess'"));
+        // Decision 98, D4: two active careers of the fixture share one description
+        assertThat(found).anyMatch(e -> e.contains("share one description"));
     }
 
     @Test

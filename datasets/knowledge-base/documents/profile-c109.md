@@ -1,42 +1,52 @@
 # Botanist: career profile
 
-> Scope: generated from careers record C109 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C109 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Botanist: Biologist, Botanist, Zoologists and Related Professionals conduct research, improve and develop concepts, theories and operational methods.
+Botanist: Studies plants: how they grow, their physiology and responses to the environment, and how they fare in different soils, conducting experiments and communicating the results to other professionals and the public.
 
 ## Skills the work draws on
 
 The work of a Botanist draws on these skills:
 
-- Reading Comprehension
 - Science
-- Speaking
+- Operations Analysis
 - Active Learning
-- Critical Thinking
+- Systems Evaluation
+- Systems Analysis
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Soil and Plant Scientists:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Soil and Plant Scientists, than in most occupations:
 
 - Biology
-- English Language
-- Computers and Electronics
 - Chemistry
-- Mathematics
+- Geography
+- Physics
+- Communications and Media
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Soil and Plant Scientists:
+Among the work activities O*NET links to the most important tasks of Soil and Plant Scientists:
 
-- Autodesk AutoCAD
+- Prepare scientific or technical reports or presentations
+- Develop sustainable industrial or development methods
+- Advise others about land management or conservation
+- Research sustainable agricultural processes or practices
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Soil and Plant Scientists, among those typical of its field:
+
 - ESRI ArcGIS software
-- IBM SPSS Statistics
-- Microsoft Access
-- Microsoft Active Server Pages ASP
-- R
 - SAS
+- R
+- IBM SPSS Statistics
+- Microsoft Active Server Pages ASP
+- Geographic information system GIS systems
+- Geographic information system GIS software
+- Leica Geosystems ERDAS IMAGINE
 
 ## Related fields of study
 
@@ -54,4 +64,4 @@ Botanist is KeSCO-2022 occupational title 2130-15. Its KeSCO sub-major group is 
 
 Training in Botany, Biological Sciences or Biology; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C109 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C109 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

@@ -1,43 +1,51 @@
 # Biostatistician: career profile
 
-> Scope: generated from careers record C044 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C044 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Biostatistician: Mathematicians, Actuaries and Statisticians conduct research, improve and/or develop mathematical, actuarial and statistical concepts, principles, theories and operational models and techniques and apply this knowledge to a wide range of tasks in such fields as engineering, business and social sciences.
+Biostatistician: Develop and apply biostatistical theory and methods to the study of life sciences.
 
 ## Skills the work draws on
 
 The work of a Biostatistician draws on these skills:
 
-- Mathematics
-- Reading Comprehension
-- Active Learning
-- Critical Thinking
 - Science
+- Mathematics
+- Programming
+- Operations Analysis
+- Active Learning
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Biostatisticians:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Biostatisticians, than in most occupations:
 
 - Mathematics
-- English Language
-- Computers and Electronics
 - Medicine and Dentistry
-- Biology
+- Computers and Electronics
+- English Language
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Biostatisticians:
+Among the work activities O*NET links to the most important tasks of Biostatisticians:
 
-- Bash
-- C#
-- C++
-- Extensible markup language XML
-- Git
+- Analyze data to identify trends or relationships among variables
+- Analyze health-related data
+- Prepare analytical reports
+- Present research results to others
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Biostatisticians, among those typical of its field:
+
+- Python
+- SAS
+- R
 - IBM SPSS Statistics
-- JavaScript
-- Linux
+- Oracle Java
+- Microsoft SQL Server
+- Perl
+- C++
 
 ## Related fields of study
 
@@ -55,4 +63,4 @@ Biostatistician is KeSCO-2022 occupational title 2120-21. Its KeSCO sub-major gr
 
 Training in Mathematics, Actuarial Science or Statistics; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C044 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C044 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

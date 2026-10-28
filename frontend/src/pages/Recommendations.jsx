@@ -17,7 +17,10 @@ import {
   listSubtitle,
 } from '../interestText.js'
 import {
+  ACTIVITIES_LABEL,
   ASK_IN_CHAT,
+  KNOWLEDGE_LABEL,
+  TOOLS_LABEL,
   DIFFERENT_HEADING,
   DIFFERENT_SUBTITLE,
   EDIT_PROFILE,
@@ -493,6 +496,28 @@ function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onT
             <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{SKILLS_LABEL}</h3>
             <SkillChips skills={career.requiredSkills} label={SKILLS_LABEL} />
           </div>
+          {career.knowledge?.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{KNOWLEDGE_LABEL}</h3>
+              <SkillChips skills={career.knowledge} label={KNOWLEDGE_LABEL} />
+            </div>
+          )}
+          {career.activities?.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{ACTIVITIES_LABEL}</h3>
+              <ul aria-label={ACTIVITIES_LABEL} className="list-disc pl-6">
+                {career.activities.map((activity) => (
+                  <li key={activity}>{activity}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {career.tools?.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{TOOLS_LABEL}</h3>
+              <SkillChips skills={career.tools} label={TOOLS_LABEL} />
+            </div>
+          )}
           <div className="flex flex-col gap-2">
             <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{ROUTES_LABEL}</h3>
             <p>{career.entryRoutes}</p>
@@ -511,9 +536,9 @@ function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onT
               <TextLink to="/interview" state={{ careerId: career.careerId }}>
                 {PRACTISE_AN_INTERVIEW}
               </TextLink>
-              {/* The CV review opens with this career chosen. The career travels in router state, not in the address, and
+              {/* CV coaching opens with this career chosen. The career travels in router state, not in the address, and
                   the CV Review screen checks it against the active careers when it loads (RS1; G-b point 3). */}
-              <TextLink to="/cv-review" state={{ careerId: career.careerId }}>
+              <TextLink to="/cv-coaching" state={{ careerId: career.careerId }}>
                 {REVIEW_MY_CV}
               </TextLink>
             </div>

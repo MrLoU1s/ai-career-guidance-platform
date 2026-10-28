@@ -1,43 +1,52 @@
 # Physicists: career profile
 
-> Scope: generated from careers record C040 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C040 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Physicists: Physicists and astronomers conduct research and improve or develop concepts, theories and operational methods concerning matter, space, time, energy, forces and fields and the interrelationship between these physical phenomena.
+Physicists: Conduct research into physical phenomena, develop theories on the basis of observation and experiments, and devise methods to apply physical laws and theories.
 
 ## Skills the work draws on
 
 The work of a Physicists draws on these skills:
 
 - Science
-- Critical Thinking
+- Programming
 - Mathematics
-- Reading Comprehension
 - Active Learning
+- Learning Strategies
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Physicists:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Physicists, than in most occupations:
 
 - Physics
 - Mathematics
-- Computers and Electronics
 - Engineering and Technology
-- English Language
+- Computers and Electronics
+- Chemistry
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Physicists:
+Among the work activities O*NET links to the most important tasks of Physicists:
 
-- Amazon Web Services AWS software
-- Ansible software
-- Autodesk AutoCAD
-- C
-- C++
+- Analyze geological or geographical data
+- Prepare scientific or technical reports or presentations
+- Apply mathematical principles or statistical approaches to solve problems in scientific or applied fields
+- Collaborate on research activities with scientists or technical specialists
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Physicists, among those typical of its field:
+
+- Python
 - Eclipse IDE
-- Extensible markup language XML
-- Git
+- The MathWorks MATLAB
+- C++
+- Oracle Java
+- Perl
+- Microsoft Visual Basic
+- C
 
 ## Related fields of study
 
@@ -53,4 +62,4 @@ Physicists is KeSCO-2022 occupational title 2111-12. Its KeSCO sub-major group i
 
 Training in Physics; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C040 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C040 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

@@ -1,43 +1,51 @@
 # Multimedia Programmer: career profile
 
-> Scope: generated from careers record C071 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C071 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
-Multimedia Programmer: Web and multimedia development professionals combine design and technical knowledge to research, analyze, evaluate, design, programme and modify websites, and applications that draw together text, graphics, animations, imaging, audio and video displays, and other interactive media.
+Multimedia Programmer: Design digital user interfaces or websites. Develop and test layouts, interfaces, functionality, and navigation menus to ensure compatibility and usability across browsers or devices. May use web framework applications as well as client-side code and processes.
 
 ## Skills the work draws on
 
 The work of a Multimedia Programmer draws on these skills:
 
+- Programming
+- Operations Analysis
 - Reading Comprehension
-- Critical Thinking
+- Active Learning
 - Judgment and Decision Making
-- Active Listening
-- Complex Problem Solving
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Web and Digital Interface Designers:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Web and Digital Interface Designers, than in most occupations:
 
 - Computers and Electronics
 - English Language
 - Customer and Personal Service
 - Administration and Management
-- Sales and Marketing
 
-## Software used in the work
+## What the work involves
 
-O*NET, a United States database, marks this software as frequently used by the nearest occupation it describes, Web and Digital Interface Designers:
+Among the work activities O*NET links to the most important tasks of Web and Digital Interface Designers:
 
-- Adobe After Effects
-- AJAX
-- Amazon DynamoDB
-- Amazon Elastic Compute Cloud EC2
-- Amazon Redshift
-- Amazon Web Services AWS CloudFormation
-- Amazon Web Services AWS software
-- Ansible software
+- Resolve computer software problems
+- Troubleshoot issues with computer applications or systems
+- Collaborate with others to resolve information technology issues
+- Update website content
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Web and Digital Interface Designers, among those typical of its field:
+
+- JavaScript
+- Atlassian JIRA
+- Hypertext markup language HTML
+- Cascading style sheets CSS
+- Google Angular
+- React
+- Adobe Illustrator
+- Adobe Creative Cloud software
 
 ## Related fields of study
 
@@ -55,4 +63,4 @@ Multimedia Programmer is KeSCO-2022 occupational title 2513-14. Its KeSCO sub-ma
 
 Training in Interactive Media Technology, Film Production and Animation or Computer Science; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C071 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C071 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

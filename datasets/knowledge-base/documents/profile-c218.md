@@ -1,6 +1,6 @@
 # Interior Designer: career profile
 
-> Scope: generated from careers record C218 (dataset version 0.14.0). It states only what that record holds.
+> Scope: generated from careers record C218 (dataset version 0.15.0). It states only what that record holds.
 
 ## What this career is
 
@@ -10,21 +10,43 @@ Interior Designer: Interior designers and decorators plan and design commercial,
 
 The work of a Interior Designer draws on these skills:
 
-- Active Listening
-- Critical Thinking
-- Reading Comprehension
-- Speaking
+- Operations Analysis
 - Service Orientation
+- Persuasion
+- Coordination
+- Social Perceptiveness
 
 ## Knowledge the work draws on
 
-O*NET, a United States database, rates these knowledge areas highest for the nearest occupation it describes, Interior Designers:
+O*NET, a United States database, rates these knowledge areas as more important in the nearest occupation it describes, Interior Designers, than in most occupations:
 
 - Design
-- Customer and Personal Service
 - Building and Construction
-- English Language
+- Fine Arts
 - Sales and Marketing
+- Customer and Personal Service
+
+## What the work involves
+
+Among the work activities O*NET links to the most important tasks of Interior Designers:
+
+- Plan facility layouts or designs
+- Draw detailed or technical illustrations
+- Conduct research to inform art, designs, or other work
+- Update professional knowledge
+
+## Tools and technology used in the work
+
+O*NET lists these tools and technology for Interior Designers, among those typical of its field:
+
+- Adobe InDesign
+- Adobe Creative Cloud software
+- Adobe Illustrator
+- Trimble SketchUp Pro
+- Autodesk Revit
+- Chaos Enscape
+- Maxon Cinema 4D
+- Autodesk 3ds Max
 
 ## Related fields of study
 
@@ -41,4 +63,4 @@ Interior Designer is KeSCO-2022 occupational title 3432-18. Its KeSCO sub-major 
 
 Training in Arts Interior Design or Interior Design, with It; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C218 (dataset version 0.14.0). Skills adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; so is the description, unless the record's sources name a Kenyan Act (public domain, Kenya Law) for it.*
+*Generated from careers record C218 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

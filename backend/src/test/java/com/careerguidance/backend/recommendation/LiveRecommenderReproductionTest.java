@@ -43,7 +43,7 @@ import tools.jackson.databind.json.JsonMapper;
  * that orders differently can be reported with its numbers rather than "fixed".
  *
  * <p>It also runs the shared planted-fault fixture through the product's careers import against the live database:
- * refused, 29 errors, and the table unchanged.
+ * refused, 30 errors, and the table unchanged.
  *
  * <p>Tagged {@code live}, like {@code LiveRetrievalPrecisionTest}: it needs the stack running and never runs by
  * default or in CI. Run from {@code backend/} with the stack up, the repository's {@code .env} exported, and
@@ -168,7 +168,7 @@ class LiveRecommenderReproductionTest {
                 result.outcome(), result.errors().size(), result.warnings().size(), before,
                 jdbc.queryForObject(fingerprint, String.class));
         assertThat(result.outcome()).isEqualTo(CareersImporter.Outcome.REFUSED);
-        assertThat(result.errors()).hasSize(29);
+        assertThat(result.errors()).hasSize(30);
         assertThat(jdbc.queryForObject(fingerprint, String.class)).isEqualTo(before);
     }
 }
