@@ -469,6 +469,33 @@ describe('the answer as it is written (item B4)', () => {
     expect(screen.queryByText(/^Start with your contact$/)).not.toBeInTheDocument()
   })
 
+  it('reads the stored answer when the stream goes silent, with no reload and no apology (ledger V-31)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const sse = eventStream()
+      let answered = false
+      open('/guidance', {
+        'GET /api/conversations': () => reply(200, answered ? [conversation(7, 'What goes in a CV?')] : []),
+        'POST /api/conversations': () => reply(201, { conversationId: 7, startedAt: at }),
+        'GET /api/conversations/7/messages': () => reply(200, answered ? [ask, answer] : []),
+        'POST /api/conversations/7/messages': () => ({ status: 200, stream: sse.stream }),
+      })
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      await user.type(await screen.findByLabelText('Your question'), 'What goes in a CV?')
+      await user.click(send())
+      sse.send(frame('status', { step: 'writing' }))
+      expect(await screen.findByText(STEP_COPY.writing)).toBeInTheDocument()
+
+      // the edge stops passing anything on; the server stores the answer meanwhile
+      answered = true
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(await within(thread()).findByText('Then list your experience.')).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("puts the question back in the box, with the server's words, when the model fails after the answer began", async () => {
     const sse = eventStream()
     open('/guidance/2', {

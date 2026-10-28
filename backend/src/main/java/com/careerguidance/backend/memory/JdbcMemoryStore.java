@@ -359,6 +359,9 @@ public class JdbcMemoryStore implements MemoryStore {
         if (titles.isEmpty()) {
             return false;
         }
+        // Repeated clicks arrive as concurrent requests (ledger V-31): two deletes saw nothing and both inserts hit the
+        // topic's unique index. The student's own row serialises their marks; the insert below still tolerates a repeat.
+        jdbc.queryForList("SELECT user_id FROM users WHERE user_id = ? FOR UPDATE", Long.class, userId);
         jdbc.update("DELETE FROM student_facts WHERE user_id = ? AND topic IN (?, ?)", userId,
                 CareerMark.INTERESTED.of(careerId), CareerMark.NOT_FOR_ME.of(careerId));
         if (mark == null) {
@@ -370,7 +373,9 @@ public class JdbcMemoryStore implements MemoryStore {
         }
         Instant now = Instant.now();
         jdbc.update("INSERT INTO student_facts (user_id, kind, content, source, evidence, topic, status, created_at, updated_at) "
-                + "VALUES (?, 'DECISION', ?, 'EVENT', 'recommendations', ?, 'KEPT', ?, ?)", userId,
+                + "VALUES (?, 'DECISION', ?, 'EVENT', 'recommendations', ?, 'KEPT', ?, ?) "
+                + "ON CONFLICT (user_id, topic) WHERE topic IS NOT NULL DO UPDATE SET content = EXCLUDED.content, "
+                + "updated_at = EXCLUDED.updated_at", userId,
                 MemoryStore.clean(mark.lead() + titles.get(0)), mark.of(careerId), Timestamp.from(now), Timestamp.from(now));
         forgetWelcome(userId);
         embeddings.soon();

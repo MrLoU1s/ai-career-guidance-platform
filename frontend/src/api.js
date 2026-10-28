@@ -17,10 +17,19 @@ export const ANSWER_TIMEOUT_MS = 130_000
 // A CV review has its own 180 s limit on the server (app.llm.coaching-timeout) and may wait for a place that long: two
 // limits and a 30 s margin. It was 1,230 s when a review was allowed 600 s (Decision 61(e)).
 export const REVIEW_TIMEOUT_MS = 390_000
+// Ledger V-31 (Decision 97, S1): the leg from a Kenyan network through Cloudflare can stall a response for minutes after the
+// server has finished. A stream sends a comment every 8 s, so 20 s with nothing at all is a stall, not a slow answer: the
+// browser stops waiting and the caller reads the stored answer.
+export const STREAM_SILENCE_MS = 20_000
+// A read (a GET, or a POST that only ranks and may be repeated) tries twice, each try with half the read's limit, after a
+// short pause. Only a lost connection, a try that ran out of time or the edge's own failures are tried again; the server's
+// own refusals are not.
+export const READ_RETRY_PAUSE_MS = 1_500
+const RETRIED_STATUSES = new Set([502, 504, 520, 521, 522, 523, 524])
 
 export class ApiError extends Error {
   /**
-   * @param {'http'|'network'|'timeout'} kind
+   * @param {'http'|'network'|'timeout'|'stalled'} kind
    * @param {number|null} status
    * @param {string|null} detail the server's message, shown as sent
    * @param {Record<string,string>} fieldErrors field path -> message, e.g. {"declaredSkills[2]": "at most 30 characters"}
@@ -48,7 +57,24 @@ function sessionEnded() {
 
 // `body` is JSON. `file` is the one other kind: a File or Blob sent as the raw request body, unchanged, with no name and
 // no field around it (the CV upload, Decision 58 R1). It is the one place this module sends bytes that are not JSON.
-async function request(path, { method = 'GET', body, file, auth = true, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+async function request(path, options = {}) {
+  const { method = 'GET', read = method === 'GET', timeoutMs = DEFAULT_TIMEOUT_MS } = options
+  if (!read) {
+    return once(path, options)
+  }
+  const perTry = Math.ceil(timeoutMs / 2)
+  try {
+    return await once(path, { ...options, timeoutMs: perTry })
+  } catch (error) {
+    if (!(error instanceof ApiError) || !(error.kind !== 'http' || RETRIED_STATUSES.has(error.status))) {
+      throw error
+    }
+  }
+  await new Promise((resolve) => setTimeout(resolve, READ_RETRY_PAUSE_MS))
+  return once(path, { ...options, timeoutMs: perTry })
+}
+
+async function once(path, { method = 'GET', body, file, auth = true, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
   const headers = { Accept: 'application/json, application/problem+json' }
   if (auth) {
     const session = loadSession()
@@ -153,7 +179,8 @@ export const ask = (conversationId, question) =>
 // which replaces what was streamed) and `error` (the status and words the plain endpoint would have sent). A server that
 // answers with plain JSON instead (streaming switched off, or an older server) is read as a plain reply, so the caller
 // need not know which it got. A stream that ends without `done` is a lost connection: the stored messages are the truth.
-// The answer limit covers the whole stream, not only the wait for its first byte.
+// The answer limit covers the whole stream, not only the wait for its first byte. Twenty seconds with nothing at all, not even the
+// server's keep-alive, ends the wait as `stalled` (ledger V-31): the caller then reads the stored messages until the answer is there.
 // `more` is the "Tell me more" button (item X2): the server stores and answers its own fixed words and makes no new search.
 // `rewrite` is "Show me a stronger version" under the guidance of a practice interview answer (Decision 83(e)): likewise the server's own
 // words, no new search, and the reply is a rewrite of the student's latest answer.
@@ -165,6 +192,20 @@ export async function askStreaming(conversationId, question, { onStatus, onDelta
   }
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), ANSWER_TIMEOUT_MS)
+  // Restarted by the response's arrival and by every piece of the stream; when it fires the wait is a stall (ledger V-31).
+  let stalled = false
+  let silence
+  let reader = null
+  const heard = () => {
+    clearTimeout(silence)
+    silence = setTimeout(() => {
+      stalled = true
+      controller.abort()
+      // a stream's pending read does not always end with the abort; cancelling the reader ends it
+      reader?.cancel().catch(() => {})
+    }, STREAM_SILENCE_MS)
+  }
+  heard()
   try {
     let response
     try {
@@ -179,8 +220,9 @@ export async function askStreaming(conversationId, question, { onStatus, onDelta
         signal: controller.signal,
       })
     } catch (error) {
-      throw new ApiError(error?.name === 'AbortError' ? 'timeout' : 'network')
+      throw new ApiError(stalled ? 'stalled' : error?.name === 'AbortError' ? 'timeout' : 'network')
     }
+    heard()
     const type = response.headers.get('Content-Type') ?? ''
     if (!response.ok || !type.startsWith('text/event-stream') || response.body === null) {
       const text = await response.text()
@@ -193,17 +235,22 @@ export async function askStreaming(conversationId, question, { onStatus, onDelta
       }
       throw problem(response.status, payload)
     }
-    return await readEvents(response.body, { onStatus, onDelta, onReset })
+    return await readEvents(response.body, { onStatus, onDelta, onReset, heard, opened: (r) => (reader = r) })
   } catch (error) {
+    if (stalled) {
+      throw new ApiError('stalled')
+    }
     throw error instanceof ApiError ? error : new ApiError(error?.name === 'AbortError' ? 'timeout' : 'network')
   } finally {
     clearTimeout(timer)
+    clearTimeout(silence)
   }
 }
 
 /** Reads server-sent events until the stream ends; returns the `done` message, or throws the `error` event's problem. */
-async function readEvents(body, { onStatus, onDelta, onReset }) {
+async function readEvents(body, { onStatus, onDelta, onReset, heard, opened }) {
   const reader = body.getReader()
+  opened?.(reader)
   const decoder = new TextDecoder()
   let buffer = ''
   let done = null
@@ -239,6 +286,7 @@ async function readEvents(body, { onStatus, onDelta, onReset }) {
   }
   for (;;) {
     const { value, done: finished } = await reader.read()
+    heard?.()
     buffer += decoder.decode(value, { stream: !finished }).replace(/\r\n/g, '\n')
     let end
     while ((end = buffer.indexOf('\n\n')) >= 0) {
@@ -283,7 +331,8 @@ export const setMemorySwitch = (enabled) => request('/memory/switch', { method: 
 export const getNextStep = () => request('/assistant/next-step')
 // Decision 53, D5: the caller's own request, NONE, WAITING or ANSWERING. Polled only while a question or a CV review is
 // in flight (a review runs inside the same one-at-a-time guard, so the status describes it too: Decision 58, R2).
-export const getAnswerStatus = () => request('/conversations/answer-status')
+// A poll asks again by itself, so it is not one of the reads that try twice.
+export const getAnswerStatus = () => request('/conversations/answer-status', { read: false })
 export const getCredits = () => request('/knowledge-base/credits')
 
 // FR-05 (UC-05). The active careers the optional target is chosen from: identifiers and titles only (Decision 58, R6).
@@ -307,7 +356,7 @@ export const getCvReview = (cvReviewId) => request(`/cv-reviews/${encodeURICompo
 // add a score or a route preference to it. The wait is longer than the default because the first request after the
 // recommender has restarted also has it encode the careers again.
 export const RECOMMEND_TIMEOUT_MS = 60_000
-export const recommend = () => request('/recommendations', { method: 'POST', timeoutMs: RECOMMEND_TIMEOUT_MS })
+export const recommend = () => request('/recommendations', { method: 'POST', read: true, timeoutMs: RECOMMEND_TIMEOUT_MS })
 // Decision 94 option 5: "Interested" or "Not for me" on one career, or null to clear it. The click is the keep: a decision item in the
 // student's own memory, which the next list reads. 409 with the server's words when memory is off.
 export const markCareer = (careerId, mark) =>
@@ -318,7 +367,7 @@ export const explainCareer = (careerId) =>
   request(`/recommendations/${encodeURIComponent(careerId)}/explanation`, { method: 'POST', timeoutMs: ANSWER_TIMEOUT_MS })
 // The careers closest to the note the student kept about what they enjoy (Decision 73): the same view, or 409 if they kept none.
 export const recommendCloseToNote = () =>
-  request('/recommendations/aspiration', { method: 'POST', timeoutMs: RECOMMEND_TIMEOUT_MS })
+  request('/recommendations/aspiration', { method: 'POST', read: true, timeoutMs: RECOMMEND_TIMEOUT_MS })
 
 // The interest check (Decisions 83 and 95). The check is the same for every student: 30 activities, five answers and the attribution
 // its licence asks for. A result is the caller's own: its six sums and the date, never an answer to an activity (the server keeps
@@ -342,7 +391,7 @@ export const deleteInterestFacet = (id) => request(`/interests/facets/${encodeUR
 export const deleteInterestResult = () => request('/interests', { method: 'DELETE' })
 // "Careers linked to your interests" (Decision 83(b)): 409 when the student has not taken the check. Nothing is stored.
 export const recommendLinkedToInterests = () =>
-  request('/recommendations/interests', { method: 'POST', timeoutMs: RECOMMEND_TIMEOUT_MS })
+  request('/recommendations/interests', { method: 'POST', read: true, timeoutMs: RECOMMEND_TIMEOUT_MS })
 // A check opened from a conversation tells it how it ended, so the flow goes on (Decision 83(d)): `done` or `declined`.
 export const continueAfterInterestCheck = (conversationId, outcome) =>
   request(`/conversations/${encodeURIComponent(conversationId)}/interest-check`, { method: 'POST', body: { outcome } })

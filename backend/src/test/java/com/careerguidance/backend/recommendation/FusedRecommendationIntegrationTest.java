@@ -313,6 +313,23 @@ class FusedRecommendationIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM student_facts WHERE user_id = ?", Long.class, amaraId)).isZero();
     }
 
+    @Test
+    void repeatedMarkClicksAtOnceAllSucceedAndLeaveOneMark() throws Exception {
+        // Ledger V-31: clicks sent while one was saving raced to the topic's unique index and answered 500.
+        List<java.util.concurrent.Future<Integer>> clicks = new ArrayList<>();
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(6)) {
+            for (int i = 0; i < 12; i++) {
+                String mark = i % 2 == 0 ? "\"interested\"" : "\"not-for-me\"";
+                clicks.add(pool.submit(() -> mark(amara, "C001", mark).andReturn().getResponse().getStatus()));
+            }
+            for (var click : clicks) {
+                assertThat(click.get()).isEqualTo(204);
+            }
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM student_facts WHERE user_id = ? AND topic LIKE '%:C001'",
+                Long.class, amaraId)).isEqualTo(1);
+    }
+
     // ---- helpers ----------------------------------------------------------------------------------------------------------------------
 
     private ResultActions recommend(String token) throws Exception {

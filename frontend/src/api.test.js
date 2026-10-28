@@ -277,6 +277,36 @@ describe('the answer as a stream of events (item B4)', () => {
     await expect(api.askStreaming(3, 'Q')).rejects.toMatchObject({ kind: 'network' })
   })
 
+  it('ends a stream that goes silent for 20 seconds as stalled, but not one that keeps beating (ledger V-31)', async () => {
+    vi.useFakeTimers()
+    try {
+      const beating = eventStream()
+      fetchMock.mockReturnValueOnce(
+        Promise.resolve(new Response(beating.stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })),
+      )
+      const answered = api.askStreaming(3, 'Q')
+      for (let i = 0; i < 5; i++) {
+        await vi.advanceTimersByTimeAsync(8_000)
+        beating.send(': keepalive\n\n')
+      }
+      beating.send(frame('done', message))
+      beating.close()
+      expect(await answered).toEqual(message)
+
+      const silent = eventStream()
+      fetchMock.mockReturnValueOnce(
+        Promise.resolve(new Response(silent.stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })),
+      )
+      const stalled = api.askStreaming(3, 'Q')
+      const outcome = expect(stalled).rejects.toMatchObject({ kind: 'stalled' })
+      silent.send(frame('status', { step: 'writing' }))
+      await vi.advanceTimersByTimeAsync(20_000)
+      await outcome
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('reads a plain JSON reply as the answer, so a server that does not stream still works', async () => {
     fetchMock.mockReturnValue(reply(200, message))
 
@@ -353,5 +383,39 @@ describe('the interest check and the stronger version (Decision 83)', () => {
 
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ question: 'Show me a stronger version', rewrite: true })
     expect(fetchMock.mock.calls[0][0]).toBe('/api/conversations/7/messages')
+  })
+})
+
+describe('reads that try again (ledger V-31; Decision 97, S1)', () => {
+  beforeEach(() => {
+    saveSession({ accessToken: 't', expiresAt: future, role: 'STUDENT' }, false)
+  })
+
+  it('tries a read once more after a lost connection or an edge failure, and not after a refusal', async () => {
+    fetchMock.mockReturnValueOnce(Promise.reject(new TypeError('Failed to fetch')))
+    fetchMock.mockReturnValueOnce(reply(200, []))
+    expect(await api.listCvReviews()).toEqual([])
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    fetchMock.mockReset()
+    fetchMock.mockReturnValueOnce(reply(524, null))
+    fetchMock.mockReturnValueOnce(reply(200, { results: [] }))
+    expect(await api.recommend()).toEqual({ results: [] })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    fetchMock.mockReset()
+    fetchMock.mockReturnValue(reply(409, { detail: 'Take the interest check first.' }))
+    await expect(api.recommendLinkedToInterests()).rejects.toMatchObject({ status: 409 })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives up after the second try, and never repeats a write', async () => {
+    fetchMock.mockReturnValue(Promise.reject(new TypeError('Failed to fetch')))
+    await expect(api.getMemory()).rejects.toMatchObject({ kind: 'network' })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    fetchMock.mockClear()
+    await expect(api.markCareer('C001', 'interested')).rejects.toMatchObject({ kind: 'network' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

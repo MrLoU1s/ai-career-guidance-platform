@@ -61,6 +61,9 @@ export function Recommendations() {
   const [marks, setMarks] = useState({})
   const [setAside, setSetAside] = useState([])
   const [markError, setMarkError] = useState(null)
+  // Ledger V-31: while a mark is saving every mark button is locked, so repeated clicks on a slow network send nothing more.
+  const [saving, setSaving] = useState(false)
+  const savingNow = useRef(false)
   const [justSetAside, setJustSetAside] = useState(null)
   // The first card is open on arrival, as drawn; each card then opens and closes on its own.
   const [open, setOpen] = useState(() => new Set(['career-1']))
@@ -132,11 +135,23 @@ export function Recommendations() {
       )
   }, [])
 
+  function saveMark(careerId, value) {
+    if (savingNow.current) {
+      return null
+    }
+    savingNow.current = true
+    setSaving(true)
+    setMarkError(null)
+    return markCareer(careerId, value).finally(() => {
+      savingNow.current = false
+      setSaving(false)
+    })
+  }
+
   // One mark at a time; the server's refusal is shown in its own words and nothing changes on the screen.
   function mark(career, value) {
-    setMarkError(null)
-    markCareer(career.careerId, value)
-      .then(() => {
+    saveMark(career.careerId, value)
+      ?.then(() => {
         if (value === 'not-for-me') {
           setSetAside((current) => [
             ...current.filter((c) => c.careerId !== career.careerId),
@@ -150,9 +165,8 @@ export function Recommendations() {
   }
 
   function bringBack(career) {
-    setMarkError(null)
-    markCareer(career.careerId, null)
-      .then(() => {
+    saveMark(career.careerId, null)
+      ?.then(() => {
         setSetAside((current) => current.filter((c) => c.careerId !== career.careerId))
         setJustSetAside(null)
       })
@@ -210,7 +224,7 @@ export function Recommendations() {
           {mainShown.map((career) => (
             <CareerCard key={career.careerId} career={career} position={career.rank} prefix="career"
               isOpen={open.has(`career-${career.rank}`)} onToggle={toggle} explainable
-              marking={view.marking} mark={marks[career.careerId] ?? null} onMark={mark} />
+              marking={view.marking} mark={marks[career.careerId] ?? null} onMark={mark} saving={saving} />
           ))}
         </ol>
       )}
@@ -232,7 +246,8 @@ export function Recommendations() {
           </div>
           <ol aria-label={DIFFERENT_HEADING} className="flex flex-col gap-4">
             <CareerCard career={different} position={1} prefix="different" level="h3" isOpen={open.has('different-1')}
-              onToggle={toggle} explainable marking={view.marking} mark={marks[different.careerId] ?? null} onMark={mark} />
+              onToggle={toggle} explainable marking={view.marking} mark={marks[different.careerId] ?? null} onMark={mark}
+              saving={saving} />
           </ol>
         </section>
       )}
@@ -248,7 +263,7 @@ export function Recommendations() {
             {setAside.map((career) => (
               <li key={career.careerId} className="flex flex-wrap items-center gap-4">
                 <span>{career.title}</span>
-                <button type="button" onClick={() => bringBack(career)} className={markClass}
+                <button type="button" onClick={() => bringBack(career)} className={markClass} disabled={saving}
                   aria-label={`${SHOW_AGAIN}: ${career.title}`}>
                   {SHOW_AGAIN}
                 </button>
@@ -333,7 +348,8 @@ export function Recommendations() {
 const retakeClass = 'rounded-lg border border-primary px-4 py-2 text-ink transition duration-200 hover:bg-muted-bg'
 // At least 44 px tall, as every tap target on a phone (v2 plan 6.13).
 const markClass =
-  'min-h-11 rounded-lg border border-primary px-4 py-2 text-ink transition duration-200 hover:bg-muted-bg aria-pressed:bg-tint'
+  'min-h-11 rounded-lg border border-primary px-4 py-2 text-ink transition duration-200 hover:bg-muted-bg aria-pressed:bg-tint ' +
+  'disabled:cursor-wait disabled:opacity-60'
 
 // Decision 94 option 6: the two parts written on a tap, once; the skills not shown and the route come from the record, not the model.
 function CareerExplanation({ career }) {
@@ -391,16 +407,16 @@ function CareerExplanation({ career }) {
 }
 
 // Decision 94 option 5: "Interested" toggles; "Not for me" sets the career aside. Shown only when the student's memory is on.
-function CareerMarks({ career, mark, onMark }) {
+function CareerMarks({ career, mark, onMark, saving }) {
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{MARKS_LABEL}</p>
       <div className="flex flex-wrap gap-4">
-        <button type="button" aria-pressed={mark === 'interested'} className={markClass}
+        <button type="button" aria-pressed={mark === 'interested'} className={markClass} disabled={saving}
           onClick={() => onMark(career, mark === 'interested' ? null : 'interested')}>
           {INTERESTED}
         </button>
-        <button type="button" className={markClass} onClick={() => onMark(career, 'not-for-me')}>
+        <button type="button" className={markClass} disabled={saving} onClick={() => onMark(career, 'not-for-me')}>
           {NOT_FOR_ME}
         </button>
       </div>
@@ -424,7 +440,7 @@ function SkillChips({ skills, label }) {
 // `position` is the number shown (the second list is numbered from 1 after the first list's careers are taken out); `prefix` keeps
 // the two lists' element ids apart; `level` is the heading the card's title is, one below its list's heading.
 function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onToggle, explainable = false, marking = false,
-  mark = null, onMark }) {
+  mark = null, onMark, saving = false }) {
   const toggleId = `${prefix}-${position}-toggle`
   const detailsId = `${prefix}-${position}-details`
   const Chevron = isOpen ? ChevronUp : ChevronDown
@@ -487,7 +503,7 @@ function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onT
             </p>
           ))}
           {explainable && <CareerExplanation career={career} />}
-          {marking && onMark && <CareerMarks career={career} mark={mark} onMark={onMark} />}
+          {marking && onMark && <CareerMarks career={career} mark={mark} onMark={onMark} saving={saving} />}
           <div className="flex flex-wrap items-start justify-between gap-4 border-t border-border-tint pt-4">
             <div className="flex flex-wrap items-start gap-6">
               {/* Interview practice opens with this career chosen (G-c point 7, acceptance test 2): the career travels in router

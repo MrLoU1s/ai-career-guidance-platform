@@ -10,7 +10,7 @@ const ChatContext = createContext(null)
 
 /** The words for a question that got no answer, per Decision 53, D4: the server's own text whenever it sent one. */
 function messageFor(error) {
-  if (error?.kind === 'timeout') {
+  if (error?.kind === 'timeout' || error?.kind === 'stalled') {
     return NO_ANSWER
   }
   if (error?.kind === 'network') {
@@ -19,12 +19,32 @@ function messageFor(error) {
   return describe(error) ?? Object.values(error?.fieldErrors ?? {})[0] ?? FALLBACK_MESSAGE
 }
 
+// The server gives up on an answer 60 s after it starts (app.llm.chat-timeout); a stored answer is looked for until a little later.
+export const ANSWER_LOOK_UNTIL_MS = 75_000
+export const ANSWER_LOOK_EVERY_MS = 2_500
+
 /** After a timeout or a lost connection the server may still have answered: the stored messages are the truth. */
 async function answerArrived(conversationId, knownMessages) {
   try {
     return (await getMessages(conversationId)).length > knownMessages
   } catch {
     return false
+  }
+}
+
+/**
+ * A stalled or broken stream (ledger V-31): the answer is usually stored already, or will be within the server's own limit, so
+ * the stored messages are read now and then until it is there or the server has certainly given up. At least one read is made.
+ */
+async function awaitStoredAnswer(conversationId, knownMessages, startedAt) {
+  for (;;) {
+    if (await answerArrived(conversationId, knownMessages)) {
+      return true
+    }
+    if (Date.now() - startedAt + ANSWER_LOOK_EVERY_MS > ANSWER_LOOK_UNTIL_MS) {
+      return false
+    }
+    await new Promise((resolve) => setTimeout(resolve, ANSWER_LOOK_EVERY_MS))
   }
 }
 
@@ -97,7 +117,15 @@ export function ChatProvider({ children }) {
           setPending(null)
           return
         }
-        if ((error?.kind === 'timeout' || error?.kind === 'network') && id != null && (await answerArrived(id, knownMessages))) {
+        // A stall is a connection that stopped carrying the answer, not a server that failed: the answer is looked for until the
+        // server has certainly given up. After a timeout or a lost connection one look is enough, as before.
+        const stored =
+          id == null
+            ? false
+            : error?.kind === 'stalled'
+              ? await awaitStoredAnswer(id, knownMessages, startedAt)
+              : (error?.kind === 'timeout' || error?.kind === 'network') && (await answerArrived(id, knownMessages))
+        if (stored) {
           // The answer was stored after all; there is nothing to apologise for.
         } else {
           setFailure({ conversationId: id, question, message: messageFor(error), more, rewrite })

@@ -312,7 +312,9 @@ describe('the Recommendations screen while waiting and when it cannot show caree
   it('says so when the platform cannot be reached', async () => {
     open({ 'POST /api/recommendations': () => Promise.reject(new Error('offline')) })
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(NETWORK_MESSAGE)
+    // a read is tried once more after a short pause before the screen says so (ledger V-31)
+    expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveTextContent(NETWORK_MESSAGE)
+    expect(api.calls.filter((c) => c === 'POST /api/recommendations')).toHaveLength(2)
     expect(screen.queryAllByRole('heading', { level: 2 })).toHaveLength(0)
   })
 
@@ -697,6 +699,25 @@ describe('Recommendations, version 2 (Decision 94)', () => {
     await user.click(interested)
     await waitFor(() => expect(interested).toHaveAttribute('aria-pressed', 'false'))
     expect(api.calls.filter((c) => c === 'PUT /api/recommendations/C010/mark')).toHaveLength(2)
+  })
+
+  it('locks the marks while one is saving, so repeated clicks send one request (ledger V-31)', async () => {
+    const user = userEvent.setup()
+    const held = deferred()
+    open({ ...fused(), 'PUT /api/recommendations/C010/mark': () => held.promise })
+    await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
+
+    const interested = screen.getByRole('button', { name: INTERESTED })
+    await user.click(interested)
+    expect(interested).toBeDisabled()
+    expect(screen.getByRole('button', { name: NOT_FOR_ME })).toBeDisabled()
+    await user.click(interested)
+    await user.click(screen.getByRole('button', { name: NOT_FOR_ME }))
+    expect(api.calls.filter((c) => c === 'PUT /api/recommendations/C010/mark')).toHaveLength(1)
+
+    held.resolve(reply(204))
+    await waitFor(() => expect(interested).toHaveAttribute('aria-pressed', 'true'))
+    expect(interested).toBeEnabled()
   })
 
   it('sets a career aside at once and brings it back', async () => {

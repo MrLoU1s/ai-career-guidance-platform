@@ -26,8 +26,9 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>The answer is produced on a thread of its own and the request thread only writes what that thread reports. So a
  * student who leaves the screen, or whose connection drops, does not stop the answer: it completes and is stored, and the
  * existing answer-status call and message list show it on return. The generation guard's slot belongs to that thread,
- * not to the connection. While it waits the request thread sends a comment now and then, which keeps a proxy from closing
- * an idle connection and is how a closed one is noticed.
+ * not to the connection. While it waits the request thread sends a comment every 8 seconds, which keeps a proxy from closing
+ * an idle connection and is how a closed one is noticed. The browser treats 20 seconds with nothing at all as a stalled
+ * connection and reads the stored answer instead (ledger V-31; Decision 97), so the beat must stay well under that.
  */
 @Component
 public class AnswerStreamer {
@@ -44,7 +45,7 @@ public class AnswerStreamer {
 
     @Autowired
     public AnswerStreamer(JsonMapper json) {
-        this(json, 15_000);
+        this(json, 8_000);
     }
 
     AnswerStreamer(JsonMapper json, long heartbeatMillis) {
