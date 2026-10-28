@@ -253,48 +253,6 @@ app:
       enabled: true
     # G1 and G2 have no setting of their own: since Decision 95(f) the model leads them as guidance turns, with the guidance turn's
     # settings, and Decision 70's skill matching (app.assistant.onboarding.skill-match) is gone with the rules it served.
-    # G3, Decision 69(c); FR-06's configured length. All provisional until the freeze.
-    # - questions: planned per session, a follow-up counting as one. It must be no more than prompt.carried-exchanges (checked as the
-    #   backend starts), so the first answer and its passages never leave the window.
-    # - max-tokens: the longest reply in the look was 87 tokens; the "Next question:" label must not be cut off. 240 on the slow
-    #   model, 500 since plan M-07.
-    # - max-answer-chars: about 200 words, some 12 s of reading on the server; a longer answer is refused before any generation.
-    # - sections: the passages shown once, with the first answer (then carried). {profile} is the career's own profile document.
-    #   Left out on purpose: the STAR document's illustration (a model-shaped answer a small model would copy), the questions about
-    #   the employer and the Public Service Commission tips (employer-specific, which FR-06 forbids) and leaving a last job.
-    # - plan (Decision 74): the kind of each question in order, INTRODUCTION, EXAMPLE or STRENGTHS; a session longer than the plan goes
-    #   round it again. Each kind is judged by its method: Present, Past, Future; STAR (or CAR if the student asks for another
-    #   approach); strength, evidence, value.
-    # - methods: for each method, the passages that teach it. They are read, and then carried, the first time the method is used
-    #   in a session, so a session pays for a method's passages only if it asks a question judged by it.
-    interview:
-      questions: 5
-      max-tokens: 500
-      max-answer-chars: 1200
-      plan:
-        - INTRODUCTION
-        - EXAMPLE
-        - STRENGTHS
-        - EXAMPLE
-        - EXAMPLE
-      sections:
-        - "{profile}#what-this-career-is"
-        - "{profile}#skills-the-work-draws-on"
-        - common-interview-questions#questions-about-your-work-history
-        - common-interview-questions#questions-about-your-strengths
-      methods:
-        star:
-          - star-method#what-star-stands-for
-          - star-method#how-to-use-it
-        car:
-          - car-method#what-the-three-parts-mean
-          - car-method#choosing-and-shaping-examples
-        present-past-future:
-          - present-past-future-method#the-three-parts
-          - present-past-future-method#length-and-delivery
-        strength-evidence-value:
-          - strengths-question-method#the-three-steps
-          - strengths-question-method#mistakes-to-avoid
   cv-coaching:
     # CV coaching (v2 plan 6.11; Decisions 97 and 98). The limits a student is told on the screen. Version 1's 4 pages and 1,000
     # words were set by a model reading seven tokens a second (Decision 58); these are set by what a student needs (M-32).
@@ -323,4 +281,35 @@ app:
       - cv-tailoring
       - cv-kenyan-recruiter-advice
     # A run still RUNNING this long after its last part was stored was interrupted; it is closed, keeping its parts.
+    stale-after: 10m
+  interview:
+    # Interview practice, version 2 (v2 plan 6.11, I1 to I6; Decisions 97 and 99). Version 1's five fixed questions, 1,200-character
+    # answers and 500-token replies were set by a model writing seven tokens a second (M-30); these by what a practice session needs.
+    # - questions: what the blueprint asks for (I2's 5 to 8); min-questions: fewer checked ones and it is written once more, then fails.
+    questions: 6
+    min-questions: 5
+    max-questions: 8
+    # About 900 words: a full answer to a case or a portfolio walk-through.
+    max-answer-chars: 6000
+    # I4: at most this many follow-ups after one question.
+    max-follow-ups: 2
+    # I3: the web searches one session's points may make, one for each technical question until they are spent; each is also
+    # counted in app.websearch's daily budgets. The query is the requirement and the career's title, never the student's words.
+    web-searches: 2
+    passages-per-question: 3
+    # A preparation step's output cap (the points of eight questions fit); the feedback's on one answer. A reply either cuts off is
+    # refused. The time limit of each call is app.llm.chat-timeout.
+    max-tokens: 4000
+    feedback-max-tokens: 1500
+    # The points are grounded in these documents and the career's own profile. A document is added here on purpose.
+    guidance-documents:
+      - common-interview-questions
+      - interview-preparation
+      - star-method
+      - car-method
+      - present-past-future-method
+      - strengths-question-method
+      - public-service-interview-tips-kenya
+      - application-clearances-kenya
+    # A session still PREPARING this long after its last change was interrupted; it is closed as failed.
     stale-after: 10m

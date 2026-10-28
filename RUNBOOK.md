@@ -302,6 +302,27 @@ what a CV shows in other words) and `datasets/coaching/open-data.json` (the open
 documentation repository's `tools/open_data_catalogue.py --check`, with `--live` to ask each address). The old `cv_reviews` table is
 kept, read by nothing, and still deleted with its account; dropping it is a later decision.
 
+## Interview practice (Decisions 97 and 99)
+
+**A practice session is its own record** (`/api/interviews`; `interview_sessions`, V21), no longer a conversation. Starting one for an
+active career (and, if the student chooses, a kept job description) stores it as `PREPARING` and answers at once; a background job
+writes the blueprint: the job description's requirements (or the career's own, by rule), five to eight questions in the field's
+formats (`datasets/interview/formats.json`), and the points a strong answer to each covers, fixed before any answer, each citing the
+career's data, the job description, a knowledge-base passage or a web page found for a technical question (at most
+`app.interview.web-searches` a session, counted in the web-search budgets). Then the session is `READY`. Each answer is one call
+(feedback on the fixed points and the method, and the follow-up) under use `interview` in `llm_usage`, with
+`app.llm.chat-timeout` as its limit; skip, move on and end make none. A session finishes with a report written by rule; with memory on,
+the career's progress event is refreshed and the stories told are offered as pending memory items, by one more call. One session
+prepared at a time per student; a session still `PREPARING` when the backend restarts is closed as `FAILED` at start-up. Limits are
+`app.interview` in `application.yml` (no environment variables). Practice sessions of version 1 stay as conversations of kind
+`INTERVIEW`: listed under "From the earlier version", readable, and refused if answered. What sessions cost:
+
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
+      -c "SELECT day, count(*), sum(tokens_in) AS read, sum(tokens_out) AS written FROM llm_usage WHERE use = 'interview' GROUP BY 1 ORDER BY 1 DESC"
+
+The formats catalogue is changed only after reading the sources it cites, then checked with the documentation repository's
+`tools/interview_formats.py --check`; the backend reads it at start-up, so a change needs `docker compose up -d backend`.
+
 ## The Strathmore pilot of the interest check (Decision 89)
 
 The researcher can run an anonymous pilot of the check's first part (the Mini-IP's 30 activities; since Decision 95 the pilot holds

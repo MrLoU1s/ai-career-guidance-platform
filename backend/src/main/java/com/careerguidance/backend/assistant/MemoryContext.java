@@ -58,12 +58,12 @@ public class MemoryContext {
 
     /**
      * The state with this conversation's items chosen, if they are not chosen yet and memory is on for the student; otherwise the
-     * state as it is. A practice interview carries no memory.
+     * state as it is.
      *
      * @param message the conversation's first message, by whose meaning the items beyond the core are chosen
      */
     public ConversationState choose(long userId, long conversationId, ConversationState state, String message) {
-        if (state.memoryIds() != null || InterviewFlow.NAME.equals(state.flow()) || !memory.enabled(userId)) {
+        if (state.memoryIds() != null || !memory.enabled(userId)) {
             return state;
         }
         List<Memory> kept = memory.usable(userId);
@@ -96,7 +96,7 @@ public class MemoryContext {
 
     /** The block for the items and summary the state names, or null for none. */
     public String blockFor(long userId, ConversationState state) {
-        if (state.memoryIds() == null || InterviewFlow.NAME.equals(state.flow())) {
+        if (state.memoryIds() == null) {
             return null;
         }
         List<String> lines = new ArrayList<>();

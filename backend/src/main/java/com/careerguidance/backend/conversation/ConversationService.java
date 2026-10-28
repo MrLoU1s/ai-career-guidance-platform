@@ -13,6 +13,7 @@ import com.careerguidance.backend.assistant.ConversationState;
 import com.careerguidance.backend.assistant.ConversationDigest;
 import com.careerguidance.backend.assistant.Reply;
 import com.careerguidance.backend.assistant.TurnListener;
+import com.careerguidance.backend.interview.InterviewExceptions;
 import com.careerguidance.backend.knowledge.DocumentRegister;
 
 /**
@@ -46,9 +47,6 @@ public class ConversationService {
         this.digest = digest;
         this.gaps = gaps;
     }
-
-    /** The words stored for the student's press of "Show me a stronger version": the server's own, whatever the client sent. */
-    static final String REWRITE_QUESTION = "Show me a stronger version";
 
     /** A new conversation; the student's earlier ones are now finished, so they are read for memory (v2 plan 6.9). */
     public ConversationView start(long userId) {
@@ -99,7 +97,7 @@ public class ConversationService {
     }
 
     public List<ConversationView> list(long userId) {
-        // Guidance only: an interview session is read on its own screen (item G3)
+        // Guidance only: a practice session of version 1 is read on the interview screen (Decision 99)
         List<Conversation> found = conversations.findByUserIdAndKindOrderByStartedAtDescIdDesc(userId, Conversation.Kind.GUIDANCE);
         if (found.isEmpty()) {
             return List.of();
@@ -144,32 +142,23 @@ public class ConversationService {
     }
 
     /**
-     * @param rewrite the student pressed "Show me a stronger version" under the guidance of a practice interview answer (Decision
-     *        83(e)): the message stored is the button's fixed words, with the request the model was sent, and the reply is the rewrite
-     *        of the student's latest answer
+     * @param rewrite "Show me a stronger version" in a practice interview of version 1 (Decision 83(e)); interview practice is now a
+     *        session of its own (Decision 99), so a press here is refused as it is in any conversation
+     * @throws InterviewExceptions.Earlier for a practice session of version 1: it can be read, and no longer answered
      */
     public MessageView ask(long userId, long conversationId, String question, boolean more, boolean rewrite, TurnListener listener) {
         Conversation conversation = owned(userId, conversationId);
-        Instant askedAt = Instant.now();
-        ConversationState state = ConversationState.from(conversation.getState());
+        if (conversation.getKind() == Conversation.Kind.INTERVIEW) {
+            throw new InterviewExceptions.Earlier();
+        }
         if (rewrite) {
-            // only a practice interview has one; its message is the button's words and holds the request, which a later prompt shows
-            // again exactly as it was sent
-            if (conversation.getKind() != Conversation.Kind.INTERVIEW) {
-                throw new RewriteNotAvailableException();
-            }
-            Reply reply = assistant.runRewrite(userId, conversation.getId(), listener);
-            Map<String, Object> replyMeta = new java.util.LinkedHashMap<>(reply.meta());
-            Object request = replyMeta.remove(com.careerguidance.backend.conversation.InterviewPrompt.REWRITE_REQUEST);
-            Map<String, Object> askedMeta = new java.util.LinkedHashMap<>();
-            askedMeta.put(com.careerguidance.backend.conversation.InterviewPrompt.REWRITE, true);
-            askedMeta.put(com.careerguidance.backend.conversation.InterviewPrompt.REWRITE_REQUEST, request);
-            return store(conversation, REWRITE_QUESTION, askedMeta, askedAt,
-                    new Reply(reply.text(), reply.grounding(), replyMeta, reply.state()));
+            throw new RewriteNotAvailableException();
         }
         if (more) {
             throw new MoreNotAvailableException();
         }
+        Instant askedAt = Instant.now();
+        ConversationState state = ConversationState.from(conversation.getState());
         String asked = question.strip();
         Reply reply = assistant.run(userId, conversation.getId(), state, asked, listener);
         return store(conversation, asked, null, askedAt, reply);

@@ -129,7 +129,8 @@ public class AssistantToolbox {
             SELECT (SELECT count(*) FROM recommendations r JOIN student_profiles p ON p.student_profile_id = r.student_profile_id
                     WHERE p.user_id = ?) AS rankings,
                    (SELECT count(*) FROM coaching_runs WHERE user_id = ?) AS reviews,
-                   (SELECT count(*) FROM conversations WHERE user_id = ? AND kind = 'INTERVIEW') AS interviews,
+                   (SELECT count(*) FROM (SELECT user_id FROM conversations WHERE kind = 'INTERVIEW'
+                    UNION ALL SELECT user_id FROM interview_sessions) s WHERE s.user_id = ?) AS interviews,
                    (SELECT count(*) FROM interest_results WHERE user_id = ?) AS interests""";
 
     /**

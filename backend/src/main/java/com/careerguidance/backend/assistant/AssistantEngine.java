@@ -10,7 +10,6 @@ import org.springframework.stereotype.Service;
 import com.careerguidance.backend.conversation.GenerationGuard;
 import com.careerguidance.backend.conversation.Message;
 import com.careerguidance.backend.conversation.MessageRepository;
-import com.careerguidance.backend.conversation.RewriteNotAvailableException;
 import com.careerguidance.backend.knowledge.EmbeddingClient;
 import com.careerguidance.backend.memory.MemoryStore;
 
@@ -18,7 +17,7 @@ import com.careerguidance.backend.memory.MemoryStore;
  * Runs one turn of the assistant (v2 plan 6.5; Decision 92). One assistant, not several agents:
  * <ol>
  * <li>the screen ({@link InputScreen}), with no model call: a student in distress gets the fixed crisis reply;</li>
- * <li>a conversation in a flow (onboarding, exploration, a conversation about a CV review, interview practice) gives the flow its
+ * <li>a conversation in a flow (onboarding, exploration, a conversation about a CV coaching run) gives the flow its
  *     message, until Sprints 4 and 5 rebuild them;</li>
  * <li>"remember that ..." is offered back for a click, with no model call (a rule for a write, which the plan keeps);</li>
  * <li>everything else is the guidance turn ({@link AssistantTurn}), where the model chooses its tools.</li>
@@ -163,35 +162,5 @@ public class AssistantEngine {
     /** The first message of a conversation started in a flow (items G1, G2, G4), with the state it starts in. */
     public Reply opening(String flow, long userId, Long coachingRunId) {
         return flows.opening(flow, userId, coachingRunId);
-    }
-
-    /**
-     * The first message of a practice interview for an active career (item G3), with the state it starts in: fixed text, no model
-     * call.
-     *
-     * @throws InterviewRefusedException for no career, an unknown one or a retired one (FR-06's exception)
-     */
-    public Reply interviewOpening(String careerId, String exampleKind) {
-        return flows.interviewOpening(careerId, exampleKind);
-    }
-
-    /**
-     * "Show me a stronger version" (Decision 83(e), (g)(8)): the student pressed the button under the guidance of a practice interview
-     * answer. The one model call rewrites the student's own answer, and the conversation's state is left as it was. Runs inside the
-     * generation guard like every model call.
-     *
-     * @throws RewriteNotAvailableException if the latest message is not guidance a stronger version can follow
-     */
-    public Reply runRewrite(long userId, long conversationId, TurnListener listener) {
-        return guard.forStudent(userId, () -> {
-            List<Message> history = messages.findByConversationIdOrderByIdAsc(conversationId);
-            if (!flows.canRewrite(history)) {
-                throw new RewriteNotAvailableException();
-            }
-            if (student.enabled()) {
-                listener.status(TurnListener.Step.READING_PROFILE);
-            }
-            return flows.stronger(userId, conversationId, history, student.blockFor(userId), listener);
-        });
     }
 }

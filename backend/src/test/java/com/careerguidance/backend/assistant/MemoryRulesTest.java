@@ -249,7 +249,7 @@ class MemoryRulesTest {
             GenerationClient model) {
         AssistantProperties settings = new AssistantProperties(null, null, null, null,
                 new AssistantProperties.Summary("on", 300, 2), new AssistantProperties.Prompt(24000, 0.5, true, 6, 3), null, null,
-                null, null, null, null, null);
+                null, null, null, null);
         return new RollingSummary(prompts, mock(MessageRepository.class), stored, model, new GenerationGuard(2, 2), memory, SCREEN,
                 settings);
     }

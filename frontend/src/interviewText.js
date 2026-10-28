@@ -1,15 +1,27 @@
-// The words the Interview Practice screens add of their own (derived copy, Decision 52(a); FR-06, item G3). Everything else they
-// show is the server's, as sent: the opening, each question, the guidance, and the refusal and retry messages. Nothing here names
+// The words the Interview Practice screens add of their own (derived copy, Decision 52(a); FR-06, version 2: Decision 99). Everything
+// else they show is the server's, as sent: each question, the points, the feedback, the follow-ups and the refusals. Nothing here names
 // a score, a mark, a grade, a rating or a readiness: FR-06 forbids showing one, and a test holds that.
 
 export const HEADING = 'Interview practice'
 export const INTRO =
-  'Choose a career and practise answering questions for it, one at a time. After each answer you get written guidance on how to strengthen it.'
+  'Choose a career, and a job description if you have one. You will be asked questions in the way that field interviews: why you want the work, examples from your experience, and technical or situational questions. After each answer you see which points a strong answer covers that yours did, and which it did not yet.'
 
 export const CAREER_LABEL = 'Career to practise for'
 export const CHOOSE_CAREER = 'Choose a career'
 export const LOADING_CAREERS = 'Loading the careers…'
 export const NO_CAREERS = 'There are no careers to practise for yet.'
+
+export const JOB_LABEL = 'Job description (optional)'
+export const JOB_HELP =
+  'With a job description, the questions test what the job asks for. Without one, they test what the career asks for.'
+export const NO_JOB = 'No job description'
+export const LOADING_JOBS = 'Loading your job descriptions…'
+export const jobOption = (job) => `${job.title} · ${job.words} words`
+export const ADD_JOB = 'Paste a new job description'
+export const JOB_TITLE_LABEL = 'Name it (optional)'
+export const JOB_TEXT_LABEL = 'The job description'
+export const KEEP_JOB = 'Keep this job description'
+
 // Where the examples will come from (Decision 74): chosen before the session starts, optional, and sent only when chosen.
 export const EXAMPLE_KIND_LABEL = 'Where will your examples come from?'
 export const EXAMPLE_KINDS = [
@@ -25,34 +37,91 @@ export const STARTING = 'Starting…'
 export const PAST_SESSIONS = 'Your practice sessions'
 export const LOADING_SESSIONS = 'Loading your sessions…'
 export const NO_SESSIONS = 'No practice sessions yet.'
-export const FINISHED_TAG = 'finished'
+export const EARLIER_SESSIONS = 'From the earlier version (read only)'
+export const STATUS_TAG = { PREPARING: 'being prepared', READY: 'in progress', FINISHED: 'finished', FAILED: 'could not be prepared' }
 
-/** One line of the list: the career, when it began, and how far it went. */
+/** One line of the list: the career (and job), when it began, and how far it went. */
 export function sessionLabel(session, formatted) {
-  return `${session.careerTitle} · ${formatted} · ${session.answered} of ${session.planned} answered`
+  const job = session.jobTitle ? ` (${session.jobTitle})` : ''
+  return `${session.career.title}${job} · ${formatted} · ${session.answered} of ${session.planned} answered`
 }
+export const earlierLabel = (session, formatted) => `${session.careerTitle ?? 'A career'} · ${formatted}`
 
+// I6: progress across sessions, by rule from the finished sessions: no score.
+export const PROGRESS_HEADING = 'Your practice so far'
+export const PRACTISED = 'What you have practised'
+export const RETURNING = 'Points that keep coming back'
+export const RETURNING_HELP = 'In two or more sessions, your answers on these left out points a strong answer covers.'
+export const sessionsCount = (n) => `${n} ${n === 1 ? 'session' : 'sessions'}`
+
+// One session.
 export const BACK_TO_LIST = 'Back to Interview practice'
 export const SESSION_LOADING = 'Loading the session…'
+export const sessionHeading = (careerTitle) => `Practice interview: ${careerTitle}`
+export const forJob = (jobTitle) => `For the job: ${jobTitle}`
+export const PREPARING_STAGES = {
+  requirements: 'Reading what the job asks for…',
+  questions: 'Planning questions in the way this field interviews…',
+  points: 'Working out what a strong answer to each question covers…',
+}
+export const PREPARING_NOTE = 'This takes up to a minute. You can leave this page; the session will be ready when you come back.'
+export const PREPARE_POLL_MS = 2500
+export const progressLine = (asked, planned) => `Question ${asked} of ${planned}`
+
+export const questionHeading = (number, planned, formatName) => `Question ${number} of ${planned} · ${formatName}`
+export const TESTS = 'It tests'
+export const theJobSays = (quote) => `The job description says: "${quote}"`
+export const HOW_FIELD = 'How this field interviews'
+export const DRAW_ON = 'You could draw on'
+export const DRAW_FROM = { memory: 'A story you kept', cv: 'From your CV' }
+
+export const YOUR_ANSWER = 'Your answer'
+export const SKIPPED = 'You skipped this question.'
+export const MOVED_ON = 'You moved on from the follow-up.'
+export const followUpLabel = (kind) => (kind === 'harder' ? 'A harder follow-up' : 'Follow-up')
+export const COVERED = 'Your answer covered'
+export const COVERED_BEFORE = 'Covered in your earlier answer'
+export const MISSED = 'A strong answer would also cover'
+export const youSaid = (quote) => `You said: "${quote}"`
+export const STRONG = 'What was strong'
+export const methodHeading = (label) => `The method: ${label}`
+export const exampleHeading = (method) => `An example by a fictional candidate (${method})`
+export const EXAMPLE_NOTE = 'It shows the shape of an answer. Use your own experience, never these words.'
+export const SOURCE_PREFIX = 'From'
+export const WORDING_DROPPED = 'Part of the feedback was left out because it did not keep to the rules for feedback.'
+export const STRONGER = 'Show me a stronger version'
+export const STRONGER_WORKING = 'Writing…'
+export const PLACEHOLDER_NOTE = 'Replace anything in square brackets with what really happened, or leave it out.'
+
 export const ANSWER_LABEL = 'Your answer'
+export const FOLLOW_UP_LABEL = 'Your answer to the follow-up'
 export const ANSWER_PLACEHOLDER = 'Write your answer here…'
 export const SEND_ANSWER = 'Send answer'
-export const FINISHED_NOTE = 'This practice session is finished. Your answers and the guidance are kept here, and you can read them again.'
+export const SENDING = 'Reading your answer…'
+export const SKIP = 'Skip this question'
+export const MOVE_ON = 'Move on to the next question'
+export const END = 'End the practice'
+export const charactersLeft = (length, max) => `${length.toLocaleString('en-GB')} of ${max.toLocaleString('en-GB')} characters`
+
+// The end (I6).
+export const REPORT_HEADING = 'Your session'
+export const REPORT_NOT_ANSWERED = 'Not answered.'
+export const TO_WORK_ON = 'To work on next time'
+export const NOTHING_TO_WORK_ON = 'Every question you answered covered all its points.'
+export const storiesOffered = (n) =>
+  n === 1
+    ? 'One story you told is waiting for you to keep, under What I remember about you on your Profile.'
+    : `${n} stories you told are waiting for you to keep, under What I remember about you on your Profile.`
+export const FINISHED_NOTE = 'This practice session is finished. Your answers and the feedback are kept here.'
 export const START_ANOTHER = 'Start another practice'
-// The words stored for the student's press of "Show me a stronger version" (Decision 83(e)); the server stores its own whatever is sent.
-export const REWRITE_QUESTION = 'Show me a stronger version'
 
-/** The count under the box, against the longest answer the server accepts. */
-export function charactersLeft(length, max) {
-  return `${length} of ${max} characters`
-}
-
-/** Heading of one session. */
-export function sessionHeading(careerTitle) {
-  return `Practice interview: ${careerTitle}`
-}
-
-/** How far a session has gone, from the server's own counts. */
-export function progress(answered, planned) {
-  return `${answered} of ${planned} answered`
+/** A source of a point, named for the student from the session's list. */
+export function sourceName(source) {
+  if (!source) {
+    return null
+  }
+  if (source.kind === 'job') {
+    return 'the job description'
+  }
+  return source.title
 }

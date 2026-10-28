@@ -2,25 +2,48 @@ import { useEffect, useState } from 'react'
 import { ClipboardList } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
-import { listCareers, listInterviews, startInterview } from '../api.js'
-import { ErrorMessage, PrimaryButton, inputClass } from '../components/ui.jsx'
+import {
+  getInterviewProgress,
+  keepJobDescription,
+  listCareers,
+  listInterviews,
+  listJobDescriptions,
+  startInterview,
+} from '../api.js'
+import { ErrorMessage, PrimaryButton, inputClass, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import {
+  ADD_JOB,
   CAREER_LABEL,
   CHOOSE_CAREER,
+  EARLIER_SESSIONS,
   EXAMPLE_KINDS,
   EXAMPLE_KIND_LABEL,
-  FINISHED_TAG,
   HEADING,
   INTRO,
+  JOB_HELP,
+  JOB_LABEL,
+  JOB_TEXT_LABEL,
+  JOB_TITLE_LABEL,
+  KEEP_JOB,
   LOADING_CAREERS,
+  LOADING_JOBS,
   LOADING_SESSIONS,
   NO_CAREERS,
+  NO_JOB,
   NO_SESSIONS,
   PAST_SESSIONS,
+  PRACTISED,
+  PROGRESS_HEADING,
+  RETURNING,
+  RETURNING_HELP,
   START,
   STARTING,
+  STATUS_TAG,
+  earlierLabel,
+  jobOption,
   sessionLabel,
+  sessionsCount,
 } from '../interviewText.js'
 
 const started = new Intl.DateTimeFormat('en-GB', {
@@ -31,19 +54,27 @@ const started = new Intl.DateTimeFormat('en-GB', {
   minute: '2-digit',
 })
 
-// FR-06 / UC-06 (item G3). The student chooses one of the active careers and starts a practice interview for it; no career means
-// no session, and the career is chosen from the dataset, never typed. A recommendation, or a button in the chat, arrives with a
-// career in router state and has it chosen here, as the CV Review screen does: it is dropped at once so that a reload does not
-// choose it again, and it is checked against the active careers once they are loaded. Below are the student's own sessions, each a
-// link to its screen; they are listed here and not in Guidance. There is no score, grade or readiness anywhere on this screen.
+const panelClass = 'flex max-w-2xl flex-col gap-6 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft'
+
+// FR-06 / UC-06, version 2 (Decision 99). The student chooses one of the active careers (no career, no session) and, if they wish,
+// one of the job descriptions they keep, which they may paste here as on CV coaching. Starting a session opens it at once; its
+// questions are prepared there. Below are the student's own sessions, those of the earlier version (read only), and their progress
+// across sessions, which names what was practised and what keeps coming back, with no score, grade or readiness anywhere.
 export function Interview() {
   const location = useLocation()
   const navigate = useNavigate()
   const [requestedCareer] = useState(() => location.state?.careerId ?? null)
   const [careerId, setCareerId] = useState('')
+  const [jobId, setJobId] = useState('')
   const [exampleKind, setExampleKind] = useState('')
   const [careers, setCareers] = useState({ state: 'loading', items: [], error: null })
-  const [sessions, setSessions] = useState({ state: 'loading', items: [], error: null })
+  const [jobs, setJobs] = useState({ state: 'loading', items: [], error: null })
+  const [sessions, setSessions] = useState({ state: 'loading', items: [], earlier: [], error: null })
+  const [progress, setProgress] = useState(null)
+  const [adding, setAdding] = useState(false)
+  const [jobTitle, setJobTitle] = useState('')
+  const [jobText, setJobText] = useState('')
+  const [keeping, setKeeping] = useState(false)
   const [starting, setStarting] = useState(false)
   const [alert, setAlert] = useState(null)
 
@@ -74,13 +105,41 @@ export function Interview() {
 
   useEffect(() => {
     let current = true
+    listJobDescriptions()
+      .then((items) => current && setJobs({ state: 'ready', items, error: null }))
+      .catch((error) => current && setJobs({ state: 'failed', items: [], error: describe(error) }))
     listInterviews()
-      .then((items) => current && setSessions({ state: 'ready', items, error: null }))
-      .catch((error) => current && setSessions({ state: 'failed', items: [], error: describe(error) }))
+      .then((list) => current && setSessions({ state: 'ready', items: list.sessions, earlier: list.earlier, error: null }))
+      .catch((error) => current && setSessions({ state: 'failed', items: [], earlier: [], error: describe(error) }))
+    getInterviewProgress()
+      .then((found) => current && setProgress(found))
+      .catch(() => {
+        // progress is a summary of what the list already holds; without it the screen still works
+      })
     return () => {
       current = false
     }
   }, [])
+
+  async function keepJob() {
+    if (jobText.trim() === '' || keeping) {
+      return
+    }
+    setAlert(null)
+    setKeeping(true)
+    try {
+      const kept = await keepJobDescription(jobTitle.trim(), jobText)
+      setJobs((previous) => ({ ...previous, items: [kept, ...previous.items] }))
+      setJobId(String(kept.jobDescriptionId))
+      setAdding(false)
+      setJobTitle('')
+      setJobText('')
+    } catch (error) {
+      setAlert(describe(error))
+    } finally {
+      setKeeping(false)
+    }
+  }
 
   async function begin(event) {
     event.preventDefault()
@@ -90,8 +149,8 @@ export function Interview() {
     setAlert(null)
     setStarting(true)
     try {
-      const created = await startInterview(careerId, exampleKind)
-      navigate(`/interview/${created.conversationId}`)
+      const created = await startInterview({ careerId, jobDescriptionId: jobId === '' ? null : Number(jobId), exampleKind })
+      navigate(`/interview/${created.interviewSessionId}`)
     } catch (error) {
       setAlert(describe(error))
       setStarting(false)
@@ -108,10 +167,7 @@ export function Interview() {
         <p className="text-muted-ink">{INTRO}</p>
       </div>
 
-      <form
-        onSubmit={begin}
-        className="flex max-w-2xl flex-col gap-6 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft"
-      >
+      <form onSubmit={begin} className={panelClass}>
         <ErrorMessage>{alert ?? careers.error}</ErrorMessage>
         <div className="flex flex-col gap-2">
           <label htmlFor="career" className="font-semibold">
@@ -138,10 +194,72 @@ export function Interview() {
             ))}
           </select>
         </div>
+
+        <div className="flex flex-col gap-2">
+          <label htmlFor="job" className="font-semibold">
+            {JOB_LABEL}
+          </label>
+          <p id="job-help" className="text-sm text-muted-ink">
+            {JOB_HELP}
+          </p>
+          {jobs.state === 'loading' && (
+            <p role="status" className="text-muted-ink">
+              {LOADING_JOBS}
+            </p>
+          )}
+          <ErrorMessage>{jobs.error}</ErrorMessage>
+          <select
+            id="job"
+            aria-describedby="job-help"
+            value={jobId}
+            disabled={starting || jobs.state !== 'ready'}
+            onChange={(event) => setJobId(event.target.value)}
+            className={inputClass}
+          >
+            <option value="">{NO_JOB}</option>
+            {jobs.items.map((job) => (
+              <option key={job.jobDescriptionId} value={job.jobDescriptionId}>
+                {jobOption(job)}
+              </option>
+            ))}
+          </select>
+          {!adding && (
+            <button type="button" className={`${secondaryButtonClass} w-fit`} onClick={() => setAdding(true)} disabled={starting}>
+              {ADD_JOB}
+            </button>
+          )}
+          {adding && (
+            <div className="flex flex-col gap-2 rounded-xl border border-border-tint p-4">
+              <label htmlFor="job-title" className="font-semibold">
+                {JOB_TITLE_LABEL}
+              </label>
+              <input id="job-title" value={jobTitle} onChange={(event) => setJobTitle(event.target.value)} className={inputClass} />
+              <label htmlFor="job-text" className="font-semibold">
+                {JOB_TEXT_LABEL}
+              </label>
+              <textarea
+                id="job-text"
+                rows={6}
+                value={jobText}
+                onChange={(event) => setJobText(event.target.value)}
+                className={`${inputClass} resize-y`}
+              />
+              <button
+                type="button"
+                className={`${secondaryButtonClass} w-fit`}
+                onClick={keepJob}
+                disabled={keeping || jobText.trim() === ''}
+              >
+                {KEEP_JOB}
+              </button>
+            </div>
+          )}
+        </div>
+
         <fieldset className="flex flex-col gap-2" disabled={starting}>
           <legend className="font-semibold">{EXAMPLE_KIND_LABEL}</legend>
           {EXAMPLE_KINDS.map((kind) => (
-            <label key={kind.value} htmlFor={`example-kind-${kind.value || 'none'}`} className="flex items-center gap-2">
+            <label key={kind.value} htmlFor={`example-kind-${kind.value || 'none'}`} className="flex min-h-11 items-center gap-2">
               <input
                 id={`example-kind-${kind.value || 'none'}`}
                 type="radio"
@@ -162,6 +280,37 @@ export function Interview() {
         </div>
       </form>
 
+      {progress !== null && progress.sessions > 0 && (
+        <section aria-label={PROGRESS_HEADING} className={panelClass}>
+          <h2 className="text-xl">{PROGRESS_HEADING}</h2>
+          {progress.practised.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <h3 className="font-semibold">{PRACTISED}</h3>
+              <ul className="list-disc pl-6">
+                {progress.practised.map((item) => (
+                  <li key={item.requirement}>
+                    {item.requirement} <span className="text-muted-ink">· {sessionsCount(item.sessions)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {progress.returning.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <h3 className="font-semibold">{RETURNING}</h3>
+              <p className="text-sm text-muted-ink">{RETURNING_HELP}</p>
+              <ul className="list-disc pl-6">
+                {progress.returning.map((item) => (
+                  <li key={item.requirement}>
+                    {item.requirement} <span className="text-muted-ink">· {sessionsCount(item.sessions)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
+
       <section aria-label={PAST_SESSIONS} className="flex max-w-2xl flex-col gap-2">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{PAST_SESSIONS}</h2>
         {sessions.state === 'loading' && (
@@ -170,20 +319,39 @@ export function Interview() {
           </p>
         )}
         {sessions.state === 'failed' && <ErrorMessage>{sessions.error}</ErrorMessage>}
-        {sessions.state === 'ready' && sessions.items.length === 0 && <p className="text-muted-ink">{NO_SESSIONS}</p>}
+        {sessions.state === 'ready' && sessions.items.length === 0 && sessions.earlier.length === 0 && (
+          <p className="text-muted-ink">{NO_SESSIONS}</p>
+        )}
         <ul className="flex flex-col gap-1">
           {sessions.items.map((session) => (
-            <li key={session.conversationId}>
+            <li key={session.interviewSessionId}>
               <Link
-                to={`/interview/${session.conversationId}`}
-                className="block break-words rounded-lg px-4 py-2 transition duration-150 hover:bg-muted-bg"
+                to={`/interview/${session.interviewSessionId}`}
+                className="block min-h-11 break-words rounded-lg px-4 py-2 transition duration-150 hover:bg-muted-bg"
               >
-                {sessionLabel(session, started.format(new Date(session.startedAt)))}
-                {session.finished && <span className="text-muted-ink"> · {FINISHED_TAG}</span>}
+                {sessionLabel(session, started.format(new Date(session.createdAt)))}
+                <span className="text-muted-ink"> · {STATUS_TAG[session.status] ?? session.status}</span>
               </Link>
             </li>
           ))}
         </ul>
+        {sessions.earlier.length > 0 && (
+          <>
+            <h3 className="mt-4 text-sm font-semibold text-muted-ink">{EARLIER_SESSIONS}</h3>
+            <ul className="flex flex-col gap-1">
+              {sessions.earlier.map((session) => (
+                <li key={session.conversationId}>
+                  <Link
+                    to={`/interview/earlier/${session.conversationId}`}
+                    className="block min-h-11 break-words rounded-lg px-4 py-2 transition duration-150 hover:bg-muted-bg"
+                  >
+                    {earlierLabel(session, started.format(new Date(session.startedAt)))}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </section>
     </div>
   )

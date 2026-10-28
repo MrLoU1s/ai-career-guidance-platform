@@ -20,7 +20,6 @@ import com.careerguidance.backend.conversation.Conversation;
 import com.careerguidance.backend.conversation.ConversationRepository;
 import com.careerguidance.backend.conversation.GenerationClient.ChatMessage;
 import com.careerguidance.backend.conversation.GenerationGuard;
-import com.careerguidance.backend.conversation.InterviewPrompt;
 import com.careerguidance.backend.conversation.Message;
 import com.careerguidance.backend.conversation.MessageRepository;
 import com.careerguidance.backend.conversation.MoreRequest;
@@ -246,7 +245,7 @@ public class ConversationDigest {
                     i += reply == null ? 0 : 1;
                     continue;
                 }
-                if (MoreRequest.isMoreMessage(message) || InterviewPrompt.isRewriteRequest(message)) {
+                if (MoreRequest.isMoreMessage(message) || isRewriteRequest(message)) {
                     continue;
                 }
                 String text = MemoryStore.clean(message.getContent(), MAX_MESSAGE_CHARS);
@@ -373,5 +372,11 @@ public class ConversationDigest {
         schema.put("required", new java.util.TreeMap<>(properties).keySet().stream().toList());
         schema.put("additionalProperties", false);
         return schema;
+    }
+
+    /** A press of "Show me a stronger version" in a practice session of version 1 (Decision 83(e)): the button's words, not the student's. */
+    private static boolean isRewriteRequest(Message message) {
+        return message.getSender() == Message.Sender.STUDENT && message.getMeta() != null
+                && Boolean.TRUE.equals(message.getMeta().get("rewrite"));
     }
 }

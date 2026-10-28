@@ -122,6 +122,13 @@ public interface MemoryStore {
     void noteCareer(long userId, Topic topic, String careerId, String evidence);
 
     /**
+     * As {@link #noteCareer}, with the platform's own words for what happened (v2 plan 6.11, I6: a finished practice interview's
+     * progress, "Practised an interview for Nurse: ..."). The same item as the career's event, so a later session refreshes it. The
+     * words are cleaned and cut to {@link #MAX_CONTENT}. Nothing when memory is off.
+     */
+    void noteProgress(long userId, Topic topic, String careerId, String content, String evidence);
+
+    /**
      * Keeps an item in the student's own words, after their click. Empty when memory is off, the words are empty once cleaned, or
      * the student already keeps {@link #MAX_STATED} such items; an identical item is returned as it is.
      */

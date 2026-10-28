@@ -305,14 +305,31 @@ async function readEvents(body, { onStatus, onDelta, onReset, heard, opened }) {
   return done
 }
 
-// FR-06 (UC-06; item G3). A practice interview is a conversation of its own kind for one chosen active career. Starting one
-// takes the career's identifier and stores the assistant's fixed opening and first question at once; the answers and the
-// guidance then travel through the conversation calls above (the same stream, the same stored messages). The list and the
-// description are the caller's own; another student's session is a 404 with the server's own words.
-export const startInterview = (careerId, exampleKind) =>
-  request('/interviews', { method: 'POST', body: exampleKind ? { careerId, exampleKind } : { careerId } })
+// FR-06 (UC-06), version 2 (Decision 99). A practice session is its own record, no longer a conversation. Starting one takes an
+// active career and, if the student chooses, one of their kept job descriptions; the server answers at once and prepares the
+// questions in the background, so the screen reads the session until it is READY. Each answer, skip, move-on or end names how many
+// turns the screen had shown (`seen`), so the same answer sent twice over a stalling connection is stored once; it is not one of the
+// reads that try twice. Everything is the caller's own; another student's session is a 404 with the server's own words.
+export const TURN_TIMEOUT_MS = 90_000
+export const startInterview = ({ careerId, jobDescriptionId = null, exampleKind = '' }) =>
+  request('/interviews', {
+    method: 'POST',
+    body: { careerId, ...(jobDescriptionId ? { jobDescriptionId } : {}), ...(exampleKind ? { exampleKind } : {}) },
+  })
 export const listInterviews = () => request('/interviews')
-export const getInterview = (conversationId) => request(`/interviews/${encodeURIComponent(conversationId)}`)
+export const getInterviewProgress = () => request('/interviews/progress')
+export const getInterview = (sessionId) => request(`/interviews/${encodeURIComponent(sessionId)}`)
+export const actInInterview = (sessionId, { seen, action, text }) =>
+  request(`/interviews/${encodeURIComponent(sessionId)}/turns`, {
+    method: 'POST',
+    body: { seen, action, ...(text ? { text } : {}) },
+    timeoutMs: TURN_TIMEOUT_MS,
+  })
+export const strengthenAnswer = (sessionId, n) =>
+  request(`/interviews/${encodeURIComponent(sessionId)}/turns/${encodeURIComponent(n)}/stronger`, {
+    method: 'POST',
+    timeoutMs: TURN_TIMEOUT_MS,
+  })
 
 // Item P3: three questions for an empty conversation, from the caller's own profile and latest recommendations.
 export const getStarters = () => request('/conversations/starters')

@@ -17,6 +17,7 @@ import { ForgotPassword } from './pages/ForgotPassword.jsx'
 import { Guidance } from './pages/Guidance.jsx'
 import { InterestCheck } from './pages/InterestCheck.jsx'
 import { Interview } from './pages/Interview.jsx'
+import { InterviewEarlier } from './pages/InterviewEarlier.jsx'
 import { InterviewSession } from './pages/InterviewSession.jsx'
 import { Profile } from './pages/Profile.jsx'
 import { Recommendations } from './pages/Recommendations.jsx'
@@ -96,7 +97,8 @@ export function App() {
               {/* The old address, kept so a bookmark or an old message's link still arrives (Decision 98). */}
               <Route path="/cv-review/*" element={<Navigate to="/cv-coaching" replace />} />
               <Route path="/interview" element={<Interview />} />
-              <Route path="/interview/:conversationId" element={<InterviewSession />} />
+              <Route path="/interview/earlier/:conversationId" element={<InterviewEarlier />} />
+              <Route path="/interview/:sessionId" element={<InterviewSession />} />
               {/* Decision 83: a screen of its own, not in the navigation; the conversation, Profile, Recommendations and Dashboard open it. */}
               <Route path="/interests" element={<InterestCheck />} />
               <Route path="/profile" element={<Profile />} />

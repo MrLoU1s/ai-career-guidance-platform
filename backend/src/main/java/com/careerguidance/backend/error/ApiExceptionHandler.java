@@ -20,7 +20,6 @@ import com.careerguidance.backend.account.AdminRefusedException;
 import com.careerguidance.backend.account.FieldRejectedException;
 import com.careerguidance.backend.account.InvalidLinkException;
 import com.careerguidance.backend.assistant.InterestCheckNotWaitingException;
-import com.careerguidance.backend.assistant.InterviewRefusedException;
 import com.careerguidance.backend.auth.InvalidCredentialsException;
 import com.careerguidance.backend.careers.CareersImporter;
 import com.careerguidance.backend.conversation.AnswerFailure;
@@ -137,11 +136,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * FR-06 exceptions: a practice interview the platform refuses before anything is generated or stored (a career that cannot
-     * be chosen, an answer above the maximum length, a session that has finished). It says why.
+     * FR-06 exceptions (Decision 99): a practice session the platform refuses before anything is generated or stored (a career that
+     * cannot be chosen, a session being prepared, an answer above the maximum length or sent twice, a session that has finished, a
+     * session of version 1). It says why.
      */
-    @ExceptionHandler(InterviewRefusedException.class)
-    ProblemDetail handleInterviewRefused(InterviewRefusedException ex) {
+    @ExceptionHandler(com.careerguidance.backend.interview.InterviewExceptions.Refused.class)
+    ProblemDetail handleInterviewRefused(com.careerguidance.backend.interview.InterviewExceptions.Refused ex) {
         return ProblemDetail.forStatusAndDetail(ex.getStatus(), ex.getMessage());
     }
 

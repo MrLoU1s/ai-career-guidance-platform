@@ -57,7 +57,7 @@ public class RememberRule {
 
     /** The offer for a message that asks to be remembered, or null for any other message (or with memory off on this server). */
     Reply offer(long userId, String message, ConversationState state) {
-        if (!available || InterviewFlow.NAME.equals(state.flow())) {
+        if (!available) {
             return null;
         }
         Optional<String> words = asked(message);

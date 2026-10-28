@@ -406,7 +406,9 @@ describe('"Coach my CV for this career" (G-b point 3 and acceptance test 8; RS1;
 describe('"Practise an interview" (UC-04 link; G-c point 7 and acceptance test 2)', () => {
   const interview = (list) => ({
     'GET /api/careers': reply(200, list),
-    'GET /api/interviews': reply(200, []),
+    'GET /api/job-descriptions': reply(200, []),
+    'GET /api/interviews': reply(200, { sessions: [], earlier: [] }),
+    'GET /api/interviews/progress': reply(200, { sessions: 0, practised: [], returning: [] }),
   })
 
   it('opens interview practice with that career chosen, and starts nothing', async () => {

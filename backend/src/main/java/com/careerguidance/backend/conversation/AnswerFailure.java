@@ -3,7 +3,7 @@ package com.careerguidance.backend.conversation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.careerguidance.backend.assistant.InterviewRefusedException;
+import com.careerguidance.backend.interview.InterviewExceptions;
 import com.careerguidance.backend.knowledge.KnowledgeBaseUnavailableException;
 import com.careerguidance.backend.knowledge.ModelUnavailableException;
 import com.careerguidance.backend.llm.BudgetReachedException;
@@ -44,9 +44,8 @@ public record AnswerFailure(int status, String message) {
         if (cause instanceof MoreNotAvailableException) {
             return new AnswerFailure(409, MoreNotAvailableException.MESSAGE);
         }
-        if (cause instanceof InterviewRefusedException refused) {
-            // FR-06's exceptions say why, in the same words the plain endpoint sends: an answer above the maximum, a session that
-            // has finished
+        if (cause instanceof InterviewExceptions.Refused refused) {
+            // a practice session of version 1 can be read, not answered (Decision 99): the same words as the plain endpoint
             return new AnswerFailure(refused.getStatus().value(), refused.getMessage());
         }
         if (cause instanceof ConversationNotFoundException) {

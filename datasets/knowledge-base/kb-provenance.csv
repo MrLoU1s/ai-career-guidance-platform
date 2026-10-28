@@ -170,8 +170,8 @@ strengths-question-method,The three steps,STRAYER-QUESTIONS,'What are your great
 strengths-question-method,Tone,UIC-STRENGTHS,'Don't brag but don't undersell your strengths - be confident!',paraphrased,true,"Claude Sonnet 5.5 (automated gate, Decision 68)",2026-10-20
 strengths-question-method,Mistakes to avoid,UIC-STRENGTHS,"Strengths advice: relevant to the position; briefly name each, not detailed stories; value in the role",paraphrased,true,"Claude Sonnet 5.5 (automated gate, Decision 68)",2026-10-20
 strengths-question-method,Mistakes to avoid,STRAYER-QUESTIONS,Strengths advice: do not just list; illustrate with stories,paraphrased,true,"Claude Sonnet 5.5 (automated gate, Decision 68)",2026-10-20
-platform-guide,What this platform is,PLATFORM,"Chapter 4 §4.2, FR-01 to FR-06; Decision 90 (the hosted model); the Dashboard and the menu",compiled,true,Claude Opus 5.5,2026-10-27
-platform-guide,What each part of the platform does,PLATFORM,"Chapter 4 §4.2, FR-01 to FR-06; Decision 92; the Dashboard and the menu; the where-to-start plan, C-4",compiled,true,Claude Opus 5.5,2026-10-27
+platform-guide,What this platform is,PLATFORM,"Chapter 4 §4.2, FR-01 to FR-06; Decision 90 (the hosted model); Decision 99 (interview practice); the Dashboard and the menu",compiled,true,Claude Opus 5.5,2026-10-28
+platform-guide,What each part of the platform does,PLATFORM,"Chapter 4 §4.2, FR-01 to FR-06; Decisions 92 and 99; the Dashboard and the menu; the where-to-start plan, C-4",compiled,true,Claude Opus 5.5,2026-10-28
 platform-guide,Where to start,PLATFORM,Design record item J2 and NextStepSuggestion (the Dashboard's suggested step),compiled,true,Claude Opus 5.5,2026-10-22
 platform-guide,The Dashboard,PLATFORM,"Design record item J1; Decision 83(d); the Dashboard screen",compiled,true,Claude Opus 5.5,2026-10-22
 platform-guide,Your profile: what to fill in,PLATFORM,"FR-02; ProfileLimits; Decision 83(c); the Profile screen",compiled,true,Claude Opus 5.5,2026-10-27
@@ -189,11 +189,11 @@ platform-guide,Exploring careers when you are not sure what you want,PLATFORM,"I
 platform-guide,Waiting for an answer,PLATFORM,"NFR-11; Decisions 90 and 92; design record item B4; chat/copy.js",compiled,true,Claude Opus 5.5,2026-10-27
 platform-guide,CV coaching: how to use it,PLATFORM,FR-05; Decisions 58 and 98; the CV Coaching screen,compiled,true,Claude Opus 5.5,2026-10-28
 platform-guide,What CV coaching gives you,PLATFORM,"FR-05; Decisions 75, 97 and 98",compiled,true,Claude Opus 5.5,2026-10-28
-platform-guide,Interview practice: how a session works,PLATFORM,FR-06; Decisions 69(c) and 74; the Interview Practice screen,compiled,true,Claude Opus 5.5,2026-10-22
-platform-guide,What interview guidance does and does not do,PLATFORM,"FR-06; Decisions 74(h), 81(e) and 83(e), (g)(8)",compiled,true,Claude Opus 5.5,2026-10-22
-platform-guide,Will interview practice write my answer for me?,PLATFORM,"FR-06 non-outputs; Decisions 74(h), 81(e) and 83(e); the where-to-start plan, C-4",compiled,true,Claude Sonnet 5.5,2026-10-23
-platform-guide,Getting a stronger version of your interview answer,PLATFORM,"Decisions 81(e), 83(e), (g)(8) and 87; the where-to-start plan, P2-2; the Interview Practice screen",compiled,true,Claude Sonnet 5.5,2026-10-22
+platform-guide,Interview practice: how a session works,PLATFORM,"FR-06; Decisions 97 and 99 (I1, I2, I5); datasets/interview/formats.json; the Interview Practice screens",compiled,true,Claude Opus 5.5,2026-10-28
+platform-guide,What interview guidance does and does not do,PLATFORM,"FR-06; Decisions 74, 97(5) and 99 (I3, I4, I6)",compiled,true,Claude Opus 5.5,2026-10-28
+platform-guide,Will interview practice write my answer for me?,PLATFORM,"FR-06 non-outputs; Decisions 74(h), 81(e), 83(e) and 99; the where-to-start plan, C-4",compiled,true,Claude Opus 5.5,2026-10-28
+platform-guide,Getting a stronger version of your interview answer,PLATFORM,"Decisions 81(e), 83(e), (g)(8), 87 and 99 (M-31); the Interview Practice screen",compiled,true,Claude Opus 5.5,2026-10-28
 platform-guide,What the assistant remembers about you,PLATFORM,"Decisions 80 and 93; v2 plan 6.9; MemoryContext, ConversationDigest and the Profile screen's panel; Decision 95; Decisions 94 and 96",compiled,true,Claude Opus 5.5,2026-10-28
-platform-guide,Your data and privacy,PLATFORM,"DR-06; Decisions 83(c), (g)(6), 89(d), (e)(8), (e)(9), 92(g) and 93(h); the consent statement (frontend/src/consent.js); Tavily's privacy policy, updated 24 November 2025; Decision 95; Decisions 94 and 96",compiled,true,Claude Opus 5.5,2026-10-28
+platform-guide,Your data and privacy,PLATFORM,"DR-06; Decisions 83(c), (g)(6), 89(d), (e)(8), (e)(9), 92(g) and 93(h); the consent statement (frontend/src/consent.js); Tavily's privacy policy, updated 24 November 2025; Decision 95; Decisions 94, 96 and 99",compiled,true,Claude Opus 5.5,2026-10-28
 platform-guide,Your account,PLATFORM,"FR-01; the registration, sign-in and password screens",compiled,true,Claude Opus 5.5,2026-10-22
 platform-guide,Where the information comes from,PLATFORM,"Decisions 28, 60, 69(e), 89(a) and 92(g); the Sources and credits screen; Decision 95",compiled,true,Claude Opus 5.5,2026-10-28

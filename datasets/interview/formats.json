@@ -1,0 +1,221 @@
+{
+  "_about": [
+    "How each field interviews (v2 plan 6.11, I1; Decision 97; built as Decision 99). Every career gets its field's formats by rule: the field is the career's KeSCO sub-major group (the first two digits of its code), and no career is tuned by hand.",
+    "formats: the kinds of question a practice interview may ask. type is one of motivation, behavioural, technical, situational (the blueprint mixes them). method is how an answer is looked at: present-past-future, star or strength-evidence-value (the knowledge base's method documents, Decision 74), or steps, when the format's own steps are the method. asks and steps are read by the model that writes the questions and the feedback; example is a question of the kind, never one to copy word for word. kenya marks Kenyan practice, offered only when its when line holds.",
+    "groups: one entry per KeSCO sub-major group of the active careers; formats lists the formats the field uses, kenya the Kenyan practice it may add.",
+    "sources: every format cites at least one, by id. A source is the page as read on checked_on; the wording here is the platform's own summary, no source's text is copied.",
+    "Gated by the documentation repository's tools/interview_formats.py --check: the fields present, the ids unique, every source cited exists and is https, every format a group names exists, every active career's group has an entry under the careers' own name for it, every group can give a motivation, a behavioural and a technical or situational question, and no text uses the careers' banned wording."
+  ],
+  "version": "1.0.0",
+  "sources": [
+    {
+      "id": "MANC-QTYPES",
+      "title": "Types of interview questions",
+      "publisher": "Careers Service, The University of Manchester",
+      "url": "https://www.careers.manchester.ac.uk/applicationsinterviews/interviews/interviewquestions/",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "SHEF-QTYPES",
+      "title": "Interview question types",
+      "publisher": "Careers and Employability Service, The University of Sheffield",
+      "url": "https://sheffield.ac.uk/careers/support/apply/interviews/question-types",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "HEE-NURSING",
+      "title": "Preparing for nursing job interviews and offers",
+      "publisher": "Health Education England (NHS England)",
+      "url": "https://www.hee.nhs.uk/node/9085",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "TES-LESSON",
+      "title": "5 tactics for impressing in interview lessons (Mark Roberts, 28 November 2025)",
+      "publisher": "Tes",
+      "url": "https://www.tes.com/jobs/careers-advice/application-and-interview/how-plan-interview-lesson",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "RIBA-PORTFOLIO",
+      "title": "Does your portfolio tell the right story?",
+      "publisher": "Royal Institute of British Architects",
+      "url": "https://www.riba.org/work/insights-and-resources/career-resilience-for-architects/does-your-portfolio-tell-the-right-story/",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "CORPSTAFF-PSC",
+      "title": "PSC Interview Questions (2024); summarised in the knowledge base as public-service-interview-tips-kenya",
+      "publisher": "Corporate Staffing Services Ltd (Kenya)",
+      "url": "https://www.corporatestaffing.co.ke/2024/08/psc-interview-questions-5-tips-to-help-you-excel/",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "NAKURU-CPSB-2025",
+      "title": "Shortlisted candidates and notification of interview: members of the County Public Service Board (August 2025)",
+      "publisher": "County Government of Nakuru",
+      "url": "https://nakuru.go.ke/wp-content/uploads/2025/08/SHORTLISTED-CANDIDATES-AND-INTERVIEW-SCHEDULE-FOR-THE-POSITION-OF-MEMBERS-OF-THE-COUNTY-PUBLIC-SERVICE-BOARD.pdf",
+      "checked_on": "2026-10-28"
+    },
+    {
+      "id": "EACC-CLEARANCE",
+      "title": "Application Clearance Instructions; summarised in the knowledge base as application-clearances-kenya",
+      "publisher": "Ethics and Anti-Corruption Commission",
+      "url": "https://eacc.go.ke/en/default/application-clearance-instructions/",
+      "checked_on": "2026-10-18"
+    }
+  ],
+  "formats": [
+    {
+      "id": "motivation",
+      "name": "Motivation question",
+      "type": "motivation",
+      "asks": "why the candidate wants this work and this employer, and what they know of it; often opened with a warm-up such as tell me about yourself",
+      "method": "present-past-future",
+      "steps": ["what you are doing now", "what earlier study or experience led you here", "what you want to do next, and why this work fits"],
+      "example": "What draws you to this kind of work, and what have you done to find out what it involves?",
+      "sources": ["MANC-QTYPES", "SHEF-QTYPES"]
+    },
+    {
+      "id": "competency",
+      "name": "Competency (behavioural) question",
+      "type": "behavioural",
+      "asks": "a real example from the candidate's past that shows a skill the job needs: tell me about a time when",
+      "method": "star",
+      "steps": ["the situation", "the task you had", "the action you took yourself", "the result", "what you learned"],
+      "example": "Tell me about a time you had to solve a problem with little guidance. What did you do?",
+      "sources": ["MANC-QTYPES", "SHEF-QTYPES"]
+    },
+    {
+      "id": "strengths",
+      "name": "Strengths question",
+      "type": "motivation",
+      "asks": "what the candidate is good at and enjoys, asked quickly and often several in a row; answers should sound natural, not rehearsed",
+      "method": "strength-evidence-value",
+      "steps": ["the strength", "evidence that you have it", "why it is of value in this work"],
+      "example": "What kind of task gives you energy, and when did you last do one?",
+      "sources": ["MANC-QTYPES", "SHEF-QTYPES"]
+    },
+    {
+      "id": "technical",
+      "name": "Technical or specialist question",
+      "type": "technical",
+      "asks": "whether the candidate has the knowledge the job needs and can apply it to a new case; specialised roles may add a practical test",
+      "method": "steps",
+      "steps": ["state the idea or rule that applies", "apply it to the case in front of you", "say what you would check, and what could go wrong"],
+      "example": "Walk me through how you would check that a set of figures is complete and correct before you use it.",
+      "sources": ["MANC-QTYPES"]
+    },
+    {
+      "id": "case-study",
+      "name": "Case study",
+      "type": "technical",
+      "asks": "a business problem, often with figures, worked through aloud to show logical thinking and awareness of the organisation's work",
+      "method": "steps",
+      "steps": ["ask what you need to know", "set out how you will approach it", "work the figures aloud", "give a recommendation and its risks"],
+      "example": "A shop's sales fell this quarter while its costs stayed the same. How would you find out why?",
+      "sources": ["MANC-QTYPES"]
+    },
+    {
+      "id": "commercial-awareness",
+      "name": "Awareness of the sector",
+      "type": "technical",
+      "asks": "what the candidate knows of the organisation's services, those it serves, the rules it works under and current developments in its sector",
+      "method": "steps",
+      "steps": ["name what the organisation does and for whom", "name one development in its sector", "say what it means for the work"],
+      "example": "What is one recent change in this sector, and how might it affect the work of this team?",
+      "sources": ["MANC-QTYPES"]
+    },
+    {
+      "id": "situational",
+      "name": "Situational (hypothetical) question",
+      "type": "situational",
+      "asks": "what the candidate would do in a work situation they are given; the interviewer judges the reasoning more than the final answer",
+      "method": "steps",
+      "steps": ["identify the situation", "analyse what matters in it", "set out the options", "decide, and say why", "plan the action"],
+      "example": "On your second week, two colleagues give you instructions that conflict. What would you do?",
+      "sources": ["SHEF-QTYPES", "MANC-QTYPES"]
+    },
+    {
+      "id": "estimation",
+      "name": "Reasoning or estimation question",
+      "type": "technical",
+      "asks": "a question with no single right answer, such as an estimate, to see how the candidate reasons and stays calm",
+      "method": "steps",
+      "steps": ["say what you are assuming", "break the problem into parts", "work through each part aloud", "check that the answer is sensible"],
+      "example": "Roughly how many students in one county would sit a national examination in a year? Talk me through it.",
+      "sources": ["MANC-QTYPES"]
+    },
+    {
+      "id": "clinical-scenario",
+      "name": "Clinical scenario",
+      "type": "situational",
+      "asks": "a patient-care, clinical or emergency situation, to see the candidate's clinical reasoning",
+      "method": "steps",
+      "steps": ["take in the situation before acting", "say what matters most for the patient's safety", "say what you would do, within your role", "say whom you would tell or ask", "keep the patient's dignity and rights in view"],
+      "example": "During a busy shift a patient you are caring for becomes suddenly confused. What would you do?",
+      "sources": ["HEE-NURSING", "SHEF-QTYPES"]
+    },
+    {
+      "id": "values-scenario",
+      "name": "Values and professional standards question",
+      "type": "situational",
+      "asks": "a situation that tests the profession's values and standards: person-centred care, the rights of those served and their dignity",
+      "method": "steps",
+      "steps": ["name the value or standard at stake", "say what you would do", "say why, and whom you would involve"],
+      "example": "A relative asks you for information about a patient who has asked you to keep it private. How would you handle it?",
+      "sources": ["HEE-NURSING"]
+    },
+    {
+      "id": "teaching-lesson",
+      "name": "Interview lesson",
+      "type": "technical",
+      "asks": "a short lesson, or an account of how the candidate would teach one, observed by the panel; a lesson that suits the school, stretches the learners, adapts as it goes, and an account afterwards of where it would go next",
+      "method": "steps",
+      "steps": ["what the learners will learn", "how you will start and hold their attention", "how you will check that they understand, and adapt", "where you would go next"],
+      "example": "Describe how you would teach a short part of a topic in your subject to a mixed class, and how you would know they had understood.",
+      "sources": ["TES-LESSON"]
+    },
+    {
+      "id": "portfolio",
+      "name": "Portfolio walk-through",
+      "type": "technical",
+      "asks": "the candidate talks through their own projects: the design and technical decisions, the problems they met and how they solved them, and their own part in the work, as a narrative rather than pictures alone",
+      "method": "steps",
+      "steps": ["what the project was for", "your own part in it", "the main decision you made, and why", "a problem you met and how you solved it", "what you would do differently"],
+      "example": "Choose one project you are proud of and talk me through how you decided what to do.",
+      "sources": ["RIBA-PORTFOLIO"]
+    },
+    {
+      "id": "public-service-panel",
+      "name": "Public service panel (Kenya)",
+      "type": "motivation",
+      "asks": "before a panel of several interviewers, why the candidate wants to serve in the public service, what the institution does for citizens, and how they would uphold the leadership and integrity standards of Chapter Six of the Constitution, whose clearances (HELB, DCI, EACC, KRA and a credit reference bureau) shortlisted candidates bring",
+      "method": "present-past-future",
+      "steps": ["what the institution does and for whom", "why you want to serve in it", "how you would act with integrity in the role"],
+      "example": "Why do you want to work in the public service, and how would you handle being offered a favour by someone you serve?",
+      "kenya": true,
+      "when": "the job description names a public employer: a ministry, a county government, a commission, a state corporation, or a public hospital, school or university",
+      "sources": ["CORPSTAFF-PSC", "NAKURU-CPSB-2025", "EACC-CLEARANCE"]
+    }
+  ],
+  "groups": [
+    {"code": "12", "name": "Administrative and Commercial Managers", "formats": ["motivation", "competency", "strengths", "situational", "case-study", "commercial-awareness"], "kenya": ["public-service-panel"]},
+    {"code": "13", "name": "Production and Specialized Services Managers", "formats": ["motivation", "competency", "situational", "technical", "case-study"], "kenya": ["public-service-panel"]},
+    {"code": "14", "name": "Hospitality, Retail and Other Services Managers", "formats": ["motivation", "competency", "strengths", "situational", "commercial-awareness"], "kenya": []},
+    {"code": "21", "name": "Science and Engineering Professionals", "formats": ["motivation", "competency", "technical", "situational", "portfolio"], "kenya": ["public-service-panel"]},
+    {"code": "22", "name": "Health Professionals", "formats": ["motivation", "competency", "clinical-scenario", "values-scenario", "technical"], "kenya": ["public-service-panel"]},
+    {"code": "23", "name": "Teaching Professionals", "formats": ["motivation", "competency", "teaching-lesson", "situational", "strengths"], "kenya": ["public-service-panel"]},
+    {"code": "24", "name": "Business and Administration Professionals", "formats": ["motivation", "competency", "case-study", "commercial-awareness", "technical", "estimation"], "kenya": ["public-service-panel"]},
+    {"code": "25", "name": "Information and Communications Technology Professionals", "formats": ["motivation", "competency", "technical", "situational", "estimation"], "kenya": ["public-service-panel"]},
+    {"code": "26", "name": "Legal, Social and Cultural Professionals", "formats": ["motivation", "competency", "technical", "situational", "strengths", "portfolio"], "kenya": ["public-service-panel"]},
+    {"code": "31", "name": "Science and Engineering Associate Professionals", "formats": ["motivation", "competency", "technical", "situational"], "kenya": ["public-service-panel"]},
+    {"code": "32", "name": "Health Associate Professionals", "formats": ["motivation", "competency", "clinical-scenario", "values-scenario", "technical"], "kenya": ["public-service-panel"]},
+    {"code": "33", "name": "Business and Administration Associate Professionals", "formats": ["motivation", "competency", "technical", "situational", "commercial-awareness"], "kenya": ["public-service-panel"]},
+    {"code": "34", "name": "Legal, Social, Cultural and Related Associate Professionals", "formats": ["motivation", "competency", "situational", "strengths", "technical"], "kenya": ["public-service-panel"]},
+    {"code": "35", "name": "Information and Communications Technicians", "formats": ["motivation", "competency", "technical", "situational"], "kenya": ["public-service-panel"]},
+    {"code": "42", "name": "Customer Service Clerks", "formats": ["motivation", "competency", "strengths", "situational", "technical"], "kenya": ["public-service-panel"]},
+    {"code": "51", "name": "Personal Services Workers", "formats": ["motivation", "competency", "strengths", "situational", "technical"], "kenya": []},
+    {"code": "54", "name": "Protective Services Workers", "formats": ["motivation", "competency", "situational", "strengths", "technical"], "kenya": ["public-service-panel"]}
+  ]
+}

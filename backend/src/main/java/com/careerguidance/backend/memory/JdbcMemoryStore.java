@@ -51,6 +51,17 @@ public class JdbcMemoryStore implements MemoryStore {
                 embedding = CASE WHEN student_facts.content = excluded.content THEN student_facts.embedding END
             """;
 
+    private static final String NOTE_PROGRESS = """
+            INSERT INTO student_facts (user_id, kind, content, source, evidence, topic, status, created_at, updated_at)
+            SELECT u.user_id, 'PROGRESS', ?, 'EVENT', ?, ?, 'KEPT', now(), now()
+            FROM users u JOIN career_records c ON c.career_id = ?
+            WHERE u.user_id = ? AND u.memory_enabled
+            ON CONFLICT (user_id, topic) WHERE topic IS NOT NULL
+            DO UPDATE SET content = excluded.content, evidence = COALESCE(excluded.evidence, student_facts.evidence),
+                updated_at = excluded.updated_at,
+                embedding = CASE WHEN student_facts.content = excluded.content THEN student_facts.embedding END
+            """;
+
     private static final String FORGET_OLD_CAREERS = """
             DELETE FROM student_facts WHERE user_id = ? AND topic LIKE ? AND fact_id NOT IN (
                 SELECT fact_id FROM student_facts WHERE user_id = ? AND topic LIKE ?
@@ -157,6 +168,17 @@ public class JdbcMemoryStore implements MemoryStore {
             jdbc.update(FORGET_OLD_CAREERS, userId, pattern, userId, pattern, MAX_CAREERS_LOOKED_AT);
         }
         embeddings.soon();
+    }
+
+    @Override
+    public void noteProgress(long userId, Topic topic, String careerId, String content, String evidence) {
+        String text = MemoryStore.clean(content);
+        if (!serverEnabled || careerId == null || careerId.isBlank() || text.isEmpty()) {
+            return;
+        }
+        if (jdbc.update(NOTE_PROGRESS, text, evidence, topic.of(careerId), careerId, userId) > 0) {
+            embeddings.soon();
+        }
     }
 
     @Override

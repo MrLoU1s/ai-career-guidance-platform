@@ -111,6 +111,11 @@ public class CoachingSteps {
 
     /** C1 with a job description: the model lists, the code keeps only what quotes the job description. */
     public List<Requirement> requirementsFromJob(long userId, String jobText) {
+        return requirementsFromJob(userId, jobText, LlmUse.COACHING);
+    }
+
+    /** As above, charged to {@code use}: interview practice reads a job description's requirements the same way (Decision 99). */
+    public List<Requirement> requirementsFromJob(long userId, String jobText, LlmUse use) {
         Map<String, Object> item = new LinkedHashMap<>();
         item.put("text", CoachingModel.string());
         item.put("kind", CoachingModel.oneOf(KINDS));
@@ -118,7 +123,7 @@ public class CoachingSteps {
         item.put("quote", CoachingModel.string());
         Map<String, Object> schema = CoachingModel.object(Map.of("requirements",
                 CoachingModel.array(CoachingModel.object(item), limits.maxRequirements() + 5)));
-        JsonNode reply = call(userId, "coaching_requirements", REQUIREMENT_RULES, jobBlock(jobText), schema);
+        JsonNode reply = call(use, userId, "coaching_requirements", REQUIREMENT_RULES, jobBlock(jobText), schema);
         List<Requirement> kept = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (JsonNode r : reply.path("requirements")) {
@@ -246,7 +251,7 @@ public class CoachingSteps {
     }
 
     /** The CV's lines worth comparing: three words or more, or a line that names a vocabulary term. At most 200. */
-    static List<String> cvLinesOf(String cvText, CoachingVocabulary vocabulary) {
+    public static List<String> cvLinesOf(String cvText, CoachingVocabulary vocabulary) {
         List<String> lines = new ArrayList<>();
         for (String line : cvText.split("\n")) {
             String l = line.strip();
@@ -321,7 +326,7 @@ public class CoachingSteps {
         return null;
     }
 
-    static double cosine(float[] a, float[] b) {
+    public static double cosine(float[] a, float[] b) {
         double dot = 0;
         double na = 0;
         double nb = 0;
@@ -616,7 +621,11 @@ public class CoachingSteps {
 
     /** One checked model call: the global places and queue, the student's budget and consent, and a JSON reply or a refusal. */
     private JsonNode call(long userId, String purpose, String rules, String prompt, Map<String, Object> schema) {
-        String raw = guard.generate(userId, () -> LlmCall.as(LlmUse.COACHING, userId, () -> model.complete(purpose,
+        return call(LlmUse.COACHING, userId, purpose, rules, prompt, schema);
+    }
+
+    private JsonNode call(LlmUse use, long userId, String purpose, String rules, String prompt, Map<String, Object> schema) {
+        String raw = guard.generate(userId, () -> LlmCall.as(use, userId, () -> model.complete(purpose,
                 List.of(new ChatMessage("system", rules), new ChatMessage("user", prompt)), schema, limits.maxTokens())));
         if (raw == null) {
             throw new StepFailed("This part was too long to finish. Try again, or use a shorter job description.");
@@ -629,7 +638,7 @@ public class CoachingSteps {
     }
 
     /** The job description as data: its own block, with the platform's tags taken out (v2 plan 6.8). */
-    static String jobBlock(String jobText) {
+    public static String jobBlock(String jobText) {
         return "[job_description]\n" + InputScreen.neutralise(jobText) + "\n[/job_description]";
     }
 
@@ -650,7 +659,7 @@ public class CoachingSteps {
     }
 
     /** One line, no control characters, cut to a length. */
-    static String clean(String value, int max) {
+    public static String clean(String value, int max) {
         String s = value == null ? "" : value.replaceAll("[\\p{Cntrl}]", " ").replaceAll("\\s+", " ").strip();
         return s.length() <= max ? s : s.substring(0, max).strip();
     }

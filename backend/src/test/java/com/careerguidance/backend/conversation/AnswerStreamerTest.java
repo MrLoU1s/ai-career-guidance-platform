@@ -76,20 +76,13 @@ class AnswerStreamerTest {
     }
 
     @Test
-    void anInterviewRefusalIsAnErrorEventWithItsOwnStatusAndWordsNotSomethingWentWrong() {
-        ByteArrayOutputStream tooLong = new ByteArrayOutputStream();
-        streamer.stream(tooLong, listener -> {
-            throw com.careerguidance.backend.assistant.InterviewRefusedException.tooLong(1201, 1200);
+    void aPracticeSessionOfVersionOneIsAnErrorEventWithItsOwnStatusAndWordsNotSomethingWentWrong() {
+        ByteArrayOutputStream earlier = new ByteArrayOutputStream();
+        streamer.stream(earlier, listener -> {
+            throw new com.careerguidance.backend.interview.InterviewExceptions.Earlier();
         });
-        assertThat(tooLong.toString(StandardCharsets.UTF_8)).isEqualTo("event: error\ndata: {\"status\":422,\"message\":"
-                + "\"Please keep your answer to 1200 characters or fewer. Yours has 1201.\"}\n\n");
-
-        ByteArrayOutputStream finished = new ByteArrayOutputStream();
-        streamer.stream(finished, listener -> {
-            throw com.careerguidance.backend.assistant.InterviewRefusedException.finished();
-        });
-        assertThat(finished.toString(StandardCharsets.UTF_8)).startsWith("event: error\ndata: {\"status\":409,\"message\":\"This practice "
-                + "session has finished.");
+        assertThat(earlier.toString(StandardCharsets.UTF_8)).startsWith("event: error\ndata: {\"status\":409,\"message\":\"This practice "
+                + "session was made by an earlier version");
     }
 
     @Test

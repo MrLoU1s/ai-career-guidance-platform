@@ -1,4 +1,4 @@
-package com.careerguidance.backend.assistant;
+package com.careerguidance.backend.interview;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -11,7 +11,6 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.careerguidance.backend.conversation.InterviewMethods;
 import com.careerguidance.backend.cvcoaching.CoachingChecks;
 
 /**
@@ -28,6 +27,10 @@ import com.careerguidance.backend.cvcoaching.CoachingChecks;
  * <p>Decision 87 amended the numbers after a full-length answer was refused: the ceiling follows the answer, the bracket limit is
  * fifteen words, the token cap is 360, and the rewrite is not streamed (the check runs on the finished text, so a draft would be shown
  * and then withdrawn).
+ *
+ * <p>Version 2 (Decision 99; M-31) relaxes the ceiling to the answer's length plus 60 words, up to 600, since the hosted model writes
+ * at length in seconds, and adds CV coaching's no-new-facts check beside this one ({@link InterviewCoach#stronger}). The request is
+ * now {@link InterviewCoach#STRONGER_RULES}; the heading, the failure sentence and the check are kept.
  */
 final class StrongerVersion {
 
@@ -38,21 +41,18 @@ final class StrongerVersion {
     static final String HEADING = "A stronger version of your answer, using only what you said:";
 
     /**
-     * Decision 83(g)(8): the reply when the check fails. Its last sentence is Decision 87(d)'s: interview practice reads every typed
-     * message as the answer to the question above, so the refusal says what the next message will be.
+     * Decision 83(g)(8): the reply when the check fails. Decision 87(d)'s last sentence ("whatever you type next is taken as your
+     * answer") is dropped: the stronger version is now a button on an answer, and the box always answers the question shown.
      */
-    static final String FAILED = "I couldn't write a stronger version using only what you said. The guidance above shows which parts to add "
-            + "next time. Whatever you type next is taken as your answer to the question above.";
+    static final String FAILED = "I couldn't write a stronger version using only what you said. The feedback above shows which parts to "
+            + "add next time.";
 
     /** An answer shorter than this many words gets no button: there is too little in it to rearrange (Decision 83(e)). */
     static final int MIN_ANSWER_WORDS = 20;
 
-    /** The cap on the rewrite, in tokens (Decision 87(a), raised from Decision 83(g)(8)'s 220). */
-    static final int MAX_TOKENS = 360;
-
-    /** Decision 87(a): the most words the rewrite is asked to have is the answer's own length plus {@link #ROOM}, up to this many. */
-    private static final int MOST_WORDS = 240;
-    private static final int ROOM = 40;
+    /** The most words the rewrite is asked to have is the answer's own length plus {@link #ROOM}, up to this many (M-31). */
+    private static final int MOST_WORDS = 600;
+    private static final int ROOM = 60;
     /** The check allows this many words more than the request asked for (Decision 83(g)(8)). */
     private static final int SLACK = 20;
     /** A bracketed instruction is at most this many words (Decision 87(b), raised from ten). */
@@ -92,30 +92,14 @@ final class StrongerVersion {
         return stripped.isEmpty() ? 0 : stripped.split("\\s+").length;
     }
 
-    /** Whether an answer is long enough to be offered a stronger version: 20 words or more, and not a skipped question. */
+    /** Whether an answer is long enough to be offered a stronger version: 20 words or more. */
     static boolean eligible(String answer) {
-        return answer != null && !com.careerguidance.backend.conversation.InterviewPrompt.isSkip(answer)
-                && wordCount(answer) >= MIN_ANSWER_WORDS;
+        return answer != null && wordCount(answer) >= MIN_ANSWER_WORDS;
     }
 
-    /** The most words the rewrite is asked to have: the answer's own length plus 40, up to 240 (Decision 87(a)). */
+    /** The most words the rewrite is asked to have: the answer's own length plus 60, up to 600 (M-31). */
     static int wordsAsked(String answer) {
         return Math.min(MOST_WORDS, wordCount(answer) + ROOM);
-    }
-
-    /**
-     * The request, sent after the conversation as the "Tell me more" request is, Decision 83(g)(8) word for word.
-     *
-     * @param k the number of the question the answer responded to
-     * @param method the method that question is judged by; its label and its parts fill the sentence
-     */
-    static String request(int k, InterviewMethods.Method method, int w) {
-        return "(Write a stronger version of the student's answer to question " + k + ", as the student would say it, in the first "
-                + "person. Use only what the student's answer says: add no event, person, place, organisation, number, skill or result "
-                + "that it does not mention. Arrange it by the " + method.label() + " method: " + method.parts() + ". Where the answer "
-                + "left out a part, put a short instruction in square brackets in its place, such as [Add what the result was], and do "
-                + "not fill it in. Keep the student's own words where you can, in no more than " + w + " words. Write only the "
-                + "stronger version: no guidance, no next question, no quotation marks and no passage numbers.)";
     }
 
     // ---- the check ---------------------------------------------------------------------------------------------------------

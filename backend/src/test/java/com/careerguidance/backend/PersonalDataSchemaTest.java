@@ -115,6 +115,10 @@ class PersonalDataSchemaTest {
         assertThat(jdbc.queryForObject("SELECT confdeltype FROM pg_constraint WHERE conrelid = 'coaching_runs'::regclass "
                 + "AND confrelid = 'job_descriptions'::regclass", String.class)).isEqualTo("n");
         edges.removeIf(edge -> edge.child().equals("coaching_runs") && edge.parent().equals("job_descriptions"));
+        // A practice session keeps its own copy of the job description too (Decision 99), and cascades from users the same way.
+        assertThat(jdbc.queryForObject("SELECT confdeltype FROM pg_constraint WHERE conrelid = 'interview_sessions'::regclass "
+                + "AND confrelid = 'job_descriptions'::regclass", String.class)).isEqualTo("n");
+        edges.removeIf(edge -> edge.child().equals("interview_sessions") && edge.parent().equals("job_descriptions"));
 
         // The check is not vacuous: today's student tables are found by walking the keys, including the two
         // recommendation tables Sprint 2 adds (task 5.3), which hang from the profile, not from users directly, and
@@ -122,7 +126,7 @@ class PersonalDataSchemaTest {
         assertThat(covered(edges)).contains("users", "student_profiles", "password_tokens", "conversations", "messages",
                 "recommendations", "recommendation_items", "cv_reviews", "job_descriptions", "coaching_runs", "student_facts",
                 "student_welcome", "conversation_summaries",
-                "interest_results", "interest_facets");
+                "interest_results", "interest_facets", "interview_sessions");
         // and the pilot's anonymous table is the one table outside the cascade, named above with its reason
         assertThat(covered(edges)).doesNotContain("interest_pilot_responses");
         assertThat(tables).contains("users", "kb_passages", "messages", "career_records", "recommendations",

@@ -1,4 +1,4 @@
-package com.careerguidance.backend.assistant;
+package com.careerguidance.backend.interview;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -6,11 +6,9 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
-import com.careerguidance.backend.conversation.InterviewMethods;
-
 /**
- * "Show me a stronger version" (Decision 83(e), (g)(8)): who is offered one, the request's words, and the check that keeps a rewrite to
- * what the student said. All plain text handling, so no model is needed.
+ * "Show me a stronger version" (Decision 83(e), (g)(8); relaxed by M-31, Decision 99): who is offered one, how long a rewrite may be,
+ * and the check that keeps a rewrite to what the student said. All plain text handling, so no model is needed.
  */
 class StrongerVersionTest {
 
@@ -34,17 +32,16 @@ class StrongerVersionTest {
         assertThat(StrongerVersion.eligible(ANSWER)).isTrue();
         assertThat(StrongerVersion.eligible("word ".repeat(20))).isTrue();
         assertThat(StrongerVersion.eligible("word ".repeat(19))).isFalse();
-        assertThat(StrongerVersion.eligible("Skip this question")).isFalse();
         assertThat(StrongerVersion.eligible(null)).isFalse();
     }
 
     @Test
-    void theWordsAskedForAreTheAnswersLengthPlusFortyUpToTwoHundredAndForty() {
-        assertThat(StrongerVersion.wordsAsked("word ".repeat(20))).isEqualTo(60);
-        assertThat(StrongerVersion.wordsAsked("word ".repeat(110))).isEqualTo(150);
-        assertThat(StrongerVersion.wordsAsked("word ".repeat(199))).isEqualTo(239);
-        assertThat(StrongerVersion.wordsAsked("word ".repeat(200))).isEqualTo(240);
-        assertThat(StrongerVersion.wordsAsked("word ".repeat(400))).isEqualTo(240);
+    void theWordsAskedForAreTheAnswersLengthPlusSixtyUpToSixHundred() {
+        assertThat(StrongerVersion.wordsAsked("word ".repeat(20))).isEqualTo(80);
+        assertThat(StrongerVersion.wordsAsked("word ".repeat(200))).isEqualTo(260);
+        assertThat(StrongerVersion.wordsAsked("word ".repeat(539))).isEqualTo(599);
+        assertThat(StrongerVersion.wordsAsked("word ".repeat(540))).isEqualTo(600);
+        assertThat(StrongerVersion.wordsAsked("word ".repeat(900))).isEqualTo(600);
     }
 
     /** A long answer of 175 words, the size at which the old ceiling of 150 words refused a rewrite (Decision 87's case). */
@@ -54,9 +51,8 @@ class StrongerVersionTest {
     @Test
     void aFullLengthAnswerIsAskedForMoreWordsThanItHasAndItsRewriteOfTheSameLengthPasses() {
         int words = StrongerVersion.wordsAsked(FULL_ANSWER);
-        assertThat(FULL_ANSWER.length()).isLessThanOrEqualTo(1200);
         assertThat(StrongerVersion.wordCount(FULL_ANSWER)).isEqualTo(175);
-        assertThat(words).isEqualTo(Math.min(240, StrongerVersion.wordCount(FULL_ANSWER) + 40));
+        assertThat(words).isEqualTo(StrongerVersion.wordCount(FULL_ANSWER) + 60);
         assertThat(words).isGreaterThan(StrongerVersion.wordCount(FULL_ANSWER));
 
         // a rewrite that keeps the whole answer and adds one instruction is within what was asked, and within the slack
@@ -75,27 +71,10 @@ class StrongerVersionTest {
     }
 
     @Test
-    void theRequestIsDecision83sWordsForTheMethodOfTheQuestion() {
-        assertThat(StrongerVersion.request(2, InterviewMethods.Method.STAR, 87)).isEqualTo(
-                "(Write a stronger version of the student's answer to question 2, as the student would say it, in the first person. "
-                        + "Use only what the student's answer says: add no event, person, place, organisation, number, skill or result "
-                        + "that it does not mention. Arrange it by the STAR method: situation, task, action, result. Where the answer "
-                        + "left out a part, put a short instruction in square brackets in its place, such as [Add what the result "
-                        + "was], and do not fill it in. Keep the student's own words where you can, in no more than 87 words. Write "
-                        + "only the stronger version: no guidance, no next question, no quotation marks and no passage numbers.)");
-        assertThat(StrongerVersion.request(1, InterviewMethods.Method.PRESENT_PAST_FUTURE, 60))
-                .contains("by the Present, Past, Future method: present, past, future.");
-        assertThat(StrongerVersion.request(3, InterviewMethods.Method.CAR, 60)).contains("by the CAR method: context, action, result.");
-        assertThat(StrongerVersion.request(4, InterviewMethods.Method.STRENGTH_EVIDENCE_VALUE, 60))
-                .contains("by the strength, evidence, value method: strength, evidence, value.");
-    }
-
-    @Test
-    void theFixedWordsAreDecision83sAndTheRefusalEndsWithDecision87sSentence() {
+    void theFixedWordsAreDecision83sAndTheRefusalNoLongerSpeaksOfTheNextMessage() {
         assertThat(StrongerVersion.HEADING).isEqualTo("A stronger version of your answer, using only what you said:");
-        assertThat(StrongerVersion.FAILED).isEqualTo("I couldn't write a stronger version using only what you said. The guidance above "
-                + "shows which parts to add next time. Whatever you type next is taken as your answer to the question above.");
-        assertThat(StrongerVersion.MAX_TOKENS).isEqualTo(360);
+        assertThat(StrongerVersion.FAILED).isEqualTo("I couldn't write a stronger version using only what you said. The feedback above "
+                + "shows which parts to add next time.");
     }
 
     @Test
@@ -175,7 +154,7 @@ class StrongerVersionTest {
 
     @Test
     void aFactInventedInLowerCaseIsNotCaughtAndTheLimitIsKnown() {
-        // Decision 83(e) states it: the check is lexical, and an embedding check is not built because its threshold needs a measurement
+        // Decision 83(e) states it: the check is lexical; CV coaching's fact check beside it (InterviewCoachTest) catches more
         assertThat(passes("I led a team of volunteers and won the best project award from the dean.")).isTrue();
     }
 

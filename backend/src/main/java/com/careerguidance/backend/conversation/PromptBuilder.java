@@ -154,34 +154,6 @@ public final class PromptBuilder {
             [/review]""";
 
     /**
-     * The interview section (item G3), added to the rules after the student section in a practice interview, Decision 69(c) word
-     * for word. {@code %s} is the career's title.
-     */
-    static final String INTERVIEW_SECTION = """
-
-
-            This conversation is a practice interview for the career of %s. You are the interviewer and a coach. The \
-            student's messages are answers to your questions, not questions for you, so rule 2 does not apply to them. If the \
-            student asks you something instead of answering, answer briefly from the passages and ask your question again. If \
-            the student skips a question, give no guidance and ask the next one.
-
-            Each answer is sent with the kind of question it answers and the method to judge it by. Use only that method, and \
-            the numbered passages that teach it. After each answer, write two parts, in this order:
-            1. Guidance, in two to four sentences, about this answer only: say which parts of that method the answer gave and \
-            which it left out, and one way to make it stronger. Speak to the student directly. Do not praise or rate the \
-            answer: never call it good, great or excellent.
-            2. A line that begins "Next question:" and then one question of the kind you are told to ask, unless you are told \
-            the interview is over. Instead of a new question you may ask one follow-up about the same answer, for instance when \
-            it left out its result.
-
-            Never write an answer for the student, an example answer, or sentences for them to say, and never invent \
-            experience they have not mentioned. The one exception is a request for a stronger version of the student's own \
-            answer: then rewrite only that answer, as the request says. Use quotation marks only for the student's own words. \
-            Never give a score, a mark, a grade or a rating, and never say whether the student is ready, would pass or would be hired. Never name an \
-            employer or ask about a particular employer. The student has been told that these methods come from careers \
-            services of universities in other countries, so you need not repeat where they come from.""";
-
-    /**
      * How earlier turns are carried (Decision 65). When {@code carryPassages} is on, each earlier question is shown to
      * the model with the passages it was answered from, exactly as it was shown then, so the new prompt extends the last
      * one and Ollama reads only what is new. At most {@code maxExchanges} turns are carried; past that the oldest
@@ -274,40 +246,12 @@ public final class PromptBuilder {
         return history.subList(0, Math.min(history.size(), 2 * exchanges + history.size() % 2));
     }
 
-    /**
-     * The earlier messages the prompt will carry, oldest first: the last turns, in whole student-and-answer pairs. A practice interview's
-     * "stronger version" and its reply (Decision 83(e)) are carried with the conversation but are not one of the turns the window counts:
-     * the window is sized so that the first answer and its passages never leave it during a session (see {@code AssistantProperties}), and
-     * a rewrite after every answer would push them out.
-     */
+    /** The earlier messages the prompt will carry, oldest first: the last turns, in whole student-and-answer pairs. */
     List<Message> carried(List<Message> history) {
         int size = history.size();
         int pairs = size / 2;
-        int counted = 0;
-        for (int j = 0; j < pairs; j++) {
-            counted += isRewritePair(history, size - 2 * j - 1) ? 0 : 1;
-        }
-        int keep = carry.carryPassages() ? carry.keep(counted) : Math.min(historyExchanges, counted);
-        int from = size;
-        int kept = 0;
-        for (int j = 0; j < pairs; j++) {
-            boolean rewrite = isRewritePair(history, size - 2 * j - 1);
-            if (!rewrite && kept == keep) {
-                break;
-            }
-            kept += rewrite ? 0 : 1;
-            from = size - 2 * (j + 1);
-        }
-        // a rewrite at the old end belongs to an answer the window has dropped
-        while (from < size && isRewritePair(history, from + 1)) {
-            from += 2;
-        }
-        return history.subList(from, size);
-    }
-
-    /** Whether the message at {@code answerIndex} is the reply to a press of "Show me a stronger version". */
-    private static boolean isRewritePair(List<Message> history, int answerIndex) {
-        return InterviewPrompt.isRewriteReply(history.get(answerIndex));
+        int keep = carry.carryPassages() ? carry.keep(pairs) : Math.min(historyExchanges, pairs);
+        return history.subList(size - 2 * keep, size);
     }
 
     /** The keys of the passages the carried turns were answered from; the caller loads their text for {@code build}. */
@@ -371,7 +315,7 @@ public final class PromptBuilder {
         Map<Integer, Prompt.Shown> shown = new LinkedHashMap<>();
         List<ChatMessage> messages = opening(history, stable,
                 reviewBlock == null || reviewBlock.isBlank() ? null : REVIEW_SECTION.formatted(reviewBlock), carriedPassages,
-                shown, null);
+                shown);
         int first = PassageNumbers.next(history);
         showCurrent(shown, passages, first);
         messages.add(ChatMessage.user(passagesAndQuestion(question, passages, first)));
@@ -394,64 +338,6 @@ public final class PromptBuilder {
         showCurrent(shown, passages, first);
         messages.add(ChatMessage.user(passagesBlock(passages, first) + "\n" + request));
         return new Prompt(messages, first, shown);
-    }
-
-    /**
-     * The prompt for one turn of a practice interview (item G3; Decision 69(c)): the rules, the student block and the interview
-     * section, the earlier turns each rendered with the question it answered, then this answer. The passages are shown once, with
-     * the first answer (pass them then, and null afterwards): later turns carry them with the conversation (Decision 65) and read
-     * only the new answer.
-     *
-     * @param passages the interview's fixed passages for the first answer, or null once they have been shown
-     * @param history the conversation so far, starting with the opening message, which holds the first question
-     */
-    public Prompt composeInterview(Interview interview, List<RetrievedPassage> passages, String answer, List<Message> history,
-            String studentBlock, Map<String, RetrievedPassage> carriedPassages) {
-        Map<Integer, Prompt.Shown> shown = new LinkedHashMap<>();
-        List<ChatMessage> messages = opening(history, Stable.of(studentBlock), INTERVIEW_SECTION.formatted(interview.title()),
-                carriedPassages, shown, interview);
-        int first = PassageNumbers.next(history);
-        String turn = InterviewPrompt.turn(history, history.size(), answer, InterviewPrompt.ordinal(history, history.size() - 1) + 1,
-                interview.planned(), interview.plan());
-        if (passages == null || passages.isEmpty()) {
-            messages.add(ChatMessage.user(turn));
-        } else {
-            showCurrent(shown, passages, first);
-            messages.add(ChatMessage.user(passagesBlock(passages, first) + "\n" + turn));
-        }
-        return new Prompt(messages, first, shown);
-    }
-
-    /**
-     * The prompt for a stronger version of the student's latest answer in a practice interview (Decision 83(e), (g)(8)): the conversation
-     * as it stands, with the same rules and student block as the turn that gave the guidance, then the fixed request in place of an
-     * answer, as the "Tell me more" request follows its passages. The passages were shown with the first answer and are carried.
-     *
-     * @param request {@code StrongerVersion.request(...)}, already worded
-     */
-    public Prompt composeRewrite(Interview interview, List<Message> history, String studentBlock,
-            Map<String, RetrievedPassage> carriedPassages, String request) {
-        Map<Integer, Prompt.Shown> shown = new LinkedHashMap<>();
-        List<ChatMessage> messages = opening(history, Stable.of(studentBlock), INTERVIEW_SECTION.formatted(interview.title()),
-                carriedPassages, shown, interview);
-        messages.add(ChatMessage.user(request));
-        return new Prompt(messages, PassageNumbers.next(history), shown);
-    }
-
-    /**
-     * What a practice interview adds to the prompt: the career's title, the number of questions planned and the kinds of question
-     * in order (Decision 74), from which the kind of each next question is known.
-     */
-    public record Interview(String title, int planned, List<InterviewMethods.Type> plan) {
-
-        public Interview {
-            plan = plan == null || plan.isEmpty() ? List.of(InterviewMethods.Type.EXAMPLE) : List.copyOf(plan);
-        }
-
-        /** A session that asks examples only, as every session did before kinds of question existed. */
-        public Interview(String title, int planned) {
-            this(title, planned, null);
-        }
     }
 
     private static void showCurrent(Map<Integer, Prompt.Shown> shown, List<RetrievedPassage> passages, int first) {
@@ -486,7 +372,7 @@ public final class PromptBuilder {
             return null;
         }
         Map<Integer, Prompt.Shown> shown = new LinkedHashMap<>();
-        List<ChatMessage> messages = opening(history, stable, null, loaded, shown, null);
+        List<ChatMessage> messages = opening(history, stable, null, loaded, shown);
         int first = PassageNumbers.first(parent);
         for (Grounding.Passage stored : parent.getGrounding().retrieved()) {
             shown.put(PassageNumbers.numberOf(first, stored.rank()), new Prompt.Shown(stored, true));
@@ -497,7 +383,7 @@ public final class PromptBuilder {
     }
 
     /**
-     * The rules, then the student, memory and summary sections, then the section a flow adds (the review's or the interview's),
+     * The rules, then the student, memory and summary sections, then the section a flow adds (the review's),
      * already formatted.
      */
     private String rulesWith(Stable stable, String flowSection) {
@@ -525,39 +411,18 @@ public final class PromptBuilder {
      * The rules, the student block and the carried turns: everything above the new message.
      *
      * @param flowSection the section a flow adds after the student section, formatted, or null
-     * @param interview set in a practice interview, where a carried answer is shown with the question it answered
      */
     private List<ChatMessage> opening(List<Message> history, Stable stable, String flowSection,
-            Map<String, RetrievedPassage> loaded, Map<Integer, Prompt.Shown> shown, Interview interview) {
+            Map<String, RetrievedPassage> loaded, Map<Integer, Prompt.Shown> shown) {
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(ChatMessage.system(rulesWith(stable, flowSection)));
         List<Message> carriedMessages = carried(history);
-        int start = history.size() - carriedMessages.size();
         // an answer the platform composed from the student's interest result is never carried into a prompt (Decision 83(c))
         List<Message> earlier = carriedMessages;
         for (int i = 0; i < earlier.size(); i++) {
             Message message = earlier.get(i);
             if (message.getSender() != Message.Sender.STUDENT) {
                 messages.add(ChatMessage.assistant(message.getContent()));
-            } else if (interview != null && InterviewPrompt.isRewriteRequest(message)) {
-                // the press of "Show me a stronger version" is carried as the request the model was sent (Decision 83(e); Decision 65)
-                messages.add(ChatMessage.user(InterviewPrompt.rewriteRequestOf(message)));
-            } else if (interview != null && i + 1 < earlier.size() && !InterviewPrompt.answeredByInterview(earlier.get(i + 1))) {
-                // answered by something else (the fixed reply to a student in distress): not an answer of the interview, so it is
-                // shown as it was said and uses up no question
-                messages.add(ChatMessage.user(message.getContent()));
-            } else if (interview != null) {
-                Message answer = i + 1 < earlier.size() ? earlier.get(i + 1) : null;
-                List<RetrievedPassage> passages = passagesOf(answer, loaded);
-                int first = PassageNumbers.first(answer);
-                String turn = InterviewPrompt.turn(history, start + i, message.getContent(),
-                        InterviewPrompt.ordinal(history, start + i), interview.planned(), interview.plan());
-                messages.add(ChatMessage.user(passages == null ? turn : passagesBlock(passages, first) + "\n" + turn));
-                if (passages != null) {
-                    for (Grounding.Passage stored : answer.getGrounding().retrieved()) {
-                        shown.put(PassageNumbers.numberOf(first, stored.rank()), new Prompt.Shown(stored, false));
-                    }
-                }
             } else if (!carry.carryPassages()) {
                 messages.add(ChatMessage.user(message.getContent()));
             } else if (MoreRequest.isMoreMessage(message)) {

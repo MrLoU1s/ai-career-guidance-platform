@@ -61,8 +61,9 @@ public class NextStepSuggestion {
         if (reviews == null || reviews == 0) {
             return NextStep.open(NextStep.CV_REVIEW, REVIEW_FOR + title, careerId);
         }
-        Integer sessions = jdbc.queryForObject("SELECT count(*) FROM conversations WHERE user_id = ? AND kind = 'INTERVIEW'",
-                Integer.class, userId);
+        // a session of version 1 (a conversation) or of version 2 (Decision 99)
+        Integer sessions = jdbc.queryForObject("SELECT count(*) FROM (SELECT user_id FROM conversations WHERE kind = 'INTERVIEW' "
+                + "UNION ALL SELECT user_id FROM interview_sessions) s WHERE s.user_id = ?", Integer.class, userId);
         if (sessions == null || sessions == 0) {
             return NextStep.open(NextStep.INTERVIEW, PRACTISE_FOR + title, careerId);
         }

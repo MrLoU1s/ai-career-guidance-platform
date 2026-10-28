@@ -67,7 +67,7 @@ public final class CoachingChecks {
     }
 
     /** As {@link #flat}, lower case, with curly quotes and long dashes made plain: the form two texts are compared in. */
-    static String comparable(String text) {
+    public static String comparable(String text) {
         return flat(text).toLowerCase(Locale.ROOT).replace('’', '\'').replace('‘', '\'').replace('“', '"').replace('”', '"')
                 .replace('–', '-').replace('—', '-');
     }
@@ -131,7 +131,7 @@ public final class CoachingChecks {
      * The facts {@code rewrite} holds that {@code original} does not (C5): a number, a name, a tool or an organisation the student
      * never wrote. Empty means the rewrite may be shown. A fact counts as present when the original holds it anywhere, in any case.
      */
-    static List<String> addedFacts(String original, String rewrite, CoachingVocabulary vocabulary) {
+    public static List<String> addedFacts(String original, String rewrite, CoachingVocabulary vocabulary) {
         String source = comparable(original);
         String sourceDigits = source.replace(",", "");
         // A term the original already names, written another way ("Microsoft Excel" for "excel"), adds nothing: its words are excused.

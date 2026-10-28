@@ -26,34 +26,13 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param supportCheck item T3
  * @param tools the guidance turn's tool loop (Decision 92(a))
  * @param background section 3.8: background jobs
- * @param interview item G3: the practice interview's length, caps and passages (Decision 69(c))
  */
 @ConfigurationProperties("app.assistant")
 public record AssistantProperties(@DefaultValue Screen screen, @DefaultValue EntitySettings entities,
         @DefaultValue StudentBlock studentBlock, @DefaultValue Memory memory,
         @DefaultValue Summary summary, @DefaultValue Prompt prompt, @DefaultValue Streaming streaming,
         @DefaultValue Answer answer, @DefaultValue Citations citations, @DefaultValue SupportCheck supportCheck,
-        @DefaultValue Tools tools, @DefaultValue Background background,
-        @DefaultValue Interview interview) {
-
-    /**
-     * Checked as the backend starts, so a setting that would break a session fails at once (Decision 69(c)): the first answer
-     * of an interview is sent with the passages, which are never sent again, so it and its reply must stay in the window for the
-     * whole session; and the passages are carried only when carrying is on.
-     */
-    public AssistantProperties {
-        if (interview != null && prompt != null) {
-            if (interview.questions() > prompt.carriedExchanges()) {
-                throw new IllegalStateException("app.assistant.interview.questions (" + interview.questions() + ") must be no more "
-                        + "than app.assistant.prompt.carried-exchanges (" + prompt.carriedExchanges() + "): the first answer and "
-                        + "its passages must not leave the prompt during a session.");
-            }
-            if (!prompt.carryPassages()) {
-                throw new IllegalStateException("app.assistant.prompt.carry-passages must be on: an interview's passages are "
-                        + "sent once, with the first answer, and carried after it.");
-            }
-        }
-    }
+        @DefaultValue Tools tools, @DefaultValue Background background) {
 
     /** @param rulesFile the distress, pay and tripwire patterns, relative to the datasets folder */
     public record Screen(@DefaultValue("assistant/screen-rules.json") String rulesFile) {
@@ -177,71 +156,4 @@ public record AssistantProperties(@DefaultValue Screen screen, @DefaultValue Ent
     public record Background(@DefaultValue("true") boolean enabled) {
     }
 
-    /**
-     * @param questions the planned number of questions, a follow-up counting as one (FR-06's configured length; Decision 69(c)
-     *        starts at 5). It must be no more than {@code prompt.carried-exchanges}
-     * @param maxTokens the cap on one reply; the longest in the look was 87 tokens and the label must not be cut off (240 on the
-     *        slow model, 500 since plan M-07)
-     * @param maxAnswerChars the longest answer accepted (about 200 words, some 12 s of reading on the server); a longer one is
-     *        refused before anything is generated. All provisional until the freeze
-     * @param sections the passages shown once with the first answer, each {@code document#section-slug}; {@code {profile}}
-     *        stands for the career's own profile document
-     */
-    public record Interview(@DefaultValue("5") int questions, @DefaultValue("500") int maxTokens,
-            @DefaultValue("1200") int maxAnswerChars, List<String> sections, List<String> plan, Map<String, List<String>> methods) {
-
-        /** In a section key, the career's profile document: {@code profile-c014} for C014. */
-        public static final String PROFILE = "{profile}";
-
-        /** Read with the first answer: the career itself and the common questions. A method's passages are read when it is first used. */
-        static final List<String> STARTING = List.of(PROFILE + "#what-this-career-is", PROFILE + "#skills-the-work-draws-on",
-                "common-interview-questions#questions-about-your-work-history",
-                "common-interview-questions#questions-about-your-strengths");
-
-        /** The kinds of question in order (Decision 74); a session longer than the plan goes round it again. */
-        static final List<String> STARTING_PLAN = List.of("INTRODUCTION", "EXAMPLE", "STRENGTHS", "EXAMPLE", "EXAMPLE");
-
-        /** For each method (by {@link com.careerguidance.backend.conversation.InterviewMethods.Method#key()}), the passages that teach it. */
-        static final Map<String, List<String>> STARTING_METHODS = Map.of(
-                "star", List.of("star-method#what-star-stands-for", "star-method#how-to-use-it"),
-                "car", List.of("car-method#what-the-three-parts-mean", "car-method#choosing-and-shaping-examples"),
-                "present-past-future", List.of("present-past-future-method#the-three-parts",
-                        "present-past-future-method#length-and-delivery"),
-                "strength-evidence-value", List.of("strengths-question-method#the-three-steps",
-                        "strengths-question-method#mistakes-to-avoid"));
-
-        public Interview {
-            if (questions < 1 || maxTokens < 1 || maxAnswerChars < 1) {
-                throw new IllegalStateException("app.assistant.interview: questions, max-tokens and max-answer-chars must be "
-                        + "at least 1.");
-            }
-            sections = sections == null || sections.isEmpty() ? STARTING : List.copyOf(sections);
-            plan = plan == null || plan.isEmpty() ? STARTING_PLAN : List.copyOf(plan);
-            for (String kind : plan) {
-                if (com.careerguidance.backend.conversation.InterviewMethods.Type.of(kind, null) == null) {
-                    throw new IllegalStateException("app.assistant.interview.plan: " + kind + " is not a kind of question; use "
-                            + "INTRODUCTION, EXAMPLE or STRENGTHS.");
-                }
-            }
-            Map<String, List<String>> merged = new java.util.LinkedHashMap<>(STARTING_METHODS);
-            if (methods != null) {
-                methods.forEach((key, keys) -> {
-                    if (keys != null && !keys.isEmpty()) {
-                        merged.put(key, List.copyOf(keys));
-                    }
-                });
-            }
-            methods = Map.copyOf(merged);
-        }
-
-        /** The plan as kinds of question. */
-        public List<com.careerguidance.backend.conversation.InterviewMethods.Type> planTypes() {
-            return plan.stream().map(kind -> com.careerguidance.backend.conversation.InterviewMethods.Type.of(kind, null)).toList();
-        }
-
-        /** The passages that teach a method; none if the setting names none for it. */
-        public List<String> methodSections(com.careerguidance.backend.conversation.InterviewMethods.Method method) {
-            return methods.getOrDefault(method.key(), List.of());
-        }
-    }
 }
