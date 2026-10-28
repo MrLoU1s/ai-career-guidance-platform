@@ -15,8 +15,16 @@ import {
   LOADING,
   PRACTISE_AN_INTERVIEW,
   REVIEW_MY_CV,
+  DIFFERENT_HEADING,
+  INTERESTED,
+  NOT_FOR_ME,
+  SET_ASIDE_HEADING,
+  SHOW_AGAIN,
   SUBTITLE,
+  TAKE_HEADING,
+  WHY_HEADING,
   chatQuestion,
+  setAsideNow,
 } from '../recommendationsText.js'
 import { deferred, reply, stubApi } from '../test/helpers.js'
 
@@ -177,7 +185,7 @@ describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
     expect(card('Actuary')).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('shows no score, percentage, label, explanation, save, history, sort or refresh control', async () => {
+  it('shows no score, percentage, label, save, history, sort or refresh control', async () => {
     const user = userEvent.setup()
     open(ranked())
     await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
@@ -186,11 +194,13 @@ describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
     }
 
     const main = screen.getByRole('main')
-    expect(main.textContent).not.toMatch(/score|similar|percent|%|match|\bfit\b|why|explain|save|bookmark|past recommendations|previous|sort|filter|refresh|competitive/i)
-    // The only buttons are the five card headers: nothing to save, sort or refresh.
+    expect(main.textContent).not.toMatch(/score|similar|percent|%|match|\bfit\b|save|bookmark|past recommendations|previous|sort|filter|refresh|competitive/i)
+    // The only buttons are the five card headers and, on each open card, "Why this might suit you" (Decision 94 option 6): nothing
+    // to save, sort or refresh. A student whose memory is off has no marks to press.
     expect(within(main).getAllByRole('button').map((button) => button.getAttribute('aria-expanded'))).toEqual(
-      Array(5).fill('true'),
+      Array(5).fill(['true', 'false']).flat(),
     )
+    expect(within(main).getAllByRole('button', { name: WHY_HEADING })).toHaveLength(5)
     // The only links are the way back to the profile and, per open card, interview practice and the CV review of that career
     // and "Ask in chat": each opens a module with the career, and none shows a result. A student who has not taken the interest
     // check is also invited to (Decision 83).
@@ -636,5 +646,100 @@ describe('Careers linked to your interests (Decision 83(b), (g)(5))', () => {
     await screen.findByRole('list', { name: LIST_HEADING })
 
     expect(document.body.textContent).not.toMatch(/(score|percent|fit)|%/i)
+  })
+})
+
+// ===== Decision 94: marks, the explanation, the different direction, the careers set aside ===========================
+
+const EXPLAINED = {
+  careerId: 'C010',
+  title: 'Accountant',
+  why: 'You said you enjoy working with numbers, and this work is about preparing and checking accounts.',
+  whatItTakes: 'You have not shown auditing yet; a course unit in auditing would build it.',
+  skillsNotShown: ['Auditing'],
+  entryRoutes: 'How to become a Accountant, as recorded.',
+}
+const DIFFERENT = career(6, 'Chef', { careerId: 'C219' })
+const fused = (extra = {}) => ({
+  'POST /api/recommendations': reply(200, { results: FIVE, different: DIFFERENT, setAside: [], marking: true, ...extra }),
+})
+
+describe('Recommendations, version 2 (Decision 94)', () => {
+  it('writes "Why this might suit you" only when tapped, once, with the skills not shown and no score', async () => {
+    const user = userEvent.setup()
+    open({ ...fused(), 'POST /api/recommendations/C010/explanation': reply(200, EXPLAINED) })
+    await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
+    expect(api.calls).not.toContain('POST /api/recommendations/C010/explanation')
+
+    const why = screen.getAllByRole('button', { name: WHY_HEADING })[0]
+    await user.click(why)
+    expect(await screen.findByText(EXPLAINED.why)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 4, name: TAKE_HEADING })).toBeInTheDocument()
+    expect(screen.getByText(EXPLAINED.whatItTakes)).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: /does not show yet/ })).toHaveTextContent('Auditing')
+    expect(why).toHaveAttribute('aria-expanded', 'true')
+
+    await user.click(why)
+    await user.click(why)
+    expect(api.calls.filter((c) => c === 'POST /api/recommendations/C010/explanation')).toHaveLength(1)
+    expect(screen.getByRole('main').textContent).not.toMatch(/score|percent|%|\bfit\b|match/i)
+  })
+
+  it('marks a career Interested and clears it, in the student\'s memory', async () => {
+    const user = userEvent.setup()
+    open({ ...fused(), 'PUT /api/recommendations/C010/mark': reply(204) })
+    await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
+
+    const interested = screen.getByRole('button', { name: INTERESTED })
+    expect(interested).toHaveAttribute('aria-pressed', 'false')
+    await user.click(interested)
+    await waitFor(() => expect(interested).toHaveAttribute('aria-pressed', 'true'))
+    await user.click(interested)
+    await waitFor(() => expect(interested).toHaveAttribute('aria-pressed', 'false'))
+    expect(api.calls.filter((c) => c === 'PUT /api/recommendations/C010/mark')).toHaveLength(2)
+  })
+
+  it('sets a career aside at once and brings it back', async () => {
+    const user = userEvent.setup()
+    open({ ...fused(), 'PUT /api/recommendations/C010/mark': reply(204) })
+    await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
+
+    await user.click(screen.getByRole('button', { name: NOT_FOR_ME }))
+    expect(await screen.findByText(setAsideNow('Accountant'))).toBeInTheDocument()
+    const ranked = screen.getByRole('list', { name: 'Careers in rank order' })
+    expect(within(ranked).queryByText('Accountant')).not.toBeInTheDocument()
+    const aside = screen.getByRole('list', { name: SET_ASIDE_HEADING })
+    expect(aside).toHaveTextContent('Accountant')
+
+    await user.click(within(aside).getByRole('button', { name: `${SHOW_AGAIN}: Accountant` }))
+    await waitFor(() => expect(screen.queryByRole('list', { name: SET_ASIDE_HEADING })).not.toBeInTheDocument())
+    expect(within(screen.getByRole('list', { name: 'Careers in rank order' })).getByText('Accountant')).toBeInTheDocument()
+  })
+
+  it('shows the server\'s words when a mark is refused, and changes nothing', async () => {
+    const user = userEvent.setup()
+    const refused = 'Marking careers uses your memory, which is off. Switch it on in your Profile to mark careers.'
+    open({ ...fused(), 'PUT /api/recommendations/C010/mark': reply(409, { status: 409, detail: refused }) })
+    await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
+
+    await user.click(screen.getByRole('button', { name: NOT_FOR_ME }))
+    expect(await screen.findByText(refused)).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Careers in rank order' })).getByText('Accountant')).toBeInTheDocument()
+  })
+
+  it('offers no marks when the student\'s memory is off', async () => {
+    open(fused({ marking: false }))
+    await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
+    expect(screen.queryByRole('button', { name: INTERESTED })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: NOT_FOR_ME })).not.toBeInTheDocument()
+  })
+
+  it('shows the different direction after the list, with no word about how well it suits, and the careers set aside', async () => {
+    open(fused({ setAside: [{ careerId: 'C999', title: 'Surgeon' }] }))
+    await screen.findByRole('heading', { level: 2, name: DIFFERENT_HEADING })
+
+    expect(within(screen.getByRole('list', { name: DIFFERENT_HEADING })).getByText('Chef')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: SET_ASIDE_HEADING })).toHaveTextContent('Surgeon')
+    expect(document.body.textContent).not.toMatch(/score|percent|%|\bfit\b|match|suits you best|ideal/i)
   })
 })

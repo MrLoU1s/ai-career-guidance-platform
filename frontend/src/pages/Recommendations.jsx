@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, SquarePen } from 'lucide-react'
 import { Link } from 'react-router'
 
-import { recommend, recommendCloseToNote, recommendLinkedToInterests } from '../api.js'
+import { explainCareer, markCareer, recommend, recommendCloseToNote, recommendLinkedToInterests } from '../api.js'
 import { CLOSE_HEADING, CLOSE_LOADING, CLOSE_NONE, CLOSE_SUBTITLE } from '../aspiration.js'
 import { ErrorMessage, Notice, TextLink, primaryActionClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
@@ -18,27 +18,50 @@ import {
 } from '../interestText.js'
 import {
   ASK_IN_CHAT,
+  DIFFERENT_HEADING,
+  DIFFERENT_SUBTITLE,
   EDIT_PROFILE,
+  EXPLAIN_LOADING,
+  EXPLAIN_SOURCE,
   HEADING_WHILE_WAITING,
+  INTERESTED,
   LOADING,
+  MARKS_HELP,
+  MARKS_LABEL,
+  NOT_FOR_ME,
+  NOT_SHOWN_LABEL,
   PRACTISE_AN_INTERVIEW,
   REVIEW_MY_CV,
   ROUTES_LABEL,
+  SET_ASIDE_HEADING,
+  SET_ASIDE_HELP,
+  SHOW_AGAIN,
   SKILLS_LABEL,
   SUBTITLE,
+  TAKE_HEADING,
+  WHY_HEADING,
   chatQuestion,
   heading,
+  setAsideNow,
 } from '../recommendationsText.js'
 
-// FR-04 / UC-04, screen S10 (Figure 4.12). Opening the screen is the request: the server ranks the stored profile,
+// FR-04 / UC-04, screen S10 (Figure 4.12). Opening the screen is the request: the server ranks everything the student confirmed,
 // stores the result and sends back the careers in rank order. Each card shows the career's own fields and any route
-// notes, exactly as sent. There is no score, percentage, label or explanation to show, because the server sends none
-// (FR-04 Not output), and no save control, history, filter, sort or refresh: no requirement covers one. A new visit is
-// a new request. Beneath it, in this order and never repeating a career: "Careers linked to your interests" (Decision 83), the
+// notes, exactly as sent. There is no score, percentage or label to show, because the server sends none (FR-04 Not output), and no
+// save control, history, filter, sort or refresh: no requirement covers one. A new visit is a new request. Decision 94 adds, on the
+// main list's cards: "Interested" and "Not for me" (option 5; kept in the student's memory on the click, so shown only when memory is
+// on), and "Why this might suit you", written on a tap (option 6); after the list, one career from another area of work (option 7) and
+// the careers the student set aside, each of which can be brought back. Beneath it, in this order and never repeating a career: "Careers linked to your interests" (Decision 83), the
 // careers whose O*NET occupation has the shape of the student's interest check result, each with the reason it is listed and no
 // score, or an invitation to take the check; and "Careers close to what you said you enjoy" (Decision 73).
 export function Recommendations() {
-  const [view, setView] = useState({ state: 'loading', results: [], error: null, status: null })
+  const [view, setView] = useState({ state: 'loading', results: [], different: null, marking: false, error: null, status: null })
+  // Decision 94 option 5: the student's marks, by career, and the careers set aside. A mark changes the list only on the next visit;
+  // a career set aside now leaves the screen at once.
+  const [marks, setMarks] = useState({})
+  const [setAside, setSetAside] = useState([])
+  const [markError, setMarkError] = useState(null)
+  const [justSetAside, setJustSetAside] = useState(null)
   // The first card is open on arrival, as drawn; each card then opens and closes on its own.
   const [open, setOpen] = useState(() => new Set(['career-1']))
   // Decision 73: careers close to the note the student kept, asked for once the main list is shown. 'none' is a student with no note.
@@ -57,7 +80,17 @@ export function Recommendations() {
     requested.current = true
     recommend()
       .then((body) => {
-        setView({ state: 'ready', results: body.results, error: null, status: null })
+        setView({
+          state: 'ready',
+          results: body.results,
+          different: body.different ?? null,
+          marking: body.marking === true,
+          error: null,
+          status: null,
+        })
+        const marked = [...body.results, ...(body.different ? [body.different] : [])]
+        setMarks(Object.fromEntries(marked.map((c) => [c.careerId, c.mark ?? null])))
+        setSetAside(body.setAside ?? [])
         setLinked({ state: 'loading', results: [], takenAt: null, ordered: false, error: null })
         recommendLinkedToInterests()
           .then((third) =>
@@ -88,9 +121,47 @@ export function Recommendations() {
           )
       })
       .catch((failure) =>
-        setView({ state: 'failed', results: [], error: describe(failure), status: failure?.status ?? null }),
+        setView({
+          state: 'failed',
+          results: [],
+          different: null,
+          marking: false,
+          error: describe(failure),
+          status: failure?.status ?? null,
+        }),
       )
   }, [])
+
+  // One mark at a time; the server's refusal is shown in its own words and nothing changes on the screen.
+  function mark(career, value) {
+    setMarkError(null)
+    markCareer(career.careerId, value)
+      .then(() => {
+        if (value === 'not-for-me') {
+          setSetAside((current) => [
+            ...current.filter((c) => c.careerId !== career.careerId),
+            { careerId: career.careerId, title: career.title },
+          ])
+          setJustSetAside(career.title)
+        }
+        setMarks((current) => ({ ...current, [career.careerId]: value === 'interested' ? 'interested' : null }))
+      })
+      .catch((failure) => setMarkError(describe(failure)))
+  }
+
+  function bringBack(career) {
+    setMarkError(null)
+    markCareer(career.careerId, null)
+      .then(() => {
+        setSetAside((current) => current.filter((c) => c.careerId !== career.careerId))
+        setJustSetAside(null)
+      })
+      .catch((failure) => setMarkError(describe(failure)))
+  }
+
+  const setAsideIds = new Set(setAside.map((c) => c.careerId))
+  const mainShown = view.results.filter((career) => !setAsideIds.has(career.careerId))
+  const different = view.different && !setAsideIds.has(view.different.careerId) ? view.different : null
 
   function toggle(key) {
     setOpen((current) => {
@@ -105,7 +176,7 @@ export function Recommendations() {
   }
 
   // Each later list adds careers; one an earlier list already shows is not repeated, and the rest are numbered from 1.
-  const shown = new Set(view.results.map((career) => career.careerId))
+  const shown = new Set([...view.results, ...(view.different ? [view.different] : [])].map((career) => career.careerId))
   const linkedHere = linked.results.filter((career) => !shown.has(career.careerId))
   linkedHere.forEach((career) => shown.add(career.careerId))
   const closer = close.results.filter((career) => !shown.has(career.careerId))
@@ -136,11 +207,55 @@ export function Recommendations() {
 
       {view.state === 'ready' && (
         <ol aria-label="Careers in rank order" className="flex flex-col gap-4">
-          {view.results.map((career) => (
+          {mainShown.map((career) => (
             <CareerCard key={career.careerId} career={career} position={career.rank} prefix="career"
-              isOpen={open.has(`career-${career.rank}`)} onToggle={toggle} />
+              isOpen={open.has(`career-${career.rank}`)} onToggle={toggle} explainable
+              marking={view.marking} mark={marks[career.careerId] ?? null} onMark={mark} />
           ))}
         </ol>
+      )}
+      {markError && <ErrorMessage>{markError}</ErrorMessage>}
+      {justSetAside && (
+        <p role="status" className="text-muted-ink">
+          {setAsideNow(justSetAside)}
+        </p>
+      )}
+
+      {/* Decision 94 option 7: one career from an area of work the list does not reach; no word about how well it suits. */}
+      {view.state === 'ready' && different && (
+        <section aria-labelledby="different-heading" className="flex flex-col gap-4">
+          <div className="flex max-w-2xl flex-col gap-2">
+            <h2 id="different-heading" className="text-2xl">
+              {DIFFERENT_HEADING}
+            </h2>
+            <p className="text-muted-ink">{DIFFERENT_SUBTITLE}</p>
+          </div>
+          <ol aria-label={DIFFERENT_HEADING} className="flex flex-col gap-4">
+            <CareerCard career={different} position={1} prefix="different" level="h3" isOpen={open.has('different-1')}
+              onToggle={toggle} explainable marking={view.marking} mark={marks[different.careerId] ?? null} onMark={mark} />
+          </ol>
+        </section>
+      )}
+
+      {/* The careers the student marked "Not for me": left out of the list, and each can be brought back. */}
+      {view.state === 'ready' && setAside.length > 0 && (
+        <section aria-labelledby="set-aside-heading" className="flex flex-col gap-2">
+          <h2 id="set-aside-heading" className="text-2xl">
+            {SET_ASIDE_HEADING}
+          </h2>
+          <p className="text-muted-ink">{SET_ASIDE_HELP}</p>
+          <ul aria-label={SET_ASIDE_HEADING} className="flex flex-col gap-2">
+            {setAside.map((career) => (
+              <li key={career.careerId} className="flex flex-wrap items-center gap-4">
+                <span>{career.title}</span>
+                <button type="button" onClick={() => bringBack(career)} className={markClass}
+                  aria-label={`${SHOW_AGAIN}: ${career.title}`}>
+                  {SHOW_AGAIN}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {/* Decision 83: the third list, after the first. A student who has not taken the check is invited to; nothing else is said. */}
@@ -216,6 +331,83 @@ export function Recommendations() {
 }
 
 const retakeClass = 'rounded-lg border border-primary px-4 py-2 text-ink transition duration-200 hover:bg-muted-bg'
+// At least 44 px tall, as every tap target on a phone (v2 plan 6.13).
+const markClass =
+  'min-h-11 rounded-lg border border-primary px-4 py-2 text-ink transition duration-200 hover:bg-muted-bg aria-pressed:bg-tint'
+
+// Decision 94 option 6: the two parts written on a tap, once; the skills not shown and the route come from the record, not the model.
+function CareerExplanation({ career }) {
+  const [state, setState] = useState({ state: 'closed', body: null, error: null })
+  const regionId = `explain-${career.careerId}`
+
+  function show() {
+    if (state.state === 'ready') {
+      setState((current) => ({ ...current, state: 'hidden' }))
+      return
+    }
+    if (state.state === 'hidden') {
+      setState((current) => ({ ...current, state: 'ready' }))
+      return
+    }
+    if (state.state === 'loading') {
+      return
+    }
+    setState({ state: 'loading', body: null, error: null })
+    explainCareer(career.careerId)
+      .then((body) => setState({ state: 'ready', body, error: null }))
+      .catch((failure) => setState({ state: 'failed', body: null, error: describe(failure) }))
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button type="button" onClick={show} aria-expanded={state.state === 'ready'} aria-controls={regionId}
+        className="min-h-11 self-start py-2 text-left font-semibold text-primary underline-offset-4 hover:underline">
+        {WHY_HEADING}
+      </button>
+      <div id={regionId}>
+        {state.state === 'loading' && (
+          <p role="status" className="text-muted-ink">
+            {EXPLAIN_LOADING}
+          </p>
+        )}
+        {state.state === 'failed' && <ErrorMessage>{state.error}</ErrorMessage>}
+        {state.state === 'ready' && state.body && (
+          <div className="flex flex-col gap-3 rounded-lg bg-tint px-4 py-3">
+            <p>{state.body.why}</p>
+            <h4 className="font-semibold">{TAKE_HEADING}</h4>
+            <p>{state.body.whatItTakes}</p>
+            {state.body.skillsNotShown.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <p className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{NOT_SHOWN_LABEL}</p>
+                <SkillChips skills={state.body.skillsNotShown} label={NOT_SHOWN_LABEL} />
+              </div>
+            )}
+            <p className="text-sm text-muted-ink">{EXPLAIN_SOURCE}</p>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// Decision 94 option 5: "Interested" toggles; "Not for me" sets the career aside. Shown only when the student's memory is on.
+function CareerMarks({ career, mark, onMark }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{MARKS_LABEL}</p>
+      <div className="flex flex-wrap gap-4">
+        <button type="button" aria-pressed={mark === 'interested'} className={markClass}
+          onClick={() => onMark(career, mark === 'interested' ? null : 'interested')}>
+          {INTERESTED}
+        </button>
+        <button type="button" className={markClass} onClick={() => onMark(career, 'not-for-me')}>
+          {NOT_FOR_ME}
+        </button>
+      </div>
+      <p className="text-sm text-muted-ink">{MARKS_HELP}</p>
+    </div>
+  )
+}
 
 function SkillChips({ skills, label }) {
   return (
@@ -231,7 +423,8 @@ function SkillChips({ skills, label }) {
 
 // `position` is the number shown (the second list is numbered from 1 after the first list's careers are taken out); `prefix` keeps
 // the two lists' element ids apart; `level` is the heading the card's title is, one below its list's heading.
-function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onToggle }) {
+function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onToggle, explainable = false, marking = false,
+  mark = null, onMark }) {
   const toggleId = `${prefix}-${position}-toggle`
   const detailsId = `${prefix}-${position}-details`
   const Chevron = isOpen ? ChevronUp : ChevronDown
@@ -293,6 +486,8 @@ function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onT
               {note}
             </p>
           ))}
+          {explainable && <CareerExplanation career={career} />}
+          {marking && onMark && <CareerMarks career={career} mark={mark} onMark={onMark} />}
           <div className="flex flex-wrap items-start justify-between gap-4 border-t border-border-tint pt-4">
             <div className="flex flex-wrap items-start gap-6">
               {/* Interview practice opens with this career chosen (G-c point 7, acceptance test 2): the career travels in router

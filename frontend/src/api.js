@@ -308,6 +308,14 @@ export const getCvReview = (cvReviewId) => request(`/cv-reviews/${encodeURICompo
 // recommender has restarted also has it encode the careers again.
 export const RECOMMEND_TIMEOUT_MS = 60_000
 export const recommend = () => request('/recommendations', { method: 'POST', timeoutMs: RECOMMEND_TIMEOUT_MS })
+// Decision 94 option 5: "Interested" or "Not for me" on one career, or null to clear it. The click is the keep: a decision item in the
+// student's own memory, which the next list reads. 409 with the server's words when memory is off.
+export const markCareer = (careerId, mark) =>
+  request(`/recommendations/${encodeURIComponent(careerId)}/mark`, { method: 'PUT', body: { mark } })
+// Decision 94 option 6: "Why this might suit you" and "What it would take" for one career, written by the model from what the student
+// confirmed, on a tap. Kept by the server for the data it was written from, so a second tap is quick.
+export const explainCareer = (careerId) =>
+  request(`/recommendations/${encodeURIComponent(careerId)}/explanation`, { method: 'POST', timeoutMs: ANSWER_TIMEOUT_MS })
 // The careers closest to the note the student kept about what they enjoy (Decision 73): the same view, or 409 if they kept none.
 export const recommendCloseToNote = () =>
   request('/recommendations/aspiration', { method: 'POST', timeoutMs: RECOMMEND_TIMEOUT_MS })

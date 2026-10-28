@@ -1,9 +1,12 @@
 // The words the Recommendations screen adds of its own (derived copy, Decision 52(a); recommender-sprint-specification.md,
-// Part 5, RS1). Everything else it shows is the server's, as sent: the careers' own fields, the route notes, and the
-// refusal messages. The heading and subtitle are Figure 4.12's, word for word. Nothing here names a score, a match, a
-// percentage or a fit: a test holds that, since FR-04 forbids showing one.
+// Part 5, RS1). Everything else it shows is the server's, as sent: the careers' own fields, the route notes, the explanation and the
+// refusal messages. The heading is Figure 4.12's, word for word; the subtitle is not since Decision 94, because the list is no longer
+// ranked from the profile alone (a recorded deviation from the figure, Decision 57). Nothing here names a score, a match, a
+// percentage or a fit: a test holds that, since FR-04 forbids showing one. Decision 94 option 6 allows the explanation's two headings.
 
-export const SUBTITLE = 'Ranked from your skills, interests and course history. Route preferences add notes, never reorder.'
+export const SUBTITLE =
+  'Ranked from what you have told the platform: your profile, what you kept in memory, your interest check and the careers you ' +
+  'marked. Careers you set aside are left out. Route preferences and the limits you kept add notes.'
 
 /** "Top five careers in rank order" as drawn; a different number, if fewer careers are active, is written as a numeral. */
 export function heading(count) {
@@ -29,3 +32,27 @@ export const ASK_IN_CHAT = 'Ask in chat'
 
 /** The editable question "Ask in chat" puts in the box. It is not sent: the student presses Send (G-c test 8). */
 export const chatQuestion = (title) => `Tell me about the ${title} career: what the work involves and how to enter it.`
+
+// Decision 94 option 5: the student's own marks on a card. Each is kept in their memory on the click, and shapes the next list.
+export const INTERESTED = 'Interested'
+export const NOT_FOR_ME = 'Not for me'
+export const MARKS_LABEL = 'Your view of this career'
+export const MARKS_HELP = 'Kept in your memory. Your next list leans towards careers like the ones you are interested in.'
+
+// Decision 94 option 7: one career from an area of work the list above does not reach, with no word about how well it suits.
+export const DIFFERENT_HEADING = 'A different direction'
+export const DIFFERENT_SUBTITLE = 'From an area of work none of the careers above is in, chosen from your interest check.'
+
+// The careers marked "Not for me", so one can be brought back.
+export const SET_ASIDE_HEADING = 'Careers you set aside'
+export const SET_ASIDE_HELP = 'These are left out of your list. Bring one back if you change your mind.'
+export const SHOW_AGAIN = 'Show again'
+export const setAsideNow = (title) => `${title} is set aside and will not be listed again unless you bring it back.`
+
+// Decision 94 option 6: the two parts written on a tap, the skills by rule, and where they come from.
+export const WHY_HEADING = 'Why this might suit you'
+export const TAKE_HEADING = 'What it would take'
+export const NOT_SHOWN_LABEL = 'Skills it asks for that your profile does not show yet'
+export const EXPLAIN_LOADING = 'Writing this from what you have told the platform…'
+export const EXPLAIN_SOURCE =
+  "Written by the language model from your profile, what you kept and the career's record. The entry route is shown above as recorded."

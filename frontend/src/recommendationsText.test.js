@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import * as text from './recommendationsText.js'
 
-// FR-04 forbids showing a score, percentage, fit label or explanation, a save control or a history view. The screen's
-// own words must not suggest one either: this reads every string the screen adds, so a new line of copy that does is
-// caught here and not by a reader.
-const FORBIDDEN = /score|similar|percent|%|match|\bfit\b|why|explain|save|bookmark|previous|past recommendation|competitive/i
+// FR-04 forbids showing a score, percentage or fit label, a save control or a history view. The screen's own words must not
+// suggest one either: this reads every string the screen adds, so a new line of copy that does is caught here and not by a reader.
+// Decision 94 option 6 superseded "no match explanation" in part: "Why this might suit you" is allowed, a score in it is not.
+const FORBIDDEN = /score|similar|percent|%|match|\bfit\b|save|bookmark|previous|past recommendation|competitive|chance|likely/i
 
 describe('the words the Recommendations screen adds (FR-04 Not output)', () => {
   const strings = Object.values(text).filter((value) => typeof value === 'string')
@@ -18,10 +18,13 @@ describe('the words the Recommendations screen adds (FR-04 Not output)', () => {
     expect(value).not.toMatch(FORBIDDEN)
   })
 
-  it('writes the heading and subtitle as Figure 4.12 draws them', () => {
+  it('writes the heading as Figure 4.12 draws it, and a subtitle that says what the list is ranked from (Decision 94)', () => {
     expect(text.heading(5)).toBe('Top five careers in rank order')
+    // Figure 4.12's subtitle ("Ranked from your skills, interests and course history. Route preferences add notes, never reorder.")
+    // stopped being true with Decision 94: a recorded deviation from the figure (Decision 57), not a change made toward it.
     expect(text.SUBTITLE).toBe(
-      'Ranked from your skills, interests and course history. Route preferences add notes, never reorder.',
+      'Ranked from what you have told the platform: your profile, what you kept in memory, your interest check and the careers ' +
+        'you marked. Careers you set aside are left out. Route preferences and the limits you kept add notes.',
     )
   })
 
