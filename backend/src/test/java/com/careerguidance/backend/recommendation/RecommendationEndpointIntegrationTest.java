@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -58,8 +59,12 @@ import com.jayway.jsonpath.JsonPath;
  * by its own pytest suite, and the six sealed profiles by the live checkpoint.
  *
  * <p>"Nothing was stored" is a count of {@code recommendations} rows before and after, never an assumption.
+ *
+ * <p>These are the sealed method's tests (Decision 56), so the class runs it: {@code app.recommender.method} is {@code sealed-v1},
+ * which Decision 94 keeps selectable for the freeze's comparison. The fused method's own tests are {@link FusedRecommendationIntegrationTest}.
  */
 @SpringBootTest
+@TestPropertySource(properties = "app.recommender.method=sealed-v1")
 @AutoConfigureMockMvc
 @Import({PostgresTestcontainersConfiguration.class, RecommendationEndpointIntegrationTest.FakeRecommenderConfig.class})
 class RecommendationEndpointIntegrationTest {
@@ -135,12 +140,16 @@ class RecommendationEndpointIntegrationTest {
             List<Ranked> all = new ArrayList<>();
             for (String id : ids) {
                 // SHA-256 of everything that was asked: a linear hash only rotates one ordering for every profile.
-                String input = p == null ? String.join("|", "aspiration", request.aspiration(), id)
-                        : String.join("|", p.programme(), String.valueOf(p.courses()),
-                        String.valueOf(p.declaredSkills()), String.valueOf(p.interests()), id);
+                // A composed query (Decision 94) ranks by its own text; careers to be like put those careers first, as the real
+                // service does (each is its own nearest), and the rest by a hash of the list.
+                String input = p != null ? String.join("|", p.programme(), String.valueOf(p.courses()),
+                        String.valueOf(p.declaredSkills()), String.valueOf(p.interests()), id)
+                        : request.query() != null ? String.join("|", "query", request.query(), id)
+                        : request.like() != null ? String.join("|", "like", String.valueOf(request.like()), id)
+                        : String.join("|", "aspiration", request.aspiration(), id);
                 byte[] digest = sha256(input);
                 int value = ((digest[0] & 0xff) << 16 | (digest[1] & 0xff) << 8 | (digest[2] & 0xff)) % 100_000;
-                all.add(new Ranked(id, value / 100_000.0));
+                all.add(new Ranked(id, request.like() != null && request.like().contains(id) ? 1.0 : value / 100_000.0));
             }
             all.sort(java.util.Comparator.comparingDouble((Ranked r) -> -r.similarity())
                     .thenComparing(Ranked::careerId));
@@ -325,11 +334,13 @@ class RecommendationEndpointIntegrationTest {
         String body = recommend(amara).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         Map<String, Object> top = JsonPath.read(body, "$");
-        assertThat(top.keySet()).containsExactly("results");
+        // Decision 94 adds the "something different" career, the careers set aside and whether marking is possible; none is a
+        // number. Under the sealed method the first two are empty and marking is off.
+        assertThat(top.keySet()).containsExactly("results", "different", "setAside", "marking");
         List<Map<String, Object>> results = JsonPath.read(body, "$.results");
         assertThat(results).hasSize(5).allSatisfy(result -> assertThat(new TreeSet<>(result.keySet()))
                 .containsExactlyInAnyOrder("rank", "careerId", "title", "industry", "description", "requiredSkills",
-                        "entryRoutes", "routeNotes"));
+                        "entryRoutes", "routeNotes", "mark"));
         // Not the number, in any form, and not a word that would name one. (No career's own text holds these words
         // today; if the dataset ever does, this check should be narrowed, not the response widened.)
         assertThat(body).doesNotContain("987654").doesNotContain("0.98").doesNotContain("98.7")
@@ -339,7 +350,11 @@ class RecommendationEndpointIntegrationTest {
         // The view type itself has no such component to fill in by mistake.
         assertThat(Arrays.stream(RecommendationView.Result.class.getRecordComponents()).map(RecordComponent::getName))
                 .containsExactly("rank", "careerId", "title", "industry", "description", "requiredSkills",
-                        "entryRoutes", "routeNotes");
+                        "entryRoutes", "routeNotes", "mark");
+        assertThat(Arrays.stream(RecommendationView.class.getRecordComponents()).map(RecordComponent::getName))
+                .containsExactly("results", "different", "setAside", "marking");
+        assertThat(Arrays.stream(RecommendationView.SetAside.class.getRecordComponents()).map(RecordComponent::getName))
+                .containsExactly("careerId", "title");
     }
 
     @Test
@@ -642,7 +657,7 @@ class RecommendationEndpointIntegrationTest {
         List<RankRequest> sent = recommender.ranks.subList(recommender.ranks.size() - 2, recommender.ranks.size());
         assertThat(sent.get(1)).isEqualTo(sent.get(0));
         assertThat(Arrays.stream(RankRequest.class.getRecordComponents()).map(RecordComponent::getName))
-                .containsExactly("datasetVersion", "topN", "profile", "aspiration"); // one or the other; neither is a preference
+                .containsExactly("datasetVersion", "topN", "profile", "aspiration", "query", "like"); // exactly one; none is a preference
         assertThat(Arrays.stream(ProfileAttributes.class.getRecordComponents()).map(RecordComponent::getName))
                 .containsExactly("programme", "courses", "declaredSkills", "interests");
         // Stored in the same order too.

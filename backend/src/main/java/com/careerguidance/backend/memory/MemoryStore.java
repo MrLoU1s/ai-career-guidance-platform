@@ -155,6 +155,64 @@ public interface MemoryStore {
      */
     int keepInterests(long userId, List<KeptInterest> facets, String evidence, boolean replacing);
 
+    /**
+     * What a student said about a recommended career on its card (Decision 94 option 5): kept as a decision item about that career,
+     * on the student's click, which is the keep. The platform writes it, as it writes an event (only an event may carry a topic): the
+     * topic names the mark and the career ({@code notfor:C001}) and the text is the platform's ("Not for me: Software Engineer"). The
+     * student sees it in the memory panel and may delete it there or clear it on the card. The ranking reads it as a rule, never as
+     * text.
+     */
+    enum CareerMark {
+        INTERESTED("interested", "Interested in "),
+        NOT_FOR_ME("notfor", "Not for me: ");
+
+        private final String key;
+        private final String lead;
+
+        CareerMark(String key, String lead) {
+            this.key = key;
+            this.lead = lead;
+        }
+
+        public String key() {
+            return key;
+        }
+
+        public String lead() {
+            return lead;
+        }
+
+        /** The stored topic of this mark on a career, for example {@code notfor:C001}. */
+        public String of(String careerId) {
+            return key + ":" + careerId;
+        }
+
+        /** The mark a stored topic names, or empty for any other topic. */
+        public static Optional<CareerMark> from(String topic) {
+            if (topic == null || !topic.contains(":")) {
+                return Optional.empty();
+            }
+            String key = topic.substring(0, topic.indexOf(':'));
+            for (CareerMark mark : values()) {
+                if (mark.key.equals(key)) {
+                    return Optional.of(mark);
+                }
+            }
+            return Optional.empty();
+        }
+
+        /** The career a mark's topic names. */
+        public static String careerOf(String topic) {
+            return topic.substring(topic.indexOf(':') + 1);
+        }
+    }
+
+    /**
+     * Marks an active career "Interested" or "Not for me", replacing any mark the student had on it, or clears the mark when
+     * {@code mark} is null. False when memory is off, the career is not active, or the student holds {@link #MAX_ITEMS} items.
+     */
+    boolean markCareer(long userId, String careerId, CareerMark mark);
+
     /** Keeps a pending item, applying its proposal; false if it is not the student's own pending item. */
     boolean keep(long userId, long itemId);
 

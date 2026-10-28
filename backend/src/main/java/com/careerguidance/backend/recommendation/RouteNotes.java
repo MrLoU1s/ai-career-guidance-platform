@@ -119,6 +119,38 @@ public final class RouteNotes {
         return notes;
     }
 
+    /**
+     * Decision 94 option 5: the notes a student's kept constraints add to one career. A constraint whose words a rule's
+     * {@code constraint} matches is checked against the career's route; the first route sentence the rule's {@code route} matches is
+     * quoted, in the same template as a ticked preference's note, with the student's own kept words as the label. Like every note, it
+     * states a fact beside what the student said and never changes the list. One note per constraint at most, in the order kept.
+     */
+    public List<String> constraintNotes(List<String> constraints, List<RankingV2Rules.ConstraintRule> rules, String entryRoutes) {
+        List<String> notes = new ArrayList<>();
+        if (entryRoutes == null || entryRoutes.isBlank()) {
+            return notes;
+        }
+        for (String said : constraints) {
+            for (RankingV2Rules.ConstraintRule rule : rules) {
+                if (!rule.constraint().matcher(said).find()) {
+                    continue;
+                }
+                String sentence = firstSentenceMatching(entryRoutes, rule.route());
+                if (sentence != null) {
+                    String label = said.strip().replaceAll("[.!?]+$", "");
+                    notes.add(template.replace("{label}", label).replace("{sentence}", sentence));
+                    break;
+                }
+            }
+        }
+        return notes;
+    }
+
+    /** How a route is split into sentences ({@code recommender.route_preferences.sentence_split}). */
+    Pattern sentenceSplit() {
+        return sentenceSplit;
+    }
+
     private String firstSentenceMatching(String entryRoutes, Pattern pattern) {
         for (String sentence : sentenceSplit.split(entryRoutes)) {
             String stripped = sentence.strip();

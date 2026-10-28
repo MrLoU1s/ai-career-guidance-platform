@@ -60,7 +60,7 @@ public class JdbcMemoryStore implements MemoryStore {
     private static final String LATEST_CAREER_NOTE = """
             SELECT f.topic, c.title FROM student_facts f
               JOIN career_records c ON c.career_id = substring(f.topic FROM position(':' IN f.topic) + 1)
-            WHERE f.user_id = ? AND f.source = 'EVENT' AND f.status = 'KEPT'
+            WHERE f.user_id = ? AND f.source = 'EVENT' AND f.kind = 'PROGRESS' AND f.status = 'KEPT'
             ORDER BY f.updated_at DESC, f.fact_id DESC LIMIT 1
             """;
 
@@ -346,6 +346,35 @@ public class JdbcMemoryStore implements MemoryStore {
             forgetWelcome(userId);
         }
         return deleted;
+    }
+
+    @Override
+    @Transactional
+    public boolean markCareer(long userId, String careerId, CareerMark mark) {
+        if (!enabled(userId) || careerId == null || careerId.isBlank()) {
+            return false;
+        }
+        List<String> titles = jdbc.queryForList("SELECT title FROM career_records WHERE career_id = ? AND status = 'active'",
+                String.class, careerId);
+        if (titles.isEmpty()) {
+            return false;
+        }
+        jdbc.update("DELETE FROM student_facts WHERE user_id = ? AND topic IN (?, ?)", userId,
+                CareerMark.INTERESTED.of(careerId), CareerMark.NOT_FOR_ME.of(careerId));
+        if (mark == null) {
+            forgetWelcome(userId);
+            return true;
+        }
+        if (count(userId) >= MAX_ITEMS) {
+            return false;
+        }
+        Instant now = Instant.now();
+        jdbc.update("INSERT INTO student_facts (user_id, kind, content, source, evidence, topic, status, created_at, updated_at) "
+                + "VALUES (?, 'DECISION', ?, 'EVENT', 'recommendations', ?, 'KEPT', ?, ?)", userId,
+                MemoryStore.clean(mark.lead() + titles.get(0)), mark.of(careerId), Timestamp.from(now), Timestamp.from(now));
+        forgetWelcome(userId);
+        embeddings.soon();
+        return true;
     }
 
     @Override

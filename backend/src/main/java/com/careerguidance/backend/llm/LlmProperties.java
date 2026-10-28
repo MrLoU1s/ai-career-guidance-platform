@@ -21,10 +21,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record LlmProperties(String baseUrl, String apiKey, Models models, Efforts reasoningEffort, Duration connectTimeout,
         Duration chatTimeout, Duration coachingTimeout, Budget budget) {
 
-    public record Models(String chat, String coaching, String interview, String background, String interest) {
+    public record Models(String chat, String coaching, String interview, String background, String interest, String recommend) {
     }
 
-    public record Efforts(String chat, String coaching, String interview, String background, String interest) {
+    public record Efforts(String chat, String coaching, String interview, String background, String interest, String recommend) {
     }
 
     /**
@@ -47,6 +47,7 @@ public record LlmProperties(String baseUrl, String apiKey, Models models, Effort
                 case INTERVIEW -> models.interview();
                 case BACKGROUND -> models.background();
                 case INTEREST -> models.interest();
+                case RECOMMEND -> models.recommend();
             };
             if (model == null || model.isBlank()) {
                 throw new IllegalStateException("app.llm.models." + use.label() + " is not set.");
@@ -64,6 +65,7 @@ public record LlmProperties(String baseUrl, String apiKey, Models models, Effort
             case INTERVIEW -> models.interview();
             case BACKGROUND -> models.background();
             case INTEREST -> models.interest();
+            case RECOMMEND -> models.recommend();
         };
     }
 
@@ -75,6 +77,7 @@ public record LlmProperties(String baseUrl, String apiKey, Models models, Effort
             case INTERVIEW -> reasoningEffort.interview();
             case BACKGROUND -> reasoningEffort.background();
             case INTEREST -> reasoningEffort.interest();
+            case RECOMMEND -> reasoningEffort.recommend();
         };
         return effort == null || effort.isBlank() ? null : effort;
     }

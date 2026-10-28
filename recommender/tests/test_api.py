@@ -221,3 +221,64 @@ def test_no_aspiration_text_is_logged(client, caplog):
     client.post("/refresh", json=refresh_body([career("C001")]))
     client.post("/rank", json=aspiration_body())
     assert "wildlife" not in caplog.text and "field study" not in caplog.text
+
+
+# Version 2 (Decision 94 options 2 to 4): task labels, a composed query, careers to be like.
+
+def v2_career(cid: str) -> dict[str, str]:
+    return {**career(cid), "document": f"doc {cid}"}
+
+
+def v2_refresh(careers):
+    return {**refresh_body(careers), "encoded_fields": ["document"], "document_prefix": "search_document: ",
+            "query_prefix": "search_query: "}
+
+
+def test_v2_refresh_encodes_the_document_after_its_task_label(client, stub):
+    assert client.post("/refresh", json=v2_refresh([v2_career("C001"), v2_career("C002")])).status_code == 200
+    assert stub.calls == [("nomic-embed-text", ["search_document: doc C001", "search_document: doc C002"])]
+
+
+def test_v2_refresh_without_a_document_for_every_career_is_refused(client):
+    response = client.post("/refresh", json=v2_refresh([v2_career("C001"), career("C002")]))
+    assert response.status_code == 422
+
+
+def test_a_query_is_embedded_after_the_held_query_label(client, stub):
+    stub.vectors.update({"search_document: doc C001": [0.0, 1.0], "search_document: doc C002": [1.0, 0.0],
+                         "search_query: likes courts": [1.0, 0.0]})
+    client.post("/refresh", json=v2_refresh([v2_career("C001"), v2_career("C002")]))
+    response = client.post("/rank", json={"dataset_version": "0.2.0", "top_n": 2, "query": "  likes courts "})
+    assert response.status_code == 200
+    assert [r["career_id"] for r in response.json()["results"]] == ["C002", "C001"]
+    assert stub.calls[-1] == ("nomic-embed-text", ["search_query: likes courts"])
+
+
+def test_the_sealed_refresh_adds_no_label(client, stub):
+    """A refresh that names no prefix is the sealed method: the profile text reaches the encoder exactly as before."""
+    client.post("/refresh", json=refresh_body([career("C001")]))
+    client.post("/rank", json=rank_body(top_n=1))
+    assert stub.calls[-1] == ("nomic-embed-text", [PROFILE_TEXT])
+
+
+def test_like_ranks_by_the_highest_similarity_to_any_named_career_and_embeds_nothing(client, stub):
+    client.post("/refresh", json=refresh_body([career(c) for c in ("C001", "C002", "C003", "C004")]))
+    calls = len(stub.calls)
+    response = client.post("/rank", json={"dataset_version": "0.2.0", "top_n": 4, "like": ["C001"]})
+    assert response.status_code == 200
+    # C001 is itself; C002 and C004 tie (ids ascending); C003 is orthogonal to C001.
+    assert [r["career_id"] for r in response.json()["results"]] == ["C001", "C002", "C004", "C003"]
+    assert len(stub.calls) == calls
+
+
+def test_like_naming_a_career_not_held_is_refused(client):
+    client.post("/refresh", json=refresh_body([career("C001")]))
+    response = client.post("/rank", json={"dataset_version": "0.2.0", "top_n": 1, "like": ["C999"]})
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("extra", [{"query": "x", "aspiration": "y"}, {"like": ["C001"], "query": "x"}, {"like": []}, {"query": " "}])
+def test_a_rank_request_needs_exactly_one_usable_input(client, extra):
+    client.post("/refresh", json=refresh_body([career("C001")]))
+    response = client.post("/rank", json={"dataset_version": "0.2.0", "top_n": 1, **extra})
+    assert response.status_code == 422

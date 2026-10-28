@@ -5,8 +5,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -15,6 +17,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.careerguidance.backend.interest.InterestFacets;
 import com.careerguidance.backend.interest.InterestResults;
 import com.careerguidance.backend.interest.OccupationInterests;
+import com.careerguidance.backend.memory.Memory;
+import com.careerguidance.backend.memory.MemoryStore;
+import com.careerguidance.backend.memory.MemoryStore.CareerMark;
 import com.careerguidance.backend.profile.CourseHistory;
 import com.careerguidance.backend.profile.StudentProfile;
 import com.careerguidance.backend.profile.StudentProfileRepository;
@@ -24,16 +29,24 @@ import com.careerguidance.backend.recommendation.RecommenderClient.ProfileAttrib
 import com.careerguidance.backend.recommendation.RecommenderClient.Ranked;
 
 /**
- * FR-04 / UC-04 (specification Part 4): rank the active careers against the caller's own profile, attach route notes
- * to the ranking that comes back, store the result, and return the careers without their scores.
+ * FR-04 / UC-04 (specification Part 4; Decision 94): rank the active careers for the caller, attach route notes to the ranking that
+ * comes back, store the result, and return the careers without their scores.
  *
- * <p>The order of work matters. The profile is read, and found sufficient or not, before anything is sent anywhere.
- * The ranking is asked for with no database transaction open, because it is an HTTP call to another service. Route
- * preferences are used only after the ranking exists, and only to build notes: they are never sent to the recommender
- * and never change its order (Decision 46). The result is stored in one transaction, only once every career in it has
- * been found among the active careers, so a ranking that cannot be shown whole is never stored.
+ * <p><b>Two methods</b> ({@code app.recommender.method}). The sealed method (Decision 56) ranks the profile's text alone, as sealed. The
+ * fused method, the default, merges three signals by reciprocal rank fusion ({@link FusedRanking}): the text match of everything the
+ * student confirmed ({@link StudentQuery}), the interest check's correlation, and closeness to the careers they marked "Interested";
+ * then the rules from memory take out what the student refused, Decision 78's cap keeps the list varied, and the "something different"
+ * career is chosen. With {@code app.recommender.rerank} on, the model may re-order the first careers before the cap
+ * ({@link ListReorder}; option 8).
  *
- * <p>Nothing here logs a profile, a ranking or a preference (DR-04, DR-08).
+ * <p>The order of work matters. The profile is read, and found sufficient or not, before anything is sent anywhere. The ranking is
+ * asked for with no database transaction open, because it is an HTTP call to another service. Route preferences and kept constraints
+ * are used only after the ranking exists, and only to build notes: they are never sent to the recommender and never change its order
+ * (Decision 46, kept by Decision 94 for constraints). What the student marked "Not for me", or a kept decision rules out, leaves the
+ * list (Decision 94 option 5, superseding Decision 46's "never filter"). The result is stored in one transaction, only once every
+ * career in it has been found among the active careers, so a ranking that cannot be shown whole is never stored.
+ *
+ * <p>Nothing here logs a profile, a memory item, a ranking or a preference (DR-04, DR-08).
  */
 public class RecommendationService {
 
@@ -46,10 +59,12 @@ public class RecommendationService {
     private final InterestResults interestResults;
     private final OccupationInterests occupationInterests;
     private final InterestFacets interestFacets;
+    private final MemoryStore memory;
+    private final ListReorder reorder;
 
     public RecommendationService(StudentProfileRepository profiles, CareerRanking ranking, RouteNotes routeNotes,
             JdbcTemplate jdbc, TransactionTemplate tx, Clock clock, InterestResults interestResults,
-            OccupationInterests occupationInterests, InterestFacets interestFacets) {
+            OccupationInterests occupationInterests, InterestFacets interestFacets, MemoryStore memory, ListReorder reorder) {
         this.profiles = profiles;
         this.ranking = ranking;
         this.routeNotes = routeNotes;
@@ -59,6 +74,8 @@ public class RecommendationService {
         this.interestResults = interestResults;
         this.occupationInterests = occupationInterests;
         this.interestFacets = interestFacets;
+        this.memory = memory;
+        this.reorder = reorder;
     }
 
     /** What the card needs from a career record, plus the two flags the notes are checked against. */
@@ -76,16 +93,134 @@ public class RecommendationService {
         if (history.programme() == null || history.programme().isBlank() || profile.getDeclaredSkills().isEmpty()) {
             throw new ProfileInsufficientException();
         }
+        if (ranking.method() == RecommenderProperties.Method.FUSED_V2) {
+            return fused(userId, profile, history);
+        }
 
-        // Three of the four attribute groups, and no route preference: the request has no field for one.
+        // The sealed method: three of the four attribute groups, and no route preference: the request has no field for one.
         Ranking ranked = ranking.rank(new ProfileAttributes(history.programme(), history.courses(),
                 profile.getDeclaredSkills(), profile.getInterests()));
 
         Map<String, Career> careers = shownWhole(ranked);
 
-        store(profile.getId(), ranked);
+        store(profile.getId(), ranked.datasetVersion(), ranked.results(), ranking.rules().rankingConfig());
         return viewOf(ranked, careers, profile.getPersonalConstraints());
     }
+
+    // ---- the fused method (Decision 94) --------------------------------------------------------------------------------------------
+
+    private RecommendationView fused(Long userId, StudentProfile profile, CourseHistory history) {
+        RankingV2Rules rules = ranking.v2();
+        // Kept items only, and none at all when memory is off; the facets are the profile's copy, so they count either way.
+        List<Memory> kept = memory.usable(userId);
+        List<String> facets = interestFacets.texts(userId);
+        Map<String, String> titles = new HashMap<>();
+        Map<String, String> unitGroup = new HashMap<>();
+        Map<String, String> subMajor = new HashMap<>();
+        jdbc.query("SELECT career_id, title, kesco_code FROM career_records WHERE status = 'active'", rs -> {
+            titles.put(rs.getString("career_id"), rs.getString("title"));
+            unitGroup.put(rs.getString("career_id"), rs.getString("kesco_code").substring(0, 4));
+            subMajor.put(rs.getString("career_id"), rs.getString("kesco_code").substring(0, 2));
+        });
+
+        List<String> interested = new ArrayList<>();
+        List<String> notForMe = new ArrayList<>();
+        List<String> decisions = new ArrayList<>();
+        List<String> constraints = new ArrayList<>();
+        for (Memory item : kept) {
+            var mark = CareerMark.from(item.topic());
+            if (mark.isPresent() && item.kind() == Memory.Kind.DECISION) {
+                String careerId = CareerMark.careerOf(item.topic());
+                if (titles.containsKey(careerId)) {
+                    (mark.get() == CareerMark.INTERESTED ? interested : notForMe).add(careerId);
+                }
+            } else if (item.kind() == Memory.Kind.DECISION && item.topic() == null) {
+                decisions.add(item.content());
+            } else if (item.kind() == Memory.Kind.CONSTRAINT) {
+                constraints.add(item.content());
+            }
+        }
+        Set<String> refused = new LinkedHashSet<>(notForMe);
+        refused.addAll(FusedRanking.ruledOut(decisions, titles, rules.ruledOutCue()));
+        // A career the student marked both ways keeps the later mark only (the store replaces one with the other); refused wins here.
+        interested.removeAll(refused);
+
+        String query = StudentQuery.text(new StudentQuery.Confirmed(history.programme(), history.courses(),
+                profile.getDeclaredSkills(), profile.getInterests(), profile.getAspiration(), kept, facets),
+                rules.queryKinds(), rules.queryMaxChars());
+        Ranking text = ranking.orderByQuery(query);
+        List<String> interest = interestResults.find(userId)
+                .map(result -> InterestRanking.pool(result.scores(), occupationInterests.all(), unitGroup, Integer.MAX_VALUE)
+                        .stream().map(InterestRanking.PoolCareer::careerId).toList())
+                .orElse(List.of());
+        List<String> like = interested.isEmpty() ? List.of() : ranking.orderLike(interested);
+
+        List<FusedRanking.Fused> order = FusedRanking.without(
+                FusedRanking.fuse(text.results().stream().map(Ranked::careerId).toList(), interest, like, rules.fusionK()), refused);
+        order = reorder.reorder(userId, order, rules.rerankPool(), query);
+
+        List<Ranked> pool = order.stream().map(f -> new Ranked(f.careerId(), f.score())).toList();
+        List<Ranked> chosen = ranking.rules().maxPerUnitGroup() <= 0
+                ? pool.subList(0, Math.min(ranking.rules().topN(), pool.size()))
+                : Diversity.select(pool, unitGroup, ranking.rules().topN(), ranking.rules().maxPerUnitGroup());
+        Ranking ranked = new Ranking(text.datasetVersion(), chosen);
+        List<String> listed = chosen.stream().map(Ranked::careerId).toList();
+        String differentId = FusedRanking.different(interest, listed, refused, subMajor);
+
+        Map<String, Career> careers = shownWhole(ranked);
+        Map<String, Career> different = differentId == null ? Map.of() : activeCareers(List.of(new Ranked(differentId, 0)));
+        store(profile.getId(), ranked.datasetVersion(), chosen, rules.config(ranking.rules(), reorder.on()));
+
+        List<String> ticked = profile.getPersonalConstraints();
+        List<RecommendationView.Result> results = new ArrayList<>();
+        for (int i = 0; i < chosen.size(); i++) {
+            Career career = careers.get(chosen.get(i).careerId());
+            results.add(resultOf(i + 1, career, ticked, constraints, interested.contains(career.careerId())));
+        }
+        Career other = differentId == null ? null : different.get(differentId);
+        RecommendationView.Result otherResult = other == null ? null
+                : resultOf(results.size() + 1, other, ticked, constraints, interested.contains(other.careerId()));
+        List<RecommendationView.SetAside> setAside = notForMe.stream()
+                .map(id -> new RecommendationView.SetAside(id, titles.get(id))).toList();
+        return new RecommendationView(List.copyOf(results), otherResult, setAside, memory.enabled(userId));
+    }
+
+    private RecommendationView.Result resultOf(int rank, Career career, List<String> ticked, List<String> constraints,
+            boolean interested) {
+        Map<String, Boolean> flags = Map.of("route_internship", career.routeInternship(), "route_exam", career.routeExam());
+        List<String> notes = new ArrayList<>(routeNotes.notesFor(ticked, flags, career.entryRoutes()));
+        notes.addAll(routeNotes.constraintNotes(constraints, ranking.v2().constraintNotes(), career.entryRoutes()));
+        return new RecommendationView.Result(rank, career.careerId(), career.title(), career.industry(), career.description(),
+                skillsOf(career.requiredSkills()), career.entryRoutes(), List.copyOf(notes), interested ? "interested" : null);
+    }
+
+    /**
+     * Marks an active career "Interested" or "Not for me" for the caller, or clears the mark (Decision 94 option 5). The click is the
+     * keep; it is a decision item in the student's memory, so it needs memory on.
+     *
+     * @param mark {@code interested}, {@code not-for-me}, or null to clear
+     * @throws MarkRefusedException memory is off, the career is not active, or the mark is not one of the two
+     */
+    public void mark(Long userId, String careerId, String mark) {
+        CareerMark as;
+        if (mark == null) {
+            as = null;
+        } else if ("interested".equals(mark)) {
+            as = CareerMark.INTERESTED;
+        } else if ("not-for-me".equals(mark)) {
+            as = CareerMark.NOT_FOR_ME;
+        } else {
+            throw new MarkRefusedException("A career can be marked interested or not-for-me.");
+        }
+        if (!memory.enabled(userId)) {
+            throw new MarkRefusedException("Marking careers uses your memory, which is off. Switch it on in your Profile to mark careers.");
+        }
+        if (!memory.markCareer(userId, careerId, as)) {
+            throw new MarkRefusedException("That career could not be marked.");
+        }
+    }
+
+    // ---- the other two lists, unchanged by Decision 94 -----------------------------------------------------------------------------
 
     /**
      * Decision 73: the careers closest to the note the student saved about what they enjoy, ranked on its own with the same
@@ -218,15 +353,15 @@ public class RecommendationService {
     }
 
     /** One recommendation and its items, in rank order, with the version and configuration that produced them. */
-    private void store(Long profileId, Ranking ranked) {
+    private void store(Long profileId, String datasetVersion, List<Ranked> results, String config) {
         Instant now = clock.instant();
         tx.executeWithoutResult(status -> {
             Long id = jdbc.queryForObject("INSERT INTO recommendations (student_profile_id, created_at, "
                     + "dataset_version, ranking_config) VALUES (?, ?, ?, ?) RETURNING recommendation_id", Long.class,
-                    profileId, Timestamp.from(now), ranked.datasetVersion(), ranking.rules().rankingConfig());
+                    profileId, Timestamp.from(now), datasetVersion, config);
             List<Object[]> items = new ArrayList<>();
-            for (int i = 0; i < ranked.results().size(); i++) {
-                Ranked r = ranked.results().get(i);
+            for (int i = 0; i < results.size(); i++) {
+                Ranked r = results.get(i);
                 items.add(new Object[] {id, r.careerId(), i + 1, r.similarity()});
             }
             jdbc.batchUpdate("INSERT INTO recommendation_items (recommendation_id, career_id, rank, similarity_score) "

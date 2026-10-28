@@ -246,6 +246,34 @@ tasks (`datasets/interest-check/unit-group-tasks.json`, written and gated by the
 
 If the model is unavailable the screen says so and the student can still save the first part; nothing else depends on it.
 
+## Recommendations, version 2 (Decisions 94 and 96)
+
+Since Sprint 4B the main list is ranked by `fused-v2`: the recommender holds each career's whole text (its record, its KeSCO-2022 unit
+group's tasks, its O*NET work settings from `datasets/occupation-extras.csv` and its entry route's first clause) with
+`nomic-embed-text`'s task labels, and the backend merges three orders by reciprocal rank fusion: the text match of a query built from
+everything the student confirmed, the interest check's correlation, and closeness to the careers they marked Interested. A career
+marked Not for me, or ruled out by a kept decision, is left out; a kept constraint adds a note. The rules are in
+`datasets/curation-rules.json` under `recommender.v2`. Marks are decision items in `student_facts` (topics `interested:C…` and
+`notfor:C…`), so they need memory on.
+
+Two settings, both in `.env` by name only when they differ from the default:
+- `APP_RECOMMENDER_METHOD` (`fused-v2`, the default, or `sealed-v1`): the sealed method is kept for the freeze's comparison. After a
+  change, `docker compose up -d backend`; the backend refreshes the recommender with the method's career text at start-up.
+- `APP_RECOMMENDER_RERANK` (`false` by default): the hosted model re-orders the first 15 careers, kept per student in
+  `recommendation_orders` (V18).
+
+"Why this might suit you" is written on a tap by the hosted model (`POST /api/recommendations/{careerId}/explanation`, use
+`recommend` in `llm_usage`, `app.llm.models.recommend`) and kept in `recommendation_explanations` (V18) until the student's data
+changes. To see what it costs:
+
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
+      -c "SELECT day, count(*), sum(tokens_in) AS read, sum(tokens_out) AS written FROM llm_usage WHERE use = 'recommend' GROUP BY 1 ORDER BY 1 DESC"
+
+The sealed evaluation (32 personas, tag `recommender-eval-v2.0` in the documentation repository) runs once, at the freeze: the
+documentation repository's `tools/run_recommender_v2.py` drives a development stack through the public API with throwaway accounts
+(one run per setting, restarting the backend between them), and `tools/eval_recommender_v2.py --score` judges the lists. Its
+`--check` loads the sealed set without ranking anything.
+
 ## The Strathmore pilot of the interest check (Decision 89)
 
 The researcher can run an anonymous pilot of the check's first part (the Mini-IP's 30 activities; since Decision 95 the pilot holds

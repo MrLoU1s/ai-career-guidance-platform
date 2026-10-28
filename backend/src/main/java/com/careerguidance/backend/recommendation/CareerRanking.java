@@ -45,33 +45,69 @@ public class CareerRanking {
     private final RecommenderClient client;
     private final JdbcTemplate jdbc;
     private final RecommenderRules rules;
+    private final RecommenderProperties.Method method;
+    private final RankingV2Rules v2;
+    private final CareerDocuments documents;
     private final Object refreshLock = new Object();
     private long refreshes;
 
+    /** The sealed method only (Decision 56): what the recommender holds is the sealed career text. */
     public CareerRanking(RecommenderClient client, JdbcTemplate jdbc, RecommenderRules rules) {
+        this(client, jdbc, rules, RecommenderProperties.Method.SEALED_V1, null, null);
+    }
+
+    /**
+     * @param method the main list's ranking; with {@code fused-v2} the recommender holds each career's whole text with the encoder's
+     *        task labels (Decision 94 options 1 and 2), and every text ranked against it, the facets' and the note's included, is
+     *        labelled as a query
+     */
+    public CareerRanking(RecommenderClient client, JdbcTemplate jdbc, RecommenderRules rules, RecommenderProperties.Method method,
+            RankingV2Rules v2, CareerDocuments documents) {
+        if (method == RecommenderProperties.Method.FUSED_V2 && (v2 == null || documents == null)) {
+            throw new IllegalArgumentException("the fused method needs its rules and the career documents");
+        }
         this.client = client;
         this.jdbc = jdbc;
         this.rules = rules;
+        this.method = method;
+        this.v2 = v2;
+        this.documents = documents;
     }
 
     public RecommenderRules rules() {
         return rules;
     }
 
+    public RecommenderProperties.Method method() {
+        return method;
+    }
+
+    /** The fused method's rules; null under the sealed method. */
+    public RankingV2Rules v2() {
+        return v2;
+    }
+
     /** Sends the active careers to the recommender under the loaded version. Returns that version. */
     public String refresh() {
         synchronized (refreshLock) {
             String version = loadedVersion();
-            List<CareerText> careers = jdbc.query("SELECT career_id, title, description, required_skills, "
-                    + "related_fields FROM career_records WHERE status = 'active' ORDER BY career_id",
+            boolean fused = method == RecommenderProperties.Method.FUSED_V2;
+            List<CareerText> careers = jdbc.query("SELECT career_id, kesco_code, title, description, required_skills, "
+                    + "related_fields, entry_routes FROM career_records WHERE status = 'active' ORDER BY career_id",
                     (rs, i) -> new CareerText(rs.getString("career_id"), rs.getString("title"),
                             rs.getString("description"), rs.getString("required_skills"),
-                            rs.getString("related_fields")));
+                            rs.getString("related_fields"), fused ? documents.of(new CareerDocuments.Record(
+                                    rs.getString("career_id"), rs.getString("kesco_code"), rs.getString("title"),
+                                    rs.getString("description"), rs.getString("required_skills"), rs.getString("related_fields"),
+                                    rs.getString("entry_routes"))) : null));
             if (version == null || careers.isEmpty()) {
                 throw new UnavailableNowException("there are no active careers to rank");
             }
-            client.refresh(new RefreshRequest(version, rules.encoder(), rules.dimensions(), rules.encodedFields(),
-                    rules.profileFields(), careers));
+            client.refresh(fused
+                    ? new RefreshRequest(version, rules.encoder(), rules.dimensions(), List.of("document"), rules.profileFields(),
+                            careers, v2.documentPrefix(), v2.queryPrefix())
+                    : new RefreshRequest(version, rules.encoder(), rules.dimensions(), rules.encodedFields(),
+                            rules.profileFields(), careers));
             refreshes++;
             log.info("Recommender refreshed: {} careers, dataset {}", careers.size(), version);
             return version;
@@ -96,6 +132,22 @@ public class CareerRanking {
     public List<String> order(String text) {
         int active = activeCount();
         return raw(version -> RankRequest.ofAspiration(version, Math.max(active, 1), text)).results().stream()
+                .map(Ranked::careerId).toList();
+    }
+
+    /**
+     * Every active career against the query composed from everything the student confirmed (Decision 94 option 3), nearest first,
+     * with its similarity: the fused ranking's text signal.
+     */
+    public Ranking orderByQuery(String query) {
+        int active = activeCount();
+        return raw(version -> RankRequest.ofQuery(version, Math.max(active, 1), query));
+    }
+
+    /** Every active career by closeness to the careers named (those the student marked "Interested"; option 4), nearest first. */
+    public List<String> orderLike(List<String> careerIds) {
+        int active = activeCount();
+        return raw(version -> RankRequest.ofLike(version, Math.max(active, 1), careerIds)).results().stream()
                 .map(Ranked::careerId).toList();
     }
 

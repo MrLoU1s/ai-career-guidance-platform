@@ -175,12 +175,12 @@ platform-guide,What each part of the platform does,PLATFORM,"Chapter 4 §4.2, FR
 platform-guide,Where to start,PLATFORM,Design record item J2 and NextStepSuggestion (the Dashboard's suggested step),compiled,true,Claude Opus 5.5,2026-10-22
 platform-guide,The Dashboard,PLATFORM,"Design record item J1; Decision 83(d); the Dashboard screen",compiled,true,Claude Opus 5.5,2026-10-22
 platform-guide,Your profile: what to fill in,PLATFORM,"FR-02; ProfileLimits; Decision 83(c); the Profile screen",compiled,true,Claude Opus 5.5,2026-10-27
-platform-guide,Route preferences on your profile,PLATFORM,FR-02 and FR-04; Decision 46; the Profile screen,compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,Route preferences on your profile,PLATFORM,FR-02 and FR-04; Decision 46; the Profile screen; Decisions 94 and 96,compiled,true,Claude Opus 5.5,2026-10-28
 platform-guide,The note about what you enjoy,PLATFORM,Decision 73 and its addendum; ProfileLimits; the Profile and Recommendations screens,compiled,true,Claude Opus 5.5,2026-10-22
 platform-guide,The interest check,PLATFORM,"Decisions 83 and 95(a), (b), (g); the interest check screen; the Profile and Recommendations screens",compiled,true,Claude Opus 5.5,2026-10-28
 platform-guide,Setting up your profile in a conversation,PLATFORM,Item G1; Decision 95(f); the Career Guidance screen,compiled,true,Claude Opus 5.5,2026-10-28
-platform-guide,Career recommendations: what you see,PLATFORM,"FR-04; Decisions 53, 83(b) and 89(e)(7); the Recommendations screen; Decision 95",compiled,true,Claude Opus 5.5,2026-10-28
-platform-guide,How recommendations are made,PLATFORM,"FR-04; Decisions 46, 56, 78 and 83(b)",compiled,true,Claude Opus 5.5,2026-10-22
+platform-guide,Career recommendations: what you see,PLATFORM,"FR-04; Decisions 53, 83(b) and 89(e)(7); the Recommendations screen; Decision 95; Decisions 94 and 96",compiled,true,Claude Opus 5.5,2026-10-28
+platform-guide,How recommendations are made,PLATFORM,"FR-04; Decisions 46, 56, 78 and 83(b); Decisions 94 and 96",compiled,true,Claude Opus 5.5,2026-10-28
 platform-guide,How the careers linked to your interests are chosen,PLATFORM,"Decisions 78, 83(b) and (g)(5) and 95(d); the Recommendations screen",compiled,true,Claude Opus 5.5,2026-10-28
 platform-guide,The careers assistant: asking questions,PLATFORM,"FR-03; Decisions 53, 66 and 92; design record item X3; the Guidance screen",compiled,true,Claude Opus 5.5,2026-10-27
 platform-guide,What the assistant can and cannot answer,PLATFORM,"FR-03; Decision 92 (the answer tiers, AssistantPrompt, AnswerChecks); design record item T4",compiled,true,Claude Opus 5.5,2026-10-27
@@ -193,7 +193,7 @@ platform-guide,Interview practice: how a session works,PLATFORM,FR-06; Decisions
 platform-guide,What interview guidance does and does not do,PLATFORM,"FR-06; Decisions 74(h), 81(e) and 83(e), (g)(8)",compiled,true,Claude Opus 5.5,2026-10-22
 platform-guide,Will interview practice write my answer for me?,PLATFORM,"FR-06 non-outputs; Decisions 74(h), 81(e) and 83(e); the where-to-start plan, C-4",compiled,true,Claude Sonnet 5.5,2026-10-23
 platform-guide,Getting a stronger version of your interview answer,PLATFORM,"Decisions 81(e), 83(e), (g)(8) and 87; the where-to-start plan, P2-2; the Interview Practice screen",compiled,true,Claude Sonnet 5.5,2026-10-22
-platform-guide,What the assistant remembers about you,PLATFORM,"Decisions 80 and 93; v2 plan 6.9; MemoryContext, ConversationDigest and the Profile screen's panel; Decision 95",compiled,true,Claude Opus 5.5,2026-10-28
-platform-guide,Your data and privacy,PLATFORM,"DR-06; Decisions 83(c), (g)(6), 89(d), (e)(8), (e)(9), 92(g) and 93(h); the consent statement (frontend/src/consent.js); Tavily's privacy policy, updated 24 November 2025; Decision 95",compiled,true,Claude Opus 5.5,2026-10-28
+platform-guide,What the assistant remembers about you,PLATFORM,"Decisions 80 and 93; v2 plan 6.9; MemoryContext, ConversationDigest and the Profile screen's panel; Decision 95; Decisions 94 and 96",compiled,true,Claude Opus 5.5,2026-10-28
+platform-guide,Your data and privacy,PLATFORM,"DR-06; Decisions 83(c), (g)(6), 89(d), (e)(8), (e)(9), 92(g) and 93(h); the consent statement (frontend/src/consent.js); Tavily's privacy policy, updated 24 November 2025; Decision 95; Decisions 94 and 96",compiled,true,Claude Opus 5.5,2026-10-28
 platform-guide,Your account,PLATFORM,"FR-01; the registration, sign-in and password screens",compiled,true,Claude Opus 5.5,2026-10-22
 platform-guide,Where the information comes from,PLATFORM,"Decisions 28, 60, 69(e), 89(a) and 92(g); the Sources and credits screen; Decision 95",compiled,true,Claude Opus 5.5,2026-10-28

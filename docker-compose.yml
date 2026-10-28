@@ -59,6 +59,9 @@ services:
       APP_ASSISTANT_MEMORY_EXTRACTION: ${MEMORY_EXTRACTION:-quiet}
       # IR-03: the recommender, by service name (Decision 56).
       APP_RECOMMENDER_BASE_URL: http://recommender:8000
+      # Decision 94: the main list's ranking (fused-v2 unless the freeze's comparison needs sealed-v1) and the model re-order (off).
+      APP_RECOMMENDER_METHOD: ${APP_RECOMMENDER_METHOD:-fused-v2}
+      APP_RECOMMENDER_RERANK: ${APP_RECOMMENDER_RERANK:-false}
     volumes:
       - ./datasets:/app/datasets:ro
     ports:

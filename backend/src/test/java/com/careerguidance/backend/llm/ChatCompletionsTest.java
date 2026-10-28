@@ -43,8 +43,9 @@ class ChatCompletionsTest {
     private static final long STUDENT = 42;
 
     private static final LlmProperties SETTINGS = new LlmProperties("https://api.example.test/inference/v1", "test-key",
-            new LlmProperties.Models("chat-model", "coaching-model", "interview-model", "background-model", "interest-model"),
-            new LlmProperties.Efforts("none", "none", "none", "low", "none"), Duration.ofSeconds(5), Duration.ofSeconds(60),
+            new LlmProperties.Models("chat-model", "coaching-model", "interview-model", "background-model", "interest-model",
+                    "recommend-model"),
+            new LlmProperties.Efforts("none", "none", "none", "low", "none", "none"), Duration.ofSeconds(5), Duration.ofSeconds(60),
             Duration.ofSeconds(180), new LlmProperties.Budget(400_000, 3_000_000));
 
     private MockRestServiceServer server;

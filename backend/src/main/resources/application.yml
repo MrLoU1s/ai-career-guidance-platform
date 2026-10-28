@@ -128,6 +128,11 @@ app:
     rank-timeout: 30s
     # Every active career embedded, 16 at a time, possibly with the encoder loading cold.
     refresh-timeout: 120s
+    # Decision 94 (v2 plan 6.12): the main list's ranking. fused-v2 merges the text match of everything the student confirmed, the
+    # interest check and the careers they marked Interested; sealed-v1 is Decision 56's sealed method, kept for the freeze's comparison.
+    method: ${APP_RECOMMENDER_METHOD:fused-v2}
+    # Decision 94 option 8: the model re-orders the first careers of a list. Off by default; kept only if the freeze shows it helps.
+    rerank: ${APP_RECOMMENDER_RERANK:false}
   ollama:
     base-url: ${APP_OLLAMA_BASE_URL:http://localhost:11434}
     connect-timeout: 5s
@@ -148,6 +153,8 @@ app:
       interview: accounts/fireworks/models/deepseek-v4p1-flash-1017
       background: accounts/fireworks/models/deepseek-v4p1-flash-1017
       interest: accounts/fireworks/models/deepseek-v4p1-flash-1017
+      # Decision 94: "Why this might suit you", "What it would take" and the optional re-order of a list.
+      recommend: accounts/fireworks/models/deepseek-v4p1-flash-1017
     # Thinking off for every use: with it on, the first answer token took a median 3.1 s instead of 1.3 s, and the thinking used
     # the whole output cap on a structured reply and on an image (capability check, 2026-10-26). "none" is sent as
     # reasoning_effort; blank sends nothing. Sprint 2 left chat off too (Decision 92(l)): a guidance turn already gets a round per
@@ -158,6 +165,7 @@ app:
       interview: none
       background: none
       interest: none
+      recommend: none
     connect-timeout: 5s
     # Item 1.6: the old limits were set for a model that took minutes (Decision 50). The measured answer takes seconds.
     chat-timeout: 60s

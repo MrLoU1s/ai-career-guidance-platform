@@ -41,6 +41,8 @@ import com.careerguidance.backend.llm.ConsentRequiredException;
 import com.careerguidance.backend.recommendation.AspirationMissingException;
 import com.careerguidance.backend.recommendation.CareerRanking;
 import com.careerguidance.backend.recommendation.InterestResultMissingException;
+import com.careerguidance.backend.recommendation.CareerNotListedException;
+import com.careerguidance.backend.recommendation.MarkRefusedException;
 import com.careerguidance.backend.recommendation.ProfileInsufficientException;
 
 /**
@@ -257,6 +259,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InterestResultMissingException.class)
     ProblemDetail handleInterestResultMissing(InterestResultMissingException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, InterestResultMissingException.MESSAGE);
+    }
+
+    /** Decision 94 option 6: an explanation was asked for a career that is not active. */
+    @ExceptionHandler(CareerNotListedException.class)
+    ProblemDetail handleCareerNotListed(CareerNotListedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, CareerNotListedException.MESSAGE);
+    }
+
+    /** Decision 94 option 5: a mark on a career was refused (memory off, a career not active, an unknown mark); nothing was stored. */
+    @ExceptionHandler(MarkRefusedException.class)
+    ProblemDetail handleMarkRefused(MarkRefusedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
     /**

@@ -26,6 +26,7 @@ import com.careerguidance.backend.interest.UnitGroupTasks;
 import com.careerguidance.backend.knowledge.KnowledgeBaseProperties;
 import com.careerguidance.backend.knowledge.RetrievalRules;
 import com.careerguidance.backend.llm.ChatCompletions;
+import com.careerguidance.backend.memory.MemoryStore;
 import com.careerguidance.backend.profile.ProfileService;
 import com.careerguidance.backend.profile.StudentProfileRepository;
 
@@ -65,9 +66,42 @@ class RecommendationConfig {
         return RestClient.builder().baseUrl(properties.baseUrl()).requestFactory(requests).build();
     }
 
+    /** Decision 94: the fused method's rules, read once; a missing or contradictory section stops the backend here. */
     @Bean
-    CareerRanking careerRanking(RecommenderClient client, JdbcTemplate jdbc, RecommenderRules rules) {
-        return new CareerRanking(client, jdbc, rules);
+    RankingV2Rules rankingV2Rules(KnowledgeBaseProperties datasets, JsonMapper json) {
+        return RankingV2Rules.load(datasets.datasetsDir(), json);
+    }
+
+    /** Decision 94 option 1: each career's text for the fused method, from the record, KeSCO's tasks and O*NET's work settings. */
+    @Bean
+    CareerDocuments careerDocuments(KnowledgeBaseProperties datasets, RankingV2Rules v2, UnitGroupTasks unitGroups,
+            RouteNotes routeNotes) {
+        return CareerDocuments.load(datasets.datasetsDir(), v2, unitGroups, routeNotes.sentenceSplit());
+    }
+
+    @Bean
+    CareerRanking careerRanking(RecommenderClient client, JdbcTemplate jdbc, RecommenderRules rules, RecommenderProperties properties,
+            RankingV2Rules v2, CareerDocuments documents) {
+        return new CareerRanking(client, jdbc, rules, properties.method(), v2, documents);
+    }
+
+    @Bean
+    RecommendationModel recommendationModel(ChatCompletions completions, GenerationProperties generation) {
+        return new RecommendationModel.OpenAiCompatible(completions, generation);
+    }
+
+    /** Decision 94 option 8: off unless app.recommender.rerank is on. */
+    @Bean
+    ListReorder listReorder(RecommenderProperties properties, RecommendationModel model, GenerationGuard guard, JdbcTemplate jdbc,
+            Clock clock) {
+        return properties.rerank() ? new ListReorder.ByModel(model, guard, jdbc, clock) : ListReorder.off();
+    }
+
+    @Bean
+    CareerExplanations careerExplanations(StudentProfileRepository profiles, MemoryStore memory, InterestFacets facets,
+            InterestResults interests, UnitGroupTasks unitGroups, RecommenderRules rules, RecommendationModel model,
+            GenerationGuard guard, JdbcTemplate jdbc, Clock clock) {
+        return new CareerExplanations(profiles, memory, facets, interests, unitGroups, rules, model, guard, jdbc, clock);
     }
 
     /** Read once at startup; a preference with no matching flag, or a template without its slots, stops the backend. */
@@ -79,9 +113,10 @@ class RecommendationConfig {
     @Bean
     RecommendationService recommendationService(StudentProfileRepository profiles, CareerRanking ranking,
             RouteNotes routeNotes, JdbcTemplate jdbc, PlatformTransactionManager transactions, Clock clock,
-            InterestResults interestResults, OccupationInterests occupationInterests, InterestFacets interestFacets) {
+            InterestResults interestResults, OccupationInterests occupationInterests, InterestFacets interestFacets, MemoryStore memory,
+            ListReorder reorder) {
         return new RecommendationService(profiles, ranking, routeNotes, jdbc, new TransactionTemplate(transactions),
-                clock, interestResults, occupationInterests, interestFacets);
+                clock, interestResults, occupationInterests, interestFacets, memory, reorder);
     }
 
     /** The interest check's second part (Decision 95(a)): the model's next question or the facets. Stateless, stores nothing. */

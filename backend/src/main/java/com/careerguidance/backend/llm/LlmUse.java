@@ -14,7 +14,9 @@ public enum LlmUse {
     /** Jobs no student waits for: summaries and memory extraction. */
     BACKGROUND("background"),
     /** The interest check's adaptive questions and the facets they end in (Decision 95). */
-    INTEREST("interest");
+    INTEREST("interest"),
+    /** A recommended career's "Why this might suit you" and "What it would take", and the optional re-order (Decision 94). */
+    RECOMMEND("recommend");
 
     private final String label;
 
