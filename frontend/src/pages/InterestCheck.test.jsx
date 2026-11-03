@@ -36,9 +36,9 @@ const QUESTIONS = [
   { number: 2, of: 8, text: 'Where would you rather spend the day?', choices: ['Outdoors with animals', 'At a desk with data', 'In a workshop'] },
 ]
 const FACETS = [
-  { text: 'Prefers working out why systems fail to organising people', from: [1] },
-  { text: 'Likes quiet, focused work', from: [1, 2] },
-  { text: 'Would rather avoid outdoor work', from: [2] },
+  { text: 'Prefers working out why systems fail to organising people', from: [1], direction: 'for', strength: 'strong' },
+  { text: 'Likes quiet, focused work', from: [1, 2], direction: 'for', strength: 'mild' },
+  { text: 'Would rather avoid outdoor work', from: [2], direction: 'against', strength: 'strong' },
 ]
 const asker = ({ facets = FACETS } = {}) => (init) => {
   const sent = JSON.parse(init.body)
@@ -293,7 +293,10 @@ describe('part 2: the questions and the say-back (Decision 95(a), (b))', () => {
     await press('Finish')
 
     await waitFor(() => expect(api.count('PUT /api/interests')).toBe(1))
-    expect(api.bodyOf('PUT /api/interests').facets).toEqual([{ text: FACETS[0].text, edited: false }])
+    // Decision 102(a): a line kept in the model's words carries the model's direction and strength
+    expect(api.bodyOf('PUT /api/interests').facets).toEqual([
+      { text: FACETS[0].text, edited: false, direction: 'for', strength: 'strong' },
+    ])
   }, 60_000)
 
   it('keeps an edited line as the student wrote it, marked as edited', async () => {
@@ -310,7 +313,10 @@ describe('part 2: the questions and the say-back (Decision 95(a), (b))', () => {
     await press('Finish')
 
     await waitFor(() => expect(api.count('PUT /api/interests')).toBe(1))
-    expect(api.bodyOf('PUT /api/interests').facets).toEqual([{ text: 'Likes quiet work with data', edited: true }])
+    // an edited line is sent without the model's label, which may no longer fit the student's words
+    const sent = api.bodyOf('PUT /api/interests').facets
+    expect(sent).toEqual([{ text: 'Likes quiet work with data', edited: true }])
+    expect(sent[0]).not.toHaveProperty('direction')
   }, 60_000)
 
   it('asks for the say-back at Finish now once a question is answered, and skips the questions before any', async () => {

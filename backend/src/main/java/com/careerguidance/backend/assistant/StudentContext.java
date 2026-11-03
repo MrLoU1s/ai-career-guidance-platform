@@ -103,7 +103,7 @@ public class StudentContext {
             cvNotShown = (String) review.get(0).get("not_shown");
         }
         List<String> leaning = interestResults.find(userId).map(result -> leaning(result.scores())).orElse(List.of());
-        return compose(profiles.view(userId), recommended, cvCareer, cvNotShown, leaning, facets.texts(userId), settings.maxTokens());
+        return compose(profiles.view(userId), recommended, cvCareer, cvNotShown, leaning, facets.forPrompt(userId), settings.maxTokens());
     }
 
     /** The kinds of work an interest result leans towards, strongest first, as words; none for a flat result. No number is given. */
@@ -137,7 +137,7 @@ public class StudentContext {
             }
         }
         if (!kept.isEmpty()) {
-            add(parts, maxTokens, "Kept about the work they enjoy: ", List.of(String.join("; ", kept)));
+            add(parts, maxTokens, "Kept about the work they enjoy or would rather avoid: ", List.of(String.join("; ", kept)));
         }
         List<String> routes = new ArrayList<>();
         for (String id : profile.personalConstraints()) {

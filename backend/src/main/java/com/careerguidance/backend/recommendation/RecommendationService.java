@@ -113,7 +113,7 @@ public class RecommendationService {
         RankingV2Rules rules = ranking.v2();
         // Kept items only, and none at all when memory is off; the facets are the profile's copy, so they count either way.
         List<Memory> kept = memory.usable(userId);
-        List<String> facets = interestFacets.texts(userId);
+        List<InterestFacets.Facet> facets = interestFacets.list(userId);
         Map<String, String> titles = new HashMap<>();
         Map<String, String> unitGroup = new HashMap<>();
         Map<String, String> subMajor = new HashMap<>();
@@ -123,30 +123,17 @@ public class RecommendationService {
             subMajor.put(rs.getString("career_id"), rs.getString("kesco_code").substring(0, 2));
         });
 
-        List<String> interested = new ArrayList<>();
-        List<String> notForMe = new ArrayList<>();
-        List<String> decisions = new ArrayList<>();
-        List<String> constraints = new ArrayList<>();
-        for (Memory item : kept) {
-            var mark = CareerMark.from(item.topic());
-            if (mark.isPresent() && item.kind() == Memory.Kind.DECISION) {
-                String careerId = CareerMark.careerOf(item.topic());
-                if (titles.containsKey(careerId)) {
-                    (mark.get() == CareerMark.INTERESTED ? interested : notForMe).add(careerId);
-                }
-            } else if (item.kind() == Memory.Kind.DECISION && item.topic() == null) {
-                decisions.add(item.content());
-            } else if (item.kind() == Memory.Kind.CONSTRAINT) {
-                constraints.add(item.content());
-            }
-        }
-        Set<String> refused = new LinkedHashSet<>(notForMe);
-        refused.addAll(FusedRanking.ruledOut(decisions, titles, rules.ruledOutCue()));
-        // A career the student marked both ways keeps the later mark only (the store replaces one with the other); refused wins here.
-        interested.removeAll(refused);
+        Marks marks = marks(kept, titles);
+        List<String> interested = marks.interested();
+        List<String> notForMe = marks.notForMe();
+        List<String> constraints = marks.constraints();
+        Set<String> refused = marks.refused();
 
+        // Decision 102(a): only a facet labelled "for" is text the careers are matched against; an against facet pushes careers down
+        // below, and an unlabelled one is neutral.
         String query = StudentQuery.text(new StudentQuery.Confirmed(history.programme(), history.courses(),
-                profile.getDeclaredSkills(), profile.getInterests(), profile.getAspiration(), kept, facets),
+                profile.getDeclaredSkills(), profile.getInterests(), profile.getAspiration(), kept,
+                facets.stream().filter(InterestFacets.Facet::isFor).map(InterestFacets.Facet::content).toList()),
                 rules.queryKinds(), rules.queryMaxChars());
         Ranking text = ranking.orderByQuery(query);
         List<String> interest = interestResults.find(userId)
@@ -155,8 +142,10 @@ public class RecommendationService {
                 .orElse(List.of());
         List<String> like = interested.isEmpty() ? List.of() : ranking.orderLike(interested);
 
-        List<FusedRanking.Fused> order = FusedRanking.without(
-                FusedRanking.fuse(text.results().stream().map(Ranked::careerId).toList(), interest, like, rules.fusionK()), refused);
+        List<String> textOrder = text.results().stream().map(Ranked::careerId).toList();
+        List<InterestRanking.AgainstOrder> against = againstOrders(facets);
+        List<FusedRanking.Fused> order = FusedRanking.without(FusedRanking.demoted(
+                FusedRanking.fuse(textOrder, interest, like, rules.fusionK()), against, textOrder, rules.fusionK()), refused);
         order = reorder.reorder(userId, order, rules.rerankPool(), query);
 
         List<Ranked> pool = order.stream().map(f -> new Ranked(f.careerId(), f.score())).toList();
@@ -193,6 +182,61 @@ public class RecommendationService {
         return new RecommendationView.Result(rank, career.careerId(), career.title(), career.industry(), career.description(),
                 skillsOf(career.requiredSkills()), career.entryRoutes(), List.copyOf(notes), interested ? "interested" : null,
                 skillsOf(career.knowledge()), skillsOf(career.tools()), skillsOf(career.activities()));
+    }
+
+    /** What the student's kept items say about careers: marks both ways, kept decisions and constraints, and every career refused. */
+    private record Marks(List<String> interested, List<String> notForMe, List<String> constraints, Set<String> refused) {
+    }
+
+    private Marks marks(List<Memory> kept, Map<String, String> titles) {
+        List<String> interested = new ArrayList<>();
+        List<String> notForMe = new ArrayList<>();
+        List<String> decisions = new ArrayList<>();
+        List<String> constraints = new ArrayList<>();
+        for (Memory item : kept) {
+            var mark = CareerMark.from(item.topic());
+            if (mark.isPresent() && item.kind() == Memory.Kind.DECISION) {
+                String careerId = CareerMark.careerOf(item.topic());
+                if (titles.containsKey(careerId)) {
+                    (mark.get() == CareerMark.INTERESTED ? interested : notForMe).add(careerId);
+                }
+            } else if (item.kind() == Memory.Kind.DECISION && item.topic() == null) {
+                decisions.add(item.content());
+            } else if (item.kind() == Memory.Kind.CONSTRAINT) {
+                constraints.add(item.content());
+            }
+        }
+        Set<String> refused = new LinkedHashSet<>(notForMe);
+        if (ranking.v2() != null) {
+            refused.addAll(FusedRanking.ruledOut(decisions, titles, ranking.v2().ruledOutCue()));
+        }
+        // A career the student marked both ways keeps the later mark only (the store replaces one with the other); refused wins here.
+        interested.removeAll(refused);
+        return new Marks(interested, notForMe, constraints, Set.copyOf(refused));
+    }
+
+    /**
+     * The careers the student set aside (Decision 102(j), N-2): marked "Not for me", or ruled out by a kept decision. They stay out
+     * of every list, until the student presses "Show again". None when memory is off, since marks and decisions live there.
+     */
+    private Set<String> setAside(long userId) {
+        Map<String, String> titles = new HashMap<>();
+        jdbc.query("SELECT career_id, title FROM career_records WHERE status = 'active'",
+                rs -> {
+                    titles.put(rs.getString("career_id"), rs.getString("title"));
+                });
+        return marks(memory.usable(userId), titles).refused();
+    }
+
+    /** Each facet labelled "against" with every active career by closeness to it (Decision 102(a)); an unlabelled facet is not one. */
+    private List<InterestRanking.AgainstOrder> againstOrders(List<InterestFacets.Facet> facets) {
+        List<InterestRanking.AgainstOrder> orders = new ArrayList<>();
+        for (InterestFacets.Facet facet : facets) {
+            if (facet.isAgainst()) {
+                orders.add(new InterestRanking.AgainstOrder(ranking.order(facet.content()), facet.label().weight()));
+            }
+        }
+        return orders;
     }
 
     /**
@@ -237,7 +281,7 @@ public class RecommendationService {
         if (note == null || note.isBlank()) {
             throw new AspirationMissingException();
         }
-        Ranking ranked = ranking.rankAspiration(note);
+        Ranking ranked = ranking.rankAspiration(note, setAside(userId));
         return viewOf(ranked, shownWhole(ranked), profile.getPersonalConstraints());
     }
 
@@ -260,9 +304,21 @@ public class RecommendationService {
                 rs -> {
                     unitGroup.put(rs.getString("career_id"), rs.getString("kesco_code").substring(0, 4));
                 });
-        List<InterestRanking.FacetOrder> facets = facetOrders(interestFacets.texts(userId));
+        // Decision 102(j), N-2: a career the student set aside is not in the pool at all, so the pool fills from the next.
+        unitGroup.keySet().removeAll(setAside(userId));
+        List<InterestFacets.Facet> kept = interestFacets.list(userId);
+        // Decision 102(a): a facet for orders the pool and can be the reason; one against pushes careers down; one unlabelled is neutral.
+        List<InterestRanking.FacetOrder> facets = facetOrders(
+                kept.stream().filter(InterestFacets.Facet::isFor).map(InterestFacets.Facet::content).toList());
+        List<InterestRanking.AgainstOrder> against;
+        try {
+            against = againstOrders(kept);
+        } catch (UnavailableNowException e) {
+            against = List.of();
+            facets = List.of();
+        }
         List<InterestRanking.Listed> chosen = InterestRanking.choose(scores, occupationInterests.all(), unitGroup,
-                ranking.rules().topN(), ranking.rules().maxPerUnitGroup(), ranking.rules().poolSize(), facets);
+                ranking.rules().topN(), ranking.rules().maxPerUnitGroup(), ranking.rules().poolSize(), facets, against);
 
         Map<String, Career> careers = activeCareers(chosen.stream().map(l -> new Ranked(l.careerId(), 0)).toList());
         StudentProfile profile = profiles.findByUserId(userId).orElse(null);
@@ -279,7 +335,7 @@ public class RecommendationService {
                     routeNotes.notesFor(ticked, flags, career.entryRoutes()),
                     InterestReason.of(scores, occupationInterests.of(career.careerId()), listed.facet())));
         }
-        return new InterestListView(result.takenAt(), !facets.isEmpty(), List.copyOf(results));
+        return new InterestListView(result.takenAt(), !facets.isEmpty() || !against.isEmpty(), List.copyOf(results));
     }
 
     /**

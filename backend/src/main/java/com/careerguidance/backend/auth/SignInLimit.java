@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -18,9 +19,12 @@ import org.springframework.stereotype.Component;
  * The limit on failed sign-ins (Decision 100(b); v2 plan §6.16), per address and per address of origin.
  *
  * <p>Each failure is remembered for {@code window}. When an address has {@code perAddress} failures in the window,
- * or an origin has {@code perOrigin}, the next attempt waits until {@code wait} after the latest failure; an attempt
- * refused for waiting is not checked and not counted, so a guess made during the wait learns nothing. A successful
- * sign-in clears its address (not its origin, which may be trying many addresses).
+ * or {@code perOrigin} <em>different addresses</em> have failed from one origin, the next attempt waits until
+ * {@code wait} after the latest failure; an attempt refused for waiting is not checked and not counted, so a guess
+ * made during the wait learns nothing. An origin counts addresses, not failures (Decision 102(k)): many students on
+ * one campus network share an origin, and one of them mistyping five times is one address, while guessing across
+ * accounts is many. A successful sign-in clears its address and takes it out of its origin's count, so students who
+ * mistyped and then got in do not add up against their network.
  *
  * <p>Nothing here reveals an account: an unknown address is counted exactly like a known one, and the refusal is
  * the same. The wait is short (a minute to start) so that someone who knows a student's address cannot use it to
@@ -38,10 +42,14 @@ public class SignInLimit {
 
     static final int MAX_TRACKED = 100_000;
 
+    /** The most addresses remembered for one origin: far above any limit, so it only bounds memory. */
+    static final int MAX_PER_ORIGIN = 10_000;
+
     private final SignInLimitProperties properties;
     private final Clock clock;
     private final Map<String, Deque<Instant>> byAddress = new ConcurrentHashMap<>();
-    private final Map<String, Deque<Instant>> byOrigin = new ConcurrentHashMap<>();
+    /** Per origin, each address that failed from it and the time of its latest failure there. */
+    private final Map<String, Map<String, Instant>> byOrigin = new ConcurrentHashMap<>();
 
     public SignInLimit(SignInLimitProperties properties, Clock clock) {
         this.properties = properties;
@@ -51,8 +59,7 @@ public class SignInLimit {
     /** How long this attempt must wait, or empty when it may go ahead. */
     public Optional<Duration> waitFor(String address, String origin) {
         Instant now = clock.instant();
-        Instant until = latest(waitUntil(byAddress, address, properties.perAddress(), now),
-                waitUntil(byOrigin, origin, properties.perOrigin(), now));
+        Instant until = latest(waitUntil(byAddress, address, properties.perAddress(), now), originWaitUntil(origin, now));
         if (until == null || !until.isAfter(now)) {
             return Optional.empty();
         }
@@ -62,12 +69,19 @@ public class SignInLimit {
     public void recordFailure(String address, String origin) {
         Instant now = clock.instant();
         record(byAddress, address, now);
-        record(byOrigin, origin, now);
+        recordOrigin(origin, address, now);
     }
 
-    public void recordSuccess(String address) {
-        if (address != null) {
-            byAddress.remove(address);
+    public void recordSuccess(String address, String origin) {
+        if (address == null) {
+            return;
+        }
+        byAddress.remove(address);
+        Map<String, Instant> addresses = origin == null ? null : byOrigin.get(origin);
+        if (addresses != null) {
+            synchronized (addresses) {
+                addresses.remove(address);
+            }
         }
     }
 
@@ -76,7 +90,13 @@ public class SignInLimit {
     void sweep() {
         Instant cutoff = clock.instant().minus(properties.window());
         sweep(byAddress, cutoff);
-        sweep(byOrigin, cutoff);
+        byOrigin.entrySet().removeIf(entry -> {
+            Map<String, Instant> addresses = entry.getValue();
+            synchronized (addresses) {
+                addresses.values().removeIf(last -> last.isBefore(cutoff));
+                return addresses.isEmpty();
+            }
+        });
     }
 
     /** Forgets every failure (the tests; a restart does the same). */
@@ -118,10 +138,43 @@ public class SignInLimit {
         synchronized (times) {
             dropOlderThan(times, now.minus(properties.window()));
             times.addLast(now);
-            // Only as many as the larger limit are ever needed to decide.
-            while (times.size() > Math.max(properties.perAddress(), properties.perOrigin())) {
+            // Only as many as the limit are ever needed to decide.
+            while (times.size() > properties.perAddress()) {
                 times.removeFirst();
             }
+        }
+    }
+
+    /** When an origin's attempts may go on, or null: the latest failure plus the wait, once enough addresses have failed. */
+    private Instant originWaitUntil(String origin, Instant now) {
+        Map<String, Instant> addresses = origin == null ? null : byOrigin.get(origin);
+        if (addresses == null) {
+            return null;
+        }
+        synchronized (addresses) {
+            Instant cutoff = now.minus(properties.window());
+            addresses.values().removeIf(last -> last.isBefore(cutoff));
+            if (addresses.size() < properties.perOrigin()) {
+                return null;
+            }
+            return addresses.values().stream().max(Instant::compareTo).orElseThrow().plus(properties.waitTime());
+        }
+    }
+
+    private void recordOrigin(String origin, String address, Instant now) {
+        if (origin == null || address == null) {
+            return;
+        }
+        if (!byOrigin.containsKey(origin) && byOrigin.size() >= MAX_TRACKED) {
+            log.warn("The sign-in limit is tracking {} origins; a new one was not tracked.", MAX_TRACKED);
+            return;
+        }
+        Map<String, Instant> addresses = byOrigin.computeIfAbsent(origin, ignored -> new HashMap<>());
+        synchronized (addresses) {
+            if (!addresses.containsKey(address) && addresses.size() >= MAX_PER_ORIGIN) {
+                return;
+            }
+            addresses.put(address, now);
         }
     }
 

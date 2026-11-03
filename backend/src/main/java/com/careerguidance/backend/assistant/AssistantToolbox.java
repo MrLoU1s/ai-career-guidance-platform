@@ -628,9 +628,9 @@ public class AssistantToolbox {
         for (InterestType type : leaning) {
             text.append("\n- ").append(type.label());
         }
-        List<String> kept = facets.texts(session.userId);
+        List<String> kept = facets.forPrompt(session.userId);
         if (!kept.isEmpty()) {
-            text.append("\nWhat the student kept about the work they enjoy:\n[student-data]");
+            text.append("\nWhat the student kept about the work they enjoy or would rather avoid:\n[student-data]");
             kept.forEach(facet -> text.append("\n- ").append(InputScreen.neutralise(facet)));
             text.append("\n[/student-data]");
         }

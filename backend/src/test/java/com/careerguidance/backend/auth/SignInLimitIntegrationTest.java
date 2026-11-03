@@ -100,6 +100,16 @@ class SignInLimitIntegrationTest {
         signIn(STUDENT, PASSWORD, "203.0.113.51").andExpect(status().isOk());
     }
 
+    @Test
+    void studentsMistypingOnOneCampusNetworkDoNotHoldUpAnotherStudent() throws Exception {
+        // Decision 102(k): six failures from one origin, but only two addresses, so the origin's limit of six is not met
+        for (int i = 0; i < 3; i++) {
+            signIn("wanjiru@strathmore.edu", "Wrong-guess-" + i, "203.0.113.60").andExpect(status().isUnauthorized());
+            signIn("otieno@strathmore.edu", "Wrong-guess-" + i, "203.0.113.60").andExpect(status().isUnauthorized());
+        }
+        signIn(STUDENT, PASSWORD, "203.0.113.60").andExpect(status().isOk());
+    }
+
     private ResultActions signIn(String email, String password, String origin) throws Exception {
         return mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .header(ClientOrigin.HEADER, origin)

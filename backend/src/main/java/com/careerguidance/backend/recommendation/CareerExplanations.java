@@ -143,7 +143,7 @@ public class CareerExplanations {
         }
         List<Memory> kept = memory.usable(userId);
         List<String> notShown = skillsNotShown(career.requiredSkills(), profile.getDeclaredSkills(), kept, commonSkills());
-        String student = studentBlock(profile, history, kept, facets.texts(userId), interests.find(userId).orElse(null));
+        String student = studentBlock(profile, history, kept, facets.forPrompt(userId), interests.find(userId).orElse(null));
         String prompt = student + "\n" + careerBlock(career) + "\n[skills_not_shown]\n"
                 + (notShown.isEmpty() ? "(none)" : String.join("; ", notShown)) + "\n[/skills_not_shown]";
         String key = ListReorder.ByModel.digest(PROMPT_VERSION + "\n" + prompt);
@@ -285,7 +285,7 @@ public class CareerExplanations {
                 default -> "Limits on their plans";
             }, kept.stream().filter(m -> m.kind() == kind && m.topic() == null).map(Memory::content).toList());
         }
-        line(text, "Work they would enjoy (kept from the interest check)", facets);
+        line(text, "Work they would enjoy or would rather avoid (kept from the interest check)", facets);
         if (result != null) {
             List<String> kinds = new ArrayList<>();
             for (InterestType type : InterestScoring.leaning(result.scores())) {

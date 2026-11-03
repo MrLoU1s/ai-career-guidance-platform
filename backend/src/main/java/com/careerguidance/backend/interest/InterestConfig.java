@@ -9,8 +9,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.careerguidance.backend.assistant.InputScreen;
+import com.careerguidance.backend.conversation.BackgroundWork;
+import com.careerguidance.backend.conversation.GenerationGuard;
 import com.careerguidance.backend.knowledge.KnowledgeBaseProperties;
 import com.careerguidance.backend.memory.MemoryStore;
+import com.careerguidance.backend.recommendation.InterestQuestionModel;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -51,6 +55,13 @@ class InterestConfig {
     @Bean
     InterestFacets interestFacets(JdbcTemplate jdbc, Clock clock) {
         return new InterestFacets(jdbc, clock);
+    }
+
+    /** Decision 102(a): the job that labels facets with no direction and strength yet. */
+    @Bean
+    FacetLabels facetLabels(InterestFacets facets, InterestQuestionModel model, GenerationGuard guard, BackgroundWork background,
+            InputScreen screen) {
+        return new FacetLabels(facets, model, guard, background, screen);
     }
 
     @Bean

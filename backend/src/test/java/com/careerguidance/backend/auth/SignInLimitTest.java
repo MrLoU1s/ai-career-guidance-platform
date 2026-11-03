@@ -55,6 +55,40 @@ class SignInLimitTest {
     }
 
     @Test
+    void anOriginCountsDifferentAddressesNotFailures() {
+        // a student on a shared campus network mistyping many times is one address, and holds nobody else up
+        fail(ADDRESS, ORIGIN, 2);
+        fail("second@strathmore.edu", ORIGIN, 2);
+        for (int i = 0; i < 3; i++) {
+            limit.recordFailure("third@strathmore.edu", ORIGIN);
+        }
+        assertThat(limit.waitFor("fresh@strathmore.edu", ORIGIN)).isEmpty();
+        fail("fourth@strathmore.edu", ORIGIN, 1);
+        fail("fifth@strathmore.edu", ORIGIN, 1);
+        assertThat(limit.waitFor("fresh@strathmore.edu", ORIGIN)).contains(Duration.ofSeconds(60));
+    }
+
+    @Test
+    void anAddressThatSignsInLeavesItsOriginsCount() {
+        for (int i = 0; i < 4; i++) {
+            limit.recordFailure("student" + i + "@strathmore.edu", ORIGIN);
+        }
+        limit.recordSuccess("student0@strathmore.edu", ORIGIN);
+        limit.recordFailure("student4@strathmore.edu", ORIGIN);
+        assertThat(limit.waitFor("fresh@strathmore.edu", ORIGIN)).isEmpty();
+    }
+
+    @Test
+    void anOriginsAddressesOlderThanTheWindowAreForgotten() {
+        for (int i = 0; i < 4; i++) {
+            limit.recordFailure("student" + i + "@strathmore.edu", ORIGIN);
+        }
+        clock.advance(Duration.ofMinutes(16));
+        limit.recordFailure("student4@strathmore.edu", ORIGIN);
+        assertThat(limit.waitFor("fresh@strathmore.edu", ORIGIN)).isEmpty();
+    }
+
+    @Test
     void failuresOlderThanTheWindowAreForgotten() {
         fail(ADDRESS, ORIGIN, 2);
         clock.advance(Duration.ofMinutes(16));
@@ -63,11 +97,14 @@ class SignInLimitTest {
     }
 
     @Test
-    void aSuccessfulSignInClearsTheAddressButNotTheOrigin() {
+    void aSuccessfulSignInClearsItsAddressButNotTheOthersFromItsOrigin() {
+        for (int i = 0; i < 5; i++) {
+            limit.recordFailure("student" + i + "@strathmore.edu", ORIGIN);
+        }
         fail(ADDRESS, ORIGIN, 3);
-        limit.recordSuccess(ADDRESS);
+        limit.recordSuccess(ADDRESS, ORIGIN);
         assertThat(limit.waitFor(ADDRESS, "203.0.113.9")).isEmpty();
-        fail("other@strathmore.edu", ORIGIN, 2);
+        // the five other addresses still hold the origin
         assertThat(limit.waitFor("third@strathmore.edu", ORIGIN)).isPresent();
     }
 

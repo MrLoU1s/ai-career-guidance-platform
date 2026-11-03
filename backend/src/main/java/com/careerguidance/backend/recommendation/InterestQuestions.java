@@ -19,6 +19,7 @@ import com.careerguidance.backend.assistant.FixedReplies;
 import com.careerguidance.backend.assistant.InputScreen;
 import com.careerguidance.backend.conversation.GenerationClient.ChatMessage;
 import com.careerguidance.backend.conversation.GenerationGuard;
+import com.careerguidance.backend.interest.InterestFacets;
 import com.careerguidance.backend.interest.InterestItems;
 import com.careerguidance.backend.interest.InterestProperties;
 import com.careerguidance.backend.interest.InterestScoring;
@@ -109,11 +110,13 @@ public class InterestQuestions {
             hands-on work with animals". Each facet must follow from the student's answers, not from the interest profiler \
             alone, and names the numbers of the questions it came from. No career names, job titles or numbers, and nothing \
             about health, religion, ethnicity, politics, family or money troubles. If the answers support fewer facets, write \
-            fewer; if they support none, write none.
+            fewer; if they support none, write none. Give each facet its direction: "for" when it says what the student would \
+            enjoy or prefer, "against" when it says what they would rather avoid; and its strength: "strong" when several \
+            answers show it or one shows it firmly, "mild" otherwise.
 
             Reply with JSON. done: true when you stop asking. question: when done is false, its text and its choices; when \
             done is true, an empty text and no choices. facets: when done is true, the facets, each with its text and from \
-            (the question numbers); when done is false, an empty list.""";
+            (the question numbers), direction and strength; when done is false, an empty list.""";
 
     static final String FINISH = "Write the facets now: done is true, and ask no further question.";
 
@@ -134,8 +137,16 @@ public class InterestQuestions {
     public record Question(int number, int of, String text, List<String> choices) {
     }
 
-    /** A facet the model wrote, with the numbers of the questions it came from. */
-    public record Facet(String text, List<Integer> from) {
+    /**
+     * A facet the model wrote, with the numbers of the questions it came from, and its direction ({@code for} or {@code against})
+     * and strength ({@code strong} or {@code mild}) as the model recorded them (Decision 102(a)); both null when the model gave a
+     * value that is not one of those, and the facet is then labelled after it is kept.
+     */
+    public record Facet(String text, List<Integer> from, String direction, String strength) {
+
+        public Facet(String text, List<Integer> from) {
+            this(text, from, null, null);
+        }
     }
 
     /**
@@ -453,7 +464,10 @@ public class InterestQuestions {
                 }
             }
             if (!from.isEmpty() && facets.size() < max) {
-                facets.add(new Facet(text, List.copyOf(from)));
+                InterestFacets.Label label = InterestFacets.Label.of(facet.path("direction").asString(""),
+                        facet.path("strength").asString(""));
+                facets.add(new Facet(text, List.copyOf(from), label == null ? null : label.direction().stored(),
+                        label == null ? null : label.strength().stored()));
             }
         }
         return facets;
@@ -480,7 +494,12 @@ public class InterestQuestions {
         Map<String, Object> string = Map.of("type", "string");
         Map<String, Object> strings = Map.of("type", "array", "items", string);
         Map<String, Object> question = object(Map.of("text", string, "choices", strings));
-        Map<String, Object> facet = object(Map.of("text", string, "from", Map.of("type", "array", "items", Map.of("type", "integer"))));
+        Map<String, Object> facetFields = new LinkedHashMap<>();
+        facetFields.put("text", string);
+        facetFields.put("from", Map.of("type", "array", "items", Map.of("type", "integer")));
+        facetFields.put("direction", Map.of("type", "string", "enum", List.of("for", "against")));
+        facetFields.put("strength", Map.of("type", "string", "enum", List.of("strong", "mild")));
+        Map<String, Object> facet = object(facetFields);
         Map<String, Object> properties = new LinkedHashMap<>();
         properties.put("done", Map.of("type", "boolean"));
         properties.put("question", question);

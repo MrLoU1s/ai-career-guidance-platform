@@ -24,7 +24,11 @@ import com.careerguidance.backend.recommendation.RecommenderClient.Ranked;
  * facets, where each career takes its best place under any one facet (each facet ranked on its own, so one facet the student kept
  * can lift the careers it describes). A career's score is {@code 1/(k + its correlation place) + 1/(k + its facet place)}, with
  * {@code k} = {@value #FUSION_K}, the usual constant; ties go to the higher correlation, then to the career identifier. Decision 78's
- * cap and the first {@code topN} are then taken from that order. The places and the fused score are used to order and then dropped:
+ * cap and the first {@code topN} are then taken from that order.
+ *
+ * <p><b>Facets against</b> (Decision 102(a), R-1): a facet the student kept about work they would rather avoid is never one of the
+ * orders above and never a reason. Each one subtracts {@code weight/(k + the career's place under it)}, so the careers closest to it
+ * move down; the weight is 1 for a strong facet and 0.5 for a mild one. An unlabelled facet is in neither. The places and the fused score are used to order and then dropped:
  * the {@link Listed} this hands on has no field for either, and the view built from it has none.
  */
 final class InterestRanking {
@@ -38,6 +42,10 @@ final class InterestRanking {
 
     /** One kept facet and every active career in order of closeness to it, nearest first. */
     record FacetOrder(String facet, List<String> careerIds) {
+    }
+
+    /** One facet the student kept about work they would rather avoid: every active career by closeness to it, and its weight. */
+    record AgainstOrder(List<String> careerIds, double weight) {
     }
 
     /**
@@ -110,14 +118,24 @@ final class InterestRanking {
 
     /** The pool in the order of Decision 95(d): its own with no facet, fused with the facets' order otherwise. */
     static List<PoolCareer> order(List<PoolCareer> pool, List<FacetOrder> facets) {
-        if (facets.isEmpty()) {
+        return order(pool, facets, List.of());
+    }
+
+    /** As above, with each facet against pushing the careers close to it down (Decision 102(a)). */
+    static List<PoolCareer> order(List<PoolCareer> pool, List<FacetOrder> facets, List<AgainstOrder> against) {
+        if (facets.isEmpty() && against.isEmpty()) {
             return List.copyOf(pool);
         }
-        Map<String, Best> best = best(pool, facets);
+        Map<String, Best> best = facets.isEmpty() ? Map.of() : best(pool, facets);
         Map<String, Double> fused = new HashMap<>();
         for (int i = 0; i < pool.size(); i++) {
             String id = pool.get(i).careerId();
-            fused.put(id, 1.0 / (FUSION_K + i + 1) + 1.0 / (FUSION_K + best.get(id).place()));
+            double score = 1.0 / (FUSION_K + i + 1) + (facets.isEmpty() ? 0 : 1.0 / (FUSION_K + best.get(id).place()));
+            fused.put(id, score);
+        }
+        for (AgainstOrder avoid : against) {
+            Map<String, Integer> places = placesUnder(new FacetOrder("", avoid.careerIds()), pool);
+            places.forEach((id, place) -> fused.merge(id, -avoid.weight() / (FUSION_K + place), Double::sum));
         }
         List<PoolCareer> ordered = new ArrayList<>(pool);
         ordered.sort(Comparator.comparingDouble((PoolCareer c) -> -fused.get(c.careerId()))
@@ -153,10 +171,19 @@ final class InterestRanking {
      */
     static List<Listed> choose(int[] scores, Collection<Occupation> occupations, Map<String, String> unitGroupOf, int topN,
             int maxPerUnitGroup, int poolSize, List<FacetOrder> facets) {
+        return choose(scores, occupations, unitGroupOf, topN, maxPerUnitGroup, poolSize, facets, List.of());
+    }
+
+    /**
+     * As above, with the facets the student kept about work they would rather avoid (Decision 102(a)); only {@code facets}, the ones
+     * for, can be a career's reason.
+     */
+    static List<Listed> choose(int[] scores, Collection<Occupation> occupations, Map<String, String> unitGroupOf, int topN,
+            int maxPerUnitGroup, int poolSize, List<FacetOrder> facets, List<AgainstOrder> against) {
         List<PoolCareer> pool = pool(scores, occupations, unitGroupOf, poolSize);
         Map<String, Best> best = facets.isEmpty() ? Map.of() : best(pool, facets);
         List<Listed> listed = new ArrayList<>();
-        for (PoolCareer career : capped(order(pool, facets), topN, maxPerUnitGroup)) {
+        for (PoolCareer career : capped(order(pool, facets, against), topN, maxPerUnitGroup)) {
             Best lifted = best.get(career.careerId());
             listed.add(new Listed(career.careerId(), lifted != null && lifted.place() <= topN ? lifted.facet() : null));
         }

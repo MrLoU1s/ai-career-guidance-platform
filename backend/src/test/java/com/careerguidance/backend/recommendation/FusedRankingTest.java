@@ -188,4 +188,43 @@ class FusedRankingTest {
         assertThat(arranged).extracting(FusedRanking.Fused::careerId).containsExactly("C", "A", "B", "D");
         assertThat(ListReorder.off().reorder(1, order, 3, "q")).isSameAs(order);
     }
+
+    // ---- facets against (Decision 102(a), R-1) ---------------------------------------------------------------------------------
+
+    @Test
+    void anAgainstFacetPushesItsNearestCareerDownAndNeverLiftsOneAboveACareerFartherFromIt() {
+        List<String> text = List.of("C001", "C002", "C003", "C004", "C005", "C006");
+        List<FusedRanking.Fused> fused = FusedRanking.fuse(text, List.of("C002", "C001", "C004", "C003", "C006", "C005"), List.of(), 60);
+        List<String> avoid = List.of("C001", "C003", "C005", "C002", "C004", "C006");
+
+        List<String> before = fused.stream().map(FusedRanking.Fused::careerId).toList();
+        List<String> after = FusedRanking.demoted(fused, List.of(new InterestRanking.AgainstOrder(avoid, 1.0)), text, 60).stream()
+                .map(FusedRanking.Fused::careerId).toList();
+
+        assertThat(after).containsExactlyInAnyOrderElementsOf(before);
+        assertThat(after.indexOf("C001")).isGreaterThan(before.indexOf("C001"));
+        for (String closer : avoid) {
+            for (String farther : avoid.subList(avoid.indexOf(closer) + 1, avoid.size())) {
+                if (before.indexOf(closer) > before.indexOf(farther)) {
+                    assertThat(after.indexOf(closer)).as("%s above %s", closer, farther).isGreaterThan(after.indexOf(farther));
+                }
+            }
+        }
+        // no facet against: the order as it was
+        assertThat(FusedRanking.demoted(fused, List.of(), text, 60)).isEqualTo(fused);
+    }
+
+    @Test
+    void aFacetsCopyInMemoryIsNotReadIntoTheQueryAgain() {
+        // Decision 102(a): the facet counts once, with its direction; an "avoid" facet's copy would otherwise lift what it avoids
+        Memory copy = new Memory(2, Memory.Kind.INTEREST, "Would rather avoid record-keeping", Memory.Source.INFERRED,
+                com.careerguidance.backend.memory.MemoryStore.INTEREST_CHECK, null, Memory.Status.KEPT, null, null, Instant.EPOCH,
+                Instant.EPOCH);
+        Memory own = new Memory(3, Memory.Kind.INTEREST, "Wildlife photography", Memory.Source.STATED, null, null, Memory.Status.KEPT,
+                null, null, Instant.EPOCH, Instant.EPOCH);
+        String text = StudentQuery.text(new StudentQuery.Confirmed(null, List.of(), List.of(), List.of(), null, List.of(copy, own),
+                List.of()), RULES.queryKinds(), RULES.queryMaxChars());
+
+        assertThat(text).isEqualTo("My interests: Wildlife photography.");
+    }
 }

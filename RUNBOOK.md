@@ -172,8 +172,9 @@ docker compose logs backend | grep "first administrator"
   part of the address before the @. An account whose password was set under the old rule still signs in.
 - **"Sign out of all devices"** on the Profile screen raises the account's `token_version`, which ends every token at
   once. Nothing to configure.
-- **The limit on failed sign-ins** is `app.auth.sign-in-limit` in `application.yml` (8 failures for one address or 30
-  from one address of origin within 15 minutes, then a 60-second wait). It lives in the backend's memory, so a restart
+- **The limit on failed sign-ins** is `app.auth.sign-in-limit` in `application.yml` (8 failures for one address, or 30
+  different addresses failing from one address of origin, within 15 minutes, then a 60-second wait; Decision 102(k): an
+  origin counts addresses, not failures, and an address that then signs in leaves its origin's count). It lives in the backend's memory, so a restart
   forgives everyone. The address of origin is Cloudflare's `CF-Connecting-IP`, which Caddy believes only from a private
   address (the tunnel) and passes on as `X-Client-IP` (`caddy/Caddyfile`'s `servers` block). If students on one campus
   network are told to wait, one address of origin is shared by many of them: raise `per-origin`. A refused attempt is a
@@ -262,6 +263,20 @@ tasks (`datasets/interest-check/unit-group-tasks.json`, written and gated by the
       -c "SELECT day, count(*), sum(tokens_in) AS read, sum(tokens_cached) AS cached, sum(tokens_out) AS written FROM llm_usage WHERE use = 'interest' GROUP BY 1 ORDER BY 1 DESC"
 
 If the model is unavailable the screen says so and the student can still save the first part; nothing else depends on it.
+
+**Direction and strength (Decision 102(a), V22).** Each line in `interest_facets` has `direction` (`for` or `against`) and
+`strength` (`strong` or `mild`), written by the model as fields. The say-back's model writes them; a line the student edited, a
+line kept from a conversation card and every line kept before V22 are labelled by `FacetLabels`, a background job: after each keep,
+and every `app.interest.labels.every` (10 minutes, first run 1 minute after start) for students on the current consent version. One
+small call per student, counted under `interest`. Until a line is labelled it is neutral: it neither lifts nor pushes down a career
+and is never a reason. A "for" line works as before; an "against" line pushes the careers closest to it down in both lists and is
+never quoted. To see what is still unlabelled:
+
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
+      -c "SELECT direction, strength, count(*) FROM interest_facets GROUP BY 1, 2 ORDER BY 1, 2"
+
+The backend log says `Facet labels: N of M labelled`, or why a call failed. A career a student set aside (Not for me, or ruled out
+by a kept decision) is left out of the interest list and the note list too (Decision 102(j)).
 
 ## Recommendations, version 2 (Decisions 94 and 96)
 

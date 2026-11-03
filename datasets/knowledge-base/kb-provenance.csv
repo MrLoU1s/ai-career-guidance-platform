@@ -177,11 +177,11 @@ platform-guide,The Dashboard,PLATFORM,"Design record item J1; Decision 83(d); th
 platform-guide,Your profile: what to fill in,PLATFORM,"FR-02; ProfileLimits; Decision 83(c); the Profile screen",compiled,true,Claude Opus 5.5,2026-10-27
 platform-guide,Route preferences on your profile,PLATFORM,FR-02 and FR-04; Decision 46; the Profile screen; Decisions 94 and 96,compiled,true,Claude Opus 5.5,2026-10-28
 platform-guide,The note about what you enjoy,PLATFORM,Decision 73 and its addendum; ProfileLimits; the Profile and Recommendations screens,compiled,true,Claude Opus 5.5,2026-10-22
-platform-guide,The interest check,PLATFORM,"Decisions 83 and 95(a), (b), (g); Decision 100(c); the interest check screen; the Profile and Recommendations screens",compiled,true,Claude Opus 5.5,2026-11-03
+platform-guide,The interest check,PLATFORM,"Decisions 83 and 95(a), (b), (g); Decision 100(c); Decision 102(a); the interest check screen; the Profile and Recommendations screens",compiled,true,Claude Opus 5.5,2026-11-03
 platform-guide,Setting up your profile in a conversation,PLATFORM,Item G1; Decision 95(f); the Career Guidance screen,compiled,true,Claude Opus 5.5,2026-10-28
-platform-guide,Career recommendations: what you see,PLATFORM,"FR-04; Decisions 53, 83(b) and 89(e)(7); the Recommendations screen; Decision 95; Decisions 94 and 96",compiled,true,Claude Opus 5.5,2026-10-28
-platform-guide,How recommendations are made,PLATFORM,"FR-04; Decisions 46, 56, 78 and 83(b); Decisions 94 and 96",compiled,true,Claude Opus 5.5,2026-10-28
-platform-guide,How the careers linked to your interests are chosen,PLATFORM,"Decisions 78, 83(b) and (g)(5) and 95(d); the Recommendations screen",compiled,true,Claude Opus 5.5,2026-10-28
+platform-guide,Career recommendations: what you see,PLATFORM,"FR-04; Decisions 53, 83(b) and 89(e)(7); the Recommendations screen; Decision 95; Decisions 94 and 96; Decision 102(j)",compiled,true,Claude Opus 5.5,2026-11-03
+platform-guide,How recommendations are made,PLATFORM,"FR-04; Decisions 46, 56, 78 and 83(b); Decisions 94 and 96; Decision 102(a)",compiled,true,Claude Opus 5.5,2026-11-03
+platform-guide,How the careers linked to your interests are chosen,PLATFORM,"Decisions 78, 83(b) and (g)(5) and 95(d); Decision 102(a) and (j); the Recommendations screen",compiled,true,Claude Opus 5.5,2026-11-03
 platform-guide,The careers assistant: asking questions,PLATFORM,"FR-03; Decisions 53, 66 and 92; design record item X3; the Guidance screen",compiled,true,Claude Opus 5.5,2026-10-27
 platform-guide,What the assistant can and cannot answer,PLATFORM,"FR-03; Decision 92 (the answer tiers, AssistantPrompt, AnswerChecks); design record item T4",compiled,true,Claude Opus 5.5,2026-10-27
 platform-guide,Things you can ask the assistant to do,PLATFORM,"Decisions 92 and 93 (AssistantToolbox, recall_memory); design record items A1a to A1e and M3; Decision 95",compiled,true,Claude Opus 5.5,2026-10-28

@@ -221,4 +221,57 @@ class InterestRankingTest {
 
         assertThat(ids(listed)).containsExactly("C001", "C002", "C004");
     }
+
+    // ===== facets against (Decision 102(a), R-1) ================================================================
+
+    private static InterestRanking.AgainstOrder against(double weight, String... order) {
+        return new InterestRanking.AgainstOrder(List.of(order), weight);
+    }
+
+    @Test
+    void anAgainstFacetPushesTheCareersClosestToItDownAndIsNeverAReason() {
+        // without it the core's own order; C001, the closest to what the student would rather avoid, leaves the top
+        List<InterestRanking.Listed> listed = InterestRanking.choose(RISING, falling(), sixGroups(), 6, 2, POOL, List.of(),
+                List.of(against(1.0, "C001", "C006", "C005", "C004", "C003", "C002")));
+
+        assertThat(ids(listed).get(0)).isNotEqualTo("C001");
+        assertThat(ids(listed).indexOf("C001")).isGreaterThan(0);
+        assertThat(listed).allSatisfy(career -> assertThat(career.facet()).isNull());
+    }
+
+    @Test
+    void anAgainstFacetNeverLiftsACareerAboveOneFartherFromIt() {
+        // R-9's rule, over every pair: whatever the facets for, adding a facet against never moves a career closer to it above a
+        // career farther from it that was above it before
+        List<String> avoid = List.of("C004", "C001", "C006", "C002", "C005", "C003");
+        List<InterestRanking.FacetOrder> forFacets = List.of(facet("Wants outdoor work", "C006", "C005", "C001", "C002", "C003",
+                "C004"));
+        for (double weight : new double[] {0.5, 1.0}) {
+            for (List<InterestRanking.FacetOrder> facets : List.of(List.<InterestRanking.FacetOrder>of(), forFacets)) {
+                List<String> before = ids(InterestRanking.choose(RISING, falling(), sixGroups(), 6, 0, POOL, facets));
+                List<String> after = ids(InterestRanking.choose(RISING, falling(), sixGroups(), 6, 0, POOL, facets,
+                        List.of(new InterestRanking.AgainstOrder(avoid, weight))));
+                for (String closer : avoid) {
+                    for (String farther : avoid.subList(avoid.indexOf(closer) + 1, avoid.size())) {
+                        if (before.indexOf(closer) > before.indexOf(farther)) {
+                            assertThat(after.indexOf(closer)).as("%s above %s", closer, farther)
+                                    .isGreaterThan(after.indexOf(farther));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void aMildAgainstFacetPushesLessThanAStrongOne() {
+        List<InterestRanking.FacetOrder> forFacets = List.of(facet("Likes analysing faults", "C001", "C002", "C003", "C004", "C005",
+                "C006"));
+        List<String> strong = ids(InterestRanking.choose(RISING, falling(), sixGroups(), 6, 0, POOL, forFacets,
+                List.of(against(1.0, "C001", "C002", "C003", "C004", "C005", "C006"))));
+        List<String> mild = ids(InterestRanking.choose(RISING, falling(), sixGroups(), 6, 0, POOL, forFacets,
+                List.of(against(0.5, "C001", "C002", "C003", "C004", "C005", "C006"))));
+
+        assertThat(mild.indexOf("C001")).isLessThanOrEqualTo(strong.indexOf("C001"));
+    }
 }

@@ -629,7 +629,7 @@
       "Documents are Markdown files under knowledge-base/documents/, registered in knowledge-base/documents.csv, with one provenance row per section in knowledge-base/kb-provenance.csv.",
       "Decision 60: a source may be used if sources.csv records its terms as read and it has a terms identifier below. A source that grants no text reuse (permits_academic_reuse false) is used for facts and reworded text; tools/validate_kb.py refuses a quotation from it longer than fidelity.max_paraphrase_run_words."
     ],
-    "kb_version": "0.28.0",
+    "kb_version": "0.29.0",
     "document_id_pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
     "register_columns": [
       "document_id",

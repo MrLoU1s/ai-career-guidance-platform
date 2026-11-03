@@ -111,6 +111,8 @@ class InterestFacetsIntegrationTest {
     private CareerRanking ranking;
     @Autowired
     private StudentContext student;
+    @Autowired
+    private com.careerguidance.backend.interest.FacetLabels labels;
 
     private String amara;
     private String bola;
@@ -157,8 +159,12 @@ class InterestFacetsIntegrationTest {
                 .content("{\"answers\": " + analyst() + (facets == null ? "" : ", \"facets\": " + facets) + "}"));
     }
 
-    private static final String KEPT = "[{\"text\": \"Prefers working out why systems fail to organising people\", \"edited\": false}, "
-            + "{\"text\": \"Likes quiet work with machines and data\", \"edited\": true}]";
+    /** The first in the model's words with the model's label; the second edited, so its label is not kept (Decision 102(a)). */
+    private static final String KEPT = "[{\"text\": \"Prefers working out why systems fail to organising people\", \"edited\": false, "
+            + "\"direction\": \"for\", \"strength\": \"strong\"}, "
+            + "{\"text\": \"Likes quiet work with machines and data\", \"edited\": true, \"direction\": \"against\", "
+            + "\"strength\": \"strong\"}]";
+    private static final String LABEL_SECOND = "{\"labels\": [{\"number\": 1, \"direction\": \"for\", \"strength\": \"mild\"}]}";
 
     private long count(String table) {
         return jdbc.queryForObject("SELECT count(*) FROM " + table, Long.class);
@@ -273,6 +279,8 @@ class InterestFacetsIntegrationTest {
     @Test
     void keptFacetsReachTheStudentBlockAndOrderTheListWithTheFacetThatLiftedEachCareer() throws Exception {
         save(amara, KEPT).andExpect(status().isOk());
+        model.reply = LABEL_SECOND;
+        labels.label(amaraId);
 
         assertThat(student.blockFor(amaraId)).contains("Interest check leans towards: investigating")
                 .contains("Prefers working out why systems fail to organising people");
@@ -286,6 +294,126 @@ class InterestFacetsIntegrationTest {
         // each facet was placed on its own, as a short text, never with anything else of the student's
         assertThat(recommender.ranks).filteredOn(request -> request.aspiration() != null).extracting(request -> request.aspiration())
                 .contains("Prefers working out why systems fail to organising people", "Likes quiet work with machines and data");
+    }
+
+    // ---- Decision 102(a), R-1: a direction and a strength for every kept line -------------------------------------------------
+
+    private List<Map<String, Object>> stored() {
+        return jdbc.queryForList("SELECT content, direction, strength FROM interest_facets WHERE user_id = ? ORDER BY position", amaraId);
+    }
+
+    @Test
+    void aLineKeptInTheModelsWordsKeepsItsLabelAndAnEditedOneIsLabelledAgainFromTheStudentsWords() throws Exception {
+        save(amara, KEPT).andExpect(status().isOk());
+
+        assertThat(stored()).extracting(row -> row.get("direction")).containsExactly("for", null);
+        assertThat(stored()).extracting(row -> row.get("strength")).containsExactly("strong", null);
+
+        model.prompts.clear();
+        model.reply = LABEL_SECOND;
+        assertThat(labels.label(amaraId)).isEqualTo(1);
+
+        assertThat(stored()).extracting(row -> row.get("direction")).containsExactly("for", "for");
+        assertThat(stored()).extracting(row -> row.get("content")).containsExactly(
+                "Prefers working out why systems fail to organising people", "Likes quiet work with machines and data");
+        // only the unlabelled line was sent, as data, with nothing that names the student
+        String prompt = model.prompts.get(0).toString();
+        assertThat(prompt).contains("1. Likes quiet work with machines and data").doesNotContain("Prefers working out")
+                .doesNotContain("amara");
+        // nothing left to label: no second call
+        assertThat(labels.label(amaraId)).isZero();
+        assertThat(model.prompts).hasSize(1);
+    }
+
+    @Test
+    void aLineKeptFromAConversationCardIsLabelledByTheJobAndAFailedOrUnusableReplyLeavesItNeutral() throws Exception {
+        mvc.perform(post("/api/interests/facets").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"facets\": [\"Would rather avoid long hours at a desk\"]}"))
+                .andExpect(status().isOk());
+        assertThat(stored()).extracting(row -> row.get("direction")).containsOnlyNulls();
+
+        model.reply = "{\"labels\": [{\"number\": 1, \"direction\": \"neutral\", \"strength\": \"strong\"}]}";
+        assertThat(labels.label(amaraId)).isZero();
+        model.reply = "{\"labels\": [{\"number\": 1, \"direction\": \"against\", \"strength\": \"strong\"}]}";
+        assertThat(labels.label(amaraId)).isEqualTo(1);
+        assertThat(stored()).extracting(row -> row.get("direction")).containsExactly("against");
+        // the sweep finds no one left on the current consent with a line to label
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM interest_facets WHERE direction IS NULL", Long.class)).isZero();
+    }
+
+    @Test
+    void anAgainstLineIsNeverAReasonIsShownAsAvoidedAndOnlyItsOwnOrderIsAsked() throws Exception {
+        save(amara, "[{\"text\": \"Prefers working out why systems fail to organising people\", \"edited\": false, "
+                + "\"direction\": \"for\", \"strength\": \"strong\"}, {\"text\": \"Would rather avoid record-keeping\", "
+                + "\"edited\": false, \"direction\": \"against\", \"strength\": \"strong\"}]").andExpect(status().isOk());
+
+        assertThat(student.blockFor(amaraId)).contains("Would rather avoid record-keeping (would rather avoid)")
+                .contains("Kept about the work they enjoy or would rather avoid: ");
+        String list = mvc.perform(post("/api/recommendations/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.orderedByFacets").value(true)).andReturn().getResponse()
+                .getContentAsString();
+        List<String> reasons = JsonPath.read(list, "$.results[*].reason");
+        assertThat(reasons).noneSatisfy(reason -> assertThat(reason).contains("record-keeping"));
+        // the against line was placed on its own, to push down the careers close to it
+        assertThat(recommender.ranks).filteredOn(request -> request.aspiration() != null).extracting(request -> request.aspiration())
+                .contains("Would rather avoid record-keeping");
+    }
+
+    @Test
+    void anUnlabelledLineIsNeutralNeverAskedForNorAReason() throws Exception {
+        save(amara, "[{\"text\": \"Would rather avoid record-keeping\", \"edited\": true}]").andExpect(status().isOk());
+
+        String list = mvc.perform(post("/api/recommendations/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.orderedByFacets").value(false)).andReturn().getResponse()
+                .getContentAsString();
+        assertThat(JsonPath.<List<String>>read(list, "$.results[*].reason")).noneSatisfy(reason -> assertThat(reason).contains(
+                "record-keeping"));
+        assertThat(recommender.ranks).filteredOn(request -> request.aspiration() != null).isEmpty();
+    }
+
+    // ---- Decision 102(j), N-2: a set-aside career stays out of every list -------------------------------------------------------
+
+    @Test
+    void aCareerSetAsideStaysOutOfTheInterestListAndTheNoteListUntilShownAgain() throws Exception {
+        save(amara, null).andExpect(status().isOk());
+        String first = mvc.perform(post("/api/recommendations/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        List<String> before = JsonPath.read(first, "$.results[*].careerId");
+        String setAside = before.get(0);
+
+        mvc.perform(put("/api/recommendations/" + setAside + "/mark").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"mark\": \"not-for-me\"}")).andExpect(status().isNoContent());
+
+        String again = mvc.perform(post("/api/recommendations/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(again, "$.results[*].careerId")).doesNotContain(setAside).hasSameSizeAs(before);
+        // another student's mark is not theirs
+        save(bola, null).andExpect(status().isOk());
+        String hers = mvc.perform(post("/api/recommendations/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + bola))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(hers, "$.results[*].careerId")).contains(setAside);
+
+        // the note list too: the career the note is closest to is left out once it is set aside
+        mvc.perform(put("/api/profile").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"declaredSkills\": [\"Programming\"], \"interests\": [], \"courseHistory\": {\"programme\": "
+                        + "\"BSc Computer Science\", \"courses\": []}, \"personalConstraints\": [], "
+                        + "\"aspiration\": \"I like finding out why networks fail\"}"))
+                .andExpect(status().isOk());
+        String note = mvc.perform(post("/api/recommendations/aspiration").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String nearest = JsonPath.<List<String>>read(note, "$.results[*].careerId").get(0);
+        mvc.perform(put("/api/recommendations/" + nearest + "/mark").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"mark\": \"not-for-me\"}")).andExpect(status().isNoContent());
+        String noteAgain = mvc.perform(post("/api/recommendations/aspiration").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(noteAgain, "$.results[*].careerId")).doesNotContain(nearest);
+
+        // "Show again" brings the first one back
+        mvc.perform(put("/api/recommendations/" + setAside + "/mark").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"mark\": null}")).andExpect(status().isNoContent());
+        String shown = mvc.perform(post("/api/recommendations/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(shown, "$.results[*].careerId")).contains(setAside);
     }
 
     private String studentToken(String email) throws Exception {

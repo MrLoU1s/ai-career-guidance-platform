@@ -60,7 +60,7 @@ public class AuthService {
             limit.recordFailure(address, origin);
             throw new InvalidCredentialsException();
         }
-        limit.recordSuccess(address);
+        limit.recordSuccess(address, origin);
         User user = found.get();
         TokenService.IssuedToken token = tokens.issue(user, keepSignedIn);
         return new SignedIn(token.value(), token.expiresAt(), user.getRole());

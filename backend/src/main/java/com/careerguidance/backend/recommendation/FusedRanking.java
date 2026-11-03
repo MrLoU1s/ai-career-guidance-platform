@@ -68,6 +68,47 @@ final class FusedRanking {
         return List.copyOf(fused);
     }
 
+    /**
+     * The fused order with each facet the student kept about work they would rather avoid pushing the careers close to it down
+     * (Decision 102(a), R-1): {@code weight/(k + place)} is taken off each career's score, its place being its place under that
+     * facet among the careers fused (a career the order does not name comes last). An against facet never adds to any score. The
+     * order is then re-sorted, ties as {@link #fuse} breaks them.
+     *
+     * @param text the text order {@link #fuse} was given, for its tie-break
+     */
+    static List<Fused> demoted(List<Fused> fused, List<InterestRanking.AgainstOrder> against, List<String> text, int k) {
+        if (against.isEmpty()) {
+            return fused;
+        }
+        Map<String, Double> score = new HashMap<>();
+        fused.forEach(f -> score.put(f.careerId(), f.score()));
+        for (InterestRanking.AgainstOrder avoid : against) {
+            Set<String> seen = new HashSet<>();
+            int place = 0;
+            for (String id : avoid.careerIds()) {
+                if (score.containsKey(id) && seen.add(id)) {
+                    score.merge(id, -avoid.weight() / (k + ++place), Double::sum);
+                }
+            }
+            int last = place + 1;
+            for (Fused f : fused) {
+                if (!seen.contains(f.careerId())) {
+                    score.merge(f.careerId(), -avoid.weight() / (k + last), Double::sum);
+                }
+            }
+        }
+        Map<String, Integer> textPlace = new HashMap<>();
+        for (int i = 0; i < text.size(); i++) {
+            textPlace.putIfAbsent(text.get(i), i + 1);
+        }
+        List<Fused> out = new ArrayList<>();
+        score.forEach((id, s) -> out.add(new Fused(id, s)));
+        out.sort(Comparator.comparingDouble((Fused f) -> -f.score())
+                .thenComparingInt(f -> textPlace.getOrDefault(f.careerId(), Integer.MAX_VALUE))
+                .thenComparing(Fused::careerId));
+        return List.copyOf(out);
+    }
+
     /** The fused order without the careers the student refused. */
     static List<Fused> without(List<Fused> fused, Collection<String> refused) {
         Set<String> out = Set.copyOf(refused);

@@ -62,8 +62,16 @@ public class InterestController {
     public record ResultView(Instant takenAt, int outOf, List<ScoreView> scores) {
     }
 
-    /** A facet kept from the say-back: the words, and whether the student changed the model's words first. */
-    public record FacetRequest(String text, Boolean edited) {
+    /**
+     * A facet kept from the say-back: the words, whether the student changed the model's words first, and the direction ({@code for}
+     * or {@code against}) and strength ({@code strong} or {@code mild}) the model wrote with it (Decision 102(a)); a label that is
+     * missing or not one of those values leaves the facet for the labelling job.
+     */
+    public record FacetRequest(String text, Boolean edited, String direction, String strength) {
+
+        public FacetRequest(String text, Boolean edited) {
+            this(text, edited, null, null);
+        }
     }
 
     /**
@@ -91,10 +99,12 @@ public class InterestController {
     private final InterestPilot pilot;
     private final MemoryStore memory;
     private final InterestProperties properties;
+    private final FacetLabels labels;
     private final String attribution;
 
     public InterestController(InterestItems instrument, InterestResults results, InterestAttribution attribution,
-            InterestFacets facets, InterestCheckService check, InterestPilot pilot, MemoryStore memory, InterestProperties properties) {
+            InterestFacets facets, InterestCheckService check, InterestPilot pilot, MemoryStore memory, InterestProperties properties,
+            FacetLabels labels) {
         this.instrument = instrument;
         this.results = results;
         this.facets = facets;
@@ -102,6 +112,7 @@ public class InterestController {
         this.pilot = pilot;
         this.memory = memory;
         this.properties = properties;
+        this.labels = labels;
         this.attribution = attribution.text();
     }
 
@@ -132,11 +143,15 @@ public class InterestController {
         }
         List<InterestCheckService.KeptFacet> kept = request.facets() == null ? null
                 : request.facets().stream().map(facet -> facet == null ? null
-                        : new InterestCheckService.KeptFacet(facet.text(), Boolean.TRUE.equals(facet.edited()))).toList();
+                        : new InterestCheckService.KeptFacet(facet.text(), Boolean.TRUE.equals(facet.edited()),
+                                InterestFacets.Label.of(facet.direction(), facet.strength()))).toList();
         long owner = ownerOf(token);
         try {
             return check.save(owner, new InterestCheckService.Submission(request.answers(), kept, Boolean.TRUE.equals(request.pilot())))
-                    .map(saved -> new SavedView(true, view(saved.result()), facetsOf(owner)))
+                    .map(saved -> {
+                        labels.soon(owner);
+                        return new SavedView(true, view(saved.result()), facetsOf(owner));
+                    })
                     .orElseGet(() -> new SavedView(false, null, List.of()));
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
@@ -173,6 +188,7 @@ public class InterestController {
         List<String> added = facets.add(owner, sent);
         memory.keepInterests(owner, added.stream().map(text -> new MemoryStore.KeptInterest(text, false)).toList(),
                 MemoryStore.INTEREST_FACET, false);
+        labels.soon(owner);
         return facetsOf(owner);
     }
 

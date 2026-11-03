@@ -5,12 +5,15 @@ import java.util.List;
 import java.util.Set;
 
 import com.careerguidance.backend.memory.Memory;
+import com.careerguidance.backend.memory.MemoryStore;
 
 /**
  * The text the fused ranking matches careers against (Decision 94 option 3; v2 plan 6.12): everything the student confirmed, and only
  * that. The profile's four groups and the note they wrote (Decision 73), the memory items they kept of the kinds the rule file names
  * (a goal, an interest, a strength, a story; never a pending or retired item), and the interest facets they kept (the profile's copy,
- * so a student with memory off still counts). A constraint, a concern and a decision are never text: the encoder represents topic and
+ * so a student with memory off still counts; since Decision 102(a), only the facets labelled "for", which the caller passes). The copy of a
+ * facet that memory keeps (evidence {@code interest-check} or {@code interest-facet}) is not read again: the facet itself counts, with
+ * its direction, and an "avoid" facet's copy would otherwise lift what it avoids. A constraint, a concern and a decision are never text: the encoder represents topic and
  * not negation, so "not in a hospital" would pull hospital careers up (Decision 46's probe). They are rules instead.
  *
  * <p>What the student said about the work they want comes first and the programme last, so a long profile cannot crowd out the facets
@@ -18,6 +21,9 @@ import com.careerguidance.backend.memory.Memory;
  * recommender, which embeds it and keeps nothing (DR-08).
  */
 final class StudentQuery {
+
+    /** The evidence of a memory item that is a copy of an interest facet (Decision 95(c), (f)). */
+    private static final Set<String> FACET_COPIES = Set.of(MemoryStore.INTEREST_CHECK, MemoryStore.INTEREST_FACET);
 
     private StudentQuery() {
     }
@@ -56,7 +62,9 @@ final class StudentQuery {
             return List.of();
         }
         // Only a kept item counts; the store's usable() already returns only those, and this says so again.
-        return kept.stream().filter(m -> m.kind() == kind && m.usable() && m.topic() == null).map(Memory::content).toList();
+        return kept.stream().filter(m -> m.kind() == kind && m.usable() && m.topic() == null
+                && (m.evidence() == null || !FACET_COPIES.contains(m.evidence())))
+                .map(Memory::content).toList();
     }
 
     private static List<String> concat(List<String> a, List<String> b) {

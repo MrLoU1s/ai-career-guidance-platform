@@ -121,7 +121,14 @@ public class CareerRanking {
 
     /** Ranks the active careers against the student's own words about what they enjoy (Decision 73). */
     public Ranking rankAspiration(String aspiration) {
-        return rank(version -> RankRequest.ofAspiration(version, rules.poolSize(), aspiration));
+        return rankAspiration(aspiration, java.util.Set.of());
+    }
+
+    /** As above, leaving out the careers named in {@code without} (the student's set-aside careers; Decision 102(j)) before the cut. */
+    public Ranking rankAspiration(String aspiration, java.util.Set<String> without) {
+        Ranking ranked = raw(version -> RankRequest.ofAspiration(version, rules.poolSize() + without.size(), aspiration));
+        List<Ranked> kept = ranked.results().stream().filter(r -> !without.contains(r.careerId())).toList();
+        return new Ranking(ranked.datasetVersion(), diversified(kept.subList(0, Math.min(rules.poolSize(), kept.size()))));
     }
 
     /**

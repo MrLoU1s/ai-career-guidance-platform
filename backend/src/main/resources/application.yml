@@ -73,8 +73,9 @@ app:
     # FR-01 rule 3 (Decision 41(e)): a normal sign-in, and "Keep me signed in".
     token-lifetime: 2h
     kept-token-lifetime: 7d
-    # Decision 100(b): failed sign-ins per email address and per address of origin within the window, before the next attempt
-    # waits; the wait is short so that nobody can use it to keep a student out for long. Held in memory (no Redis).
+    # Decision 100(b): failed sign-ins per email address, and different addresses failing from one address of origin
+    # (Decision 102(k): addresses, not failures, so one campus network is not held up by students mistyping), within the
+    # window, before the next attempt waits; the wait is short so nobody can use it to keep a student out for long. In memory.
     sign-in-limit:
       per-address: 8
       per-origin: 30
@@ -131,6 +132,10 @@ app:
         per-group: 8
         floor: 0.3
         minimum: 12
+    # Decision 102(a): the job that labels kept lines with no direction and strength yet (FacetLabels).
+    labels:
+      every: 10m
+      first: 1m
     pilot:
       # Decision 89(d), (i): when on, the end of the check offers a box that adds the answers, without the student's name or email,
       # to the anonymous Strathmore pilot table. Off unless the researcher turns it on for a cohort (INTEREST_PILOT_ENABLED in .env).

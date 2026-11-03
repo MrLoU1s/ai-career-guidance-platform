@@ -17,8 +17,16 @@ import com.careerguidance.backend.memory.MemoryStore;
  */
 public class InterestCheckService {
 
-    /** A facet the student kept, in the model's words or their own edit of them. */
-    public record KeptFacet(String text, boolean edited) {
+    /**
+     * A facet the student kept, in the model's words or their own edit of them, with the direction and strength the model wrote for
+     * it (Decision 102(a)). The label is kept only for the model's own words: an edited facet is stored unlabelled and labelled by
+     * the labelling job, since the student may have changed what it says.
+     */
+    public record KeptFacet(String text, boolean edited, InterestFacets.Label label) {
+
+        public KeptFacet(String text, boolean edited) {
+            this(text, edited, null);
+        }
     }
 
     /**
@@ -70,7 +78,9 @@ public class InterestCheckService {
         }
         return Optional.of(tx.execute(status -> {
             InterestResults.Result saved = results.save(userId, scores, instrument.instrument(), instrument.scale());
-            List<String> now = kept == null ? facets.texts(userId) : facets.replace(userId, kept.stream().map(KeptFacet::text).toList());
+            List<String> now = kept == null ? facets.texts(userId)
+                    : facets.replaceKept(userId, kept.stream().map(f -> new InterestFacets.Kept(f.text(), f.edited() ? null : f.label()))
+                            .toList());
             if (kept != null) {
                 List<MemoryStore.KeptInterest> items = new ArrayList<>();
                 for (KeptFacet facet : kept) {
@@ -107,7 +117,7 @@ public class InterestCheckService {
                 throw new IllegalArgumentException("Each thing you keep needs a few words, and at most " + InterestFacets.MAX_CONTENT
                         + " characters.");
             }
-            kept.add(new KeptFacet(text, facet.edited()));
+            kept.add(new KeptFacet(text, facet.edited(), facet.label()));
         }
         return kept;
     }

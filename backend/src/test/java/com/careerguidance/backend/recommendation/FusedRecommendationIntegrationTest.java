@@ -177,7 +177,8 @@ class FusedRecommendationIntegrationTest {
         assertThat(lastQuery()).contains("My goals: Protect wildlife in national parks.");
         assertThat(withGoal).isNotEqualTo(before);
 
-        interests(amara, "[{\"text\": \"Wants outdoor work with animals\", \"edited\": false}]");
+        interests(amara, "[{\"text\": \"Wants outdoor work with animals\", \"edited\": false, \"direction\": \"for\", "
+                + "\"strength\": \"strong\"}]");
         List<String> withFacet = listed(amara);
         assertThat(lastQuery()).startsWith("Work I would enjoy: Wants outdoor work with animals.");
         assertThat(withFacet).isNotEqualTo(withGoal);
@@ -331,6 +332,27 @@ class FusedRecommendationIntegrationTest {
     }
 
     // ---- helpers ----------------------------------------------------------------------------------------------------------------------
+
+    // ---- Decision 102(a), R-1 ----------------------------------------------------------------------------------------------------
+
+    @Test
+    void anAgainstFacetAndItsCopyInMemoryNeverReachTheQueryAndItsOwnOrderPushesCareersDown() throws Exception {
+        interests(amara, "[{\"text\": \"Wants outdoor work with animals\", \"edited\": false, \"direction\": \"for\", "
+                + "\"strength\": \"strong\"}, {\"text\": \"Would rather avoid record-keeping\", \"edited\": false, "
+                + "\"direction\": \"against\", \"strength\": \"mild\"}]");
+        // memory is on, so a copy of each was kept as an interest item
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM student_facts WHERE user_id = ? AND kind = 'INTEREST' AND status = 'KEPT'",
+                Long.class, amaraId)).isEqualTo(2);
+
+        List<String> listed = listed(amara);
+
+        assertThat(lastQuery()).startsWith("Work I would enjoy: Wants outdoor work with animals.").doesNotContain("record-keeping");
+        assertThat(recommender.ranks.stream().map(RankRequest::aspiration).filter(Objects::nonNull))
+                .containsExactly("Would rather avoid record-keeping");
+        assertThat(listed).hasSize(5);
+        // the same data, the same list
+        assertThat(listed(amara)).isEqualTo(listed);
+    }
 
     private ResultActions recommend(String token) throws Exception {
         return mvc.perform(post("/api/recommendations").header(HttpHeaders.AUTHORIZATION, "Bearer " + token));

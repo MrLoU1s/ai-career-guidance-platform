@@ -118,4 +118,22 @@ class InterestQuestionsTest {
         java.util.Map<String, Object> properties = (java.util.Map<String, Object>) InterestQuestions.SCHEMA.get("properties");
         assertThat(properties).containsOnlyKeys("done", "question", "facets");
     }
+
+    @Test
+    void eachFacetKeepsTheDirectionAndStrengthTheModelGaveAndAValueNotAllowedLeavesItUnlabelled() {
+        // Decision 102(a): the say-back's model records each facet's direction and strength as fields
+        String reply = "{\"done\": true, \"question\": {\"text\": \"\", \"choices\": []}, \"facets\": ["
+                + "{\"text\": \"Wants outdoor work with animals\", \"from\": [1], \"direction\": \"for\", \"strength\": \"strong\"},"
+                + " {\"text\": \"Would rather avoid record-keeping\", \"from\": [2], \"direction\": \"against\", \"strength\": \"mild\"},"
+                + " {\"text\": \"Likes a mix of indoor and outdoor days\", \"from\": [2], \"direction\": \"maybe\", \"strength\": \"strong\"}]}";
+
+        InterestQuestions.Reply checked = InterestQuestions.check(reply, TWO_ASKED, false, SETTINGS);
+
+        assertThat(checked.facets()).extracting(InterestQuestions.Facet::direction).containsExactly("for", "against", null);
+        assertThat(checked.facets()).extracting(InterestQuestions.Facet::strength).containsExactly("strong", "mild", null);
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Object> facet = (java.util.Map<String, Object>) ((java.util.Map<String, Object>) ((java.util.Map<String, Object>)
+                InterestQuestions.SCHEMA.get("properties")).get("facets")).get("items");
+        assertThat((List<Object>) facet.get("required")).contains("direction", "strength");
+    }
 }

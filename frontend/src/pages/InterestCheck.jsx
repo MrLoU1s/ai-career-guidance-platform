@@ -249,7 +249,16 @@ export function InterestCheck() {
     setBusy('saving')
     setError(null)
     try {
-      const kept = facets === null ? null : facets.filter((f) => f.status === 'kept').map((f) => ({ text: f.text, edited: f.edited }))
+      // Decision 102(a): a line kept in the model's own words carries the direction and strength the model gave it; an edited one
+      // is sent without them, and the server has it labelled again from the student's words.
+      const kept =
+        facets === null
+          ? null
+          : facets
+              .filter((f) => f.status === 'kept')
+              .map((f) =>
+                f.edited ? { text: f.text, edited: true } : { text: f.text, edited: false, direction: f.direction, strength: f.strength },
+              )
       const saved = await saveInterestResult({ answers, facets: kept, pilot: check.data.pilotEnabled && pilot })
       if (saved?.saved === false) {
         setPhase('flat')
