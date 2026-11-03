@@ -305,6 +305,30 @@ class PictureRecommendationIntegrationTest {
         assertThat(reader.prompts).hasSize(1);
     }
 
+    @Test
+    void moreStatementsThanOneCallTakesAreAllReadInOneJob() throws Exception {
+        for (int i = 1; i <= 14; i++) {
+            memory.remember(amaraId, Memory.Kind.GOAL, "Goal number " + i + " about teaching children");
+        }
+        reader.replies.add(readings(12));
+        reader.replies.add(readings(2));
+
+        assertThat(pictureReader.read(amaraId)).isEqualTo(14);
+
+        assertThat(reader.prompts).hasSize(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM picture_sources WHERE user_id = ?", Long.class, amaraId)).isEqualTo(14);
+        assertThat(picture.current(amaraId).unread()).isEmpty();
+    }
+
+    private static String readings(int count) {
+        List<String> each = new ArrayList<>();
+        for (int n = 1; n <= count; n++) {
+            each.add("{\"number\": " + n + ", \"work\": [{\"kind\": \"teaching\", \"direction\": \"for\", \"strength\": \"strong\", "
+                    + "\"words\": \"teaching children\"}], \"facts\": [], \"constraints\": [], \"rules_out\": [], \"rules_in\": []}");
+        }
+        return "{\"readings\": [" + String.join(", ", each) + "]}";
+    }
+
     // ---- the picture is the student's own --------------------------------------------------------------------------------------
 
     @Test

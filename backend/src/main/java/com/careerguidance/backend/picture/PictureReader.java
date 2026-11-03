@@ -55,6 +55,7 @@ public class PictureReader {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     static final int PER_CALL = 12;
+    static final int MAX_CALLS = 4;
     static final int PER_SWEEP = 40;
     static final int MAX_TOKENS = 1500;
     static final int MAX_WORK = 4;
@@ -111,6 +112,21 @@ public class PictureReader {
         if (consent == null || consent < User.CONSENT_VERSION) {
             return 0;
         }
+        // At most PER_CALL statements a call, and at most MAX_CALLS calls a job: a job cannot queue itself again, because the queue
+        // holds its key until it ends, so it reads the student's statements in batches here, stopping when a batch writes nothing.
+        int written = 0;
+        for (int call = 0; call < MAX_CALLS; call++) {
+            int[] batch = readBatch(userId);
+            written += batch[0];
+            if (batch[1] == 0 || batch[0] == 0) {
+                break;
+            }
+        }
+        return written;
+    }
+
+    /** One batch: {how many statements were written, how many are left unread after it}. */
+    private int[] readBatch(long userId) {
         List<Statement> unread = picture.current(userId).unread();
         List<Statement> open = new ArrayList<>();
         int written = 0;
@@ -122,7 +138,7 @@ public class PictureReader {
             }
         }
         if (open.isEmpty()) {
-            return written;
+            return new int[] {written, 0};
         }
         boolean decisions = open.stream().anyMatch(s -> s.memoryKind() == Memory.Kind.DECISION);
         Map<String, String> careers = decisions ? activeCareers() : Map.of();
@@ -135,7 +151,7 @@ public class PictureReader {
             readings = parse(reply, open, picture.kinds(), constraints.keySet(), careers.keySet());
         } catch (RuntimeException e) {
             log.warn("Picture: the call failed ({}); {} statement(s) left for the next sweep", e.getClass().getSimpleName(), open.size());
-            return written;
+            return new int[] {0, open.size()};
         }
         for (int i = 0; i < open.size(); i++) {
             Reading reading = readings.get(i + 1);
@@ -144,10 +160,7 @@ public class PictureReader {
             }
         }
         log.info("Picture: {} of {} statement(s) read", written, unread.size());
-        if (unread.size() > open.size()) {
-            background.submit("picture:" + userId, () -> read(userId));
-        }
-        return written;
+        return new int[] {written, unread.size() - open.size()};
     }
 
     private Map<String, String> activeCareers() {
