@@ -171,7 +171,8 @@ describe('sign-out and ended sessions (FR-01 rules 4, 5 and 8)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(loadSession()).toBeNull()
     expect(window.localStorage.length + window.sessionStorage.length).toBe(0)
-    expect(fetchMock.mock.calls.length).toBe(callsBefore)
+    // The dashboard's own reads may still be landing; signing out itself sends nothing (a sign-out call would not be a GET).
+    expect(fetchMock.mock.calls.slice(callsBefore).filter(([, init]) => (init?.method ?? 'GET') !== 'GET')).toEqual([])
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
   })
 

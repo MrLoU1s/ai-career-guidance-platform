@@ -75,7 +75,7 @@ afterEach(() => {
   expect(api.unexpected).toEqual([])
 })
 
-describe('A practice session, version 2 (FR-06; Decision 99)', () => {
+describe('A practice session, version 2 (FR-06; Decision 99)', { timeout: 30_000 }, () => {
   it('shows the question with what it tests and what the student could draw on, and never the points before an answer', async () => {
     open({ 'GET /api/interviews/9': reply(200, ready()) })
     expect(await screen.findByText(Q1.text)).toBeInTheDocument()

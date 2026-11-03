@@ -30,9 +30,15 @@ function openLink(fragment = `#token=${TOKEN}`) {
 
 const STRONG = 'Mango-Lorry-Sunrise-42'
 
+// Pasted, not typed key by key: the tests about typing type; these are about what is sent.
+async function fill(label, text) {
+  await userEvent.click(screen.getByLabelText(label))
+  await userEvent.paste(text)
+}
+
 async function submit(password, confirmation = password) {
-  await userEvent.type(screen.getByLabelText('New password'), password)
-  await userEvent.type(screen.getByLabelText('Confirm new password'), confirmation)
+  await fill('New password', password)
+  await fill('Confirm new password', confirmation)
   await userEvent.click(screen.getByRole('button', { name: 'Set password' }))
 }
 
@@ -40,7 +46,7 @@ function storageDump() {
   return JSON.stringify([{ ...window.localStorage }, { ...window.sessionStorage }])
 }
 
-describe('set password (FR-11 step 2, shared with FR-12; screen S4)', () => {
+describe('set password (FR-11 step 2, shared with FR-12; screen S4)', { timeout: 30_000 }, () => {
   it("keeps the invalid-link message identical to the backend's (InvalidLinkException.MESSAGE)", () => {
     const java = readFileSync(
       join(

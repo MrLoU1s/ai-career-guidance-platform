@@ -62,6 +62,9 @@ services:
       # Decision 94: the main list's ranking (fused-v2 unless the freeze's comparison needs sealed-v1) and the model re-order (off).
       APP_RECOMMENDER_METHOD: ${APP_RECOMMENDER_METHOD:-fused-v2}
       APP_RECOMMENDER_RERANK: ${APP_RECOMMENDER_RERANK:-false}
+      # Decision 100(c): the careers the interest check's questions are written from: fixed (the list's pool) or moving (a broad start
+      # that tapped answers move). fixed unless the comparison of Sprint 6 item 6.6 says otherwise (v2 plan 12).
+      APP_INTEREST_QUESTIONS_POOL: ${APP_INTEREST_QUESTIONS_POOL:-fixed}
     volumes:
       - ./datasets:/app/datasets:ro
     ports:
