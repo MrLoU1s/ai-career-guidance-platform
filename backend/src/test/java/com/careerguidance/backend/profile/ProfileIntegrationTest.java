@@ -278,7 +278,7 @@ class ProfileIntegrationTest {
 
     @Test
     void anAdministratorCannotSaveAProfile() throws Exception {
-        String admin = token("admin@test.local", "test-admin-password");
+        String admin = token("admin@test.local", "Test-Fixture-Value-7!");
         save(admin, FULL_PROFILE).andExpect(status().isForbidden());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM student_profiles", Integer.class)).isZero();
     }

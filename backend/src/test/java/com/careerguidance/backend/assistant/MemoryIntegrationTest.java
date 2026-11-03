@@ -249,7 +249,7 @@ class MemoryIntegrationTest {
     @Test
     void theAdministratorIsRefusedThePanelAndCanNeitherReadNorDeleteAStudentsItems() throws Exception {
         memory.remember(amaraId, Memory.Kind.GOAL, "I want to work in Mombasa");
-        String admin = signIn("admin@test.local", "test-admin-password");
+        String admin = signIn("admin@test.local", "Test-Fixture-Value-7!");
 
         mvc.perform(get("/api/memory").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)).andExpect(status().isForbidden());
         mvc.perform(delete("/api/memory").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)).andExpect(status().isForbidden());

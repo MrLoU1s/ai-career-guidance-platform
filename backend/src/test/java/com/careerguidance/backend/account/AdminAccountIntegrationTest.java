@@ -47,7 +47,7 @@ import com.jayway.jsonpath.JsonPath;
 class AdminAccountIntegrationTest {
 
     private static final String ADMIN_EMAIL = "admin@test.local";
-    private static final String ADMIN_PASSWORD = "test-admin-password";
+    private static final String ADMIN_PASSWORD = "Test-Fixture-Value-7!";
     private static final String NEW_ADDRESS = "wanjiru.kamau@strathmore.edu";
     private static final String STUDENT_EMAIL = "existing.student@strathmore.edu";
     private static final String STUDENT_PASSWORD = "a student password";
@@ -146,9 +146,9 @@ class AdminAccountIntegrationTest {
         mvc.perform(login(NEW_ADDRESS, "anything at all")).andExpect(status().isUnauthorized());
 
         mvc.perform(post("/api/auth/password").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"token\":\"" + Mailpit.tokenIn(message) + "\",\"newPassword\":\"my first password\"}"))
+                .content("{\"token\":\"" + Mailpit.tokenIn(message) + "\",\"newPassword\":\"My first passw0rd!\"}"))
                 .andExpect(status().isNoContent());
-        mvc.perform(login(NEW_ADDRESS, "my first password")).andExpect(status().isOk())
+        mvc.perform(login(NEW_ADDRESS, "My first passw0rd!")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("STUDENT"));
 
         assertThat(output.getAll()).doesNotContain(NEW_ADDRESS).doesNotContain("set-password#token")

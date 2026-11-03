@@ -5,6 +5,16 @@
 #
 # FRONTEND_MODE picks what answers everything that is not /api: "static" (the default) serves the production build baked into this
 # image, "dev" proxies to the Vite dev server (Compose profile `dev`). The two are separate files so each stays a few lines.
+# The address of origin, for the backend's limit on failed sign-ins (Decision 100(b)). Cloudflare puts the visitor's address in
+# CF-Connecting-IP; Caddy believes it only from a private address, which on the server is the tunnel's cloudflared container (no
+# public port reaches Caddy). From anywhere else, as in a deployment without Cloudflare, the connection's own address is used.
+{
+	servers {
+		trusted_proxies static private_ranges
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
 {$SITE_ADDRESS::80} {
 	# The API shares the frontend's origin, so the browser never learns a
 	# separate host. That is what removes CORS and keeps the server's address
@@ -13,6 +23,8 @@
 		# Answers stream (Server-Sent Events): never hold a piece back to fill a buffer.
 		reverse_proxy backend:8080 {
 			flush_interval -1
+			# Always set here, so a value the client sent never reaches the backend (ClientOrigin.java).
+			header_up X-Client-IP {client_ip}
 		}
 	}
 

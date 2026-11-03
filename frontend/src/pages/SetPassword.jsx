@@ -1,7 +1,17 @@
+import { Check, Circle, Eye, EyeOff } from 'lucide-react'
 import { useLayoutEffect, useState } from 'react'
 
 import { setPassword } from '../api.js'
 import { useAuth } from '../auth/AuthContext.jsx'
+import {
+  RULES,
+  SERVER_ALSO_REFUSES,
+  STRENGTH_LABEL,
+  TOO_LONG_MESSAGE,
+  fitsBytes,
+  meetsRules,
+  strength,
+} from '../auth/passwordRules.js'
 import {
   ErrorMessage,
   FieldError,
@@ -12,6 +22,8 @@ import {
   inputClass,
 } from '../components/ui.jsx'
 import { describe } from '../errors.js'
+
+export const MISMATCH_MESSAGE = 'The two passwords do not match.'
 
 /** Shown on the sign-in page once a password is set: setting it does not sign the student in (FR-11 rule 11). */
 export const PASSWORD_SET_NOTICE = 'Your password is set. Sign in with your new password.'
@@ -52,9 +64,17 @@ export function SetPassword() {
   const [token] = useState(readToken)
   const [invalidMessage, setInvalidMessage] = useState(token ? null : INVALID_LINK_MESSAGE)
   const [newPassword, setNewPassword] = useState('')
+  const [confirmation, setConfirmation] = useState('')
+  const [confirmationLeft, setConfirmationLeft] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
+
+  const mismatch =
+    confirmation.length > 0 &&
+    confirmation !== newPassword &&
+    (confirmationLeft || confirmation.length >= newPassword.length)
+  const ready = meetsRules(newPassword) && confirmation === newPassword
 
   // Before the browser paints, so the token is never on screen in the address bar longer than it has to be.
   useLayoutEffect(() => {
@@ -63,6 +83,9 @@ export function SetPassword() {
 
   async function submit(event) {
     event.preventDefault()
+    if (!ready || busy) {
+      return
+    }
     setBusy(true)
     setError(null)
     setFieldErrors({})
@@ -104,30 +127,130 @@ export function SetPassword() {
         <div aria-live="polite">
           <ErrorMessage>{error}</ErrorMessage>
         </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="new-password" className="font-semibold">
-            New password
-          </label>
-          <input
-            id="new-password"
-            type="password"
-            autoComplete="new-password"
-            required
-            value={newPassword}
-            onChange={(event) => setNewPassword(event.target.value)}
-            aria-invalid={Boolean(fieldErrors.newPassword)}
-            aria-describedby={fieldErrors.newPassword ? 'password-hint password-error' : 'password-hint'}
-            className={inputClass}
-          />
-          <p id="password-hint" className="text-muted-ink">
-            8 to 64 characters.
-          </p>
+        <PasswordField
+          id="new-password"
+          label="New password"
+          toggleName="new password"
+          autoComplete="new-password"
+          value={newPassword}
+          onChange={(value) => {
+            setNewPassword(value)
+            setFieldErrors({})
+          }}
+          invalid={Boolean(fieldErrors.newPassword)}
+          describedBy={fieldErrors.newPassword ? 'password-rules password-error' : 'password-rules'}
+        >
+          <Checklist password={newPassword} />
           <FieldError id="password-error">{fieldErrors.newPassword}</FieldError>
-        </div>
-        <PrimaryButton type="submit" disabled={busy}>
+        </PasswordField>
+        <PasswordField
+          id="confirm-password"
+          label="Confirm new password"
+          toggleName="confirmation"
+          autoComplete="new-password"
+          value={confirmation}
+          onChange={setConfirmation}
+          onBlur={() => setConfirmationLeft(true)}
+          invalid={mismatch}
+          describedBy={mismatch ? 'confirm-error' : undefined}
+        >
+          <FieldError id="confirm-error">{mismatch ? MISMATCH_MESSAGE : null}</FieldError>
+        </PasswordField>
+        <PrimaryButton type="submit" disabled={busy || !ready}>
           {busy ? 'Saving…' : 'Set password'}
         </PrimaryButton>
       </form>
     </PublicPage>
+  )
+}
+
+/** A password input with its own show-password toggle (Decision 100(a)); the toggle only changes what is drawn. */
+function PasswordField({ id, label, toggleName, autoComplete, value, onChange, onBlur, invalid, describedBy, children }) {
+  const [shown, setShown] = useState(false)
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="font-semibold">
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          type={shown ? 'text' : 'password'}
+          autoComplete={autoComplete}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          required
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          onBlur={onBlur}
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
+          className={`${inputClass} pr-14`}
+        />
+        <button
+          type="button"
+          onClick={() => setShown((now) => !now)}
+          aria-label={shown ? `Hide ${toggleName}` : `Show ${toggleName}`}
+          aria-pressed={shown}
+          aria-controls={id}
+          className="absolute inset-y-0 right-0 flex min-h-11 min-w-11 items-center justify-center rounded-r-lg text-muted-ink hover:text-ink"
+        >
+          {shown ? <EyeOff aria-hidden="true" className="size-5" /> : <Eye aria-hidden="true" className="size-5" />}
+        </button>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+const METER_STYLE = {
+  weak: { filled: 1, bar: 'bg-destructive' },
+  medium: { filled: 2, bar: 'bg-accent' },
+  strong: { filled: 3, bar: 'bg-primary' },
+}
+
+/** The rule as a checklist that ticks as each part is met, and the meter; both worked out here, nothing sent. */
+function Checklist({ password }) {
+  const level = strength(password)
+  const style = METER_STYLE[level]
+  return (
+    <div id="password-rules" className="flex flex-col gap-3">
+      {password.length > 0 && (
+        <div className="flex items-center gap-3">
+          <div className="flex flex-1 gap-1" aria-hidden="true">
+            {[1, 2, 3].map((segment) => (
+              <span
+                key={segment}
+                className={`h-1.5 flex-1 rounded-full ${segment <= style.filled ? style.bar : 'bg-muted-bg'}`}
+              />
+            ))}
+          </div>
+          <p className="text-muted-ink" aria-live="polite">
+            Strength: <span className="font-semibold text-ink">{STRENGTH_LABEL[level]}</span>
+          </p>
+        </div>
+      )}
+      <ul className="flex flex-col gap-1" aria-label="Your password needs">
+        {RULES.map((rule) => {
+          const met = rule.met(password)
+          return (
+            <li key={rule.id} className={`flex items-center gap-2 ${met ? 'text-ink' : 'text-muted-ink'}`}>
+              {met ? (
+                <Check aria-hidden="true" className="size-4 shrink-0 text-primary" />
+              ) : (
+                <Circle aria-hidden="true" className="size-4 shrink-0" />
+              )}
+              <span>
+                {rule.label}
+                <span className="sr-only">{met ? ' (done)' : ' (not yet)'}</span>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      {!fitsBytes(password) && <p className="text-destructive">{TOO_LONG_MESSAGE}</p>}
+      <p className="text-muted-ink">{SERVER_ALSO_REFUSES}</p>
+    </div>
   )
 }

@@ -29,6 +29,7 @@ class AuthServiceTest {
     private PasswordEncoder encoder;
     private TokenService tokens;
     private AuthService service;
+    private SignInLimit limit;
 
     @BeforeEach
     void setUp() {
@@ -36,14 +37,16 @@ class AuthServiceTest {
         encoder = mock(PasswordEncoder.class);
         tokens = mock(TokenService.class);
         when(encoder.encode(anyString())).thenReturn("{bcrypt}decoy");
-        service = new AuthService(users, encoder, tokens);
+        limit = new SignInLimit(new SignInLimitProperties(8, 30, java.time.Duration.ofMinutes(15), java.time.Duration.ofSeconds(60)),
+                java.time.Clock.systemUTC());
+        service = new AuthService(users, encoder, tokens, limit);
     }
 
     @Test
     void unknownAddressStillRunsAPasswordCheck() {
         when(users.findByEmail("nobody@strathmore.edu")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.signIn("nobody@strathmore.edu", "whatever-password", false))
+        assertThatThrownBy(() -> service.signIn("nobody@strathmore.edu", "whatever-password", false, "198.51.100.7"))
                 .isInstanceOf(InvalidCredentialsException.class);
         verify(encoder).matches("whatever-password", "{bcrypt}decoy");
         verify(tokens, never()).issue(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyBoolean());
@@ -54,7 +57,7 @@ class AuthServiceTest {
         User unfinished = User.newStudent("unfinished@strathmore.edu", Instant.now());
         when(users.findByEmail("unfinished@strathmore.edu")).thenReturn(Optional.of(unfinished));
 
-        assertThatThrownBy(() -> service.signIn("unfinished@strathmore.edu", "whatever-password", false))
+        assertThatThrownBy(() -> service.signIn("unfinished@strathmore.edu", "whatever-password", false, "198.51.100.7"))
                 .isInstanceOf(InvalidCredentialsException.class);
         verify(encoder).matches("whatever-password", "{bcrypt}decoy");
     }
@@ -63,7 +66,7 @@ class AuthServiceTest {
     void addressIsNormalisedBeforeLookup() {
         when(users.findByEmail("amara@strathmore.edu")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.signIn("  Amara@Strathmore.EDU ", "whatever-password", false))
+        assertThatThrownBy(() -> service.signIn("  Amara@Strathmore.EDU ", "whatever-password", false, "198.51.100.7"))
                 .isInstanceOf(InvalidCredentialsException.class);
         verify(users).findByEmail("amara@strathmore.edu");
     }
@@ -75,17 +78,18 @@ class AuthServiceTest {
         when(users.findByEmail("amara@strathmore.edu")).thenReturn(Optional.of(user));
         String seventyThreeBytes = "é".repeat(37); // 74 bytes in UTF-8, 37 characters
 
-        assertThatThrownBy(() -> service.signIn("amara@strathmore.edu", seventyThreeBytes, false))
+        assertThatThrownBy(() -> service.signIn("amara@strathmore.edu", seventyThreeBytes, false, "198.51.100.7"))
                 .isInstanceOf(InvalidCredentialsException.class);
         verify(encoder, never()).matches(eq(seventyThreeBytes), anyString());
     }
 
     @Test
-    void passwordRulesCountCharactersAndBytes() {
-        assertThat(PasswordRules.isAcceptable("seven77")).isFalse();
-        assertThat(PasswordRules.isAcceptable("eight888")).isTrue();
-        assertThat(PasswordRules.isAcceptable("x".repeat(64))).isTrue();
-        assertThat(PasswordRules.isAcceptable("x".repeat(65))).isFalse();
-        assertThat(PasswordRules.isAcceptable("é".repeat(37))).isFalse(); // 37 characters but 74 bytes
+    void aLimitedAttemptIsRefusedBeforeAnyLookupOrPasswordCheck() {
+        for (int i = 0; i < 8; i++) {
+            limit.recordFailure("amara@strathmore.edu", "203.0.113.1");
+        }
+        assertThatThrownBy(() -> service.signIn("amara@strathmore.edu", "whatever-password", false, "198.51.100.7"))
+                .isInstanceOf(SignInLimitedException.class);
+        verify(users, never()).findByEmail(anyString());
     }
 }

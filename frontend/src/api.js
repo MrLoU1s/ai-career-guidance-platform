@@ -144,6 +144,8 @@ export const requestPasswordReset = (email) =>
   request('/auth/password-reset', { method: 'POST', body: { email }, auth: false })
 export const setPassword = (token, newPassword) =>
   request('/auth/password', { method: 'POST', body: { token, newPassword }, auth: false })
+// Decision 100(b): ends every sign-in of this account, this one too (204).
+export const signOutEverywhere = () => request('/account/sign-out-everywhere', { method: 'POST' })
 
 // Decision 90 (v2 plan 6.3): the consent statement is versioned. {version, agreed}: agreed is false for an account that agreed to an
 // older statement, which is shown the new one before anything else.

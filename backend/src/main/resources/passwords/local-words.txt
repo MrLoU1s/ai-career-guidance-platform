@@ -1,0 +1,31 @@
+# Words a student of this platform is likely to build a password on, added to the common list (Decision 100(a)).
+# Normalised like every other line: "Strathmore2026!" is refused because its core is "strathmore".
+strathmore
+strathmoreuniversity
+kenya
+kenyan
+nairobi
+mombasa
+kisumu
+nakuru
+eldoret
+safaricom
+mpesa
+careerguidance
+careers
+career
+guidance
+student
+university
+campus
+jkuat
+kenyatta
+uonbi
+moi
+egerton
+maseno
+harambee
+jambo
+karibu
+asante
+uhuru

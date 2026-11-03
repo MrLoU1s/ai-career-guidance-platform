@@ -73,6 +73,13 @@ app:
     # FR-01 rule 3 (Decision 41(e)): a normal sign-in, and "Keep me signed in".
     token-lifetime: 2h
     kept-token-lifetime: 7d
+    # Decision 100(b): failed sign-ins per email address and per address of origin within the window, before the next attempt
+    # waits; the wait is short so that nobody can use it to keep a student out for long. Held in memory (no Redis).
+    sign-in-limit:
+      per-address: 8
+      per-origin: 30
+      window: 15m
+      wait-time: 60s
   admin:
     # FR-01 rule 9; from ADMIN_EMAIL / ADMIN_INITIAL_PASSWORD in .env.
     email: ${APP_ADMIN_EMAIL:}

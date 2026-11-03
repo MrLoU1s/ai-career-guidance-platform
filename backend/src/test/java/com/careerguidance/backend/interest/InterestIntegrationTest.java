@@ -106,7 +106,7 @@ class InterestIntegrationTest {
 
     @Test
     void anAnonymousCallerAndAnAdministratorAreRefusedEverywhere() throws Exception {
-        String admin = token("admin@test.local", "test-admin-password");
+        String admin = token("admin@test.local", "Test-Fixture-Value-7!");
 
         mvc.perform(get("/api/interests")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/interests/check")).andExpect(status().isUnauthorized());

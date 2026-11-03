@@ -177,7 +177,7 @@ class AuthenticationIntegrationTest {
 
     @Test
     void administratorTokenOnTheStudentProfileIsForbidden() throws Exception {
-        String adminToken = signIn("admin@test.local", "test-admin-password", false);
+        String adminToken = signIn("admin@test.local", "Test-Fixture-Value-7!", false);
 
         mvc.perform(get("/api/profile").header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isForbidden())
@@ -214,6 +214,31 @@ class AuthenticationIntegrationTest {
 
         mvc.perform(get("/api/profile").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isUnauthorized());
+    }
+
+    // --- Decision 100(b): sign out of all devices -------------------------------------------------------
+
+    @Test
+    void signingOutEverywhereEndsEveryTokenAtOnceIncludingThisOne() throws Exception {
+        String laptop = signIn(STUDENT_EMAIL, STUDENT_PASSWORD, true);
+        String phone = signIn(STUDENT_EMAIL, STUDENT_PASSWORD, false);
+        mvc.perform(get("/api/profile").header(HttpHeaders.AUTHORIZATION, "Bearer " + phone)).andExpect(status().isOk());
+
+        mvc.perform(post("/api/account/sign-out-everywhere").header(HttpHeaders.AUTHORIZATION, "Bearer " + laptop))
+                .andExpect(status().isNoContent());
+
+        for (String token : new String[] { laptop, phone }) {
+            mvc.perform(get("/api/profile").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                    .andExpect(status().isUnauthorized());
+        }
+        // The password is unchanged, so signing in again works and opens the profile.
+        String again = signIn(STUDENT_EMAIL, STUDENT_PASSWORD, false);
+        mvc.perform(get("/api/profile").header(HttpHeaders.AUTHORIZATION, "Bearer " + again)).andExpect(status().isOk());
+    }
+
+    @Test
+    void signingOutEverywhereNeedsASignIn() throws Exception {
+        mvc.perform(post("/api/account/sign-out-everywhere")).andExpect(status().isUnauthorized());
     }
 
     // --- acceptance test 7: "Keep me signed in" --------------------------------------------------------

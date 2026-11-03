@@ -92,7 +92,7 @@ place (never displayed). Four lines are left empty and are pasted by hand, strai
 | `APP_LLM_API_KEY=` | A Fireworks key made for the server (not the laptop's, so either can be revoked alone) |
 | `CLOUDFLARE_TUNNEL_TOKEN=` | Cloudflare, Networking, Tunnels, `careerguidance`, Overview, "Add a replica": the long string starting `eyJ` in the command shown |
 | `SMTP_PASSWORD=` | A new Resend API key with "Sending access" for `send.stream.sarl` (the old key is on the stopped instance, and Resend shows a key only once). Delete the old key in Resend once mail works |
-| `ADMIN_INITIAL_PASSWORD=` | 8 to 64 characters, for the first administrator. **Remove the line after the first start** (below) |
+| `ADMIN_INITIAL_PASSWORD=` | The password rule (Decision 100(a)): 12 to 64 characters with a lower-case and an upper-case letter, a number and a special character, not a common password and not containing the part of `ADMIN_EMAIL` before the @; the backend refuses to start and says what is missing otherwise. For the first administrator. **Remove the line after the first start** (below) |
 
 `bash scripts/server-secret.sh NAME` sets one of them from a hidden prompt (`ssh -t -i "/c/Users/Muiyuro/Downloads/ssh-key-2026-09-20.key" opc@132.145.67.147 'cd /opt/careerguidance && bash scripts/server-secret.sh NAME'`), or by hand: the same `ssh`, then `cd /opt/careerguidance && nano .env`; paste with
 Shift+Insert, save with Ctrl+O then Enter, leave with Ctrl+X. Never paste a key or token into a chat. If one is ever shown
@@ -144,7 +144,7 @@ variable, rather than inventing a key of its own.
 # on the server, in /opt/careerguidance
 echo "JWT_SIGNING_KEY=$(openssl rand -base64 32)" >> .env
 echo "ADMIN_EMAIL=<the administrator's address>" >> .env
-echo "ADMIN_INITIAL_PASSWORD=<8-64 characters>" >> .env
+echo "ADMIN_INITIAL_PASSWORD=<12-64 characters, all four types>" >> .env
 docker compose up -d backend
 docker compose logs backend | grep "first administrator"
 ```
@@ -163,6 +163,23 @@ docker compose logs backend | grep "first administrator"
   recreate it from the variables:
   `docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance -c "DELETE FROM users WHERE role = 'ADMINISTRATOR';"`
   then set `ADMIN_INITIAL_PASSWORD` again and `docker compose up -d backend`.
+
+## Passwords, signing out everywhere and the sign-in limit (Decision 101)
+
+- **The password rule** (Decision 100(a)) applies whenever a password is set, the administrator's first one included:
+  12 to 64 characters and at most 72 bytes, a lower-case and an upper-case letter, a number and a special character
+  (spaces allowed), not on the bundled common list (`backend/src/main/resources/passwords/`) and not containing the
+  part of the address before the @. An account whose password was set under the old rule still signs in.
+- **"Sign out of all devices"** on the Profile screen raises the account's `token_version`, which ends every token at
+  once. Nothing to configure.
+- **The limit on failed sign-ins** is `app.auth.sign-in-limit` in `application.yml` (8 failures for one address or 30
+  from one address of origin within 15 minutes, then a 60-second wait). It lives in the backend's memory, so a restart
+  forgives everyone. The address of origin is Cloudflare's `CF-Connecting-IP`, which Caddy believes only from a private
+  address (the tunnel) and passes on as `X-Client-IP` (`caddy/Caddyfile`'s `servers` block). If students on one campus
+  network are told to wait, one address of origin is shared by many of them: raise `per-origin`. A refused attempt is a
+  429 with `Retry-After` on `/api/auth/login`, which Caddy's access log shows:
+
+      docker compose logs caddy | grep '"/api/auth/login"' | grep -c '"status":429'
 
 ## Registration and password-recovery mail (Sprint 1a)
 

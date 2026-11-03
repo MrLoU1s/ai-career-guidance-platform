@@ -262,3 +262,35 @@ describe('the Profile screen (FR-02, UC-02; Figure 4.15)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Your session has ended. Sign in again.')
   })
 })
+
+describe('sign out of all devices (Decision 100(b))', () => {
+  it('asks once in the page, ends every sign-in through the server, and lands on the sign-in page', async () => {
+    const fetchMock = open(respond(200, EMPTY_PROFILE), respond(204))
+    await screen.findByRole('heading', { name: 'Your profile' })
+    const panel = screen.getByRole('region', { name: 'Signed-in devices' })
+
+    await userEvent.click(within(panel).getByRole('button', { name: 'Sign out of all devices' }))
+    expect(within(panel).getByText('This ends every sign-in, on this device too. Your data stays as it is.')).toBeInTheDocument()
+    await userEvent.click(within(panel).getByRole('button', { name: 'Cancel' }))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    await userEvent.click(within(panel).getByRole('button', { name: 'Sign out of all devices' }))
+    await userEvent.click(within(panel).getByRole('button', { name: 'Sign out everywhere' }))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('You are signed out on every device. Sign in again to carry on.')
+    const [url, init] = fetchMock.mock.calls[1]
+    expect(url).toBe('/api/account/sign-out-everywhere')
+    expect(init.method).toBe('POST')
+    expect(JSON.stringify([{ ...window.localStorage }, { ...window.sessionStorage }])).not.toContain('accessToken')
+  })
+
+  it('says why when the server cannot be reached, and stays signed in', async () => {
+    open(respond(200, EMPTY_PROFILE), respond(500, { status: 500, detail: 'Something went wrong on our side.' }))
+    await screen.findByRole('heading', { name: 'Your profile' })
+    const panel = screen.getByRole('region', { name: 'Signed-in devices' })
+    await userEvent.click(within(panel).getByRole('button', { name: 'Sign out of all devices' }))
+    await userEvent.click(within(panel).getByRole('button', { name: 'Sign out everywhere' }))
+    expect(await within(panel).findByRole('alert')).toHaveTextContent('Something went wrong on our side.')
+    expect(screen.getByRole('heading', { name: 'Your profile' })).toBeInTheDocument()
+  })
+})

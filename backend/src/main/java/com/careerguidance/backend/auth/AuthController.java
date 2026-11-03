@@ -5,6 +5,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -40,9 +41,9 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public SignInResponse signIn(@Valid @RequestBody SignInRequest request) {
+    public SignInResponse signIn(@Valid @RequestBody SignInRequest request, HttpServletRequest http) {
         AuthService.SignedIn signedIn = authService.signIn(request.email(), request.password(),
-                Boolean.TRUE.equals(request.keepSignedIn()));
+                Boolean.TRUE.equals(request.keepSignedIn()), ClientOrigin.of(http));
         return new SignInResponse(signedIn.accessToken(), "Bearer", signedIn.expiresAt().toString(),
                 signedIn.role().name());
     }

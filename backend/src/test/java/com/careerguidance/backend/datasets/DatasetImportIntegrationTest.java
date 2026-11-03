@@ -97,7 +97,7 @@ class DatasetImportIntegrationTest {
     }
     private static final Path FIXTURE = Path.of("../datasets/fixtures/careers-invalid");
     private static final String ADMIN_EMAIL = "admin@test.local";
-    private static final String ADMIN_PASSWORD = "test-admin-password";
+    private static final String ADMIN_PASSWORD = "Test-Fixture-Value-7!";
 
     /** Embeds without a model: a unit vector from the text, so equal texts embed equally. Counts what it is asked. */
     static class FakeEncoder implements EmbeddingClient {

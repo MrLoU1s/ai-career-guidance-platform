@@ -49,7 +49,7 @@ import com.jayway.jsonpath.JsonPath;
 class AdminPersonalDataIntegrationTest {
 
     private static final String ADMIN_EMAIL = "admin@test.local";
-    private static final String ADMIN_PASSWORD = "test-admin-password";
+    private static final String ADMIN_PASSWORD = "Test-Fixture-Value-7!";
     private static final String PASSWORD = "a student password";
 
     @Autowired

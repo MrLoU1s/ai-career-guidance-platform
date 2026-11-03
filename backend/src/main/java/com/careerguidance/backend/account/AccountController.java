@@ -47,11 +47,13 @@ public class AccountController {
         }
     }
 
-    /** FR-11 rule 8: 8 to 64 characters, no composition rules; the 72-byte limit is checked in the service. */
+    /**
+     * The password rule (Decision 100(a)) is checked in the service, as one sentence naming everything still
+     * needed; the size here only bounds the request.
+     */
     public record SetPasswordRequest(
             @NotBlank @Size(max = 100) String token,
-            @NotBlank @Size(min = PasswordRules.MIN_LENGTH, max = PasswordRules.MAX_LENGTH,
-                    message = "8 to 64 characters") String newPassword) {
+            @NotBlank @Size(max = 4 * PasswordRules.MAX_LENGTH) String newPassword) {
     }
 
     /** 202 with no body, for every well-formed request (FR-12 output). */

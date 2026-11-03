@@ -98,6 +98,11 @@ public class User {
         this.tokenVersion++;
     }
 
+    /** "Sign out of all devices" (Decision 100(b)): every token issued so far, this device's too, stops working at once. */
+    public void endAllSessions() {
+        this.tokenVersion++;
+    }
+
     /** FR-09: withdraws access and keeps every record. Sign-in and any token already issued stop working at once. */
     public void deactivate() {
         this.active = false;

@@ -40,7 +40,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Configuration
 @EnableMethodSecurity
-@EnableConfigurationProperties({ AuthProperties.class, AdminProperties.class })
+@EnableConfigurationProperties({ AuthProperties.class, AdminProperties.class, SignInLimitProperties.class })
 public class SecurityConfig {
 
     @Bean

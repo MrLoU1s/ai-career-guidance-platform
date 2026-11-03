@@ -149,7 +149,7 @@ class FeedbackIntegrationTest {
     void anAnonymousCallerAndAnAdministratorAreRefused() throws Exception {
         mvc.perform(put("/api/conversations/" + conversation + "/messages/" + answer + "/feedback")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"helpful\": true}")).andExpect(status().isUnauthorized());
-        rate(token("admin@test.local", "test-admin-password"), conversation, answer, "{\"helpful\": true}").andExpect(status().isForbidden());
+        rate(token("admin@test.local", "Test-Fixture-Value-7!"), conversation, answer, "{\"helpful\": true}").andExpect(status().isForbidden());
     }
 
     @Test

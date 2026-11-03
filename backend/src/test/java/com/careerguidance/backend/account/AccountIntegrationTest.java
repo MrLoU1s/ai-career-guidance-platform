@@ -91,8 +91,8 @@ class AccountIntegrationTest {
         assertThat(created.hasPassword()).isFalse();
         assertThat(created.getConsentedAt()).isNotNull();
 
-        setPassword(Mailpit.tokenIn(message), "my first password").andExpect(status().isNoContent());
-        signIn(NEW_ADDRESS, "my first password").andExpect(status().isOk())
+        setPassword(Mailpit.tokenIn(message), "My first passw0rd!").andExpect(status().isNoContent());
+        signIn(NEW_ADDRESS, "My first passw0rd!").andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("STUDENT"));
     }
 
@@ -171,9 +171,9 @@ class AccountIntegrationTest {
         Mailpit.Message message = mailpit.awaitMessages(1).getFirst();
         assertThat(message.subject()).isEqualTo("Reset your password — Career Guidance Platform");
 
-        setPassword(Mailpit.tokenIn(message), "new password here").andExpect(status().isNoContent());
+        setPassword(Mailpit.tokenIn(message), "New passw0rd here!").andExpect(status().isNoContent());
         signIn(NEW_ADDRESS, "old password here").andExpect(status().isUnauthorized());
-        signIn(NEW_ADDRESS, "new password here").andExpect(status().isOk());
+        signIn(NEW_ADDRESS, "New passw0rd here!").andExpect(status().isOk());
         mvc.perform(get("/api/profile").header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken))
                 .andExpect(status().isUnauthorized());
     }
@@ -206,12 +206,12 @@ class AccountIntegrationTest {
         requestReset(NEW_ADDRESS);
         String token = Mailpit.tokenIn(mailpit.awaitMessages(1).getFirst());
 
-        setPassword(token, "first new password").andExpect(status().isNoContent());
-        setPassword(token, "second new password")
+        setPassword(token, "First new passw0rd!").andExpect(status().isNoContent());
+        setPassword(token, "Second new passw0rd!")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value(InvalidLinkException.MESSAGE));
-        signIn(NEW_ADDRESS, "first new password").andExpect(status().isOk());
-        signIn(NEW_ADDRESS, "second new password").andExpect(status().isUnauthorized());
+        signIn(NEW_ADDRESS, "First new passw0rd!").andExpect(status().isOk());
+        signIn(NEW_ADDRESS, "Second new passw0rd!").andExpect(status().isUnauthorized());
     }
 
     /** FR-11 acceptance 4. */
@@ -222,7 +222,7 @@ class AccountIntegrationTest {
         String token = Mailpit.tokenIn(mailpit.awaitMessages(1).getFirst());
         jdbc.update("UPDATE password_tokens SET expires_at = now() - interval '1 minute'");
 
-        setPassword(token, "new password here")
+        setPassword(token, "New passw0rd here!")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value(InvalidLinkException.MESSAGE));
         signIn(NEW_ADDRESS, "old password here").andExpect(status().isOk());
@@ -237,10 +237,10 @@ class AccountIntegrationTest {
         char last = token.charAt(token.length() - 1);
         String tampered = token.substring(0, token.length() - 1) + (last == 'A' ? 'B' : 'A');
 
-        setPassword(tampered, "new password here")
+        setPassword(tampered, "New passw0rd here!")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value(InvalidLinkException.MESSAGE));
-        setPassword(token, "new password here").andExpect(status().isNoContent());
+        setPassword(token, "New passw0rd here!").andExpect(status().isNoContent());
     }
 
     /** FR-11 acceptance 6. */
@@ -253,11 +253,14 @@ class AccountIntegrationTest {
         String second = Mailpit.tokenIn(mailpit.awaitMessages(2).getFirst());
         assertThat(second).isNotEqualTo(first);
 
-        setPassword(first, "new password here").andExpect(status().isBadRequest());
-        setPassword(second, "new password here").andExpect(status().isNoContent());
+        setPassword(first, "New passw0rd here!").andExpect(status().isBadRequest());
+        setPassword(second, "New passw0rd here!").andExpect(status().isNoContent());
     }
 
-    /** FR-11 acceptance 7: a weak password does not use the link up. */
+    /**
+     * FR-11 acceptance 7 with Decision 100(a)'s rule: a refused password names everything it still needs, or why it was
+     * refused, and does not use the link up.
+     */
     @Test
     void aWeakPasswordIsRejectedByFieldAndTheSameLinkThenWorks() throws Exception {
         existingStudent(NEW_ADDRESS, "old password here");
@@ -267,11 +270,54 @@ class AccountIntegrationTest {
         setPassword(token, "short")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("newPassword"))
-                .andExpect(jsonPath("$.errors[0].message").value("8 to 64 characters"));
-        setPassword(token, "é".repeat(37))
+                .andExpect(jsonPath("$.errors[0].message").value("Needs 12 to 64 characters, an upper-case letter, a number"
+                        + " and a special character, such as ! or #."));
+        setPassword(token, "Aé1!" + "é".repeat(35))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].field").value("newPassword"));
-        setPassword(token, "a good password").andExpect(status().isNoContent());
+                .andExpect(jsonPath("$.errors[0].message").value(com.careerguidance.backend.auth.PasswordRules.BYTES_MESSAGE));
+        setPassword(token, "A good passw0rd!!").andExpect(status().isNoContent());
+    }
+
+    /** Decision 100(a): a common password, however it is dressed up, is refused, and the link still works. */
+    @Test
+    void aCommonPasswordIsRefusedAndTheLinkStillWorks() throws Exception {
+        existingStudent(NEW_ADDRESS, "old password here");
+        requestReset(NEW_ADDRESS);
+        String token = Mailpit.tokenIn(mailpit.awaitMessages(1).getFirst());
+
+        // The done-when case: Password1! is ten characters, so the length is what it is told first.
+        setPassword(token, "Password1!")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].message").value("Needs 12 to 64 characters."));
+        for (String common : List.of("Password123!", "P@ssw0rd2026!", "Strathmore2026!", "Qwerty123456!")) {
+            setPassword(token, common)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[0].message").value(com.careerguidance.backend.auth.PasswordRules.COMMON_MESSAGE));
+        }
+        setPassword(token, "Tea at Kilimani 4pm!").andExpect(status().isNoContent());
+        signIn(NEW_ADDRESS, "Tea at Kilimani 4pm!").andExpect(status().isOk());
+    }
+
+    /** Decision 100(a): a password containing the address's local part, or a piece of it, is refused; the link still works. */
+    @Test
+    void aPasswordContainingTheEmailAddressIsRefused() throws Exception {
+        existingStudent(NEW_ADDRESS, "old password here");
+        requestReset(NEW_ADDRESS);
+        String token = Mailpit.tokenIn(mailpit.awaitMessages(1).getFirst());
+
+        for (String withEmail : List.of("Wanjiru.Kamau#2026", "MyNameIsWanjiru#9", "Kam@u and 7 others")) {
+            setPassword(token, withEmail)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[0].message").value(com.careerguidance.backend.auth.PasswordRules.EMAIL_MESSAGE));
+        }
+        setPassword(token, "A good passw0rd!!").andExpect(status().isNoContent());
+    }
+
+    /** Decision 100(a): an account whose password was set under the old rule of 8 characters still signs in. */
+    @Test
+    void anOldShortPasswordStillSignsIn() throws Exception {
+        existingStudent(NEW_ADDRESS, "eight ch");
+        signIn(NEW_ADDRESS, "eight ch").andExpect(status().isOk());
     }
 
     /** FR-11 acceptance 8(a), with the limit Decision 90 raised from 3 to 5 (v2 plan 6.4): the sixth message within an hour is not sent. */
@@ -316,8 +362,8 @@ class AccountIntegrationTest {
         register(NEW_ADDRESS, true).andExpect(status().isAccepted());
         Mailpit.Message message = mailpit.awaitMessages(1).getFirst();
         String token = Mailpit.tokenIn(message);
-        setPassword(token, "my first password").andExpect(status().isNoContent());
-        setPassword(token, "my second password").andExpect(status().isBadRequest());
+        setPassword(token, "My first passw0rd!").andExpect(status().isNoContent());
+        setPassword(token, "My second passw0rd!").andExpect(status().isBadRequest());
 
         String stored = jdbc.queryForObject("SELECT token_hash FROM password_tokens", String.class);
         assertThat(stored).isEqualTo(SetPasswordTokens.hash(token)).isNotEqualTo(token).hasSize(64);
@@ -328,12 +374,12 @@ class AccountIntegrationTest {
                 .doesNotContain(stored)
                 .doesNotContain("set-password#token")
                 .doesNotContain(NEW_ADDRESS)
-                .doesNotContain("my first password");
+                .doesNotContain("My first passw0rd!");
     }
 
     @Test
     void settingAPasswordNeedsNoTokenButARealLink() throws Exception {
-        setPassword("not-a-real-token", "a good password")
+        setPassword("not-a-real-token", "A good passw0rd!!")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value(InvalidLinkException.MESSAGE));
     }

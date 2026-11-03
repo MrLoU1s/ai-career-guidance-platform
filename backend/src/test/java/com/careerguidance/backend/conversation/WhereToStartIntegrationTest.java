@@ -263,7 +263,7 @@ class WhereToStartIntegrationTest {
         mvc.perform(post("/api/conversations/" + id + "/interest-check").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"outcome\": \"done\"}")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/conversations/" + id + "/interest-check").header(HttpHeaders.AUTHORIZATION, "Bearer "
-                + token("admin@test.local", "test-admin-password")).contentType(MediaType.APPLICATION_JSON)
+                + token("admin@test.local", "Test-Fixture-Value-7!")).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"outcome\": \"done\"}")).andExpect(status().isForbidden());
 
         // none of it moved the conversation

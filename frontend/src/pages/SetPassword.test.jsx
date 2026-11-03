@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { MemoryRouter } from 'react-router'
@@ -9,7 +9,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { App } from '../App.jsx'
 import { bodyOf, respond, stubFetch } from '../test/helpers.js'
-import { INVALID_LINK_MESSAGE, PASSWORD_SET_NOTICE } from './SetPassword.jsx'
+import { RULES } from '../auth/passwordRules.js'
+import { INVALID_LINK_MESSAGE, MISMATCH_MESSAGE, PASSWORD_SET_NOTICE } from './SetPassword.jsx'
 
 // Deliberately recognisable, and long enough that a stray copy of it anywhere would be unmistakable.
 const TOKEN = 'TOKEN-abc123_XYZ-9876543210-must-never-leak'
@@ -27,8 +28,11 @@ function openLink(fragment = `#token=${TOKEN}`) {
   )
 }
 
-async function submit(password) {
+const STRONG = 'Mango-Lorry-Sunrise-42'
+
+async function submit(password, confirmation = password) {
   await userEvent.type(screen.getByLabelText('New password'), password)
+  await userEvent.type(screen.getByLabelText('Confirm new password'), confirmation)
   await userEvent.click(screen.getByRole('button', { name: 'Set password' }))
 }
 
@@ -59,14 +63,14 @@ describe('set password (FR-11 step 2, shared with FR-12; screen S4)', () => {
     const console_ = ['log', 'info', 'warn', 'error', 'debug'].map((method) => vi.spyOn(console, method))
     const fetchMock = stubFetch(respond(204))
     openLink()
-    await submit('a-new-password-1')
+    await submit(STRONG)
 
     // The one request: to the fixed path, with the token in its JSON body and nowhere in the URL or headers.
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/auth/password')
     expect(init.method).toBe('POST')
-    expect(bodyOf(fetchMock)).toEqual({ token: TOKEN, newPassword: 'a-new-password-1' })
+    expect(bodyOf(fetchMock)).toEqual({ token: TOKEN, newPassword: STRONG })
     expect(url).not.toContain(TOKEN)
     expect(JSON.stringify(init.headers)).not.toContain(TOKEN)
 
@@ -83,29 +87,31 @@ describe('set password (FR-11 step 2, shared with FR-12; screen S4)', () => {
   it('does not sign the student in: after a success it shows the sign-in page with a notice (FR-11 rule 11)', async () => {
     stubFetch(respond(204))
     openLink()
-    await submit('a-new-password-1')
+    await submit(STRONG)
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(PASSWORD_SET_NOTICE)
     expect(storageDump()).not.toContain('accessToken')
   })
 
-  it('names a weak password under its field, keeps the link usable, and the same token then works', async () => {
+  it("shows the server's refusal under its field, keeps the link usable, and the same token then works", async () => {
+    const common = 'This password is too common or too easy to guess. Choose a different one.'
     const fetchMock = stubFetch(
       respond(400, {
         status: 400,
         detail: 'One or more fields are invalid.',
-        errors: [{ field: 'newPassword', message: '8 to 64 characters' }],
+        errors: [{ field: 'newPassword', message: common }],
       }),
       respond(204),
     )
     openLink()
-    await submit('short')
-    expect(await screen.findByText('8 to 64 characters', { selector: '#password-error' })).toBeInTheDocument()
+    await submit('Password123!')
+    expect(await screen.findByText(common, { selector: '#password-error' })).toBeInTheDocument()
     expect(screen.getByLabelText('New password')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.queryByText(INVALID_LINK_MESSAGE)).not.toBeInTheDocument()
 
     await userEvent.clear(screen.getByLabelText('New password'))
-    await submit('a-long-enough-password')
+    await userEvent.clear(screen.getByLabelText('Confirm new password'))
+    await submit(STRONG)
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(bodyOf(fetchMock, 0).token).toBe(TOKEN)
     expect(bodyOf(fetchMock, 1).token).toBe(TOKEN)
@@ -121,7 +127,7 @@ describe('set password (FR-11 step 2, shared with FR-12; screen S4)', () => {
   ])('shows the one invalid-link message for %s, drops the form and offers a way out', async (_case, problem) => {
     stubFetch(respond(400, problem))
     openLink()
-    await submit('a-long-enough-password')
+    await submit(STRONG)
     expect(await screen.findByRole('alert')).toHaveTextContent(INVALID_LINK_MESSAGE)
     expect(screen.queryByLabelText('New password')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Forgot password?' })).toHaveAttribute('href', '/forgot-password')
@@ -139,9 +145,78 @@ describe('set password (FR-11 step 2, shared with FR-12; screen S4)', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('shows the hint for the password rule and takes no confirmation field', () => {
+  it("names the rule in the server's own words (PasswordRules.java)", () => {
+    const java = readFileSync(
+      join(import.meta.dirname, '../../../backend/src/main/java/com/careerguidance/backend/auth/PasswordRules.java'),
+      'utf8',
+    )
+    const serverWords = [...java.matchAll(/^\s+[A-Z]+\("([^"]+)"\)/gm)].map((match) => match[1])
+    const capitalise = (text) => text.charAt(0).toUpperCase() + text.slice(1)
+    expect(serverWords.map(capitalise)).toEqual(RULES.map((rule) => rule.label))
+  })
+
+  it('ticks each rule as it is met, and keeps the button off until every rule is met and the two match', async () => {
     openLink()
-    expect(screen.getByText('8 to 64 characters.')).toBeInTheDocument()
-    expect(screen.getAllByLabelText(/password/i)).toHaveLength(1)
+    const button = screen.getByRole('button', { name: 'Set password' })
+    const rules = within(screen.getByRole('list', { name: 'Your password needs' }))
+    expect(button).toBeDisabled()
+    expect(rules.getByText('12 to 64 characters')).toHaveTextContent('(not yet)')
+
+    await userEvent.type(screen.getByLabelText('New password'), 'mango')
+    expect(rules.getByText('A lower-case letter')).toHaveTextContent('(done)')
+    expect(rules.getByText('An upper-case letter')).toHaveTextContent('(not yet)')
+    await userEvent.type(screen.getByLabelText('New password'), '-Lorry-Sunrise-42')
+    for (const rule of RULES) {
+      expect(rules.getByText(rule.label)).toHaveTextContent('(done)')
+    }
+    expect(button).toBeDisabled()
+
+    await userEvent.type(screen.getByLabelText('Confirm new password'), 'mango-Lorry-Sunrise-43')
+    expect(screen.getByText(MISMATCH_MESSAGE)).toBeInTheDocument()
+    expect(screen.getByLabelText('Confirm new password')).toHaveAttribute('aria-invalid', 'true')
+    expect(button).toBeDisabled()
+
+    await userEvent.clear(screen.getByLabelText('Confirm new password'))
+    await userEvent.type(screen.getByLabelText('Confirm new password'), 'mango-Lorry-Sunrise-42')
+    expect(screen.queryByText(MISMATCH_MESSAGE)).not.toBeInTheDocument()
+    expect(button).toBeEnabled()
+  })
+
+  it('never submits a mismatch or a password that breaks the rule, even by Enter', async () => {
+    const fetchMock = stubFetch(respond(204))
+    openLink()
+    await userEvent.type(screen.getByLabelText('New password'), STRONG)
+    await userEvent.type(screen.getByLabelText('Confirm new password'), `${STRONG}x{Enter}`)
+    await userEvent.clear(screen.getByLabelText('New password'))
+    await userEvent.clear(screen.getByLabelText('Confirm new password'))
+    await userEvent.type(screen.getByLabelText('New password'), 'short')
+    await userEvent.type(screen.getByLabelText('Confirm new password'), 'short{Enter}')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('shows and hides each password with its own toggle', async () => {
+    openLink()
+    const field = screen.getByLabelText('New password')
+    const confirm = screen.getByLabelText('Confirm new password')
+    expect(field).toHaveAttribute('type', 'password')
+    await userEvent.click(screen.getByRole('button', { name: 'Show new password' }))
+    expect(field).toHaveAttribute('type', 'text')
+    expect(confirm).toHaveAttribute('type', 'password')
+    expect(screen.getByRole('button', { name: 'Hide new password' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'Show confirmation' }))
+    expect(confirm).toHaveAttribute('type', 'text')
+  })
+
+  it('works the meter out in the browser and sends nothing while the student types', async () => {
+    const fetchMock = stubFetch()
+    openLink()
+    await userEvent.type(screen.getByLabelText('New password'), 'Kilifi')
+    expect(screen.getByText(/Strength:/)).toHaveTextContent('Strength: Weak')
+    await userEvent.type(screen.getByLabelText('New password'), '#Mango7')
+    expect(screen.getByText(/Strength:/)).toHaveTextContent('Strength: Medium')
+    await userEvent.type(screen.getByLabelText('New password'), ' and two lorries')
+    expect(screen.getByText(/Strength:/)).toHaveTextContent('Strength: Strong')
+    await userEvent.type(screen.getByLabelText('Confirm new password'), 'Kilifi#Mango7')
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

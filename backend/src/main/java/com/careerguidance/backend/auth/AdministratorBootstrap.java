@@ -42,8 +42,10 @@ public class AdministratorBootstrap implements ApplicationRunner {
             log.warn("No administrator account exists and ADMIN_EMAIL / ADMIN_INITIAL_PASSWORD are not set.");
             return;
         }
-        if (!PasswordRules.isAcceptable(properties.initialPassword())) {
-            throw new IllegalStateException("ADMIN_INITIAL_PASSWORD must be 8 to 64 characters and at most 72 bytes.");
+        // The same rule as every other password (Decision 100(a)); the message names what is missing, never the value.
+        String refused = PasswordRules.message(PasswordRules.unmet(properties.initialPassword(), properties.email()));
+        if (refused != null) {
+            throw new IllegalStateException("ADMIN_INITIAL_PASSWORD does not meet the password rule: " + refused);
         }
         users.save(User.newAdministrator(properties.email(), passwordEncoder.encode(properties.initialPassword())));
         log.info("Created the first administrator account from the environment.");

@@ -220,7 +220,7 @@ class RecommendationEndpointIntegrationTest {
 
         mvc.perform(post("/api/recommendations")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/recommendations").header(HttpHeaders.AUTHORIZATION, "Bearer "
-                + token("admin@test.local", "test-admin-password"))).andExpect(status().isForbidden());
+                + token("admin@test.local", "Test-Fixture-Value-7!"))).andExpect(status().isForbidden());
 
         assertThat(recommender.ranks).isEmpty();
         assertThat(recommendationCount()).isZero();
@@ -684,7 +684,7 @@ class RecommendationEndpointIntegrationTest {
         Long amaraId = users.findByEmail("amara@strathmore.edu").orElseThrow().getId();
 
         mvc.perform(delete("/api/admin/students/" + amaraId).header(HttpHeaders.AUTHORIZATION,
-                "Bearer " + token("admin@test.local", "test-admin-password"))).andExpect(status().isNoContent());
+                "Bearer " + token("admin@test.local", "Test-Fixture-Value-7!"))).andExpect(status().isNoContent());
 
         assertThat(recommendationCount()).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM recommendation_items", Integer.class)).isEqualTo(10);

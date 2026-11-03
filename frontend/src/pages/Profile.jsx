@@ -4,6 +4,7 @@ import { getProfile, saveProfile } from '../api.js'
 import { EntryGroup } from '../components/EntryGroup.jsx'
 import { InterestPanel } from '../components/InterestPanel.jsx'
 import { MemoryPanel } from '../components/MemoryPanel.jsx'
+import { SessionsPanel } from '../components/SessionsPanel.jsx'
 import { ErrorMessage, FieldError, PrimaryButton, inputClass } from '../components/ui.jsx'
 import { ASPIRATION_CONSENT, ASPIRATION_HINT, ASPIRATION_TITLE } from '../aspiration.js'
 import { describe } from '../errors.js'
@@ -284,6 +285,7 @@ export function Profile() {
       {/* Outside the form: their buttons act at once and are never part of saving the profile (items M3; Decision 83). */}
       <InterestPanel />
       <MemoryPanel />
+      <SessionsPanel />
     </div>
   )
 }

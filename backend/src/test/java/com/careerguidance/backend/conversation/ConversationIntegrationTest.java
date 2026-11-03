@@ -580,7 +580,7 @@ class ConversationIntegrationTest {
         Future<Integer> answering = threads.submit(() -> ask(amara, conversation, COVERED).andReturn().getResponse().getStatus());
         assertThat(inside.await(10, TimeUnit.SECONDS)).isTrue();
 
-        String admin = token("admin@test.local", "test-admin-password");
+        String admin = token("admin@test.local", "Test-Fixture-Value-7!");
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                 .delete("/api/admin/students/" + amaraId).header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
                 .andExpect(status().isNoContent());
@@ -690,7 +690,7 @@ class ConversationIntegrationTest {
 
     @Test
     void theAnswerStatusIsForStudentsOnly() throws Exception {
-        String admin = token("admin@test.local", "test-admin-password");
+        String admin = token("admin@test.local", "Test-Fixture-Value-7!");
         mvc.perform(get("/api/conversations/answer-status").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/conversations/answer-status")).andExpect(status().isUnauthorized());
@@ -711,7 +711,7 @@ class ConversationIntegrationTest {
 
     @Test
     void administratorsAndAnonymousCallersCannotConverse() throws Exception {
-        String admin = token("admin@test.local", "test-admin-password");
+        String admin = token("admin@test.local", "Test-Fixture-Value-7!");
         mvc.perform(post("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/conversations")).andExpect(status().isUnauthorized());

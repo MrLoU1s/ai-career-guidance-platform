@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -89,15 +90,15 @@ public class AccountService {
     }
 
     /**
-     * The set-password step shared by FR-11 and FR-12. The password rules are checked first, so a weak
-     * password does not use the link up. Every link failure — unknown, expired, used, superseded,
-     * tampered, or the account no longer eligible — is the same {@link InvalidLinkException}.
+     * The set-password step shared by FR-11 and FR-12. The password rule (Decision 100(a)) is checked before the
+     * link is used, so a refused password does not use the link up: first everything that needs no account, then,
+     * once the link has named the account, the rule against containing its email address. Every link failure —
+     * unknown, expired, used, superseded, tampered, or the account no longer eligible — is the same
+     * {@link InvalidLinkException}.
      */
     @Transactional
     public void setPassword(String rawToken, String newPassword) {
-        if (!PasswordRules.fitsHashingLimit(newPassword)) {
-            throw new FieldRejectedException("newPassword", "at most " + PasswordRules.MAX_BYTES + " bytes");
-        }
+        refuseUnless(PasswordRules.unmet(newPassword, null));
         Instant now = clock.instant();
         PasswordToken token = tokens.findByTokenHash(SetPasswordTokens.hash(rawToken))
                 .filter(candidate -> candidate.isUsableAt(now))
@@ -105,12 +106,19 @@ public class AccountService {
         User user = users.findById(token.getUserId())
                 .filter(AccountService::isEligible)
                 .orElseThrow(InvalidLinkException::new);
+        refuseUnless(PasswordRules.unmet(newPassword, user.getEmail()));
         if (tokens.markUsedIfUnused(token.getId(), now) == 0) {
             throw new InvalidLinkException();
         }
         user.changePassword(passwordEncoder.encode(newPassword));
         users.save(user);
         tokens.markAllUnusedAsUsed(user.getId(), now);
+    }
+
+    private static void refuseUnless(Set<PasswordRules.Rule> unmet) {
+        if (!unmet.isEmpty()) {
+            throw new FieldRejectedException("newPassword", PasswordRules.message(unmet));
+        }
     }
 
     /** FR-11 rule 2: exists, active, student. An account with no password yet is eligible. */

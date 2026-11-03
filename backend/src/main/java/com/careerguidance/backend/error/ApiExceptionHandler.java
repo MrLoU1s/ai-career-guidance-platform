@@ -21,6 +21,7 @@ import com.careerguidance.backend.account.FieldRejectedException;
 import com.careerguidance.backend.account.InvalidLinkException;
 import com.careerguidance.backend.assistant.InterestCheckNotWaitingException;
 import com.careerguidance.backend.auth.InvalidCredentialsException;
+import com.careerguidance.backend.auth.SignInLimitedException;
 import com.careerguidance.backend.careers.CareersImporter;
 import com.careerguidance.backend.conversation.AnswerFailure;
 import com.careerguidance.backend.conversation.AnswerUnavailableException;
@@ -79,6 +80,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InvalidCredentialsException.class)
     ProblemDetail handleInvalidCredentials(InvalidCredentialsException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, InvalidCredentialsException.MESSAGE);
+    }
+
+    /** Decision 100(b): too many failed sign-ins; the same for every address, with how long to wait. */
+    @ExceptionHandler(SignInLimitedException.class)
+    ResponseEntity<ProblemDetail> handleSignInLimited(SignInLimitedException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getWaitSeconds()))
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage()));
     }
 
     /** FR-11 / FR-12: one message for every unusable set-password link. */
