@@ -186,8 +186,10 @@ class PersonalDataSchemaTest {
      * that a row cannot be matched to an account or to an {@code interest_results.taken_at}.
      */
     @Test
-    void theInterestTablesHoldExactlyWhatDecision95Names() {
-        assertThat(columnsOf("interest_facets")).containsExactly("facet_id", "user_id", "position", "content", "source", "created_at");
+    void theInterestTablesHoldExactlyWhatDecisions95And102Name() {
+        // Decision 102(a), V22: a direction and a strength, both set by the model, both null until then
+        assertThat(columnsOf("interest_facets")).containsExactly("facet_id", "user_id", "position", "content", "source", "created_at",
+                "direction", "strength");
         assertThat(columnsOf("interest_cards")).isEmpty();
         assertThat(columnsOf("interest_pilot_responses")).containsExactly("response_id", "collected_week", "instrument",
                 "item_answers");
