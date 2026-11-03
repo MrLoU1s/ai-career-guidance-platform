@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
-import { FLAT, INTRO_PARAGRAPHS, NO_FACETS, PART2_LEAD, QUESTIONS_UNAVAILABLE, SAYBACK_LEAD } from '../interestText.js'
+import { CLEAR_HINT, FLAT, INTRO_PARAGRAPHS, NO_FACETS, PART2_LEAD, QUESTIONS_UNAVAILABLE, SAYBACK_LEAD } from '../interestText.js'
 import { reply, stubApi } from '../test/helpers.js'
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
@@ -137,6 +137,26 @@ describe('the interest check screen: part 1 (Decision 83(d), (g)(2); Decision 95
     expect(screen.queryByText('Activity number 1')).not.toBeInTheDocument()
   })
 
+  it('clears a chosen activity answer on a second tap, by touch or by the keyboard, and Next waits again', async () => {
+    open({})
+    await userEvent.click(await screen.findByRole('button', { name: 'Start' }))
+    await screen.findByText('Activity number 1')
+
+    await choose('Like')
+    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled()
+    await choose('Like')
+    expect(screen.getByRole('radio', { name: 'Like' })).not.toBeChecked()
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+
+    // the keyboard: focus the choice and press Space to choose it, and Space again to clear it
+    screen.getByRole('radio', { name: 'Dislike' }).focus()
+    await userEvent.keyboard(' ')
+    expect(screen.getByRole('radio', { name: 'Dislike' })).toBeChecked()
+    await userEvent.keyboard(' ')
+    expect(screen.getByRole('radio', { name: 'Dislike' })).not.toBeChecked()
+    expect(screen.getByText(CLEAR_HINT)).toBeInTheDocument()
+  })
+
   it('shows one activity at a time with its position out of 30, and Back keeps the answer given', async () => {
     open({})
     await userEvent.click(await screen.findByRole('button', { name: 'Start' }))
@@ -231,6 +251,27 @@ describe('part 2: the questions and the say-back (Decision 95(a), (b))', () => {
     // the answer goes back with its question and choices, in the student's own words with no choice
     expect(JSON.parse(api.fetchMock.mock.calls.filter(([url]) => url === '/api/interests/questions')[1][1].body).asked).toEqual([
       { question: QUESTIONS[0].text, choices: QUESTIONS[0].choices, choice: null, ownWords: 'Fixing things that break' },
+    ])
+  }, 60_000)
+
+  it('clears a chosen answer on a second tap in Part 2, so the student can answer only in their own words', async () => {
+    open({ 'POST /api/interests/questions': asker() })
+    await toTheLead()
+    await press('Continue')
+    await screen.findByText(QUESTIONS[0].text)
+
+    await choose(QUESTIONS[0].choices[1])
+    expect(screen.getByRole('radio', { name: QUESTIONS[0].choices[1] })).toBeChecked()
+    await choose(QUESTIONS[0].choices[1])
+    expect(screen.getByRole('radio', { name: QUESTIONS[0].choices[1] })).not.toBeChecked()
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+    expect(screen.getByRole('group', { name: QUESTIONS[0].text })).toHaveAccessibleDescription(CLEAR_HINT)
+
+    await userEvent.type(screen.getByRole('textbox', { name: /own words/ }), 'Something with my hands')
+    await press('Next')
+    await screen.findByText(QUESTIONS[1].text)
+    expect(JSON.parse(api.fetchMock.mock.calls.filter(([url]) => url === '/api/interests/questions')[1][1].body).asked).toEqual([
+      { question: QUESTIONS[0].text, choices: QUESTIONS[0].choices, choice: null, ownWords: 'Something with my hands' },
     ])
   }, 60_000)
 

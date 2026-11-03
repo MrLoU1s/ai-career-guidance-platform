@@ -5,6 +5,7 @@ import { continueAfterInterestCheck, getInterestCheck, nextInterestQuestion, sav
 import { ErrorMessage, PrimaryButton, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import {
+  CLEAR_HINT,
   ALL_DONE,
   BACK,
   CANCEL_EDIT,
@@ -326,7 +327,7 @@ export function InterestCheck() {
               <div className="h-2 rounded-full bg-primary" style={{ width: `${((index + 1) / items.length) * 100}%` }} />
             </div>
           </div>
-          <fieldset className="flex flex-col gap-2" disabled={waiting}>
+          <fieldset className="flex flex-col gap-2" disabled={waiting} aria-describedby="clear-hint">
             <legend ref={heading} tabIndex={-1} className="mb-4 rounded font-heading text-2xl font-semibold">
               {item.text}
             </legend>
@@ -342,12 +343,20 @@ export function InterestCheck() {
                   name="answer"
                   value={option.score}
                   checked={chosen === option.score}
-                  onChange={() => setAnswers((current) => Object.assign([...current], { [index]: option.score }))}
+                  onChange={() => {}}
+                  onClick={() =>
+                    setAnswers((current) =>
+                      Object.assign([...current], { [index]: current[index] === option.score ? undefined : option.score }),
+                    )
+                  }
                   className="size-4 shrink-0 accent-primary"
                 />
                 {option.label}
               </label>
             ))}
+            <p id="clear-hint" className="text-muted-ink">
+              {CLEAR_HINT}
+            </p>
           </fieldset>
           {status}
           <div className="flex flex-wrap items-center gap-4">
@@ -392,7 +401,7 @@ export function InterestCheck() {
               <div className="h-2 rounded-full bg-primary" style={{ width: `${(pending.number / pending.of) * 100}%` }} />
             </div>
           </div>
-          <fieldset className="flex flex-col gap-2" disabled={waiting}>
+          <fieldset className="flex flex-col gap-2" disabled={waiting} aria-describedby="clear-hint">
             <legend ref={heading} tabIndex={-1} className="mb-4 rounded font-heading text-2xl font-semibold">
               {pending.text}
             </legend>
@@ -407,12 +416,16 @@ export function InterestCheck() {
                   type="radio"
                   name="choice"
                   checked={choice === position}
-                  onChange={() => setChoice(position)}
+                  onChange={() => {}}
+                  onClick={() => setChoice((current) => (current === position ? null : position))}
                   className="size-4 shrink-0 accent-primary"
                 />
                 {option}
               </label>
             ))}
+            <p id="clear-hint" className="text-muted-ink">
+              {CLEAR_HINT}
+            </p>
             <label className="mt-2 flex flex-col gap-2">
               <span className="text-muted-ink">{OWN_WORDS_LABEL}</span>
               <textarea

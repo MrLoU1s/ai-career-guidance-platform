@@ -123,6 +123,14 @@ app:
       description-chars: 320
       # the cap on what the model writes for one question or the facets
       max-tokens: 900
+      # Decision 100(c): the careers the questions are written from. "fixed" is the list's own pool (the first 25 by correlation);
+      # "moving" starts broad (at most per-group of one KeSCO sub-major group, correlation at least floor, filled to minimum from
+      # below it) and is rebuilt after each tapped answer from all careers. Stays fixed until item 6.6's comparison (v2 plan 12).
+      pool: fixed
+      moving:
+        per-group: 8
+        floor: 0.3
+        minimum: 12
     pilot:
       # Decision 89(d), (i): when on, the end of the check offers a box that adds the answers, without the student's name or email,
       # to the anonymous Strathmore pilot table. Off unless the researcher turns it on for a cohort (INTEREST_PILOT_ENABLED in .env).

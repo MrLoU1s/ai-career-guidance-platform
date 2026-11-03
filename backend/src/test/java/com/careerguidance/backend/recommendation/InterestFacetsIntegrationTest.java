@@ -81,10 +81,11 @@ class InterestFacetsIntegrationTest {
         }
     }
 
-    private static final String QUESTION = "{\"picture\": \"Leans to analysing.\", \"remaining\": [], \"done\": false, \"question\": "
-            + "{\"text\": \"Which Tuesday would you rather have?\", \"choices\": [\"Tracing why a network is slow\", "
-            + "\"Planning a school event\"]}, \"facets\": []}";
-    private static final String FACETS = "{\"picture\": \"Clear.\", \"remaining\": [], \"done\": true, \"question\": {\"text\": \"\", "
+    /** The first question contrasts people, things, ideas and data, so it has four choices (Decision 100(c)). */
+    private static final String QUESTION = "{\"done\": false, \"question\": "
+            + "{\"text\": \"Which Tuesday would you rather have?\", \"choices\": [\"Helping a classmate settle into campus\", "
+            + "\"Tracing why a network is slow\", \"Sketching an idea for a new app\", \"Sorting a club's accounts\"]}, \"facets\": []}";
+    private static final String FACETS = "{\"done\": true, \"question\": {\"text\": \"\", "
             + "\"choices\": []}, \"facets\": [{\"text\": \"Prefers working out why systems fail to organising people\", \"from\": [1]}, "
             + "{\"text\": \"Likes quiet, focused work with machines\", \"from\": [1]}]}";
 
@@ -166,7 +167,7 @@ class InterestFacetsIntegrationTest {
     @Test
     void aStudentGoesFromTheCheckToKeptFacetsSeenInTheMemoryPanel() throws Exception {
         questions(amara, "[]", false).andExpect(status().isOk()).andExpect(jsonPath("$.next").value("question"))
-                .andExpect(jsonPath("$.question.number").value(1)).andExpect(jsonPath("$.question.choices.length()").value(2));
+                .andExpect(jsonPath("$.question.number").value(1)).andExpect(jsonPath("$.question.choices.length()").value(4));
 
         model.reply = FACETS;
         questions(amara, ONE_ASKED, false).andExpect(status().isOk()).andExpect(jsonPath("$.next").value("facets"))

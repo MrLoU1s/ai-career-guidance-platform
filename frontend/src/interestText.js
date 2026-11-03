@@ -38,6 +38,8 @@ export const PART2_LEAD =
   'These questions are written for you by the language model, from the careers your answers point to and the tasks the Kenya Standard Classification of Occupations (KeSCO-2022) lists for them. Tap the answer closest to you, or say it in your own words. You can finish at any time.'
 export const questionProgress = (n, of) => `Question ${n} of up to ${of}`
 export const OWN_WORDS_LABEL = 'Or say it in your own words (optional)'
+// Decision 100(c): a chosen answer clears on a second tap, in both parts.
+export const CLEAR_HINT = 'Tap a chosen answer again to clear it.'
 export const MAX_OWN_WORDS = 300
 export const FINISH_NOW = 'Finish now'
 export const CONTINUE = 'Continue'

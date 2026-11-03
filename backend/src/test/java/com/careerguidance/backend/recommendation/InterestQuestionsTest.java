@@ -16,7 +16,7 @@ import com.careerguidance.backend.interest.InterestProperties;
  */
 class InterestQuestionsTest {
 
-    private static final InterestProperties.Questions SETTINGS = new InterestProperties.Questions(8, 6, 6, 320, 900);
+    private static final InterestProperties.Questions SETTINGS = new InterestProperties.Questions(8, 6, 6, 320, 900, InterestProperties.PoolMode.FIXED, null);
 
     private static final List<InterestQuestions.Asked> TWO_ASKED = List.of(
             new InterestQuestions.Asked("Which Tuesday would you rather have?", List.of("Fixing a machine", "Planning a budget"), 0, null),
@@ -103,5 +103,19 @@ class InterestQuestionsTest {
         assertThat(block).startsWith("[answers]\n1. Where would you rather work?").contains("(a) Outdoors; (b) In an office")
                 .contains("Chose: (b) In an office").endsWith("[/answers]");
         assertThat(block.indexOf("[/answers]")).isEqualTo(block.lastIndexOf("[/answers]"));
+    }
+
+    /** Decision 100(c): the first question contrasts people, things, ideas and data, so it needs four choices. */
+    @Test
+    void theFirstQuestionNeedsFourChoicesAndTheSchemaCarriesNoPrivatePicture() {
+        assertThat(InterestQuestions.check(question("Which Tuesday would you rather have?", "Helping a friend", "Fixing a bike",
+                "Drawing a plan"), List.of(), false, SETTINGS)).isNull();
+        assertThat(InterestQuestions.check(question("Which Tuesday would you rather have?", "Helping a friend", "Fixing a bike",
+                "Drawing a plan", "Counting stock"), List.of(), false, SETTINGS).question().choices()).hasSize(4);
+        assertThat(InterestQuestions.check(question("Which would you rather do today?", "Lab", "Field"), TWO_ASKED, false, SETTINGS))
+                .isNotNull();
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Object> properties = (java.util.Map<String, Object>) InterestQuestions.SCHEMA.get("properties");
+        assertThat(properties).containsOnlyKeys("done", "question", "facets");
     }
 }
