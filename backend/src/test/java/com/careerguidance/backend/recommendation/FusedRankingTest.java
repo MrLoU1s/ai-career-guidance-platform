@@ -63,37 +63,6 @@ class FusedRankingTest {
         assertThat(FusedRanking.without(fused, Set.of("C2"))).extracting(FusedRanking.Fused::careerId).containsExactly("C1", "C3");
     }
 
-    // ---- ruled out by a kept decision --------------------------------------------------------------------------------------------
-
-    private static final Map<String, String> TITLES = Map.of("C003", "Nurse", "C032", "Critical Care Nurse", "C018",
-            "Medical Practitioner", "C063", "Computer Programmer", "C010", "Advocate");
-
-    @Test
-    void aTitleNamedAfterTheCueIsRuledOut() {
-        assertThat(FusedRanking.ruledOut(List.of("I have decided not to work as a nurse on hospital wards"), TITLES, RULES.ruledOutCue()))
-                .containsExactly("C003");
-        assertThat(FusedRanking.ruledOut(List.of("I have decided against becoming a computer programmer"), TITLES,
-                RULES.ruledOutCue())).containsExactly("C063");
-        assertThat(FusedRanking.ruledOut(List.of("I ruled out nurses"), TITLES, RULES.ruledOutCue())).containsExactly("C003");
-        // A title the dataset writes in the plural is found in the singular too.
-        assertThat(FusedRanking.ruledOut(List.of("I have decided against becoming a physicist"), Map.of("C040", "Physicists"),
-                RULES.ruledOutCue())).containsExactly("C040");
-    }
-
-    @Test
-    void aLongerTitleCountsAsItselfOnly() {
-        assertThat(FusedRanking.ruledOut(List.of("I will not be a critical care nurse"), TITLES, RULES.ruledOutCue()))
-                .containsExactly("C032");
-    }
-
-    @Test
-    void aTitleBeforeTheCueOrInAnotherClauseOrWithNoCueIsKept() {
-        assertThat(FusedRanking.ruledOut(List.of("I want to be an advocate, not a nurse"), TITLES, RULES.ruledOutCue()))
-                .containsExactly("C003");
-        assertThat(FusedRanking.ruledOut(List.of("I have decided to become an advocate"), TITLES, RULES.ruledOutCue())).isEmpty();
-        assertThat(FusedRanking.ruledOut(List.of("Not sure yet. Advocate sounds good"), TITLES, RULES.ruledOutCue())).isEmpty();
-    }
-
     // ---- something different ----------------------------------------------------------------------------------------------------
 
     @Test

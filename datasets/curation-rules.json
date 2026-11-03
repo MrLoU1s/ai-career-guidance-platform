@@ -10,7 +10,7 @@
     "source, never typed from memory."
   ],
   "schema_version": "0.1.0",
-  "dataset_version": "0.15.0",
+  "dataset_version": "0.16.0",
 
   "careers": {
     "columns": [
@@ -182,6 +182,7 @@
         "Communication and Media",
         "Communication and Media Studies",
         "Communication and Public Relations",
+        "Community Development",
         "Community Health",
         "Community Health and Development",
         "Computer Science",
@@ -221,6 +222,7 @@
         "Electronics",
         "English",
         "Entomology and Parasitology",
+        "Environmental Chemistry",
         "Environmental Health",
         "Environmental Management",
         "Environmental Science",
@@ -284,6 +286,7 @@
         "Linguistic",
         "Linguistics and Literature",
         "Literature",
+        "Literature, Theatre and Film",
         "Logistics and Supply Chain Management",
         "Manufacturing Engineering and Technology",
         "Marine Biology and Fisheries",
@@ -366,6 +369,7 @@
         "Urban and Regional Planning",
         "Veterinary Medicine",
         "Water Resource Management",
+        "Water, Irrigation and Environmental Engineering",
         "Wildlife Enterprise Management",
         "Wildlife Management",
         "Wildlife Management and Conservation",
@@ -629,7 +633,7 @@
       "Documents are Markdown files under knowledge-base/documents/, registered in knowledge-base/documents.csv, with one provenance row per section in knowledge-base/kb-provenance.csv.",
       "Decision 60: a source may be used if sources.csv records its terms as read and it has a terms identifier below. A source that grants no text reuse (permits_academic_reuse false) is used for facts and reworded text; tools/validate_kb.py refuses a quotation from it longer than fidelity.max_paraphrase_run_words."
     ],
-    "kb_version": "0.29.0",
+    "kb_version": "0.30.0",
     "document_id_pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
     "register_columns": [
       "document_id",
@@ -1123,7 +1127,7 @@
         "document_fields: the career text of option 1, in this order, each part labelled and skipped when empty: the record's title, description, skills and fields; its KeSCO-2022 unit group's tasks (interest-check/unit-group-tasks.json); its O*NET work settings (occupation-extras.csv's settings); and its entry route's first clause (entry_routes up to the first ';' or sentence end). Sprint 5A (Decision 98, D2) adds, after the skills, the career's distinctive knowledge areas, its work activities and its tools and technology (occupation-extras.csv's knowledge, activities and tools).",
         "query_kinds: the kinds of kept memory item the query reads (option 3), never a pending or retired one; a constraint, a concern and a decision are rules, never text. query_max_chars caps the query; parts are taken whole in the order StudentQuery gives until the next would pass it.",
         "fusion_k: reciprocal rank fusion's constant (option 4; Cormack, Clarke and Buettcher, 2009), the same 60 as the interest list's. rerank_pool: how many of a fused list the model may re-order when app.recommender.rerank is on (option 8).",
-        "ruled_out_cue (option 5): a kept decision item rules out a career whose title (or the title plus s) it names AFTER one of these words in the same clause; clauses split at . , ; ! ? and 'but'. constraint_notes: a kept constraint whose text matches 'constraint' adds a note to a career whose entry route has a sentence matching 'route', quoting that sentence, in route_preferences' note_template with the student's own words as the label."
+        "constraint_notes (option 5): a kept constraint adds a note to a career whose entry route has a sentence matching 'route', quoting that sentence, in route_preferences' note_template with the student's own words as the label. Since Decision 102(c), N-3 (Sprint 6B), which limit a kept constraint states is read by the model as a field, from 'about', and no pattern is matched on the student's words; the 'ruled_out_cue' word list is gone, because the model records the careers a kept decision rules out or in (the student picture)."
       ],
       "document_prefix": "search_document: ",
       "query_prefix": "search_query: ",
@@ -1132,11 +1136,10 @@
       "query_max_chars": 2000,
       "fusion_k": 60,
       "rerank_pool": 15,
-      "ruled_out_cue": "\\b(?:not|never|no longer|against|rule[sd]? out|ruling out|won't|will not|don't|do not|gave up|give up|giving up|dropp?(?:ed|ing)?|reject(?:ed|ing)?|instead of|rather than)\\b",
       "constraint_notes": [
-        {"id": "no-masters", "constraint": "\\bmaster'?s\\b|\\bmasters\\b|\\bpostgraduate\\b", "route": "\\b[Mm]asters?'?\\b|\\b[Pp]ostgraduate\\b"},
-        {"id": "no-internship", "constraint": "\\binternships?\\b|\\bpupillage\\b|\\battachment\\b", "route": "\\binternship\\b|\\bpupillage\\b"},
-        {"id": "no-exam", "constraint": "\\bexams?\\b|\\bexamination|\\blicen[cs]", "route": "\\bexam(?:ination)?s?\\b|\\blicen[cs]"}
+        {"id": "no-masters", "about": "does not want to study for a master's degree or other postgraduate study", "route": "\\b[Mm]asters?'?\\b|\\b[Pp]ostgraduate\\b"},
+        {"id": "no-internship", "about": "wants to avoid a compulsory internship, pupillage or attachment", "route": "\\binternship\\b|\\bpupillage\\b"},
+        {"id": "no-exam", "about": "wants to avoid extra professional or licensing exams", "route": "\\bexam(?:ination)?s?\\b|\\blicen[cs]"}
       ]
     },
     "_ranking_note": [

@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.careerguidance.backend.memory.MemoryStore;
+import com.careerguidance.backend.picture.PictureReader;
 
 /**
  * The interest check (Decisions 83, 89 and 95), student only. The result is always the caller's own: the student comes from the token's
@@ -100,11 +102,12 @@ public class InterestController {
     private final MemoryStore memory;
     private final InterestProperties properties;
     private final FacetLabels labels;
+    private final ApplicationEventPublisher events;
     private final String attribution;
 
     public InterestController(InterestItems instrument, InterestResults results, InterestAttribution attribution,
             InterestFacets facets, InterestCheckService check, InterestPilot pilot, MemoryStore memory, InterestProperties properties,
-            FacetLabels labels) {
+            FacetLabels labels, ApplicationEventPublisher events) {
         this.instrument = instrument;
         this.results = results;
         this.facets = facets;
@@ -113,6 +116,7 @@ public class InterestController {
         this.memory = memory;
         this.properties = properties;
         this.labels = labels;
+        this.events = events;
         this.attribution = attribution.text();
     }
 
@@ -150,6 +154,8 @@ public class InterestController {
             return check.save(owner, new InterestCheckService.Submission(request.answers(), kept, Boolean.TRUE.equals(request.pilot())))
                     .map(saved -> {
                         labels.soon(owner);
+                        // Decision 102(c): the kept lines are read into the student's picture soon after
+                        events.publishEvent(new PictureReader.Changed(owner));
                         return new SavedView(true, view(saved.result()), facetsOf(owner));
                     })
                     .orElseGet(() -> new SavedView(false, null, List.of()));
@@ -189,6 +195,7 @@ public class InterestController {
         memory.keepInterests(owner, added.stream().map(text -> new MemoryStore.KeptInterest(text, false)).toList(),
                 MemoryStore.INTEREST_FACET, false);
         labels.soon(owner);
+        events.publishEvent(new PictureReader.Changed(owner));
         return facetsOf(owner);
     }
 

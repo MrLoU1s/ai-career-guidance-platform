@@ -1,6 +1,6 @@
 # Midwife: career profile
 
-> Scope: generated from careers record C135 (dataset version 0.15.0). It states only what that record holds.
+> Scope: generated from careers record C135 (dataset version 0.16.0). It states only what that record holds.
 
 ## What this career is
 
@@ -63,4 +63,4 @@ Midwife is KeSCO-2022 occupational title 2223-11. Its KeSCO sub-major group is "
 
 Training in Midwifery with Reproductive Health or Nursing; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Nurses and Midwives Act s. 13: registration needs a prescribed course of instruction and the appropriate examination the Council conducts or prescribes. Confirm with the Council and KUCCPS.
 
-*Generated from careers record C135 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*
+*Generated from careers record C135 (dataset version 0.16.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

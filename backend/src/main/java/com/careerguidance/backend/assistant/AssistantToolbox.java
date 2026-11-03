@@ -264,7 +264,11 @@ public class AssistantToolbox {
         tools.add(function(REMEMBER, "Offer to remember something lasting the student wants kept for later conversations (a goal, a "
                 + "place, a constraint, a decision). Shows a card; nothing is kept unless the student presses Remember.",
                 Map.of("note", string("The note, in the student's own words, in one short sentence."),
-                        "kind", enumerated("What the note is.", KINDS)),
+                        "kind", enumerated("What the note is.", KINDS),
+                        "rules_out", stringList("For a decision only: the exact titles of the platform's careers the decision rules out, "
+                                + "as the careers data names them; leave empty when it names none. The card shows them to the student."),
+                        "rules_in", stringList("For a decision only: the exact titles of the platform's careers the student has settled "
+                                + "on; leave empty when it names none.")),
                 List.of("note")));
         tools.add(function(RECALL_MEMORY, "Look up what the platform remembers about the student beyond what this conversation "
                 + "already shows: their goals, interests, strengths, constraints, concerns, decisions, progress and stories, as kept "
@@ -354,7 +358,8 @@ public class AssistantToolbox {
             case NEXT_STEPS -> nextSteps(session);
             case PROPOSE_PROFILE_CHANGE -> proposeChange(session, arguments);
             case PROPOSE_FACETS -> proposeFacets(session, strings(arguments, "facets"));
-            case REMEMBER -> remember(session, text(arguments, "note"), text(arguments, "kind"));
+            case REMEMBER -> remember(session, text(arguments, "note"), text(arguments, "kind"), strings(arguments, "rules_out"),
+                    strings(arguments, "rules_in"));
             case RECALL_MEMORY -> {
                 listener.status(TurnListener.Step.READING_PROFILE);
                 yield recall(session, text(arguments, "query"), text(arguments, "kind"));
@@ -844,7 +849,7 @@ public class AssistantToolbox {
         return (space > 0 ? text.substring(0, space) : text.substring(0, maxLength)).replaceAll("[\\s,;:.\\-]+$", "");
     }
 
-    private String remember(Session session, String note, String kindName) {
+    private String remember(Session session, String note, String kindName, List<String> rulesOut, List<String> rulesIn) {
         if (session.searchedWeb) {
             return AFTER_WEB;
         }
@@ -863,9 +868,38 @@ public class AssistantToolbox {
         data.put("note", words);
         data.put("kind", kind.name());
         data.put("prompt", "Remember “" + words + "”?");
+        if (kind == Memory.Kind.DECISION) {
+            // Decision 102(c), N-3: the careers the model read the decision as ruling out or in, as fields the card shows; only the
+            // careers data's own titles are accepted, so nothing is guessed from the student's words by a list of cue words.
+            List<Map<String, String>> out = careersTitled(rulesOut);
+            List<Map<String, String>> in = careersTitled(rulesIn).stream()
+                    .filter(c -> out.stream().noneMatch(o -> o.get("careerId").equals(c.get("careerId")))).toList();
+            if (!out.isEmpty()) {
+                data.put("rulesOut", out);
+            }
+            if (!in.isEmpty()) {
+                data.put("rulesIn", in);
+            }
+        }
         session.cards.add(new Card(Card.CONFIRM, data));
         return "A card asks the student whether to remember: " + words + ". Nothing is kept unless they press Remember."
                 + STILL_ANSWER;
+    }
+
+    /** The active careers whose titles are among {@code titles}, ignoring case, at most five, as {careerId, title}. */
+    private List<Map<String, String>> careersTitled(List<String> titles) {
+        if (titles == null || titles.isEmpty()) {
+            return List.of();
+        }
+        java.util.Set<String> wanted = new java.util.HashSet<>();
+        titles.forEach(t -> wanted.add(t.strip().toLowerCase(java.util.Locale.ROOT)));
+        List<Map<String, String>> found = new ArrayList<>();
+        jdbc.query("SELECT career_id, title FROM career_records WHERE status = 'active' ORDER BY career_id", rs -> {
+            if (found.size() < 5 && wanted.contains(rs.getString("title").strip().toLowerCase(java.util.Locale.ROOT))) {
+                found.add(Map.of("careerId", rs.getString("career_id"), "title", rs.getString("title")));
+            }
+        });
+        return found;
     }
 
     /**

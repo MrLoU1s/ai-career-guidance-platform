@@ -1,6 +1,6 @@
 # Occupational Therapist: career profile
 
-> Scope: generated from careers record C139 (dataset version 0.15.0). It states only what that record holds.
+> Scope: generated from careers record C139 (dataset version 0.16.0). It states only what that record holds.
 
 ## What this career is
 
@@ -61,4 +61,4 @@ Occupational Therapist is KeSCO-2022 occupational title 2291-12. Its KeSCO sub-m
 
 Training in Occupational Therapy; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Occupational Therapists Act s. 23: registration needs a prescribed course at an approved training institution; private practice needs a licence (s. 28). Confirm with the Council and KUCCPS.
 
-*Generated from careers record C139 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*
+*Generated from careers record C139 (dataset version 0.16.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

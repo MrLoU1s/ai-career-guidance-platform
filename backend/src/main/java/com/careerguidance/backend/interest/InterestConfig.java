@@ -3,6 +3,7 @@ package com.careerguidance.backend.interest;
 import java.time.Clock;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -60,8 +61,8 @@ class InterestConfig {
     /** Decision 102(a): the job that labels facets with no direction and strength yet. */
     @Bean
     FacetLabels facetLabels(InterestFacets facets, InterestQuestionModel model, GenerationGuard guard, BackgroundWork background,
-            InputScreen screen) {
-        return new FacetLabels(facets, model, guard, background, screen);
+            InputScreen screen, ApplicationEventPublisher events) {
+        return new FacetLabels(facets, model, guard, background, screen, events);
     }
 
     @Bean

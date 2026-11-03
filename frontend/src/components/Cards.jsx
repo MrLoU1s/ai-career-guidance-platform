@@ -25,7 +25,7 @@ import {
 } from '../chat/copy.js'
 import { describe } from '../errors.js'
 import { FACET_DECLINED, FACET_KEEP, FACET_KEPT } from '../interestText.js'
-import { REMEMBERED, REMEMBER_BUTTON, REMEMBER_DECLINED } from '../memoryText.js'
+import { REMEMBERED, REMEMBER_BUTTON, REMEMBER_DECLINED, RULES_IN, RULES_OUT } from '../memoryText.js'
 import { ErrorMessage, TextLink, secondaryButtonClass } from './ui.jsx'
 
 // Cards under an answer (item A3): data the server built from its own records, drawn here in the design system's tokens and
@@ -239,6 +239,12 @@ function ConfirmCard({ card, onConfirm }) {
   return (
     <section aria-label={card.prompt} className={cardFrame}>
       <p className="font-semibold">{card.prompt}</p>
+      {remember && card.rulesOut?.length > 0 && (
+        <p className="text-sm">{RULES_OUT}{card.rulesOut.map((career) => career.title).join(', ')}</p>
+      )}
+      {remember && card.rulesIn?.length > 0 && (
+        <p className="text-sm">{RULES_IN}{card.rulesIn.map((career) => career.title).join(', ')}</p>
+      )}
       {!done && (
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={add} disabled={state.status === 'saving' || !onConfirm} className={secondaryButtonClass}>

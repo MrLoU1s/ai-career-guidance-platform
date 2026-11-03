@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,6 +23,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.careerguidance.backend.assistant.AssistantProperties;
+import com.careerguidance.backend.picture.PictureReader;
+import com.careerguidance.backend.picture.StudentPicture;
 
 /**
  * The "What I remember about you" panel (v2 plan 6.9; Decision 93), student only. The items are always the caller's own: the
@@ -56,8 +59,16 @@ public class MemoryController {
     public record MemoryView(boolean available, boolean enabled, List<NoteView> notes) {
     }
 
-    /** @param kind one of {@link Memory.Kind}'s names; a note when absent */
-    public record RememberRequest(String content, String kind) {
+    /**
+     * @param kind one of {@link Memory.Kind}'s names; a note when absent
+     * @param rulesOut for a decision, the careers its keep card said it rules out (Decision 102(c), N-3), by identifier; may be absent
+     * @param rulesIn for a decision, the careers its keep card said it settles on; may be absent
+     */
+    public record RememberRequest(String content, String kind, List<String> rulesOut, List<String> rulesIn) {
+
+        public RememberRequest(String content, String kind) {
+            this(content, kind, null, null);
+        }
     }
 
     public record EditRequest(String content) {
@@ -68,10 +79,14 @@ public class MemoryController {
 
     private final MemoryStore memory;
     private final boolean available;
+    private final StudentPicture picture;
+    private final ApplicationEventPublisher events;
 
-    public MemoryController(MemoryStore memory, AssistantProperties settings) {
+    public MemoryController(MemoryStore memory, AssistantProperties settings, StudentPicture picture, ApplicationEventPublisher events) {
         this.memory = memory;
         this.available = settings.memory().enabled();
+        this.picture = picture;
+        this.events = events;
     }
 
     @GetMapping
@@ -95,14 +110,25 @@ public class MemoryController {
         }
         Memory.Kind kind = request.kind() == null ? Memory.Kind.NOTE : Memory.Kind.parse(request.kind())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "That is not a kind of note."));
-        return memory.remember(userId, kind, words).map(item -> ResponseEntity.status(HttpStatus.CREATED).body(NoteView.of(item, Map.of())))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "You already keep " + MemoryStore.MAX_STATED
+        return memory.remember(userId, kind, words).map(item -> {
+            if (item.kind() == Memory.Kind.DECISION) {
+                // N-3: the careers the card showed this decision ruling out or in are kept as fields with it
+                picture.keepCardRulings(userId, item, request.rulesOut(), request.rulesIn());
+            }
+            events.publishEvent(new PictureReader.Changed(userId));
+            return ResponseEntity.status(HttpStatus.CREATED).body(NoteView.of(item, Map.of()));
+        }).orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "You already keep " + MemoryStore.MAX_STATED
                         + " notes in your own words. Delete one on your Profile screen first."));
     }
 
     @PostMapping("/{id}/keep")
     public ResponseEntity<Void> keep(@AuthenticationPrincipal Jwt token, @PathVariable long id) {
-        return memory.keep(ownerOf(token), id) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
+        long userId = ownerOf(token);
+        if (!memory.keep(userId, id)) {
+            return ResponseEntity.notFound().build();
+        }
+        events.publishEvent(new PictureReader.Changed(userId));
+        return ResponseEntity.noContent().build();
     }
 
     /** The student changed an item's words in the panel. Not found for anything but their own pending or kept item. */
@@ -112,7 +138,12 @@ public class MemoryController {
         if (MemoryStore.clean(words).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A note cannot be empty. Delete it instead.");
         }
-        return memory.edit(ownerOf(token), id, words) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
+        long userId = ownerOf(token);
+        if (!memory.edit(userId, id, words)) {
+            return ResponseEntity.notFound().build();
+        }
+        events.publishEvent(new PictureReader.Changed(userId));
+        return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/{id}")

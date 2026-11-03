@@ -63,8 +63,8 @@ public class CareerRanking {
      */
     public CareerRanking(RecommenderClient client, JdbcTemplate jdbc, RecommenderRules rules, RecommenderProperties.Method method,
             RankingV2Rules v2, CareerDocuments documents) {
-        if (method == RecommenderProperties.Method.FUSED_V2 && (v2 == null || documents == null)) {
-            throw new IllegalArgumentException("the fused method needs its rules and the career documents");
+        if (method != RecommenderProperties.Method.SEALED_V1 && (v2 == null || documents == null)) {
+            throw new IllegalArgumentException("the fused and picture methods need the rules and the career documents");
         }
         this.client = client;
         this.jdbc = jdbc;
@@ -91,7 +91,8 @@ public class CareerRanking {
     public String refresh() {
         synchronized (refreshLock) {
             String version = loadedVersion();
-            boolean fused = method == RecommenderProperties.Method.FUSED_V2;
+            // The picture method (Decision 102) matches what the student brings against the same whole career text as the fused one.
+            boolean fused = method != RecommenderProperties.Method.SEALED_V1;
             List<CareerText> careers = jdbc.query("SELECT career_id, kesco_code, title, description, required_skills, "
                     + "related_fields, entry_routes FROM career_records WHERE status = 'active' ORDER BY career_id",
                     (rs, i) -> new CareerText(rs.getString("career_id"), rs.getString("title"),

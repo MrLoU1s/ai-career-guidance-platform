@@ -200,7 +200,10 @@ export function Guidance() {
   const confirmChange = useCallback(async (card) => {
     // "Remember that ..." (item M3): the note is kept only now, on the student's press, through the memory endpoint
     if (card?.action === 'REMEMBER') {
-      await rememberNote(card.note, card.kind)
+      await rememberNote(card.note, card.kind, {
+        rulesOut: (card.rulesOut ?? []).map((career) => career.careerId),
+        rulesIn: (card.rulesIn ?? []).map((career) => career.careerId),
+      })
       return 'added'
     }
     // a line about the work the student enjoys (Decision 95(f)): kept on the profile, and in memory when memory is on

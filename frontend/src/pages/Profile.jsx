@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { getProfile, saveProfile } from '../api.js'
 import { EntryGroup } from '../components/EntryGroup.jsx'
 import { InterestPanel } from '../components/InterestPanel.jsx'
+import { PicturePanel } from '../components/PicturePanel.jsx'
 import { MemoryPanel } from '../components/MemoryPanel.jsx'
 import { SessionsPanel } from '../components/SessionsPanel.jsx'
 import { ErrorMessage, FieldError, PrimaryButton, inputClass } from '../components/ui.jsx'
@@ -283,6 +284,7 @@ export function Profile() {
         </div>
       </form>
       {/* Outside the form: their buttons act at once and are never part of saving the profile (items M3; Decision 83). */}
+      <PicturePanel />
       <InterestPanel />
       <MemoryPanel />
       <SessionsPanel />

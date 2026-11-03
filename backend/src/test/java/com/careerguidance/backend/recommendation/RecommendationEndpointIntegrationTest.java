@@ -335,8 +335,9 @@ class RecommendationEndpointIntegrationTest {
 
         Map<String, Object> top = JsonPath.read(body, "$");
         // Decision 94 adds the "something different" career, the careers set aside and whether marking is possible; none is a
-        // number. Under the sealed method the first two are empty and marking is off.
-        assertThat(top.keySet()).containsExactly("results", "different", "setAside", "marking");
+        // number. Under the sealed method the first two are empty and marking is off. Decision 102(d), N-1, adds the line saying what
+        // would improve the list, which the sealed method leaves empty.
+        assertThat(top.keySet()).containsExactly("results", "different", "setAside", "marking", "improve");
         List<Map<String, Object>> results = JsonPath.read(body, "$.results");
         assertThat(results).hasSize(5).allSatisfy(result -> assertThat(new TreeSet<>(result.keySet()))
                 .containsExactlyInAnyOrder("rank", "careerId", "title", "industry", "description", "requiredSkills",
@@ -352,7 +353,7 @@ class RecommendationEndpointIntegrationTest {
                 .containsExactly("rank", "careerId", "title", "industry", "description", "requiredSkills",
                         "entryRoutes", "routeNotes", "mark", "knowledge", "tools", "activities");
         assertThat(Arrays.stream(RecommendationView.class.getRecordComponents()).map(RecordComponent::getName))
-                .containsExactly("results", "different", "setAside", "marking");
+                .containsExactly("results", "different", "setAside", "marking", "improve");
         assertThat(Arrays.stream(RecommendationView.SetAside.class.getRecordComponents()).map(RecordComponent::getName))
                 .containsExactly("careerId", "title");
     }

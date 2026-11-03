@@ -5,8 +5,8 @@
 // percentage or a fit: a test holds that, since FR-04 forbids showing one. Decision 94 option 6 allows the explanation's two headings.
 
 export const SUBTITLE =
-  'Ranked from what you have told the platform: your profile, what you kept in memory, your interest check and the careers you ' +
-  'marked. Careers you set aside are left out. Route preferences and the limits you kept add notes.'
+  'Ranked from the work you said you want (your interest check, your profile, what you kept and the careers you marked), with what ' +
+  'you already bring deciding between close ones. Careers you set aside are left out. Route preferences and the limits you kept add notes.'
 
 /** "Top five careers in rank order" as drawn; a different number, if fewer careers are active, is written as a numeral. */
 export function heading(count) {
@@ -45,7 +45,7 @@ export const MARKS_HELP = 'Kept in your memory. Your next list leans towards car
 
 // Decision 94 option 7: one career from an area of work the list above does not reach, with no word about how well it suits.
 export const DIFFERENT_HEADING = 'A different direction'
-export const DIFFERENT_SUBTITLE = 'From an area of work none of the careers above is in, chosen from your interest check.'
+export const DIFFERENT_SUBTITLE = 'From an area of work none of the careers above is in, chosen from the work you said you want.'
 
 // The careers marked "Not for me", so one can be brought back.
 export const SET_ASIDE_HEADING = 'Careers you set aside'

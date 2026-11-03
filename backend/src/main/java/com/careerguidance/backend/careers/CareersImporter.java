@@ -23,6 +23,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.careerguidance.backend.careers.CareersValidator.Problem;
 import com.careerguidance.backend.knowledge.Csv;
+import com.careerguidance.backend.picture.WorkKinds;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -51,11 +52,17 @@ public class CareersImporter {
     /** The columns compared to decide what changed; also the order they are written in. */
     static final List<String> CONTENT_FIELDS = List.of("kesco_code", "title", "description", "required_skills",
             "related_fields", "industry", "entry_routes", "route_internship", "route_exam", "status", "knowledge", "tools",
-            "activities");
+            "activities", "picture");
 
     /** Decision 98, D2: the O*NET extras of each career, written beside careers.csv by tools/occupation_extras.py. */
     static final String EXTRAS_FILE = "occupation-extras.csv";
     static final List<String> EXTRA_FIELDS = List.of("knowledge", "tools", "activities");
+
+    /**
+     * Decision 102, R-2: each career's value for every kind of work, written beside careers.csv by tools/career_pictures.py, stored in
+     * {@code career_records.picture} as {@code kind=value;...} in work-kinds.json's order.
+     */
+    static final String PICTURES_FILE = "career-pictures.csv";
 
     public enum Outcome { APPLIED, NO_CHANGE, REFUSED }
 
@@ -137,7 +144,7 @@ public class CareersImporter {
         }
 
         Map<String, Map<String, String>> incoming = withExtras(CareersValidator.byId(copy.careers()), copyDir);
-        List<Problem> errors = new ArrayList<>();
+        List<Problem> errors = new ArrayList<>(pictureProblems(copyDir, incoming));
 
         // Rule 1: retire, never delete.
         for (String id : loaded.keySet()) {
@@ -190,7 +197,8 @@ public class CareersImporter {
             rows.add(new Object[] {r.get("career_id"), r.get("kesco_code"), r.get("title"), r.get("description"),
                     r.get("required_skills"), r.get("related_fields"), r.get("industry"), r.get("entry_routes"),
                     Boolean.parseBoolean(r.get("route_internship")), Boolean.parseBoolean(r.get("route_exam")),
-                    r.get("status"), rules.datasetVersion(), r.get("knowledge"), r.get("tools"), r.get("activities")});
+                    r.get("status"), rules.datasetVersion(), r.get("knowledge"), r.get("tools"), r.get("activities"),
+                    r.get("picture")});
         }
         return new Plan(Outcome.APPLIED, versionBefore, rules.datasetVersion(), added, updated, retiredNow, List.of(),
                 report.warnings(), rows);
@@ -203,13 +211,13 @@ public class CareersImporter {
         }
         jdbc.batchUpdate("INSERT INTO career_records (career_id, kesco_code, title, description, required_skills, "
                 + "related_fields, industry, entry_routes, route_internship, route_exam, status, dataset_version, knowledge, tools, "
-                + "activities) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (career_id) DO UPDATE SET "
+                + "activities, picture) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (career_id) DO UPDATE SET "
                 + "kesco_code = EXCLUDED.kesco_code, title = EXCLUDED.title, description = EXCLUDED.description, "
                 + "required_skills = EXCLUDED.required_skills, related_fields = EXCLUDED.related_fields, "
                 + "industry = EXCLUDED.industry, entry_routes = EXCLUDED.entry_routes, "
                 + "route_internship = EXCLUDED.route_internship, route_exam = EXCLUDED.route_exam, "
                 + "status = EXCLUDED.status, dataset_version = EXCLUDED.dataset_version, knowledge = EXCLUDED.knowledge, "
-                + "tools = EXCLUDED.tools, activities = EXCLUDED.activities", plan.rows());
+                + "tools = EXCLUDED.tools, activities = EXCLUDED.activities, picture = EXCLUDED.picture", plan.rows());
     }
 
     /** The report for a plan, with the counts as they now are in the table (so after {@link #apply}, if it ran). */
@@ -282,15 +290,57 @@ public class CareersImporter {
     }
 
     /**
-     * The careers with their O*NET extras (Decision 98, D2) added from the copy's {@code occupation-extras.csv}; a copy without the
-     * file, or a career without a row, has them empty.
+     * Decision 102, R-2 (item 6B.2): with a pictures file, every active career has a picture of every kind of work, each value 0 to 1,
+     * and no two active careers have the same picture, so no tie between careers can be broken by an identifier (N-6). A copy with no
+     * pictures file is not checked (the test fixtures that predate it).
      */
-    private static Map<String, Map<String, String>> withExtras(Map<String, Map<String, String>> careers, Path copyDir) {
+    private List<Problem> pictureProblems(Path copyDir, Map<String, Map<String, String>> incoming) {
+        if (!Files.exists(copyDir.resolve(PICTURES_FILE))) {
+            return List.of();
+        }
+        if (!Files.exists(copyDir.resolve(WorkKinds.FILE))) {
+            return List.of(new Problem(WorkKinds.FILE, "", "missing file: the career pictures cannot be read without the kinds of work"));
+        }
+        WorkKinds kinds = WorkKinds.load(copyDir, json);
+        List<Problem> problems = new ArrayList<>();
+        Map<String, String> seen = new HashMap<>();
+        for (Map<String, String> row : incoming.values()) {
+            String id = CareersValidator.get(row, "career_id").strip();
+            if (!"active".equals(CareersValidator.get(row, "status").strip())) {
+                continue;
+            }
+            String picture = CareersValidator.get(row, "picture");
+            if (kinds.parse(picture) == null) {
+                problems.add(new Problem(id, "picture", "the active career has no picture of every kind of work, each 0 to 1, in "
+                        + PICTURES_FILE));
+                continue;
+            }
+            String twin = seen.putIfAbsent(picture, id);
+            if (twin != null) {
+                problems.add(new Problem(id, "picture", "has the same picture as " + twin + "; no two active careers may be identical"));
+            }
+        }
+        return problems;
+    }
+
+    /**
+     * The careers with their O*NET extras (Decision 98, D2) added from the copy's {@code occupation-extras.csv}, and their pictures
+     * (Decision 102, R-2) from its {@code career-pictures.csv}; a copy without a file, or a career without a row, has them empty.
+     */
+    private Map<String, Map<String, String>> withExtras(Map<String, Map<String, String>> careers, Path copyDir) {
         Map<String, Map<String, String>> extras = new HashMap<>();
         Path file = copyDir.resolve(EXTRAS_FILE);
         if (Files.exists(file)) {
             for (Map<String, String> row : Csv.read(read(file))) {
                 extras.put(CareersValidator.get(row, "career_id").strip(), row);
+            }
+        }
+        Map<String, String> pictures = new HashMap<>();
+        Path pictureFile = copyDir.resolve(PICTURES_FILE);
+        if (Files.exists(pictureFile) && Files.exists(copyDir.resolve(WorkKinds.FILE))) {
+            WorkKinds kinds = WorkKinds.load(copyDir, json);
+            for (Map<String, String> row : Csv.read(read(pictureFile))) {
+                pictures.put(CareersValidator.get(row, "career_id").strip(), kinds.stored(row));
             }
         }
         Map<String, Map<String, String>> out = new LinkedHashMap<>();
@@ -300,6 +350,7 @@ public class CareersImporter {
             for (String field : EXTRA_FIELDS) {
                 merged.put(field, CareersValidator.get(extra, field).strip());
             }
+            merged.put("picture", pictures.getOrDefault(id.strip(), ""));
             out.put(id, merged);
         });
         return out;
@@ -321,7 +372,7 @@ public class CareersImporter {
     private Map<String, Map<String, String>> loadedRows() {
         Map<String, Map<String, String>> rows = new LinkedHashMap<>();
         jdbc.query("SELECT career_id, kesco_code, title, description, required_skills, related_fields, industry, "
-                + "entry_routes, route_internship, route_exam, status, knowledge, tools, activities FROM career_records "
+                + "entry_routes, route_internship, route_exam, status, knowledge, tools, activities, picture FROM career_records "
                 + "ORDER BY career_id", rs -> {
                     Map<String, String> row = new HashMap<>();
                     for (String f : CONTENT_FIELDS) {

@@ -8,6 +8,7 @@ import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -20,6 +21,7 @@ import com.careerguidance.backend.interest.InterestFacets.Facet;
 import com.careerguidance.backend.interest.InterestFacets.Label;
 import com.careerguidance.backend.llm.LlmCall;
 import com.careerguidance.backend.llm.LlmUse;
+import com.careerguidance.backend.picture.PictureReader;
 import com.careerguidance.backend.recommendation.InterestQuestionModel;
 import com.careerguidance.backend.user.User;
 
@@ -66,14 +68,22 @@ public class FacetLabels {
     private final GenerationGuard guard;
     private final BackgroundWork background;
     private final InputScreen screen;
+    private final ApplicationEventPublisher events;
 
     public FacetLabels(InterestFacets facets, InterestQuestionModel model, GenerationGuard guard, BackgroundWork background,
             InputScreen screen) {
+        this(facets, model, guard, background, screen, null);
+    }
+
+    /** @param events told when lines were labelled, since a labelled line is then read into the student's picture (Decision 102(c)) */
+    public FacetLabels(InterestFacets facets, InterestQuestionModel model, GenerationGuard guard, BackgroundWork background,
+            InputScreen screen, ApplicationEventPublisher events) {
         this.facets = facets;
         this.model = model;
         this.guard = guard;
         this.background = background;
         this.screen = screen;
+        this.events = events;
     }
 
     /** Queues the student's unlabelled facets for labelling, after the caller's transaction commits when there is one. */
@@ -135,6 +145,9 @@ public class FacetLabels {
             }
         }
         log.info("Facet labels: {} of {} labelled", labelled, open.size());
+        if (labelled > 0 && events != null) {
+            events.publishEvent(new PictureReader.Changed(userId));
+        }
         return labelled;
     }
 

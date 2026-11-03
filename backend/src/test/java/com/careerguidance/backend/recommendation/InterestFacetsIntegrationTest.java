@@ -26,6 +26,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -53,6 +54,7 @@ import com.jayway.jsonpath.JsonPath;
  * </ul>
  */
 @SpringBootTest
+@TestPropertySource(properties = "app.recommender.method=fused-v2")
 @AutoConfigureMockMvc
 @Import({PostgresTestcontainersConfiguration.class, RecommendationEndpointIntegrationTest.FakeRecommenderConfig.class,
         InterestFacetsIntegrationTest.StubModelConfig.class})

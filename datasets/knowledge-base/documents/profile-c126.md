@@ -1,6 +1,6 @@
 # Power Generating Engineer: career profile
 
-> Scope: generated from careers record C126 (dataset version 0.15.0). It states only what that record holds.
+> Scope: generated from careers record C126 (dataset version 0.16.0). It states only what that record holds.
 
 ## What this career is
 
@@ -63,4 +63,4 @@ Power Generating Engineer is KeSCO-2022 occupational title 2161-14. Its KeSCO su
 
 Training in Electrical and Electronic Engineering or Renewable Energy Technology; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Engineers Act: a citizen or permanent resident with an engineering degree from a recognised university may register as a graduate engineer (s. 18); practising needs a licence (s. 32). Confirm with the Board and KUCCPS.
 
-*Generated from careers record C126 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*
+*Generated from careers record C126 (dataset version 0.16.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

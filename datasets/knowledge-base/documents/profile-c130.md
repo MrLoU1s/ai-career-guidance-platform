@@ -1,6 +1,6 @@
 # Paediatrician: career profile
 
-> Scope: generated from careers record C130 (dataset version 0.15.0). It states only what that record holds.
+> Scope: generated from careers record C130 (dataset version 0.16.0). It states only what that record holds.
 
 ## What this career is
 
@@ -62,4 +62,4 @@ Paediatrician is KeSCO-2022 occupational title 2212-16. Its KeSCO sub-major grou
 
 Extended tertiary training in specialized medical education at Masters level and above (KeSCO). Related degrees such as Medicine and Bachelor of Surgery are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Medical Practitioners and Dentists Act s. 11B: the Council may recognise a practitioner as a specialist. Confirm with the Council and KUCCPS.
 
-*Generated from careers record C130 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*
+*Generated from careers record C130 (dataset version 0.16.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

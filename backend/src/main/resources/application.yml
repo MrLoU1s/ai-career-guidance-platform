@@ -149,9 +149,10 @@ app:
     # Every active career embedded, 16 at a time, possibly with the encoder loading cold. 300 s since Sprint 4B: the fused method's
     # career texts (with KeSCO tasks and work settings) took about two and a half minutes on the server's 2 OCPUs, past the old 120 s.
     refresh-timeout: 300s
-    # Decision 94 (v2 plan 6.12): the main list's ranking. fused-v2 merges the text match of everything the student confirmed, the
-    # interest check and the careers they marked Interested; sealed-v1 is Decision 56's sealed method, kept for the freeze's comparison.
-    method: ${APP_RECOMMENDER_METHOD:fused-v2}
+    # The lists' ranking. picture-v3 (Decision 102, R-4; Sprint 6B), the default: one scorer over the student's picture and each
+    # career's, in the same kinds of work, with what the student brings deciding only between near-equals. fused-v2 (Decision 94) and
+    # sealed-v1 (Decision 56) are kept for the freeze's comparison.
+    method: ${APP_RECOMMENDER_METHOD:picture-v3}
     # Decision 94 option 8: the model re-orders the first careers of a list. Off by default; kept only if the freeze shows it helps.
     rerank: ${APP_RECOMMENDER_RERANK:false}
   ollama:

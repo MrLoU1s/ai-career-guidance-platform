@@ -27,6 +27,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -57,6 +58,7 @@ import com.jayway.jsonpath.JsonPath;
  * </ul>
  */
 @SpringBootTest
+@TestPropertySource(properties = "app.recommender.method=fused-v2")
 @AutoConfigureMockMvc
 @Import({PostgresTestcontainersConfiguration.class, RecommendationEndpointIntegrationTest.FakeRecommenderConfig.class,
         FusedRecommendationIntegrationTest.StubModelConfig.class})
@@ -117,6 +119,15 @@ class FusedRecommendationIntegrationTest {
     private RecommendationEndpointIntegrationTest.FakeRecommender recommender;
     @Autowired
     private CareerRanking ranking;
+    @Autowired
+    private com.careerguidance.backend.picture.StudentPicture picture;
+
+    /** Writes an entry as the picture's reader would have read it from a kept item, under the item's digest. */
+    private void readAs(Memory item, String type, String value) {
+        jdbc.update("INSERT INTO student_picture (user_id, entry_type, value, words, source, source_ref, source_digest, created_at) "
+                + "VALUES (?, ?, ?, ?, 'memory', ?, ?, now())", amaraId, type, value, item.content(),
+                Long.toString(item.id()), com.careerguidance.backend.picture.StudentPicture.memoryDigest(item.kind(), item.content()));
+    }
 
     private String amara;
     private String bola;
@@ -203,7 +214,10 @@ class FusedRecommendationIntegrationTest {
         String refused = before.get(0);
         String ruledOut = before.get(1);
         mark(amara, refused, "\"not-for-me\"").andExpect(status().isNoContent());
-        memory.remember(amaraId, Memory.Kind.DECISION, "I have decided against becoming a " + title(ruledOut));
+        // Decision 102(c), N-3: the careers a decision rules out are fields (here, as its keep card showed them), not cue words
+        Memory decision = memory.remember(amaraId, Memory.Kind.DECISION, "I have decided against becoming a " + title(ruledOut))
+                .orElseThrow();
+        picture.keepCardRulings(amaraId, decision, List.of(ruledOut), List.of());
 
         for (int visit = 0; visit < 2; visit++) {
             String body = recommend(amara).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -237,7 +251,9 @@ class FusedRecommendationIntegrationTest {
     void aPendingItemAConstraintAndAConcernNeverReachTheQueryAndAKeptConstraintAddsANote() throws Exception {
         memory.suggest(amaraId, List.of(new MemoryStore.Suggestion(Memory.Proposal.ADD, Memory.Kind.GOAL, "Pending goal zebra", null)),
                 "conversation:1");
-        memory.remember(amaraId, Memory.Kind.CONSTRAINT, "I cannot afford a master's degree");
+        Memory constraint = memory.remember(amaraId, Memory.Kind.CONSTRAINT, "I cannot afford a master's degree").orElseThrow();
+        // N-3: the model read the constraint as stating the "no-masters" limit; the reading is written as the reader writes it
+        readAs(constraint, "constraint", "no-masters");
         memory.remember(amaraId, Memory.Kind.CONCERN, "Worried about hospitals");
         memory.remember(amaraId, Memory.Kind.GOAL, "Study disease in communities");
         // C134 (Epidemiologist) is the career whose recorded route names a master's level.

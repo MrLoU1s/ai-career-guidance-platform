@@ -256,7 +256,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     /** UC-04's alternate flow: a profile without a programme and a skill is directed to the profile (G-f point 3). */
     @ExceptionHandler(ProfileInsufficientException.class)
     ProblemDetail handleProfileInsufficient(ProfileInsufficientException ex) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ProfileInsufficientException.MESSAGE);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
     /** Decision 73: no saved note about what the student enjoys, so there is no second list; the screen shows nothing for it. */
@@ -274,7 +274,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     /** Decision 83(b): no interest check result, so there is no list of careers linked to interests; the screen offers the check. */
     @ExceptionHandler(InterestResultMissingException.class)
     ProblemDetail handleInterestResultMissing(InterestResultMissingException ex) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, InterestResultMissingException.MESSAGE);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
     /** Decision 94 option 6: an explanation was asked for a career that is not active. */

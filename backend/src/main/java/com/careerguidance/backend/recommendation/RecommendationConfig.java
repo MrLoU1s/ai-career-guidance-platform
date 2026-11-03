@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.Duration;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -27,6 +28,8 @@ import com.careerguidance.backend.knowledge.KnowledgeBaseProperties;
 import com.careerguidance.backend.knowledge.RetrievalRules;
 import com.careerguidance.backend.llm.ChatCompletions;
 import com.careerguidance.backend.memory.MemoryStore;
+import com.careerguidance.backend.picture.CareerPictures;
+import com.careerguidance.backend.picture.StudentPicture;
 import com.careerguidance.backend.profile.ProfileService;
 import com.careerguidance.backend.profile.StudentProfileRepository;
 
@@ -100,8 +103,10 @@ class RecommendationConfig {
     @Bean
     CareerExplanations careerExplanations(StudentProfileRepository profiles, MemoryStore memory, InterestFacets facets,
             InterestResults interests, UnitGroupTasks unitGroups, RecommenderRules rules, RecommendationModel model,
-            GenerationGuard guard, JdbcTemplate jdbc, Clock clock) {
-        return new CareerExplanations(profiles, memory, facets, interests, unitGroups, rules, model, guard, jdbc, clock);
+            GenerationGuard guard, JdbcTemplate jdbc, Clock clock, RecommenderProperties properties, StudentPicture picture,
+            CareerPictures careerPictures) {
+        return new CareerExplanations(profiles, memory, facets, interests, unitGroups, rules, model, guard, jdbc, clock,
+                properties.method() == RecommenderProperties.Method.PICTURE_V3 ? picture : null, careerPictures);
     }
 
     /** Read once at startup; a preference with no matching flag, or a template without its slots, stops the backend. */
@@ -114,9 +119,9 @@ class RecommendationConfig {
     RecommendationService recommendationService(StudentProfileRepository profiles, CareerRanking ranking,
             RouteNotes routeNotes, JdbcTemplate jdbc, PlatformTransactionManager transactions, Clock clock,
             InterestResults interestResults, OccupationInterests occupationInterests, InterestFacets interestFacets, MemoryStore memory,
-            ListReorder reorder) {
+            ListReorder reorder, StudentPicture picture, CareerPictures careerPictures, ApplicationEventPublisher events) {
         return new RecommendationService(profiles, ranking, routeNotes, jdbc, new TransactionTemplate(transactions),
-                clock, interestResults, occupationInterests, interestFacets, memory, reorder);
+                clock, interestResults, occupationInterests, interestFacets, memory, reorder, picture, careerPictures, events);
     }
 
     /** The interest check's second part (Decision 95(a)): the model's next question or the facets. Stateless, stores nothing. */

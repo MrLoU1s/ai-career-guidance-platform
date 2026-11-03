@@ -80,7 +80,8 @@ class CareersImporterIntegrationTest {
 
     /** A temporary copy of the real datasets folder: the files the careers import reads, and nothing else. */
     private Path copyOfReal() throws IOException {
-        for (String name : List.of("curation-rules.json", "careers.csv", "provenance.csv", "sources.csv", "occupation-extras.csv")) {
+        for (String name : List.of("curation-rules.json", "careers.csv", "provenance.csv", "sources.csv", "occupation-extras.csv",
+                "career-pictures.csv", "work-kinds.json")) {
             Files.copy(REAL.resolve(name), temp.resolve(name));
         }
         Path docs = Files.createDirectories(temp.resolve("knowledge-base/documents"));

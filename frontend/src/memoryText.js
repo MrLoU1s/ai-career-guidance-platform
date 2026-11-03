@@ -89,3 +89,8 @@ export const KEEP_INTRO = 'Nothing is used until you keep it.'
 export const KEEP_NO = 'No'
 export const KEPT = 'Kept.'
 export const NOT_KEPT = 'Not kept.'
+
+// Decision 102(c), N-3: a decision's keep card names the careers the assistant read it as ruling out or settling on, so the student
+// sees what keeping it does before pressing Remember. A career it rules out leaves every list until the note is deleted.
+export const RULES_OUT = 'This rules out: '
+export const RULES_IN = 'This settles on: '

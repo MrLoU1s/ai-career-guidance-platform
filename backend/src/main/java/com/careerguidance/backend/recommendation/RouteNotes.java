@@ -120,24 +120,31 @@ public final class RouteNotes {
     }
 
     /**
-     * Decision 94 option 5: the notes a student's kept constraints add to one career. A constraint whose words a rule's
-     * {@code constraint} matches is checked against the career's route; the first route sentence the rule's {@code route} matches is
-     * quoted, in the same template as a ticked preference's note, with the student's own kept words as the label. Like every note, it
-     * states a fact beside what the student said and never changes the list. One note per constraint at most, in the order kept.
+     * One kept constraint: the student's own words, and the limits the model read them as stating (rule ids; Decision 102(c), N-3).
      */
-    public List<String> constraintNotes(List<String> constraints, List<RankingV2Rules.ConstraintRule> rules, String entryRoutes) {
+    public record Said(String words, List<String> limits) {
+    }
+
+    /**
+     * Decision 94 option 5, as Decision 102(c), N-3 changed it: the notes a student's kept constraints add to one career. A constraint
+     * the model read as stating a rule's limit (a field, never a pattern matched on the student's words) is checked against the career's
+     * route; the first route sentence the rule's {@code route} matches is quoted, in the same template as a ticked preference's note,
+     * with the student's own kept words as the label. Like every note, it states a fact beside what the student said and never changes
+     * the list. One note per constraint at most, in the order kept.
+     */
+    public List<String> constraintNotes(List<Said> constraints, List<RankingV2Rules.ConstraintRule> rules, String entryRoutes) {
         List<String> notes = new ArrayList<>();
         if (entryRoutes == null || entryRoutes.isBlank()) {
             return notes;
         }
-        for (String said : constraints) {
+        for (Said said : constraints) {
             for (RankingV2Rules.ConstraintRule rule : rules) {
-                if (!rule.constraint().matcher(said).find()) {
+                if (!said.limits().contains(rule.id())) {
                     continue;
                 }
                 String sentence = firstSentenceMatching(entryRoutes, rule.route());
                 if (sentence != null) {
-                    String label = said.strip().replaceAll("[.!?]+$", "");
+                    String label = said.words().strip().replaceAll("[.!?]+$", "");
                     notes.add(template.replace("{label}", label).replace("{sentence}", sentence));
                     break;
                 }

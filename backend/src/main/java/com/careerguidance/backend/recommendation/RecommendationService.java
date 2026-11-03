@@ -14,12 +14,19 @@ import java.util.regex.Pattern;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import org.springframework.context.ApplicationEventPublisher;
+
 import com.careerguidance.backend.interest.InterestFacets;
 import com.careerguidance.backend.interest.InterestResults;
 import com.careerguidance.backend.interest.OccupationInterests;
 import com.careerguidance.backend.memory.Memory;
 import com.careerguidance.backend.memory.MemoryStore;
 import com.careerguidance.backend.memory.MemoryStore.CareerMark;
+import com.careerguidance.backend.picture.CareerPictures;
+import com.careerguidance.backend.picture.PictureReader;
+import com.careerguidance.backend.picture.PictureScorer;
+import com.careerguidance.backend.picture.StudentPicture;
+import com.careerguidance.backend.picture.WorkKinds;
 import com.careerguidance.backend.profile.CourseHistory;
 import com.careerguidance.backend.profile.StudentProfile;
 import com.careerguidance.backend.profile.StudentProfileRepository;
@@ -32,8 +39,11 @@ import com.careerguidance.backend.recommendation.RecommenderClient.Ranked;
  * FR-04 / UC-04 (specification Part 4; Decision 94): rank the active careers for the caller, attach route notes to the ranking that
  * comes back, store the result, and return the careers without their scores.
  *
- * <p><b>Two methods</b> ({@code app.recommender.method}). The sealed method (Decision 56) ranks the profile's text alone, as sealed. The
- * fused method, the default, merges three signals by reciprocal rank fusion ({@link FusedRanking}): the text match of everything the
+ * <p><b>Three methods</b> ({@code app.recommender.method}). The picture method, the default since Sprint 6B (Decision 102, R-4 and R-7),
+ * scores every active career from the student's picture and each career's, in the same kinds of work ({@link PictureScorer}): the
+ * work they want, with what they bring (programme, courses, skills and the facts read from their words, matched as text) deciding only
+ * between near-equals; it lists from whatever is known and says what would make the list better (N-1). The sealed method (Decision 56)
+ * ranks the profile's text alone, as sealed. The fused method (Decision 94) merges three signals by reciprocal rank fusion ({@link FusedRanking}): the text match of everything the
  * student confirmed ({@link StudentQuery}), the interest check's correlation, and closeness to the careers they marked "Interested";
  * then the rules from memory take out what the student refused, Decision 78's cap keeps the list varied, and the "something different"
  * career is chosen. With {@code app.recommender.rerank} on, the model may re-order the first careers before the cap
@@ -61,10 +71,14 @@ public class RecommendationService {
     private final InterestFacets interestFacets;
     private final MemoryStore memory;
     private final ListReorder reorder;
+    private final StudentPicture picture;
+    private final CareerPictures careerPictures;
+    private final ApplicationEventPublisher events;
 
     public RecommendationService(StudentProfileRepository profiles, CareerRanking ranking, RouteNotes routeNotes,
             JdbcTemplate jdbc, TransactionTemplate tx, Clock clock, InterestResults interestResults,
-            OccupationInterests occupationInterests, InterestFacets interestFacets, MemoryStore memory, ListReorder reorder) {
+            OccupationInterests occupationInterests, InterestFacets interestFacets, MemoryStore memory, ListReorder reorder,
+            StudentPicture picture, CareerPictures careerPictures, ApplicationEventPublisher events) {
         this.profiles = profiles;
         this.ranking = ranking;
         this.routeNotes = routeNotes;
@@ -76,6 +90,22 @@ public class RecommendationService {
         this.interestFacets = interestFacets;
         this.memory = memory;
         this.reorder = reorder;
+        this.picture = picture;
+        this.careerPictures = careerPictures;
+        this.events = events;
+    }
+
+    private boolean byPicture() {
+        return ranking.method() == RecommenderProperties.Method.PICTURE_V3;
+    }
+
+    /** The student's picture now, queueing what is not yet read so the next visit has it (Decision 102(c)). */
+    private StudentPicture.Picture pictureOf(long userId) {
+        StudentPicture.Picture now = picture.current(userId);
+        if (!now.unread().isEmpty()) {
+            events.publishEvent(new PictureReader.Changed(userId));
+        }
+        return now;
     }
 
     /** What the card needs from a career record, plus the two flags the notes are checked against. */
@@ -88,6 +118,9 @@ public class RecommendationService {
      * @throws UnavailableNowException no ranking can be produced, or it cannot be shown whole; nothing was stored
      */
     public RecommendationView recommend(Long userId) {
+        if (byPicture()) {
+            return pictureList(userId);
+        }
         StudentProfile profile = profiles.findByUserId(userId).orElseThrow(ProfileInsufficientException::new);
         CourseHistory history = profile.getCourseHistory();
         if (history.programme() == null || history.programme().isBlank() || profile.getDeclaredSkills().isEmpty()) {
@@ -103,7 +136,7 @@ public class RecommendationService {
 
         Map<String, Career> careers = shownWhole(ranked);
 
-        store(profile.getId(), ranked.datasetVersion(), ranked.results(), ranking.rules().rankingConfig());
+        store(profile.getId(), userId, ranked.datasetVersion(), ranked.results(), ranking.rules().rankingConfig());
         return viewOf(ranked, careers, profile.getPersonalConstraints());
     }
 
@@ -123,10 +156,10 @@ public class RecommendationService {
             subMajor.put(rs.getString("career_id"), rs.getString("kesco_code").substring(0, 2));
         });
 
-        Marks marks = marks(kept, titles);
+        Marks marks = marks(kept, titles, picture.current(userId));
         List<String> interested = marks.interested();
         List<String> notForMe = marks.notForMe();
-        List<String> constraints = marks.constraints();
+        List<RouteNotes.Said> constraints = marks.constraints();
         Set<String> refused = marks.refused();
 
         // Decision 102(a): only a facet labelled "for" is text the careers are matched against; an against facet pushes careers down
@@ -158,7 +191,7 @@ public class RecommendationService {
 
         Map<String, Career> careers = shownWhole(ranked);
         Map<String, Career> different = differentId == null ? Map.of() : activeCareers(List.of(new Ranked(differentId, 0)));
-        store(profile.getId(), ranked.datasetVersion(), chosen, rules.config(ranking.rules(), reorder.on()));
+        store(profile.getId(), userId, ranked.datasetVersion(), chosen, rules.config(ranking.rules(), reorder.on()));
 
         List<String> ticked = profile.getPersonalConstraints();
         List<RecommendationView.Result> results = new ArrayList<>();
@@ -174,7 +207,7 @@ public class RecommendationService {
         return new RecommendationView(List.copyOf(results), otherResult, setAside, memory.enabled(userId));
     }
 
-    private RecommendationView.Result resultOf(int rank, Career career, List<String> ticked, List<String> constraints,
+    private RecommendationView.Result resultOf(int rank, Career career, List<String> ticked, List<RouteNotes.Said> constraints,
             boolean interested) {
         Map<String, Boolean> flags = Map.of("route_internship", career.routeInternship(), "route_exam", career.routeExam());
         List<String> notes = new ArrayList<>(routeNotes.notesFor(ticked, flags, career.entryRoutes()));
@@ -184,15 +217,25 @@ public class RecommendationService {
                 skillsOf(career.knowledge()), skillsOf(career.tools()), skillsOf(career.activities()));
     }
 
-    /** What the student's kept items say about careers: marks both ways, kept decisions and constraints, and every career refused. */
-    private record Marks(List<String> interested, List<String> notForMe, List<String> constraints, Set<String> refused) {
+    /**
+     * What the student's kept items say about careers: marks both ways, the limits their kept constraints state, and every career
+     * refused (marked Not for me, or ruled out by a kept decision).
+     */
+    private record Marks(List<String> interested, List<String> notForMe, List<RouteNotes.Said> constraints, Set<String> refused) {
     }
 
-    private Marks marks(List<Memory> kept, Map<String, String> titles) {
+    /**
+     * The careers a kept decision rules out and the limits a kept constraint states are fields of the student's picture, read by the
+     * model or shown on the keep card (Decision 102(c), N-3); no word list is matched on the student's words.
+     */
+    private Marks marks(List<Memory> kept, Map<String, String> titles, StudentPicture.Picture pic) {
         List<String> interested = new ArrayList<>();
         List<String> notForMe = new ArrayList<>();
-        List<String> decisions = new ArrayList<>();
-        List<String> constraints = new ArrayList<>();
+        Map<String, List<String>> limits = new HashMap<>();
+        for (StudentPicture.Entry e : pic.of(StudentPicture.Type.CONSTRAINT)) {
+            limits.computeIfAbsent(e.sourceRef(), r -> new ArrayList<>()).add(e.value());
+        }
+        List<RouteNotes.Said> constraints = new ArrayList<>();
         for (Memory item : kept) {
             var mark = CareerMark.from(item.topic());
             if (mark.isPresent() && item.kind() == Memory.Kind.DECISION) {
@@ -200,16 +243,15 @@ public class RecommendationService {
                 if (titles.containsKey(careerId)) {
                     (mark.get() == CareerMark.INTERESTED ? interested : notForMe).add(careerId);
                 }
-            } else if (item.kind() == Memory.Kind.DECISION && item.topic() == null) {
-                decisions.add(item.content());
-            } else if (item.kind() == Memory.Kind.CONSTRAINT) {
-                constraints.add(item.content());
+            } else if (item.kind() == Memory.Kind.CONSTRAINT && item.topic() == null) {
+                List<String> named = limits.get(Long.toString(item.id()));
+                if (named != null) {
+                    constraints.add(new RouteNotes.Said(item.content(), List.copyOf(named)));
+                }
             }
         }
         Set<String> refused = new LinkedHashSet<>(notForMe);
-        if (ranking.v2() != null) {
-            refused.addAll(FusedRanking.ruledOut(decisions, titles, ranking.v2().ruledOutCue()));
-        }
+        picture.ruledOut(pic).stream().filter(titles::containsKey).forEach(refused::add);
         // A career the student marked both ways keeps the later mark only (the store replaces one with the other); refused wins here.
         interested.removeAll(refused);
         return new Marks(interested, notForMe, constraints, Set.copyOf(refused));
@@ -225,7 +267,7 @@ public class RecommendationService {
                 rs -> {
                     titles.put(rs.getString("career_id"), rs.getString("title"));
                 });
-        return marks(memory.usable(userId), titles).refused();
+        return marks(memory.usable(userId), titles, picture.current(userId)).refused();
     }
 
     /** Each facet labelled "against" with every active career by closeness to it (Decision 102(a)); an unlabelled facet is not one. */
@@ -265,6 +307,238 @@ public class RecommendationService {
         }
     }
 
+    // ---- the picture method (Decision 102, R-4, R-7, N-1, N-5, N-9) -----------------------------------------------------------------
+
+    /** What the scorer read for one student: their picture, its weights, what they bring as text, and the careers set aside. */
+    private record Known(StudentProfile profile, StudentPicture.Picture picture, PictureScorer.Weights weights, String bring,
+            Marks marks, Map<String, String> titles) {
+
+        boolean wants() {
+            return weights.any();
+        }
+    }
+
+    private Known known(long userId) {
+        StudentProfile profile = profiles.findByUserId(userId).orElse(null);
+        StudentPicture.Picture pic = pictureOf(userId);
+        Map<String, String> titles = new HashMap<>();
+        jdbc.query("SELECT career_id, title FROM career_records WHERE status = 'active'",
+                rs -> {
+                    titles.put(rs.getString("career_id"), rs.getString("title"));
+                });
+        Marks marks = marks(memory.usable(userId), titles, pic);
+        return new Known(profile, pic, PictureScorer.weights(pic.work(), careerPictures.kinds()), bringText(profile, pic), marks, titles);
+    }
+
+    /**
+     * What the student brings, as the text matched against each career (N-5): the programme, the courses, the declared skills and the
+     * facts read from their own words (N-4). No sentence the student wrote is matched as it is: their note, interests and kept items
+     * reach this only as the facts the model read from them.
+     */
+    String bringText(StudentProfile profile, StudentPicture.Picture pic) {
+        List<String> parts = new ArrayList<>();
+        if (profile != null) {
+            List<String> skills = profile.getDeclaredSkills();
+            if (!skills.isEmpty()) {
+                parts.add("Skills: " + String.join("; ", skills) + ".");
+            }
+            List<String> facts = pic.of(StudentPicture.Type.FACT).stream().map(StudentPicture.Entry::value).toList();
+            if (!facts.isEmpty()) {
+                parts.add("What I bring: " + String.join("; ", facts) + ".");
+            }
+            List<String> courses = profile.getCourseHistory().courses();
+            if (courses != null && !courses.isEmpty()) {
+                parts.add("Courses: " + String.join("; ", courses) + ".");
+            }
+            String programme = profile.getCourseHistory().programme();
+            if (programme != null && !programme.isBlank()) {
+                parts.add("Programme: " + programme.strip() + ".");
+            }
+        } else {
+            List<String> facts = pic.of(StudentPicture.Type.FACT).stream().map(StudentPicture.Entry::value).toList();
+            if (!facts.isEmpty()) {
+                parts.add("What I bring: " + String.join("; ", facts) + ".");
+            }
+        }
+        StringBuilder text = new StringBuilder();
+        for (String part : parts) {
+            if (ranking.v2() != null && text.length() + part.length() + 1 > ranking.v2().queryMaxChars()) {
+                break;
+            }
+            text.append(text.isEmpty() ? "" : " ").append(part);
+        }
+        return text.toString();
+    }
+
+    /** Each career's closeness to what the student brings, or none; with nothing they want, the text match is the whole list. */
+    private Map<String, Double> bring(Known known) {
+        if (known.bring().isBlank()) {
+            return Map.of();
+        }
+        try {
+            Map<String, Double> close = new HashMap<>();
+            ranking.orderByQuery(known.bring()).results().forEach(r -> close.put(r.careerId(), r.similarity()));
+            return close;
+        } catch (UnavailableNowException e) {
+            if (!known.wants()) {
+                throw e;
+            }
+            // What the student wants still orders the list; what they bring only decides between near-equals.
+            return Map.of();
+        }
+    }
+
+    /** The one line saying what would make the list better (N-1), or null when it was made from both halves. */
+    private static String improve(Known known) {
+        boolean bringsNothing = known.profile() == null || known.profile().getDeclaredSkills().isEmpty()
+                || known.profile().getCourseHistory().programme() == null || known.profile().getCourseHistory().programme().isBlank();
+        if (!known.picture().wantsSomething()) {
+            return "This list comes from your profile alone. Taking the interest check, or saying on your profile what work you "
+                    + "enjoy, would make it fit what you want.";
+        }
+        if (bringsNothing) {
+            return "This list comes from the work you said you want. Adding your programme and skills to your profile would help "
+                    + "it weigh what you already bring.";
+        }
+        return null;
+    }
+
+    /** The main list by the picture method (R-4, R-7): the work wanted, what they bring within it, set-aside careers out. */
+    private RecommendationView pictureList(long userId) {
+        Known known = known(userId);
+        if (!known.picture().wantsSomething() && known.bring().isBlank()) {
+            throw new ProfileInsufficientException(ProfileInsufficientException.NOTHING_KNOWN);
+        }
+        Map<String, String> unitGroup = new HashMap<>();
+        Map<String, String> subMajor = new HashMap<>();
+        jdbc.query("SELECT career_id, kesco_code FROM career_records WHERE status = 'active'", rs -> {
+            unitGroup.put(rs.getString("career_id"), rs.getString("kesco_code").substring(0, 4));
+            subMajor.put(rs.getString("career_id"), rs.getString("kesco_code").substring(0, 2));
+        });
+        Set<String> refused = known.marks().refused();
+        List<PictureScorer.Scored> order = PictureScorer.rank(known.weights(), careerPictures.all(), bring(known), refused);
+        if (order.isEmpty()) {
+            throw new UnavailableNowException("no career has a picture");
+        }
+        List<Ranked> pool = order.stream().map(s -> new Ranked(s.careerId(), s.score())).toList();
+        List<Ranked> chosen = ranking.rules().maxPerUnitGroup() <= 0
+                ? pool.subList(0, Math.min(ranking.rules().topN(), pool.size()))
+                : Diversity.select(pool, unitGroup, ranking.rules().topN(), ranking.rules().maxPerUnitGroup());
+        List<String> listed = chosen.stream().map(Ranked::careerId).toList();
+        // A different direction (R-7): the best-scoring career from an area of work the list does not show.
+        String differentId = FusedRanking.different(order.stream().map(PictureScorer.Scored::careerId).toList(), listed, refused,
+                subMajor);
+        String version = versionOfData();
+        Ranking ranked = new Ranking(version, chosen);
+        Map<String, Career> careers = shownWhole(ranked);
+        Map<String, Career> different = differentId == null ? Map.of() : activeCareers(List.of(new Ranked(differentId, 0)));
+        StudentProfile profile = known.profile();
+        store(profile == null ? null : profile.getId(), userId, version, chosen, pictureConfig(known.picture().version()));
+
+        List<String> ticked = profile == null ? List.of() : profile.getPersonalConstraints();
+        List<String> interested = known.marks().interested();
+        List<RouteNotes.Said> constraints = known.marks().constraints();
+        List<RecommendationView.Result> results = new ArrayList<>();
+        for (int i = 0; i < chosen.size(); i++) {
+            Career career = careers.get(chosen.get(i).careerId());
+            results.add(resultOf(i + 1, career, ticked, constraints, interested.contains(career.careerId())));
+        }
+        Career other = differentId == null ? null : different.get(differentId);
+        RecommendationView.Result otherResult = other == null ? null
+                : resultOf(results.size() + 1, other, ticked, constraints, interested.contains(other.careerId()));
+        List<RecommendationView.SetAside> setAside = known.marks().notForMe().stream()
+                .map(id -> new RecommendationView.SetAside(id, known.titles().get(id))).toList();
+        return new RecommendationView(List.copyOf(results), otherResult, setAside, memory.enabled(userId), improve(known));
+    }
+
+    /** What is stored with a picture list: the method, the scorer's one constant, and the picture's version (N-9). */
+    private String pictureConfig(String pictureVersion) {
+        return "{\"method\":\"picture-v3\",\"kinds\":" + careerPictures.kinds().size() + ",\"bring_share\":"
+                + PictureScorer.BRING_SHARE + ",\"top_n\":" + ranking.rules().topN() + ",\"max_per_unit_group\":"
+                + ranking.rules().maxPerUnitGroup() + ",\"picture_version\":\"" + pictureVersion + "\"}";
+    }
+
+    private String versionOfData() {
+        List<String> versions = jdbc.queryForList("SELECT DISTINCT dataset_version FROM career_records", String.class);
+        if (versions.size() != 1) {
+            throw new UnavailableNowException("there are no active careers to rank");
+        }
+        return versions.get(0);
+    }
+
+    /**
+     * "Careers linked to your interests" by the picture method (R-7): the work the student wants alone, scored over every active career
+     * (the profile's part of the picture included), set-aside careers out, Decision 78's cap, each with the kinds of work it matched as
+     * its reason. No profile is needed.
+     */
+    private InterestListView pictureInterestList(long userId) {
+        Known known = known(userId);
+        if (!known.picture().wantsSomething()) {
+            throw new InterestResultMissingException(InterestResultMissingException.NO_WORK_WANTED);
+        }
+        Map<String, String> unitGroup = new HashMap<>();
+        jdbc.query("SELECT career_id, kesco_code FROM career_records WHERE status = 'active'",
+                rs -> {
+                    unitGroup.put(rs.getString("career_id"), rs.getString("kesco_code").substring(0, 4));
+                });
+        Map<String, double[]> pictures = careerPictures.all();
+        List<PictureScorer.Scored> order = PictureScorer.rank(known.weights(), pictures, Map.of(), known.marks().refused());
+        List<Ranked> pool = order.stream().map(s -> new Ranked(s.careerId(), s.score())).toList();
+        List<Ranked> chosen = ranking.rules().maxPerUnitGroup() <= 0
+                ? pool.subList(0, Math.min(ranking.rules().topN(), pool.size()))
+                : Diversity.select(pool, unitGroup, ranking.rules().topN(), ranking.rules().maxPerUnitGroup());
+        Map<String, Career> careers = activeCareers(chosen);
+        List<String> ticked = known.profile() == null ? List.of() : known.profile().getPersonalConstraints();
+        WorkKinds kinds = careerPictures.kinds();
+        List<InterestListView.Result> results = new ArrayList<>();
+        for (Ranked listed : chosen) {
+            Career career = careers.get(listed.careerId());
+            if (career == null) {
+                continue;
+            }
+            Map<String, Boolean> flags = Map.of("route_internship", career.routeInternship(), "route_exam", career.routeExam());
+            results.add(new InterestListView.Result(results.size() + 1, career.careerId(), career.title(), career.industry(),
+                    career.description(), skillsOf(career.requiredSkills()), career.entryRoutes(),
+                    routeNotes.notesFor(ticked, flags, career.entryRoutes()),
+                    InterestReason.ofKinds(PictureScorer.matching(known.weights(), pictures.get(career.careerId()), kinds, 2))));
+        }
+        boolean fromCheck = known.picture().work().stream().anyMatch(e -> e.source() == StudentPicture.Source.FACET
+                || e.source() == StudentPicture.Source.CHECK);
+        return new InterestListView(interestResults.find(userId).map(InterestResults.Result::takenAt).orElse(null), fromCheck,
+                List.copyOf(results));
+    }
+
+    /**
+     * "Careers close to what you said you enjoy" by the picture method: the kinds of work the model read from the note (N-4: the
+     * note is never matched as raw words), scored alone, set-aside careers out. Refused, as before, when there is no note, and while
+     * the note has not been read into any kind of work yet.
+     */
+    private RecommendationView pictureNoteList(long userId) {
+        StudentProfile profile = profiles.findByUserId(userId).orElseThrow(AspirationMissingException::new);
+        if (profile.getAspiration() == null || profile.getAspiration().isBlank()) {
+            throw new AspirationMissingException();
+        }
+        Known known = known(userId);
+        List<StudentPicture.Entry> fromNote = known.picture().work().stream()
+                .filter(e -> e.source() == StudentPicture.Source.NOTE).toList();
+        PictureScorer.Weights weights = PictureScorer.weights(fromNote, careerPictures.kinds());
+        if (weights.wanted() <= 0) {
+            throw new AspirationMissingException();
+        }
+        Map<String, String> unitGroup = new HashMap<>();
+        jdbc.query("SELECT career_id, kesco_code FROM career_records WHERE status = 'active'",
+                rs -> {
+                    unitGroup.put(rs.getString("career_id"), rs.getString("kesco_code").substring(0, 4));
+                });
+        List<Ranked> pool = PictureScorer.rank(weights, careerPictures.all(), Map.of(), known.marks().refused()).stream()
+                .map(s -> new Ranked(s.careerId(), s.score())).toList();
+        List<Ranked> chosen = ranking.rules().maxPerUnitGroup() <= 0
+                ? pool.subList(0, Math.min(ranking.rules().topN(), pool.size()))
+                : Diversity.select(pool, unitGroup, ranking.rules().topN(), ranking.rules().maxPerUnitGroup());
+        Ranking ranked = new Ranking(versionOfData(), chosen);
+        return viewOf(ranked, shownWhole(ranked), profile.getPersonalConstraints());
+    }
+
     // ---- the other two lists, unchanged by Decision 94 -----------------------------------------------------------------------------
 
     /**
@@ -276,6 +550,9 @@ public class RecommendationService {
      * @throws UnavailableNowException no ranking can be produced, or it cannot be shown whole
      */
     public RecommendationView closeToWhatYouEnjoy(Long userId) {
+        if (byPicture()) {
+            return pictureNoteList(userId);
+        }
         StudentProfile profile = profiles.findByUserId(userId).orElseThrow(AspirationMissingException::new);
         String note = profile.getAspiration();
         if (note == null || note.isBlank()) {
@@ -297,6 +574,9 @@ public class RecommendationService {
      * @throws InterestResultMissingException the student has not taken the check
      */
     public InterestListView linkedToYourInterests(Long userId) {
+        if (byPicture()) {
+            return pictureInterestList(userId);
+        }
         InterestResults.Result result = interestResults.find(userId).orElseThrow(InterestResultMissingException::new);
         int[] scores = result.scores();
         Map<String, String> unitGroup = new HashMap<>();
@@ -412,13 +692,16 @@ public class RecommendationService {
         return careers;
     }
 
-    /** One recommendation and its items, in rank order, with the version and configuration that produced them. */
-    private void store(Long profileId, String datasetVersion, List<Ranked> results, String config) {
+    /**
+     * One recommendation and its items, in rank order, with the version and configuration that produced them, and under the picture
+     * method the version of the picture it came from (N-9): a list is made afresh on every visit, so it is rebuilt whenever that changed.
+     */
+    private void store(Long profileId, long userId, String datasetVersion, List<Ranked> results, String config) {
         Instant now = clock.instant();
         tx.executeWithoutResult(status -> {
-            Long id = jdbc.queryForObject("INSERT INTO recommendations (student_profile_id, created_at, "
-                    + "dataset_version, ranking_config) VALUES (?, ?, ?, ?) RETURNING recommendation_id", Long.class,
-                    profileId, Timestamp.from(now), datasetVersion, config);
+            Long id = jdbc.queryForObject("INSERT INTO recommendations (student_profile_id, user_id, created_at, "
+                    + "dataset_version, ranking_config) VALUES (?, ?, ?, ?, ?) RETURNING recommendation_id", Long.class,
+                    profileId, userId, Timestamp.from(now), datasetVersion, config);
             List<Object[]> items = new ArrayList<>();
             for (int i = 0; i < results.size(); i++) {
                 Ranked r = results.get(i);

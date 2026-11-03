@@ -339,13 +339,28 @@ export const getStarters = () => request('/conversations/starters')
 // The assistant's memory (v2 plan 6.9; Decision 93): always the caller's own items. An item in the student's words is kept only by
 // their press of Remember, a suggestion only by their press of Keep; switching memory off deletes everything.
 export const getMemory = () => request('/memory')
-export const rememberNote = (content, kind) => request('/memory', { method: 'POST', body: kind ? { content, kind } : { content } })
+export const rememberNote = (content, kind, rulings = {}) =>
+  request('/memory', {
+    method: 'POST',
+    body: {
+      content,
+      ...(kind ? { kind } : {}),
+      ...(rulings.rulesOut?.length ? { rulesOut: rulings.rulesOut } : {}),
+      ...(rulings.rulesIn?.length ? { rulesIn: rulings.rulesIn } : {}),
+    },
+  })
 export const editNote = (id, content) => request(`/memory/${encodeURIComponent(id)}`, { method: 'PUT', body: { content } })
 export const keepNote = (id) => request(`/memory/${encodeURIComponent(id)}/keep`, { method: 'POST' })
 export const deleteNote = (id) => request(`/memory/${encodeURIComponent(id)}`, { method: 'DELETE' })
 export const clearNotes = () => request('/memory', { method: 'DELETE' })
 export const setMemorySwitch = (enabled) => request('/memory/switch', { method: 'PUT', body: { enabled } })
 // Item J2: the dashboard's one suggestion, {step: {kind, target, label, career_id?}} or {step: null}.
+// Decision 102(c), R-3: the student's picture, "The work I want" on the Profile screen; each entry changeable or removable.
+export const getPicture = () => request('/picture')
+export const changePictureEntry = (id, direction, strength) =>
+  request(`/picture/${encodeURIComponent(id)}`, { method: 'PUT', body: { direction, strength } })
+export const removePictureEntry = (id) => request(`/picture/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
 export const getNextStep = () => request('/assistant/next-step')
 // Decision 53, D5: the caller's own request, NONE, WAITING or ANSWERING. Polled only while a question is
 // in flight (a review runs inside the same one-at-a-time guard, so the status describes it too: Decision 58, R2).

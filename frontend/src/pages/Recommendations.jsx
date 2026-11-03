@@ -90,6 +90,7 @@ export function Recommendations() {
           state: 'ready',
           results: body.results,
           different: body.different ?? null,
+          improve: body.improve ?? null,
           marking: body.marking === true,
           error: null,
           status: null,
@@ -222,6 +223,7 @@ export function Recommendations() {
       {view.state === 'failed' && view.status === 409 && <Notice>{view.error}</Notice>}
       {view.state === 'failed' && view.status !== 409 && <ErrorMessage>{view.error}</ErrorMessage>}
 
+      {view.state === 'ready' && view.improve && <Notice>{view.improve}</Notice>}
       {view.state === 'ready' && (
         <ol aria-label="Careers in rank order" className="flex flex-col gap-4">
           {mainShown.map((career) => (

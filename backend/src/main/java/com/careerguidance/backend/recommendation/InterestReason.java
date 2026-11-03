@@ -50,6 +50,25 @@ final class InterestReason {
         return "Why it is listed: " + String.join(" ", sentences);
     }
 
+    /**
+     * Decision 102(g), R-7: under the picture method a career is listed for the kinds of work it shares with what the student wants,
+     * and the reason names them, in the kinds' own plain words, and nothing else: no interest type, no score, no fit. A kind the student
+     * would rather avoid is never one (the scorer names only kinds they want).
+     */
+    static String ofKinds(List<com.careerguidance.backend.picture.WorkKinds.Kind> kinds) {
+        if (kinds.isEmpty()) {
+            return "Why it is listed: it is among the careers closest to the kinds of work you said you want.";
+        }
+        List<String> named = kinds.stream().map(k -> lowerFirst(k.label())).toList();
+        String joined = named.size() == 1 ? named.get(0) : String.join(", ", named.subList(0, named.size() - 1)) + " and "
+                + named.get(named.size() - 1);
+        return "Why it is listed: it involves " + joined + ", which you said you want.";
+    }
+
+    private static String lowerFirst(String text) {
+        return text.isEmpty() ? text : text.substring(0, 1).toLowerCase(java.util.Locale.ROOT) + text.substring(1);
+    }
+
     private static String upperFirst(String text) {
         return text.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + text.substring(1);
     }

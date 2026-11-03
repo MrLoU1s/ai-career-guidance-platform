@@ -1,10 +1,10 @@
 # Events Coordinator: career profile
 
-> Scope: generated from careers record C016 (dataset version 0.15.0). It states only what that record holds.
+> Scope: generated from careers record C016 (dataset version 0.16.0). It states only what that record holds.
 
 ## What this career is
 
-Events Coordinator: Organises and coordinates services for conferences, events, functions, banquets and seminars.
+Events Coordinator: Coordinates the arrangements for meetings, conferences and other events: finds out what the client needs, books the venue, accommodation, catering, transport and equipment, works with the staff at the site and checks that every detail is in place on the day.
 
 ## Skills the work draws on
 
@@ -63,4 +63,4 @@ Events Coordinator is KeSCO-2022 occupational title 3332-14. Its KeSCO sub-major
 
 Knowledge and skills in events and convention management, hospitality management and related fields; degrees are placed via KUCCPS (2025/2026 eligibility: KCSE mean grade C+ or above). Confirm current requirements with KUCCPS.
 
-*Generated from careers record C016 (dataset version 0.15.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*
+*Generated from careers record C016 (dataset version 0.16.0). Skills, knowledge areas, work activities and tools adapted from the O\*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration, used under CC BY 4.0, with changes. The title and classification are adapted from KeSCO-2022, Ministry of Labour and Social Protection, Republic of Kenya; the description is adapted from KeSCO-2022 or from O\*NET 31.0, as the record's provenance says, or from a Kenyan Act (public domain, Kenya Law) where its sources name one.*

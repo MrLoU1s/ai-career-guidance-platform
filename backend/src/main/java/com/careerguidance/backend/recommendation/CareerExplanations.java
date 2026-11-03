@@ -28,6 +28,10 @@ import com.careerguidance.backend.llm.LlmCall;
 import com.careerguidance.backend.llm.LlmUse;
 import com.careerguidance.backend.memory.Memory;
 import com.careerguidance.backend.memory.MemoryStore;
+import com.careerguidance.backend.picture.CareerPictures;
+import com.careerguidance.backend.picture.PictureScorer;
+import com.careerguidance.backend.picture.StudentPicture;
+import com.careerguidance.backend.picture.WorkKinds;
 import com.careerguidance.backend.profile.CourseHistory;
 import com.careerguidance.backend.profile.StudentProfile;
 import com.careerguidance.backend.profile.StudentProfileRepository;
@@ -45,6 +49,11 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>What is written is kept for the data it was written from ({@code recommendation_explanations}): a digest of the student's
  * confirmed data, the career's record and this prompt's version. A second tap costs nothing; a change to any of them writes a new one.
  * Only the caller's own data is read, and only for the caller (NFR-05). Nothing here logs the student's data or the text.
+ *
+ * <p><b>Under the picture method</b> (Decision 102, R-7 and N-9): the prompt shows the kinds of work the student wants and would rather
+ * avoid, from their picture, and names, as [matching_work], the kinds of work the career shares with what they want (by the scorer's
+ * rule, not the model's), which "Why this might suit you" puts in plain words. The kept text is keyed to the picture's version too, so a
+ * changed picture writes it again. A student with no programme or skill can still ask, if their picture says what work they want (N-1).
  */
 public class CareerExplanations {
 
@@ -52,7 +61,7 @@ public class CareerExplanations {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     /** Raised with the prompt's meaning, so a kept explanation written by an older prompt is written again. */
-    static final String PROMPT_VERSION = "2";
+    static final String PROMPT_VERSION = "3";
 
     static final Map<String, Object> SCHEMA;
 
@@ -67,8 +76,9 @@ public class CareerExplanations {
             You explain one career to a university student in Kenya, from what the student confirmed on a careers platform. Reply \
             with JSON holding two short parts.
             why: two or three sentences under the heading "Why this might suit you". Connect specific things in [student] to the \
-            specific work in [career]: its tasks, its skills or where the work is done. Use only what [student] says; never invent \
-            experience, results or achievements. If little connects, say plainly what does.
+            specific work in [career]: its tasks, its skills or where the work is done. Where [matching_work] names kinds of work, \
+            say in plain words how this career involves them; never present work the student would rather avoid as a reason. Use \
+            only what [student] says; never invent experience, results or achievements. If little connects, say plainly what does.
             what_it_takes: two or three sentences under the heading "What it would take". Name the skills in [skills_not_shown] that \
             the student has not shown yet, if any, and one or two concrete ways a student could build them (a course unit, a \
             project, a club, volunteering, an attachment); where it helps, name a knowledge area or a tool from [career] to start \
@@ -108,10 +118,19 @@ public class CareerExplanations {
     private final GenerationGuard guard;
     private final JdbcTemplate jdbc;
     private final Clock clock;
+    private final StudentPicture picture;
+    private final CareerPictures careerPictures;
 
     public CareerExplanations(StudentProfileRepository profiles, MemoryStore memory, InterestFacets facets, InterestResults interests,
             UnitGroupTasks unitGroups, RecommenderRules rules, RecommendationModel model, GenerationGuard guard, JdbcTemplate jdbc,
             Clock clock) {
+        this(profiles, memory, facets, interests, unitGroups, rules, model, guard, jdbc, clock, null, null);
+    }
+
+    /** @param picture the student pictures under the picture method; null under the fused and sealed methods */
+    public CareerExplanations(StudentProfileRepository profiles, MemoryStore memory, InterestFacets facets, InterestResults interests,
+            UnitGroupTasks unitGroups, RecommenderRules rules, RecommendationModel model, GenerationGuard guard, JdbcTemplate jdbc,
+            Clock clock, StudentPicture picture, CareerPictures careerPictures) {
         this.profiles = profiles;
         this.memory = memory;
         this.facets = facets;
@@ -122,6 +141,8 @@ public class CareerExplanations {
         this.guard = guard;
         this.jdbc = jdbc;
         this.clock = clock;
+        this.picture = picture;
+        this.careerPictures = careerPictures;
     }
 
     /**
@@ -136,17 +157,26 @@ public class CareerExplanations {
                         rs.getString("entry_routes"), rs.getString("kesco_code"), rs.getString("knowledge"), rs.getString("tools")),
                         careerId).stream().findFirst()
                 .orElseThrow(CareerNotListedException::new);
-        StudentProfile profile = profiles.findByUserId(userId).orElseThrow(ProfileInsufficientException::new);
-        CourseHistory history = profile.getCourseHistory();
-        if (history.programme() == null || history.programme().isBlank() || profile.getDeclaredSkills().isEmpty()) {
-            throw new ProfileInsufficientException();
+        StudentProfile profile = profiles.findByUserId(userId).orElse(null);
+        StudentPicture.Picture pic = picture == null ? null : picture.current(userId);
+        boolean profileEnough = profile != null && profile.getCourseHistory().programme() != null
+                && !profile.getCourseHistory().programme().isBlank() && !profile.getDeclaredSkills().isEmpty();
+        if (!profileEnough && (pic == null || !pic.wantsSomething())) {
+            throw pic == null ? new ProfileInsufficientException()
+                    : new ProfileInsufficientException(ProfileInsufficientException.NOTHING_KNOWN);
         }
+        CourseHistory history = profile == null ? CourseHistory.empty() : profile.getCourseHistory();
         List<Memory> kept = memory.usable(userId);
-        List<String> notShown = skillsNotShown(career.requiredSkills(), profile.getDeclaredSkills(), kept, commonSkills());
+        List<String> declared = profile == null ? List.of() : profile.getDeclaredSkills();
+        List<String> notShown = skillsNotShown(career.requiredSkills(), declared, kept, commonSkills());
         String student = studentBlock(profile, history, kept, facets.forPrompt(userId), interests.find(userId).orElse(null));
-        String prompt = student + "\n" + careerBlock(career) + "\n[skills_not_shown]\n"
-                + (notShown.isEmpty() ? "(none)" : String.join("; ", notShown)) + "\n[/skills_not_shown]";
-        String key = ListReorder.ByModel.digest(PROMPT_VERSION + "\n" + prompt);
+        if (pic != null) {
+            student = student.replace("[/student]", pictureLines(pic) + "[/student]");
+        }
+        String prompt = student + "\n" + careerBlock(career) + (pic == null ? "" : "\n" + matchingBlock(pic, career.careerId()))
+                + "\n[skills_not_shown]\n" + (notShown.isEmpty() ? "(none)" : String.join("; ", notShown)) + "\n[/skills_not_shown]";
+        // N-9: the picture's version is in the key, so a changed picture writes the text again
+        String key = ListReorder.ByModel.digest(PROMPT_VERSION + "\n" + (pic == null ? "" : pic.version() + "\n") + prompt);
 
         List<String[]> stored = jdbc.query("SELECT why, what_it_takes FROM recommendation_explanations WHERE user_id = ? AND career_id = ? "
                 + "AND data_key = ?", (rs, i) -> new String[] {rs.getString("why"), rs.getString("what_it_takes")}, userId,
@@ -267,14 +297,41 @@ public class CareerExplanations {
         return List.copyOf(missing);
     }
 
+    /** The kinds of work in the student's picture, wanted and avoided, each with the words it came from (R-3). */
+    private String pictureLines(StudentPicture.Picture pic) {
+        WorkKinds kinds = careerPictures.kinds();
+        StringBuilder text = new StringBuilder();
+        for (InterestFacets.Direction direction : InterestFacets.Direction.values()) {
+            List<String> named = new ArrayList<>();
+            for (StudentPicture.Entry e : pic.work()) {
+                if (e.direction() == direction) {
+                    named.add(kinds.find(e.kind()).map(WorkKinds.Kind::label).orElse(e.kind())
+                            + (e.strength() == InterestFacets.Strength.MILD ? " (a little)" : ""));
+                }
+            }
+            line(text, direction == InterestFacets.Direction.FOR ? "Kinds of work they want" : "Kinds of work they would rather avoid",
+                    named.stream().distinct().toList());
+        }
+        return text.toString();
+    }
+
+    /** The kinds of work the career shares with what the student wants, by the scorer's rule (R-7). */
+    private String matchingBlock(StudentPicture.Picture pic, String careerId) {
+        double[] career = careerPictures.of(careerId);
+        List<String> named = career == null ? List.of()
+                : PictureScorer.matching(PictureScorer.weights(pic.work(), careerPictures.kinds()), career, careerPictures.kinds(), 3)
+                        .stream().map(k -> k.label() + ": " + k.sentence()).toList();
+        return "[matching_work]\n" + (named.isEmpty() ? "(none)" : String.join("\n", named)) + "\n[/matching_work]";
+    }
+
     private static String studentBlock(StudentProfile profile, CourseHistory history, List<Memory> kept, List<String> facets,
             InterestResults.Result result) {
         StringBuilder text = new StringBuilder("[student]\n");
-        line(text, "Programme", List.of(history.programme()));
+        line(text, "Programme", history.programme() == null ? List.of() : List.of(history.programme()));
         line(text, "Courses", history.courses());
-        line(text, "Skills", profile.getDeclaredSkills());
-        line(text, "Interests on the profile", profile.getInterests());
-        line(text, "In their own words", profile.getAspiration() == null ? List.of() : List.of(profile.getAspiration()));
+        line(text, "Skills", profile == null ? List.of() : profile.getDeclaredSkills());
+        line(text, "Interests on the profile", profile == null ? List.of() : profile.getInterests());
+        line(text, "In their own words", profile == null || profile.getAspiration() == null ? List.of() : List.of(profile.getAspiration()));
         for (Memory.Kind kind : List.of(Memory.Kind.GOAL, Memory.Kind.INTEREST, Memory.Kind.STRENGTH, Memory.Kind.STORY,
                 Memory.Kind.CONSTRAINT)) {
             line(text, switch (kind) {

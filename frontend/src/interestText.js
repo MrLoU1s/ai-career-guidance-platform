@@ -101,10 +101,11 @@ export const takenOn = (date) => `Taken on ${date}`
 export const LIST_HEADING = 'Careers linked to your interests'
 // Decision 95(d): when the order took in what the student kept, the sentence ends ", and ordered with what you kept about the work you
 // enjoy."
+// Decision 102(g), R-7: the list is scored from the work the student said they want, from every career, the profile included.
 export const listSubtitle = (date, ordered = false) =>
-  `From your interest check of ${date}, compared with the interest ratings in the O*NET database for each career's closest occupation${
-    ordered ? ', and ordered with what you kept about the work you enjoy' : ''
-  }.`
+  `From the kinds of work you said you want${date ? `, including your interest check of ${date}` : ''}${
+    ordered ? ' and what you kept about the work you enjoy' : ''
+  }. Each career says which of them it involves.`
 export const LIST_LOADING = 'Looking for careers linked to your interests…'
 export const LIST_NONE = 'Everything linked to your interests is already in the lists above.'
 export const LIST_INVITATION = 'Take the interest check to see careers linked to your interests.'
@@ -117,5 +118,5 @@ const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'lo
 
 /** A stored instant as the day a student reads: "22 October 2026". */
 export function dayOf(instant) {
-  return dateFormat.format(new Date(instant))
+  return instant ? dateFormat.format(new Date(instant)) : null
 }

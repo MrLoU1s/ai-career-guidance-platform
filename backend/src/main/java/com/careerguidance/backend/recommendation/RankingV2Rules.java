@@ -26,18 +26,20 @@ import tools.jackson.databind.json.JsonMapper;
  * @param queryMaxChars the longest the query may be
  * @param fusionK reciprocal rank fusion's constant (option 4)
  * @param rerankPool how many of a fused list the model may re-order (option 8)
- * @param ruledOutCue the words after which a kept decision's career title rules that career out (option 5)
- * @param constraintNotes what a kept constraint is checked against in a career's entry route (option 5)
+ * @param constraintNotes the limits a kept constraint can state, each with what it means and the words in a career's entry route that
+ *        bear on it (option 5); since Decision 102(c), N-3, the model reads which limit a constraint states, as a field, and no
+ *        pattern is matched on the student's words. The word list that spotted a career "ruled out" in a kept decision is gone with it:
+ *        the model records the careers a decision rules out (StudentPicture).
  */
 public record RankingV2Rules(String documentPrefix, String queryPrefix, List<String> documentFields, Set<Memory.Kind> queryKinds,
-        int queryMaxChars, int fusionK, int rerankPool, Pattern ruledOutCue, List<ConstraintRule> constraintNotes) {
+        int queryMaxChars, int fusionK, int rerankPool, List<ConstraintRule> constraintNotes) {
 
     /** The parts a career's text may be made of. */
     static final Set<String> FIELDS = Set.of("title", "description", "tasks", "required_skills", "knowledge", "activities", "tools",
             "related_fields", "settings", "route");
 
-    /** One kind of constraint: words in the student's kept item, and the words in a route sentence that bear on it. */
-    public record ConstraintRule(String id, Pattern constraint, Pattern route) {
+    /** One kind of constraint: its id, what it means (the sentence the model reads), and the words in a route sentence that bear on it. */
+    public record ConstraintRule(String id, String about, Pattern route) {
     }
 
     public RankingV2Rules {
@@ -71,7 +73,7 @@ public record RankingV2Rules(String documentPrefix, String queryPrefix, List<Str
         }
         List<ConstraintRule> notes = new ArrayList<>();
         for (JsonNode rule : v2.required("constraint_notes")) {
-            notes.add(new ConstraintRule(rule.required("id").asString(), compile(rule.required("constraint").asString(), true),
+            notes.add(new ConstraintRule(rule.required("id").asString(), rule.required("about").asString(),
                     compile(rule.required("route").asString(), false)));
         }
         int maxChars = v2.required("query_max_chars").asInt();
@@ -81,7 +83,7 @@ public record RankingV2Rules(String documentPrefix, String queryPrefix, List<Str
             throw new IllegalStateException(file + ": recommender.v2's query_max_chars, fusion_k and rerank_pool must be positive");
         }
         return new RankingV2Rules(v2.required("document_prefix").asString(), v2.required("query_prefix").asString(), fields, kinds,
-                maxChars, k, pool, compile(v2.required("ruled_out_cue").asString(), true), notes);
+                maxChars, k, pool, notes);
     }
 
     /** Python's regular expressions are Unicode-aware by default; so are these. The student's words are matched ignoring case. */

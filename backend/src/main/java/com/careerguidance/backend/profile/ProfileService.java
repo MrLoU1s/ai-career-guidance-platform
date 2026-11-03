@@ -2,7 +2,10 @@ package com.careerguidance.backend.profile;
 
 import java.util.List;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+
+import com.careerguidance.backend.picture.PictureReader;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.careerguidance.backend.account.FieldRejectedException;
@@ -16,10 +19,12 @@ public class ProfileService {
 
     private final StudentProfileRepository profiles;
     private final RoutePreferences routePreferences;
+    private final ApplicationEventPublisher events;
 
-    public ProfileService(StudentProfileRepository profiles, RoutePreferences routePreferences) {
+    public ProfileService(StudentProfileRepository profiles, RoutePreferences routePreferences, ApplicationEventPublisher events) {
         this.profiles = profiles;
         this.routePreferences = routePreferences;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -50,6 +55,9 @@ public class ProfileService {
         if (request.aspiration() != null) {
             profile.setAspiration(request.aspiration());
         }
-        return ProfileView.of(profiles.save(profile));
+        ProfileView saved = ProfileView.of(profiles.save(profile));
+        // Decision 102(c), N-4: the programme, interests and note are read into the student's picture after this commits
+        events.publishEvent(new PictureReader.Changed(userId));
+        return saved;
     }
 }

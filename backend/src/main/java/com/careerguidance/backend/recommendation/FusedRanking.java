@@ -5,13 +5,9 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * The fused ranking of the main list (Decision 94 options 4, 5 and 7; v2 plan 6.12): plain arithmetic over plain values, with no model
@@ -24,7 +20,8 @@ import java.util.regex.Pattern;
  * match's place, then to the identifier. The score orders the list and is dropped; no response carries it.
  *
  * <p><b>Rules.</b> A career the student marked "Not for me", or that a kept decision rules out, leaves the list before the cap. The cap
- * of Decision 78 is applied after the merge.
+ * of Decision 78 is applied after the merge. Since Decision 102(c), N-3, the careers a kept decision rules out are fields the model
+ * records (the student picture), not titles found after a list of cue words, which this class no longer holds.
  *
  * <p><b>Something different.</b> The first career by the interest signal whose KeSCO sub-major group is none of the list's, and that
  * the student has not ruled out: a direction the list did not show, with no fit wording.
@@ -113,57 +110,6 @@ final class FusedRanking {
     static List<Fused> without(List<Fused> fused, Collection<String> refused) {
         Set<String> out = Set.copyOf(refused);
         return fused.stream().filter(f -> !out.contains(f.careerId())).toList();
-    }
-
-    private static final Pattern CLAUSE = Pattern.compile("[.,;!?]|\\bbut\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
-
-    /**
-     * The careers a student's kept decisions rule out (option 5): in each clause of a decision, a career title (or the title plus s)
-     * named after one of the cue's words. A title inside a longer title named at the same place counts as the longer one only
-     * ("critical care nurse" rules out Critical Care Nurse, not Nurse). A title named before the cue, or in another clause, is not
-     * ruled out ("I want to be a doctor, not a nurse" rules out Nurse only).
-     *
-     * @param titles each active career's title by identifier
-     */
-    static Set<String> ruledOut(List<String> decisions, Map<String, String> titles, Pattern cue) {
-        Set<String> out = new LinkedHashSet<>();
-        for (String decision : decisions) {
-            for (String clause : CLAUSE.split(decision.toLowerCase(Locale.ROOT))) {
-                Matcher said = cue.matcher(clause);
-                if (!said.find()) {
-                    continue;
-                }
-                String after = clause.substring(said.end());
-                List<int[]> spans = new ArrayList<>();
-                List<String> ids = new ArrayList<>();
-                titles.forEach((id, title) -> {
-                    // Singular or plural: a few of the dataset's titles are plural ("Physicists", "Orthodontists").
-                    String base = title.toLowerCase(Locale.ROOT);
-                    base = base.endsWith("s") && !base.endsWith("ss") ? base.substring(0, base.length() - 1) : base;
-                    Matcher named = Pattern.compile("\\b" + Pattern.quote(base) + "s?\\b",
-                            Pattern.UNICODE_CHARACTER_CLASS).matcher(after);
-                    while (named.find()) {
-                        spans.add(new int[] {named.start(), named.end()});
-                        ids.add(id);
-                    }
-                });
-                for (int i = 0; i < spans.size(); i++) {
-                    boolean inside = false;
-                    for (int j = 0; j < spans.size(); j++) {
-                        int[] a = spans.get(i);
-                        int[] b = spans.get(j);
-                        if (i != j && b[0] <= a[0] && a[1] <= b[1] && (b[1] - b[0]) > (a[1] - a[0])) {
-                            inside = true;
-                            break;
-                        }
-                    }
-                    if (!inside) {
-                        out.add(ids.get(i));
-                    }
-                }
-            }
-        }
-        return out;
     }
 
     /**
