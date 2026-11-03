@@ -22,12 +22,16 @@ export function stubFetch(...responses) {
   // The Profile screen's interest check panel (Decision 83) is answered the same way: a student who has not taken the check and has
   // kept no line about the work they enjoy (Decision 95(c)).
   // The student shell asks whether the consent statement is current (Decision 90); a test that is not about it gets an agreed student.
+  // The Profile screen's "The work I want" (Decision 102(c)) loads the student's picture; a test that is not about it gets an empty one.
   vi.stubGlobal('fetch', (url, init = {}) =>
-    (url === '/api/memory' || url === '/api/interests' || url === '/api/interests/facets' || url === '/api/account/consent') &&
+    (url === '/api/memory' || url === '/api/interests' || url === '/api/interests/facets' || url === '/api/account/consent' ||
+      url === '/api/picture') &&
     (init.method ?? 'GET') === 'GET'
       ? Promise.resolve(
           url === '/api/memory'
             ? respond(200, NO_NOTES)
+            : url === '/api/picture'
+              ? respond(200, NO_PICTURE)
             : url === '/api/interests'
               ? respond(204)
               : url === '/api/interests/facets'
@@ -38,6 +42,9 @@ export function stubFetch(...responses) {
   )
   return fetchMock
 }
+
+/** What "The work I want" is told when a test is not about it: nothing known yet, nothing being read. */
+export const NO_PICTURE = { wanted: [], avoided: [], brings: [], reading: false }
 
 /** What the consent check is told when a test is not about consent: the student has agreed to the current statement. */
 export const AGREED = { version: 2, agreed: true }
@@ -100,6 +107,8 @@ export function stubApi(given) {
     'GET /api/assistant/next-step': reply(200, { step: null }),
     // The Profile screen's memory panel (item M3) loads its notes; a test that is not about memory gets none.
     'GET /api/memory': reply(200, NO_NOTES),
+    // The Profile screen's "The work I want" (Decision 102(c)); a test that is not about it gets an empty picture.
+    'GET /api/picture': reply(200, NO_PICTURE),
     // The interest check (Decision 83): the Profile screen's panel and the Recommendations screen's third list. A test that is not
     // about them gets a student who has not taken the check.
     'GET /api/interests': reply(204),

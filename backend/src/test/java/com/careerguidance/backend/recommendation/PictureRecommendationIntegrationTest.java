@@ -156,6 +156,8 @@ class PictureRecommendationIntegrationTest {
         assertThat(recommender.ranks).noneMatch(r -> r.query() != null);
         assertThat(jdbc.queryForObject("SELECT ranking_config FROM recommendations", String.class)).contains("\"method\":\"picture-v3\"")
                 .contains("picture_version");
+        // the interest list is there too, and says nothing about kept lines, since none was kept
+        assertThat(JsonPath.<Boolean>read(interestList(amara), "$.orderedByFacets")).isFalse();
     }
 
     @Test

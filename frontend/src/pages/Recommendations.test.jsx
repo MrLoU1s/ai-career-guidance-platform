@@ -604,7 +604,7 @@ describe('Careers linked to your interests (Decision 83(b), (g)(5))', () => {
 
     expect(await screen.findByRole('heading', { level: 2, name: LIST_HEADING })).toBeInTheDocument()
     expect(
-      screen.getByText("From your interest check of 22 October 2026, compared with the interest ratings in the O*NET database for each career's closest occupation."),
+      screen.getByText("From the kinds of work you said you want, including your interest check of 22 October 2026. Each career says which of them it involves."),
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Take it again' })).toHaveAttribute('href', '/interests')
     const list = await screen.findByRole('list', { name: LIST_HEADING })
@@ -628,7 +628,7 @@ describe('Careers linked to your interests (Decision 83(b), (g)(5))', () => {
     expect(await screen.findByRole('heading', { level: 2, name: LIST_HEADING })).toBeInTheDocument()
     expect(
       screen.getByText(
-        "From your interest check of 22 October 2026, compared with the interest ratings in the O*NET database for each career's closest occupation, and ordered with what you kept about the work you enjoy.",
+        "From the kinds of work you said you want, including your interest check of 22 October 2026 and what you kept about the work you enjoy. Each career says which of them it involves.",
       ),
     ).toBeInTheDocument()
   })

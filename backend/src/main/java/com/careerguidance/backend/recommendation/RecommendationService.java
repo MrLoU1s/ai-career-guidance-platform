@@ -502,9 +502,9 @@ public class RecommendationService {
                     routeNotes.notesFor(ticked, flags, career.entryRoutes()),
                     InterestReason.ofKinds(PictureScorer.matching(known.weights(), pictures.get(career.careerId()), kinds, 2))));
         }
-        boolean fromCheck = known.picture().work().stream().anyMatch(e -> e.source() == StudentPicture.Source.FACET
-                || e.source() == StudentPicture.Source.CHECK);
-        return new InterestListView(interestResults.find(userId).map(InterestResults.Result::takenAt).orElse(null), fromCheck,
+        // the subtitle says the list took in what the student kept only when a kept line is in the picture, not the check's totals
+        boolean fromKeptLines = known.picture().work().stream().anyMatch(e -> e.source() == StudentPicture.Source.FACET);
+        return new InterestListView(interestResults.find(userId).map(InterestResults.Result::takenAt).orElse(null), fromKeptLines,
                 List.copyOf(results));
     }
 

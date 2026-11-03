@@ -162,7 +162,9 @@ class WhereToStartIntegrationTest {
         String list = mvc.perform(post("/api/recommendations/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + student))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(JsonPath.<List<String>>read(list, "$.results[*].reason")).isNotEmpty()
-                .allSatisfy(reason -> assertThat(reason).contains("strongest interests are investigating"));
+                // Decision 102(g): the reason names the kinds of work the check's result was read as wanting (investigating's kinds)
+                .allSatisfy(reason -> assertThat(reason).startsWith("Why it is listed: it involves ").contains("which you said you want")
+                        .containsAnyOf("science and research", "working with numbers and data", "working with computers and software"));
         // nothing marks a message as withheld any more: Decision 95(e) lets the model read the interest result
         assertThat(jdbc.queryForObject("SELECT count(*) FROM messages WHERE conversation_id = ? AND jsonb_exists(meta, 'withheld')", Integer.class, id))
                 .isZero();

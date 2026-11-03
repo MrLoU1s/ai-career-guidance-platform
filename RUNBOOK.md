@@ -288,9 +288,29 @@ marked Not for me, or ruled out by a kept decision, is left out; a kept constrai
 `datasets/curation-rules.json` under `recommender.v2`. Marks are decision items in `student_facts` (topics `interested:C…` and
 `notfor:C…`), so they need memory on.
 
+**Since Sprint 6B (Decisions 102 and 103) the default is `picture-v3`.** Every career has a picture: its value from 0 to 1 for each
+of 30 kinds of work (`datasets/work-kinds.json`), from `datasets/career-pictures.csv`, loaded into `career_records.picture` (V23) by the
+careers import, which refuses a dataset where an active career has no picture or two are identical. Each student has a picture in
+`student_picture` (V23): work entries (a kind, for or against, strong or mild), facts they bring, careers a kept decision rules out or
+in, and the limits a kept constraint states. `picture_sources` records which saved or kept text the model has read, by a digest of its
+words. One deterministic scorer (`PictureScorer`) ranks every career: the work wanted, with what the student brings (a text match of
+programme, courses, skills and the facts) deciding only between near-equals (`BRING_SHARE` 0.05). Both lists, "A different direction",
+"Careers close to what you said you enjoy" and "Why this might suit you" read it. The reader (`PictureReader`) runs after each save or
+keep, and sweeps students on the current consent every `app.picture.every` (10 minutes, no variable needed); it is counted under
+`interest` in `llm_usage`. To see a student's picture without its words:
+
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
+      -c "SELECT entry_type, kind, direction, strength, source FROM student_picture WHERE user_id = <id> ORDER BY entry_id"
+
+And how far the reader has got across all students (counts only):
+
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
+      -c "SELECT source, count(*) FROM picture_sources GROUP BY 1; SELECT entry_type, source, count(*) FROM student_picture GROUP BY 1, 2"
+
 Two settings, both in `.env` by name only when they differ from the default:
-- `APP_RECOMMENDER_METHOD` (`fused-v2`, the default, or `sealed-v1`): the sealed method is kept for the freeze's comparison. After a
-  change, `docker compose up -d backend`; the backend refreshes the recommender with the method's career text at start-up.
+- `APP_RECOMMENDER_METHOD` (`picture-v3`, the default; or `fused-v2` or `sealed-v1`, both kept for the freeze's comparison). The
+  server's `.env` must leave it blank or say `picture-v3`. After a change, `docker compose up -d backend`; the backend refreshes the
+  recommender with the method's career text at start-up (`picture-v3` uses the fused method's career text for what the student brings).
 - `APP_RECOMMENDER_RERANK` (`false` by default): the hosted model re-orders the first 15 careers, kept per student in
   `recommendation_orders` (V18).
 

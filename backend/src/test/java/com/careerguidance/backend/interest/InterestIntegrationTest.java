@@ -25,6 +25,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -42,6 +43,9 @@ import com.jayway.jsonpath.JsonPath;
  * and the list names its reasons, shows no score, keeps to the cap, lists only active careers and stores nothing.
  */
 @SpringBootTest
+// Decision 83(b)'s six-number list, which only the fused and sealed methods keep (Decision 103(f)); the picture method's own list is
+// tested in PictureRecommendationIntegrationTest.
+@TestPropertySource(properties = "app.recommender.method=fused-v2")
 @AutoConfigureMockMvc
 @Import(PostgresTestcontainersConfiguration.class)
 class InterestIntegrationTest {

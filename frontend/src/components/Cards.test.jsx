@@ -90,3 +90,24 @@ describe('cards (item A3)', () => {
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ action: 'SET_ASPIRATION', aspiration: 'wildlife' }))
   })
 })
+
+describe('a decision keep card names the careers it rules out or settles on (Decision 102(c), N-3)', () => {
+  it('shows them before Remember is pressed, and passes the card on unchanged', async () => {
+    const onConfirm = vi.fn().mockResolvedValue('added')
+    const card = {
+      type: 'CONFIRM',
+      action: 'REMEMBER',
+      kind: 'DECISION',
+      note: 'I have decided against accounting',
+      prompt: 'Remember “I have decided against accounting”?',
+      rulesOut: [{ careerId: 'C002', title: 'Accountant' }],
+      rulesIn: [{ careerId: 'C010', title: 'Advocate' }],
+    }
+    show([card], { onConfirm })
+
+    expect(screen.getByText('This rules out: Accountant')).toBeInTheDocument()
+    expect(screen.getByText('This settles on: Advocate')).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Remember' }))
+    expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ rulesOut: [{ careerId: 'C002', title: 'Accountant' }] }))
+  })
+})
