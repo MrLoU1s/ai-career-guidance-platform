@@ -170,7 +170,7 @@ public class CvCoachingFlow implements Flow {
         return new Retrieval(ranked, retrieval.kbVersion());
     }
 
-    /** The run's checked rewrites, which the answer may quote: they were checked for added facts when they were made (C5). */
+    /** The run's rewrites, which the answer may quote: the student was shown them, with what each adds (Decision 100(e)). */
     private static String rewritesOf(Found found) {
         StringBuilder text = new StringBuilder();
         for (Map<String, Object> w : items(found.parts().get("rewrites"))) {
@@ -213,7 +213,7 @@ public class CvCoachingFlow implements Flow {
             text.append("Suggested project: ").append(scrub(String.valueOf(p.get("title")))).append('\n');
         }
         for (Map<String, Object> w : items(found.parts().get("rewrites"))) {
-            text.append("Checked rewrite of the student's line \"").append(scrub(String.valueOf(w.get("original"))))
+            text.append("Rewrite of the student's line \"").append(scrub(String.valueOf(w.get("original"))))
                     .append("\": \"").append(scrub(String.valueOf(w.get("rewrite")))).append("\"\n");
         }
         return text.toString().strip();

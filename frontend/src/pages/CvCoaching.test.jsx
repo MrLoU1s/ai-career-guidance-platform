@@ -108,15 +108,24 @@ const RUN = {
     ] },
     projects: { status: 'done', items: [
       { requirement: 'R2', title: 'County budget dashboard', build: 'A Tableau dashboard of county spending.', proves: 'Tableau.',
-        stack: ['Tableau'], weeks: 4, milestones: ['Collect', 'Build'], show: 'A public link.', cvLine: 'Built [number] dashboards.',
+        buildsOn: { kind: 'module', text: 'Public finance' }, link: 'It builds on your Public finance module.',
+        stack: ['Tableau'], weeks: 4, milestones: ['Collect', 'Build'], show: 'A public link.',
+        cvLine: 'Built a Tableau dashboard of budget absorption across 47 counties.',
         data: { id: 'cob', name: 'Controller of Budget reports', publisher: 'Office of the Controller of Budget', url: 'https://cob.go.ke/' } },
     ] },
-    rewrites: { status: 'done', refused: 1, items: [
+    rewrites: { status: 'done', items: [
       { original: 'Made an attendance app in Django.', rewrite: 'Built a Django attendance app for [add the number] students.',
-        requirement: null, why: 'Leads with the verb.' },
+        requirement: null, why: 'Leads with the verb.', adds: [] },
+      { original: 'Helped with data entry.', rewrite: 'Entered data for Safaricom field reports.', requirement: null, why: 'Says what.',
+        adds: ['Safaricom'] },
     ] },
     strongCv: { status: 'failed', message: 'The knowledge base holds no CV guidance to ground this part in.' },
     analysis: { status: 'done', analysis: { shows: ['An education section.'], lookAt: [] } },
+    screening: { status: 'done', file: 'pdf', order: ['Wanjiru Example', 'SKILLS', 'WORK EXPERIENCE'], findings: [
+      { kind: 'columns', finding: 'Parts of this file sit side by side, as columns or a table.', quotes: ['SKILLS'],
+        fix: 'Put everything in one column, read from top to bottom, with each section under its own heading.',
+        sources: [{ documentId: 'cv-screening-software', title: 'How screening software may read a CV file', section: 'Layout' }] },
+    ] },
   },
 }
 
@@ -130,7 +139,20 @@ describe('CV coaching: a run (Decision 98, C6)', () => {
     expect(within(evidence).getByText(text.yourLine('Skills: SQL, Python, Excel'))).toBeInTheDocument()
     expect(screen.getByText(text.theJobSays('strong SQL skills'))).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Controller of Budget reports' })).toHaveAttribute('href', 'https://cob.go.ke/')
-    expect(screen.getByText(text.refusedNote(1))).toBeInTheDocument()
+    // Decision 100(d) and (e): what the project builds on, its line in full with the notice beside it, a rewrite's additions named
+    const projects = screen.getByRole('region', { name: text.PART_TITLES.projects })
+    expect(within(projects).getByText('It builds on your Public finance module.')).toBeInTheDocument()
+    expect(within(projects).getByText('Built a Tableau dashboard of budget absorption across 47 counties.')).toBeInTheDocument()
+    expect(within(projects).getByRole('note')).toHaveTextContent(text.PROJECT_NOTICE)
+    const rewrites = screen.getByRole('region', { name: text.PART_TITLES.rewrites })
+    expect(within(rewrites).getAllByRole('note')).toHaveLength(1)
+    expect(within(rewrites).getByText(text.addsNote(['Safaricom']))).toBeInTheDocument()
+    // Decision 100(f): how screening software may read the file, with its fix and its guidance
+    const screeningPart = screen.getByRole('region', { name: text.PART_TITLES.screening })
+    expect(within(screeningPart).getByText(text.SCREENING_NOTE)).toBeInTheDocument()
+    expect(within(screeningPart).getByText('Parts of this file sit side by side, as columns or a table.')).toBeInTheDocument()
+    expect(within(screeningPart).getByText(text.fromGuidance(['How screening software may read a CV file']))).toBeInTheDocument()
+    expect(within(screeningPart).getByText(text.ORDER_TITLE)).toBeInTheDocument()
     expect(screen.getByText('The knowledge base holds no CV guidance to ground this part in.')).toBeInTheDocument()
     expect(screen.getByRole('main').textContent).not.toMatch(/score|percent|%|rating|readiness|\bfit\b/i)
   })
@@ -143,6 +165,14 @@ describe('CV coaching: a run (Decision 98, C6)', () => {
     expect(screen.getByText(text.PART_RUNNING)).toBeInTheDocument()
     expect(await screen.findByText('County budget dashboard', {}, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.queryByText(text.RUNNING)).not.toBeInTheDocument()
+  })
+
+  it('says a run from before the screening part existed has none, without calling it failed', async () => {
+    const old = { ...RUN, parts: { ...RUN.parts, screening: { status: 'absent' } } }
+    open('/cv-coaching/11', { 'GET /api/cv-coaching/11': reply(200, old) })
+
+    const screeningPart = await screen.findByRole('region', { name: text.PART_TITLES.screening })
+    expect(within(screeningPart).getByText(text.SCREENING_ABSENT)).toBeInTheDocument()
   })
 
   it("shows the server's words for a run that is not the student's", async () => {

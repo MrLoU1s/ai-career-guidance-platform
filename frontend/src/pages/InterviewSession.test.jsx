@@ -147,6 +147,25 @@ describe('A practice session, version 2 (FR-06; Decision 99)', { timeout: 30_000
     await user.click(await screen.findByRole('button', { name: 'Show me a stronger version' }))
     expect(await screen.findByText('In my second year our team built a timetable app. [add what the result was]')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Show me a stronger version' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  })
+
+  it('shows a stronger version that goes beyond the answer with its notice (Decision 100(e))', async () => {
+    const user = userEvent.setup()
+    const notice =
+      'This version adds things your answer did not say. Make sure you understand everything in it, and could explain it in an interview, before you use it.'
+    open({
+      'GET /api/interviews/9': reply(200, answered),
+      'POST /api/interviews/9/turns/1/stronger': reply(200, {
+        ...answered,
+        turns: [{ ...answered.turns[0], canStrengthen: false, stronger: { heading: 'A stronger version of your answer:',
+          text: 'First I would profile the data in SQL, counting nulls in each column.', beyond: true, notice } }],
+      }),
+    })
+    await user.click(await screen.findByRole('button', { name: 'Show me a stronger version' }))
+    expect(await screen.findByText('First I would profile the data in SQL, counting nulls in each column.')).toBeInTheDocument()
+    expect(screen.getByRole('note')).toHaveTextContent(notice)
+    expect(screen.getByText('A stronger version of your answer:')).toBeInTheDocument()
   })
 
   it('ends in a report of what was covered and what to work on, with no score', async () => {

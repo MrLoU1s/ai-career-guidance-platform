@@ -8,7 +8,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * "Show me a stronger version" (Decision 83(e), (g)(8); relaxed by M-31, Decision 99): who is offered one, how long a rewrite may be,
- * and the check that keeps a rewrite to what the student said. All plain text handling, so no model is needed.
+ * the check that refuses a rewrite (quotation marks, brackets, length, wording), and, since Decision 100(e), what a rewrite adds beyond
+ * the answer, which marks it and no longer refuses it. All plain text handling, so no model is needed.
  */
 class StrongerVersionTest {
 
@@ -25,6 +26,11 @@ class StrongerVersionTest {
 
     private static String why(String rewrite) {
         return StrongerVersion.problem(rewrite, ANSWER, QUESTION, TITLE, W).orElse("");
+    }
+
+    /** What the rewrite adds beyond the answer, the question and the title; empty when nothing. */
+    private static String adds(String rewrite) {
+        return StrongerVersion.beyond(rewrite, ANSWER, QUESTION, TITLE).orElse("");
     }
 
     @Test
@@ -73,8 +79,10 @@ class StrongerVersionTest {
     @Test
     void theFixedWordsAreDecision83sAndTheRefusalNoLongerSpeaksOfTheNextMessage() {
         assertThat(StrongerVersion.HEADING).isEqualTo("A stronger version of your answer, using only what you said:");
-        assertThat(StrongerVersion.FAILED).isEqualTo("I couldn't write a stronger version using only what you said. The feedback above "
-                + "shows which parts to add next time.");
+        assertThat(StrongerVersion.FAILED).isEqualTo("I couldn't write a stronger version this time. The feedback above shows which "
+                + "parts to add next time.");
+        assertThat(StrongerVersion.HEADING_BEYOND).isEqualTo("A stronger version of your answer:");
+        assertThat(StrongerVersion.NOTICE).contains("Make sure you understand everything in it");
     }
 
     @Test
@@ -84,39 +92,43 @@ class StrongerVersionTest {
     }
 
     @Test
-    void aNumberTheAnswerDoesNotContainIsRefusedInDigitsOrInWords() {
-        assertThat(why("I led a group of 12 students on the project.")).contains("12");
-        assertThat(why("I led a group of twelve students on the project.")).contains("12");
-        assertThat(why("I improved the stock count for 30 customers of the shop.")).contains("30");
-        // the answer says "four", so "4" and "four" are both fine, and "twenty-five" is the same number as "25"
-        assertThat(passes("The four of us built a small inventory tracker.")).isTrue();
-        assertThat(passes("We were 4 people on the project.")).isTrue();
-        assertThat(StrongerVersion.problem("I looked after twenty-five customers.", "I looked after 25 customers every day at the shop "
+    void aNumberTheAnswerDoesNotContainIsNoLongerRefusedButMarksTheVersionAsGoingBeyond() {
+        // Decision 100(e): a stronger version is never refused for adding a fact; it is marked, and the screen says so
+        assertThat(passes("I led a group of 12 students on the project.")).isTrue();
+        assertThat(adds("I led a group of 12 students on the project.")).contains("12");
+        assertThat(adds("I led a group of twelve students on the project.")).contains("12");
+        assertThat(adds("I improved the stock count for 30 customers of the shop.")).contains("30");
+        // the answer says "four", so "4" and "four" add nothing, and "twenty-five" is the same number as "25"
+        assertThat(adds("The four of us built a small inventory tracker.")).isEmpty();
+        assertThat(adds("We were 4 people on the project.")).isEmpty();
+        assertThat(StrongerVersion.beyond("I looked after twenty-five customers.", "I looked after 25 customers every day at the shop "
                 + "and I kept notes about each of them so that the next shift could continue the work without any delay.", QUESTION,
-                TITLE, 80)).isEmpty();
+                TITLE)).isEmpty();
     }
 
     @Test
     void aNumberInsideSquareBracketsIsAnInstructionAndIsNotChecked() {
         assertThat(passes("I led a group project. [Add the number of users and what the result was]")).isTrue();
+        assertThat(adds("I led a group project. [Add the number of users and what the result was]")).isEmpty();
     }
 
     @Test
-    void aCapitalisedWordThatIsInNeitherTheAnswerTheQuestionNorTheTitleIsRefused() {
-        assertThat(why("I led a group project for a campus shop in Kisumu.")).contains("Kisumu");
-        assertThat(why("I presented the tool to Otieno at the end of the term.")).contains("Otieno");
-        assertThat(why("I built the tracker with Python for the campus shop.")).contains("Python");
-        // the question's words and the career's title are allowed
-        assertThat(passes("I used Mathematics to plan the stock for the campus shop.")).isTrue();
-        assertThat(StrongerVersion.problem("I wanted to become an Actuary and led a group project.", ANSWER, QUESTION, TITLE, W)).isEmpty();
+    void aCapitalisedWordThatIsInNeitherTheAnswerTheQuestionNorTheTitleMarksTheVersionAndIsNotRefused() {
+        assertThat(adds("I led a group project for a campus shop in Kisumu.")).contains("Kisumu");
+        assertThat(adds("I presented the tool to Otieno at the end of the term.")).contains("Otieno");
+        assertThat(adds("I built the tracker with Python for the campus shop.")).contains("Python");
+        assertThat(passes("I built the tracker with Python for the campus shop.")).isTrue();
+        // the question's words and the career's title add nothing
+        assertThat(adds("I used Mathematics to plan the stock for the campus shop.")).isEmpty();
+        assertThat(adds("I wanted to become an Actuary and led a group project.")).isEmpty();
     }
 
     @Test
     void theWordIAndItsContractionsAndTheStartOfASentenceAreNotNames() {
-        assertThat(passes("I led a group project. I'm proud of the tool. I've kept it. Then we presented it.")).isTrue();
-        assertThat(passes("We built a tracker!\nThe shop used it. Why? Because it saved time.")).isTrue();
-        // but a capitalised word in the middle of a sentence is checked even after a comma or a colon
-        assertThat(why("I led a project, Logistics planning.")).contains("Logistics");
+        assertThat(adds("I led a group project. I'm proud of the tool. I've kept it. Then we presented it.")).isEmpty();
+        assertThat(adds("We built a tracker!\nThe shop used it. Why? Because it saved time.")).isEmpty();
+        // but a capitalised word in the middle of a sentence is read as a name even after a comma or a colon
+        assertThat(adds("I led a project, Logistics planning.")).contains("Logistics");
     }
 
     @Test

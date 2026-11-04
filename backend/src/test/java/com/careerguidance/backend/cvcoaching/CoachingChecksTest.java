@@ -121,4 +121,14 @@ class CoachingChecksTest {
         assertThat(CoachingChecks.writesTheCv("Your line \"Built a Python script that cleaned survey records\" is clear.", cv))
                 .isFalse();
     }
+
+    @Test
+    void aLineWrittenAsTheStudentsOwnMayCarryAPercentageButStillNoScoreOrHiringClaim() {
+        // Decision 100(e): realistic figures in a CV line; Decision 106: a percentage of an achievement is not a match percentage
+        assertThat(CoachingChecks.usesBannedOwnLineWording("Cut reporting errors by 40% across 47 counties.")).isFalse();
+        assertThat(CoachingChecks.usesBannedWording("Cut reporting errors by 40% across 47 counties.")).isTrue();
+        assertThat(CoachingChecks.usesBannedOwnLineWording("Rated 8/10 by the panel.")).isTrue();
+        assertThat(CoachingChecks.usesBannedOwnLineWording("A 90% match score for the role.")).isTrue();
+        assertThat(CoachingChecks.usesBannedOwnLineWording("Built a dashboard that will get you hired.")).isTrue();
+    }
 }

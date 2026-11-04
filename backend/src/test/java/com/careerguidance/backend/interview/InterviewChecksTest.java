@@ -231,18 +231,41 @@ class InterviewChecksTest {
     }
 
     @Test
-    void aStrongerVersionThatAddsAFactIsRefusedAndOneThatRearrangesIsKept() {
+    void aStrongerVersionThatAddsAFactIsShownAndMarkedAndOneThatRearrangesIsNotMarked() {
+        // Decision 100(e): never refused for adding knowledge, a figure or a name; the screen says it goes beyond the answer
         InterviewFormats.Format star = formats().format("competency").orElseThrow();
         Fixed adds = new Fixed("{\"stronger\": \"In my second year I led a team of 12 at Safaricom to build a timetable app. "
                 + "I wrote the database myself. [add what the result was]\"}");
-        assertThat(coach(adds).stronger(1L, "Tell me about a team.", star, ANSWER, "Software Engineer")).isEmpty();
+        assertThat(coach(adds).stronger(1L, "Tell me about a team.", star, ANSWER, "Software Engineer")).get()
+                .extracting(InterviewCoach.Stronger::beyond).isEqualTo(true);
         Fixed lowerCase = new Fixed("{\"stronger\": \"In my second year our group built a timetable app using python. I wrote the "
                 + "database myself, and the app was used by our class for a term. [add what you learned]\"}");
-        assertThat(coach(lowerCase).stronger(1L, "Tell me about a team.", star, ANSWER, "Software Engineer"))
-                .as("a tool named in small letters is a fact too (C5)").isEmpty();
+        assertThat(coach(lowerCase).stronger(1L, "Tell me about a team.", star, ANSWER, "Software Engineer")).get()
+                .as("a tool named in small letters is a fact too (C5), so the version is marked").extracting(InterviewCoach.Stronger::beyond)
+                .isEqualTo(true);
         Fixed rearranges = new Fixed("{\"stronger\": \"In my second year our group had to build a timetable app [add your task]. "
                 + "I wrote the database myself. The app was used by our class for a term. [add what you learned]\"}");
-        assertThat(coach(rearranges).stronger(1L, "Tell me about a team.", star, ANSWER, "Software Engineer")).isPresent();
+        assertThat(coach(rearranges).stronger(1L, "Tell me about a team.", star, ANSWER, "Software Engineer")).get()
+                .extracting(InterviewCoach.Stronger::beyond).isEqualTo(false);
+    }
+
+    @Test
+    void aTechnicalAnswersStrongerVersionThatAddsKnowledgeIsShown() {
+        // Decision 99(n) found this refused; Decision 100(e) shows it, marked as going beyond the answer
+        InterviewFormats.Format technical = formats().format("technical").orElse(formats().format("competency").orElseThrow());
+        String answer = "I would first look at the data to see what is missing and then clean it before I build the report for the "
+                + "finance team, so that the totals they read are correct.";
+        Fixed knowledge = new Fixed("{\"stronger\": \"First I would profile the data in SQL, counting nulls and duplicates in each "
+                + "column. Then I would clean it, using a LEFT JOIN against the budget codes to find the rows that do not match, before "
+                + "I build the report for the finance team, so that the totals they read are correct.\"}");
+        assertThat(coach(knowledge).stronger(1L, "How would you prepare messy budget data for a report?", technical, answer,
+                "Data Analyst")).get().satisfies(s -> {
+                    assertThat(s.text()).contains("SQL");
+                    assertThat(s.beyond()).isTrue();
+                });
+        Fixed scored = new Fixed("{\"stronger\": \"I would clean the data and build the report, which would score 9/10.\"}");
+        assertThat(coach(scored).stronger(1L, "How would you prepare messy budget data?", technical, answer, "Data Analyst"))
+                .as("a score is still refused").isEmpty();
     }
 
     @Test

@@ -14,7 +14,12 @@ import java.util.regex.Pattern;
 import com.careerguidance.backend.cvcoaching.CoachingChecks;
 
 /**
- * "Show me a stronger version" in interview practice (Decision 81(e); Decision 83(e) and (g)(8)): on request, one model call rewrites the
+ * <b>Version 2, Sprint 7A (Decision 100(e)):</b> a stronger version is never refused for adding knowledge, a number or a name. What the
+ * check below found the rewrite adding is no longer a refusal but {@link #beyond}: the version is shown under {@link #HEADING_BEYOND}
+ * with {@link #NOTICE}. It is still refused for quotation marks, a long or unclosed bracket, a length beyond the ceiling, and wording
+ * the guidance may not use.
+ *
+ * <p>"Show me a stronger version" in interview practice (Decision 81(e); Decision 83(e) and (g)(8)): on request, one model call rewrites the
  * student's own answer, using only what it says, arranged by the method of the question it answered, with any part the answer left out
  * put as a short instruction in square brackets. The words of the request and of the heading and failure sentence are Decision 83(g)(8)'s,
  * and the check is its rule. Writing a model answer from nothing stays forbidden (FR-06), as do scores and readiness ratings.
@@ -40,12 +45,18 @@ final class StrongerVersion {
     /** Decision 83(g)(8): the heading the reply is stored under. */
     static final String HEADING = "A stronger version of your answer, using only what you said:";
 
+    /** The heading of a version that adds what the answer did not say (Decision 100(e)). */
+    static final String HEADING_BEYOND = "A stronger version of your answer:";
+
+    /** Shown under a version that goes beyond the answer (Decision 100(e)): the student must understand what it adds. */
+    static final String NOTICE = "This version adds things your answer did not say. Make sure you understand everything in it, and "
+            + "could explain it in an interview, before you use it.";
+
     /**
      * Decision 83(g)(8): the reply when the check fails. Decision 87(d)'s last sentence ("whatever you type next is taken as your
      * answer") is dropped: the stronger version is now a button on an answer, and the box always answers the question shown.
      */
-    static final String FAILED = "I couldn't write a stronger version using only what you said. The feedback above shows which parts to "
-            + "add next time.";
+    static final String FAILED = "I couldn't write a stronger version this time. The feedback above shows which parts to add next time.";
 
     /** An answer shorter than this many words gets no button: there is too little in it to rearrange (Decision 83(e)). */
     static final int MIN_ANSWER_WORDS = 20;
@@ -130,9 +141,18 @@ final class StrongerVersion {
         if (wordCount(text) > w + SLACK) {
             return Optional.of("it is longer than " + (w + SLACK) + " words");
         }
-        if (CoachingChecks.usesBannedWording(text) || READINESS.matcher(text).find()) {
+        if (CoachingChecks.usesBannedOwnLineWording(text) || READINESS.matcher(text).find()) {
             return Optional.of("it uses wording the guidance may not use");
         }
+        return Optional.empty();
+    }
+
+    /**
+     * What a rewrite adds that the answer, the question and the career do not hold: a number, or a capitalised word mid-sentence (a
+     * name, a place, an organisation, a tool). Empty when it adds none. Since Decision 100(e) this is a notice, never a refusal.
+     */
+    static Optional<String> beyond(String text, String answer, String question, String title) {
+        String outside = BRACKET.matcher(text).replaceAll(" ");
         Set<Long> inAnswer = numbersIn(answer);
         for (long number : numbersIn(outside)) {
             if (!inAnswer.contains(number)) {

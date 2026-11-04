@@ -149,6 +149,18 @@ public final class CvAnalysis {
     private record Heading(Label label, String line, int index) {
     }
 
+    /**
+     * The lines read as standard section headings, each with the section it is read as ("Education", "Work experience",
+     * "Skills" and the rest), in the CV's order. Shared with the screening check (Decision 100(f)).
+     */
+    static List<Map.Entry<String, String>> headingLines(String text) {
+        List<Map.Entry<String, String>> out = new ArrayList<>();
+        for (Heading h : headingsOf(List.of(text.replace("\r", "").split("\n", -1)))) {
+            out.add(Map.entry(h.label().text, h.line()));
+        }
+        return out;
+    }
+
     private static List<Heading> headingsOf(List<String> lines) {
         List<Heading> found = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {

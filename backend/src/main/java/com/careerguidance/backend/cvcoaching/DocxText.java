@@ -29,7 +29,7 @@ import com.careerguidance.backend.cvcoaching.CvUnreadableException.Reason;
 final class DocxText {
 
     static final int MAX_ENTRIES = 200;
-    private static final String W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    static final String W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
     /** Word writes a text box twice: once for current readers, once in a fallback for old ones. Only the first is read. */
     private static final String MARKUP_COMPATIBILITY = "http://schemas.openxmlformats.org/markup-compatibility/2006";
     private static final Pattern HEADER = Pattern.compile("word/header\\d*\\.xml");
@@ -39,7 +39,24 @@ final class DocxText {
     private DocxText() {
     }
 
+    /** A Word document's parts as stored: its headers, its body and its footers, each in name order. */
+    record Parts(List<byte[]> headers, byte[] body, List<byte[]> footers) {
+    }
+
     static String extract(byte[] file, long maxExpandedBytes) {
+        Parts parts = parts(file, maxExpandedBytes);
+        List<byte[]> all = new ArrayList<>(parts.headers());
+        all.add(parts.body());
+        all.addAll(parts.footers());
+        StringBuilder text = new StringBuilder();
+        for (byte[] part : all) {
+            text.append(textOf(part)).append('\n');
+        }
+        return text.toString();
+    }
+
+    /** The parts read, under the same bounds as {@link #extract}; also read by the screening check (Decision 100(f)). */
+    static Parts parts(byte[] file, long maxExpandedBytes) {
         TreeMap<String, byte[]> headers = new TreeMap<>();
         TreeMap<String, byte[]> footers = new TreeMap<>();
         byte[] body = null;
@@ -77,14 +94,7 @@ final class DocxText {
             // A ZIP that is not a Word document: a spreadsheet, a presentation, an OpenDocument file, an archive.
             throw new CvUnreadableException(Reason.UNSUPPORTED);
         }
-        List<byte[]> parts = new ArrayList<>(headers.values());
-        parts.add(body);
-        parts.addAll(footers.values());
-        StringBuilder text = new StringBuilder();
-        for (byte[] part : parts) {
-            text.append(textOf(part)).append('\n');
-        }
-        return text.toString();
+        return new Parts(List.copyOf(headers.values()), body, List.copyOf(footers.values()));
     }
 
     /** Reads one entry, refusing it once it passes what is left of the expansion budget. */
@@ -158,7 +168,7 @@ final class DocxText {
         return text.toString();
     }
 
-    private static boolean isFallback(XMLStreamReader xml) {
+    static boolean isFallback(XMLStreamReader xml) {
         return MARKUP_COMPATIBILITY.equals(xml.getNamespaceURI()) && "Fallback".equals(xml.getLocalName());
     }
 }

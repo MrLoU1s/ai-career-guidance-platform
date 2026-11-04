@@ -452,6 +452,12 @@ function Turn({ turn, sources, onStronger, strengthening, disabled }) {
             <div className="rounded-xl bg-tint p-3">
               <h3 className="font-semibold">{turn.stronger.heading}</h3>
               <p className="whitespace-pre-wrap">{turn.stronger.text}</p>
+              {/* Decision 100(e): a version that goes beyond the answer says so, in the server's words */}
+              {turn.stronger.notice && (
+                <p role="note" className="mt-2 font-semibold">
+                  {turn.stronger.notice}
+                </p>
+              )}
               <p className="mt-1 text-sm text-muted-ink">{PLACEHOLDER_NOTE}</p>
             </div>
           )}

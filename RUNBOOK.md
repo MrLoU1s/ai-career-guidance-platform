@@ -365,6 +365,19 @@ what a CV shows in other words) and `datasets/coaching/open-data.json` (the open
 documentation repository's `tools/open_data_catalogue.py --check`, with `--live` to ask each address). The old `cv_reviews` table is
 kept, read by nothing, and still deleted with its account; dropping it is a later decision.
 
+**Since Sprint 7A (Decisions 100(d) to (f) and 106)** the project step is also sent the student's programme, modules and declared
+skills from the profile and up to 12 of the CV's lines (masked, as everything sent is); a project that does not name what of the
+student's it builds on is not shown. A project's CV line is written in full with figures, and a rewrite that adds a fact is shown with
+what it adds (`adds`), never refused; the screen carries the notice. The part `screening` ("How screening software may read this
+file") is written by rule at the start of the run from the file in memory (`ScreeningRead`: side-by-side text in a PDF; tables, text
+boxes, columns and header-only contact details in a Word file; headings; odd dates), with no model call; a run from before 7A shows it
+as `absent`. Its findings cite the knowledge-base documents `cv-screening-software` and `cv-screening-software-kenya` (knowledge base
+0.32.0), whose dated sources are in the documentation repository's `Resources/Datasets/source-copies/cv-screening-2026/`. To see that
+a deployed run has the part:
+
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
+      -c "SELECT coaching_run_id, parts->'screening'->>'status' FROM coaching_runs ORDER BY coaching_run_id DESC LIMIT 3"
+
 ## Interview practice (Decisions 97 and 99)
 
 **A practice session is its own record** (`/api/interviews`; `interview_sessions`, V21), no longer a conversation. Starting one for an
@@ -382,6 +395,10 @@ prepared at a time per student; a session still `PREPARING` when the backend res
 
     docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
       -c "SELECT day, count(*), sum(tokens_in) AS read, sum(tokens_out) AS written FROM llm_usage WHERE use = 'interview' GROUP BY 1 ORDER BY 1 DESC"
+
+Since Sprint 7A (Decision 100(e)) a stronger version is never refused for adding knowledge, a figure or a name: one that goes beyond
+the answer is stored with `beyond: true` and a notice, under the heading "A stronger version of your answer:". It is still refused for
+quotation marks, a long or unclosed bracket, a length past its ceiling, and scores or readiness wording.
 
 The formats catalogue is changed only after reading the sources it cites, then checked with the documentation repository's
 `tools/interview_formats.py --check`; the backend reads it at start-up, so a change needs `docker compose up -d backend`.

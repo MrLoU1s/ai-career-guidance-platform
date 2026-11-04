@@ -32,13 +32,25 @@ public final class CoachingChecks {
      * A score, rating or claim about hiring, pay or demand (FR-05 Not output; G-b point 5). Not applied to the student's own
      * lines ("scored 450 marks" is theirs to write). "Grade" is not on the list: "add your KCSE grade" is ordinary CV advice in Kenya.
      */
-    private static final Pattern BANNED = Pattern.compile(String.join("|",
-            "%", "\\b\\d+(\\.\\d+)?\\s*/\\s*(5|10|100)\\b", "\\bout of (5|10|100|five|ten|a hundred)\\b",
+    private static final List<String> BANNED_PARTS = List.of(
+            "\\b\\d+(\\.\\d+)?\\s*/\\s*(5|10|100)\\b", "\\bout of (5|10|100|five|ten|a hundred)\\b",
             "\\bscor(e|es|ed|ing)\\b", "\\brat(ing|ings|ed)\\b", "\\bATS\\b", "applicant[- ]tracking",
             "\\bhir(e|ed|ing|eable|able)\\b", "\\bemployab(le|ility)\\b", "\\bchances?\\b", "\\blikely to (get|be)\\b",
             "\\bguarantee", "\\bsalar(y|ies)\\b", "\\bpay\\b(?!\\s+(close\\s+)?attention)", "\\bdemand for\\b",
-            "\\bmatch(es|ed|ing)? (score|rate|percentage)\\b", "\\breadiness\\b"),
-            Pattern.CASE_INSENSITIVE);
+            "\\bmatch(es|ed|ing)? (score|rate|percentage)\\b", "\\breadiness\\b");
+    private static final Pattern BANNED = Pattern.compile("%|" + String.join("|", BANNED_PARTS), Pattern.CASE_INSENSITIVE);
+
+    /**
+     * The same, without the percentage sign, for a line written as the student's own (a CV line, a rewrite of one, a stronger
+     * interview answer): since Decision 100(e) those lines carry realistic figures, and "cut errors by 40%" is an achievement, not
+     * a match percentage. Scores, ratings out of ten, hiring, pay and readiness stay banned in them (Decision 106).
+     */
+    private static final Pattern BANNED_IN_OWN_LINES = Pattern.compile(String.join("|", BANNED_PARTS), Pattern.CASE_INSENSITIVE);
+
+    /** Wording a line written as the student's own may not use (see {@link #BANNED_IN_OWN_LINES}). */
+    public static boolean usesBannedOwnLineWording(String text) {
+        return text != null && BANNED_IN_OWN_LINES.matcher(text.toLowerCase(Locale.ROOT)).find();
+    }
 
     /** A placeholder the student fills in: "[add the number]", "[name of the school]". Never a fact. */
     static final Pattern PLACEHOLDER = Pattern.compile("\\[[^\\]\\n]{1,60}\\]");

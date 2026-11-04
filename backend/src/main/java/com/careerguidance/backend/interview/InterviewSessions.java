@@ -505,8 +505,10 @@ public class InterviewSessions {
             Map<String, Object> question = s.question((String) turn.get("question"));
             InterviewFormats.Format format = formats.format((String) question.get("format")).orElse(null);
             String asked = turn.get("followUp") instanceof String f ? f : (String) question.get("text");
-            Optional<String> written = coach.stronger(userId, asked, format, said, s.careerTitle);
-            turn.put("stronger", written.<Map<String, Object>>map(t -> Map.of("heading", StrongerVersion.HEADING, "text", t))
+            Optional<InterviewCoach.Stronger> written = coach.stronger(userId, asked, format, said, s.careerTitle);
+            turn.put("stronger", written.<Map<String, Object>>map(t -> t.beyond()
+                    ? Map.of("heading", StrongerVersion.HEADING_BEYOND, "text", t.text(), "beyond", true, "notice", StrongerVersion.NOTICE)
+                    : Map.of("heading", StrongerVersion.HEADING, "text", t.text(), "beyond", false))
                     .orElseGet(() -> Map.of("refused", StrongerVersion.FAILED)));
             save(s);
             return view(s);

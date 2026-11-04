@@ -5,7 +5,7 @@
 
 export const HEADING = 'CV coaching'
 export const INTRO =
-  'Coach your CV against a real job description, a career, or both. You will see what the job asks for, what your CV shows of each, projects that would show what is missing, and your own lines worded for the job.'
+  'Coach your CV against a real job description, a career, or both. You will see what the job asks for, what your CV shows of each, projects built on what you already have that would show what is missing, your own lines worded for the job, and how screening software may read your file.'
 
 export const FILE_LABEL = 'Your CV'
 export const FILE_HELP =
@@ -58,8 +58,9 @@ export const PART_TITLES = {
   rewrites: 'Your lines, worded for the job',
   strongCv: 'What a strong CV for this work shows',
   analysis: 'What your CV shows on its own',
+  screening: 'How screening software may read this file',
 }
-export const PART_ORDER = ['requirements', 'evidence', 'projects', 'rewrites', 'strongCv', 'analysis']
+export const PART_ORDER = ['requirements', 'evidence', 'projects', 'rewrites', 'strongCv', 'analysis', 'screening']
 export const PART_PENDING = 'Waiting for the parts before it.'
 export const PART_RUNNING = 'Working on this part…'
 
@@ -76,18 +77,21 @@ export const STACK = 'Uses'
 export const WEEKS = (weeks) => `About ${weeks} ${weeks === 1 ? 'week' : 'weeks'}, part time`
 export const MILESTONES = 'Steps'
 export const SHOW_IT = 'How to show it'
-export const CV_LINE = 'The line it would earn (fill in what is in brackets)'
+export const CV_LINE = 'The line it would earn on your CV'
+// Decision 100(e): beside every project's line, word for word as the plan gives it; nothing is printed on the CV itself.
+export const PROJECT_NOTICE =
+  'This project is here to show what it could look like on your CV. Build it before you send this CV, and make sure you can explain it in an interview.'
+export const BUILDS_ON = 'Builds on'
 export const DATA_FROM = 'Data'
 export const NO_GAPS = 'Your CV shows everything the job asks for, so there is no gap to build a project for.'
 export const CAREER_GAP = (career) => `${career} also asks for these, which your profile does not show yet:`
 
 export const ORIGINAL = 'Your line'
 export const REWRITE = 'Worded for the job'
-export const NO_REWRITES = 'No line could be rewritten without adding something you did not write.'
-export const refusedNote = (count) =>
-  count === 0
-    ? null
-    : `${count} ${count === 1 ? 'rewrite was' : 'rewrites were'} left out because ${count === 1 ? 'it' : 'they'} added a fact your line did not hold.`
+export const NO_REWRITES = 'No line of your CV was rewritten for this job.'
+// Decision 100(e): a rewrite that adds something is shown, never refused, and says what it adds.
+export const addsNote = (facts) =>
+  `This adds what your line did not say: ${facts.join(', ')}. Keep it only if it is true, and make sure you can explain it.`
 export const PLACEHOLDER_NOTE = 'Replace anything in square brackets with your own figure or name, or leave it out.'
 
 export const SOURCES = 'Sources'
@@ -102,6 +106,16 @@ export const ANALYSIS_NOTE =
 export const NOTHING_TO_LOOK_AT = 'Nothing in these checks needs a second look.'
 export const lookAtText = ({ finding, quotes, advice }) =>
   [finding, ...(quotes ?? []).map((quote) => `Your line: "${quote}".`), advice].join(' ')
+
+// Decision 100(f): how screening software may read the file, by rule. The one place coaching names the software.
+export const SCREENING_NOTE =
+  'Some employers put applications through screening software, often called an applicant tracking system or ATS, before a person reads them. This part is read straight from your file, without a model: it shows your text in the order a simple reader takes it, and what in the file such software may misread. It says nothing about what any one employer uses.'
+export const ORDER_TITLE = 'Your text, in the order it was read from the file'
+export const ORDER_HELP = 'If the lines below jump between sections, software that reads the same way may mix them too.'
+export const FIX = 'What to do'
+export const fromGuidance = (titles) => `From the knowledge base: ${titles.join('; ')}.`
+export const NOTHING_TO_FIX = 'Nothing in these checks looks hard for screening software to read.'
+export const SCREENING_ABSENT = 'This coaching was run before this part existed. Coach your CV again to see it.'
 
 export const PAST_RUNS = 'Past coaching'
 export const NO_PAST_RUNS = 'No past coaching yet.'

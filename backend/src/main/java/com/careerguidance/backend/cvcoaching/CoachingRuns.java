@@ -29,6 +29,8 @@ import com.careerguidance.backend.llm.BudgetReachedException;
 import com.careerguidance.backend.llm.ConsentRequiredException;
 import com.careerguidance.backend.llm.OutboundRedactor;
 import com.careerguidance.backend.memory.MemoryStore;
+import com.careerguidance.backend.profile.StudentProfile;
+import com.careerguidance.backend.profile.StudentProfileRepository;
 import com.careerguidance.backend.recommendation.CareerExplanations;
 import com.careerguidance.backend.recommendation.RecommenderRules;
 
@@ -50,7 +52,8 @@ public class CoachingRuns {
     private static final Logger log = LoggerFactory.getLogger(CoachingRuns.class);
 
     /** The parts, in the order the job writes them. */
-    static final List<String> PARTS = List.of("analysis", "requirements", "evidence", "projects", "rewrites", "strongCv");
+    static final List<String> PARTS = List.of("analysis", "screening", "requirements", "evidence", "projects", "rewrites",
+            "strongCv");
 
     private final CoachingSteps steps;
     private final CvText reader;
@@ -58,6 +61,7 @@ public class CoachingRuns {
     private final CareerExplanations careerGap;
     private final RecommenderRules careerRules;
     private final MemoryStore memory;
+    private final StudentProfileRepository profiles;
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
     private final ExecutorService executor;
@@ -65,14 +69,15 @@ public class CoachingRuns {
     private final Clock clock;
 
     public CoachingRuns(CoachingSteps steps, CvText reader, JobDescriptions jobs, CareerExplanations careerGap,
-            RecommenderRules careerRules, MemoryStore memory, JdbcTemplate jdbc, JsonMapper json, ExecutorService executor,
-            CoachingProperties limits, Clock clock) {
+            RecommenderRules careerRules, MemoryStore memory, StudentProfileRepository profiles, JdbcTemplate jdbc, JsonMapper json,
+            ExecutorService executor, CoachingProperties limits, Clock clock) {
         this.steps = steps;
         this.reader = reader;
         this.jobs = jobs;
         this.careerGap = careerGap;
         this.careerRules = careerRules;
         this.memory = memory;
+        this.profiles = profiles;
         this.jdbc = jdbc;
         this.json = json;
         this.executor = executor;
@@ -98,6 +103,13 @@ public class CoachingRuns {
         Map<String, Object> parts = new LinkedHashMap<>();
         // What the CV shows is read by rule at once (Decision 75): it needs no model.
         parts.put("analysis", done(Map.of("analysis", CvAnalysis.analyse(text))));
+        // How screening software may read the file (Decision 100(f)): by rule, from the file while it is in memory; the file is not kept.
+        try {
+            parts.put("screening", done(ScreeningRead.read(file, text, limits.maxBytes().toBytes())));
+        } catch (RuntimeException e) {
+            log.warn("Coaching: the screening read failed with {}", e.getClass().getSimpleName());
+            parts.put("screening", failed("This part could not be read from your file. The other parts are not affected."));
+        }
         Long id;
         synchronized (this) {
             closeStale(userId);
@@ -152,7 +164,7 @@ public class CoachingRuns {
                 List<Requirement> reqs = requirements;
                 List<Map<String, Object>> ev = evidence;
                 attempt(runId, "projects", () -> {
-                    List<Map<String, Object>> found = steps.projects(userId, gaps, jobText);
+                    List<Map<String, Object>> found = steps.projects(userId, gaps, jobText, student(userId, sent, ev));
                     Map<String, Object> part = new LinkedHashMap<>();
                     part.put("items", found);
                     if (career != null) {
@@ -164,7 +176,7 @@ public class CoachingRuns {
                 });
                 attempt(runId, "rewrites", () -> {
                     CoachingSteps.Rewrites found = steps.rewrites(userId, sent, reqs, ev);
-                    return new Result<>(found, Map.of("items", found.kept(), "refused", found.refused()));
+                    return new Result<>(found, Map.of("items", found.kept()));
                 });
             } else {
                 store(runId, "projects", failed("This part needs the evidence, which could not be found."));
@@ -233,6 +245,40 @@ public class CoachingRuns {
         return gaps.subList(0, Math.min(limits.maxProjects(), gaps.size()));
     }
 
+    /**
+     * What the project step knows of the student (Decision 100(d)): the profile's programme, modules and declared skills, and the
+     * CV's lines as sent (masked): first those the evidence quoted, then the longer lines, at most {@link CoachingSteps#MAX_STUDENT_LINES}.
+     */
+    CoachingSteps.Student student(long userId, String sentCv, List<Map<String, Object>> evidence) {
+        StudentProfile profile = profiles.findByUserId(userId).orElse(null);
+        List<String> lines = new ArrayList<>();
+        for (Map<String, Object> e : evidence) {
+            if (!"missing".equals(e.get("status")) && e.get("quotes") instanceof List<?> quotes) {
+                quotes.forEach(q -> {
+                    if (!lines.contains(q.toString())) {
+                        lines.add(q.toString());
+                    }
+                });
+            }
+        }
+        for (String line : sentCv.split("\n")) {
+            String l = line.strip();
+            if (lines.size() >= CoachingSteps.MAX_STUDENT_LINES) {
+                break;
+            }
+            if (CvText.words(l) >= 6 && !l.contains("removed]") && !lines.contains(l)) {
+                lines.add(l);
+            }
+        }
+        if (profile == null) {
+            return new CoachingSteps.Student(null, List.of(), List.of(), List.copyOf(lines));
+        }
+        String programme = profile.getCourseHistory() == null ? null : profile.getCourseHistory().programme();
+        List<String> courses = profile.getCourseHistory() == null || profile.getCourseHistory().courses() == null ? List.of()
+                : profile.getCourseHistory().courses();
+        return new CoachingSteps.Student(programme, courses, List.copyOf(profile.getDeclaredSkills()), List.copyOf(lines));
+    }
+
     static Map<String, Object> requirementView(Requirement r) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", r.id());
@@ -281,7 +327,9 @@ public class CoachingRuns {
                     boolean running = "RUNNING".equals(rs.getString(3));
                     for (String name : PARTS) {
                         Object part = stored.get(name);
-                        parts.put(name, part != null ? part : Map.of("status", running ? "pending" : "failed"));
+                        // a run from before a part existed (the screening read came with Sprint 7A) shows it as absent, not failed
+                        parts.put(name, part != null ? part : Map.of("status", running ? "pending" : "screening".equals(name) ? "absent"
+                                : "failed"));
                     }
                     return new CoachingRunView(rs.getLong(1), rs.getTimestamp(2).toInstant(), rs.getString(3),
                             rs.getString(4) == null ? null : new CoachingRunView.Career(rs.getString(4), rs.getString(5)),

@@ -117,7 +117,7 @@ class CvCoachingFlowTest {
         assertThat(used.getValue().passages()).extracting(RetrievedPassage::passageKey).containsExactly("e", "f", "b", "c", "a");
         assertThat(block.getValue()).contains("Job: Junior web developer, Nairobi.").contains("- HTML and CSS: shown")
                 .contains("- SQL databases: not shown yet").contains("Suggested project: A county budget database")
-                .contains("Checked rewrite of the student's line").doesNotContain("[").doesNotContain("]");
+                .contains("Rewrite of the student's line").doesNotContain("[").doesNotContain("]");
         assertThat(reply.text()).isEqualTo("Start with the database project [1].");
     }
 

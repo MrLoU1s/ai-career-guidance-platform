@@ -294,6 +294,8 @@ app:
       - cv-presentation
       - cv-tailoring
       - cv-kenyan-recruiter-advice
+      - cv-screening-software
+      - cv-screening-software-kenya
     # A run still RUNNING this long after its last part was stored was interrupted; it is closed, keeping its parts.
     stale-after: 10m
   interview:

@@ -318,12 +318,14 @@ class InterviewIntegrationTest {
     }
 
     @Test
-    void aStrongerVersionIsWrittenOnceForAnAnswerAndAddsNoFact() throws Exception {
+    void aStrongerVersionIsWrittenOnceForAnAnswerAndOneThatAddsNoFactIsNotMarked() throws Exception {
         long session = startReady(amara, "{\"careerId\": \"C001\"}");
         act(amara, session, 0, "answer", ANSWER);
         mvc.perform(post("/api/interviews/" + session + "/turns/1/stronger").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.turns[0].stronger.text").value(org.hamcrest.Matchers
                         .startsWith("In my second year our team built a timetable app.")))
+                .andExpect(jsonPath("$.turns[0].stronger.beyond").value(false))
+                .andExpect(jsonPath("$.turns[0].stronger.heading").value(StrongerVersion.HEADING))
                 .andExpect(jsonPath("$.turns[0].canStrengthen").value(false));
         mvc.perform(post("/api/interviews/" + session + "/turns/1/stronger").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
                 .andExpect(status().isConflict());

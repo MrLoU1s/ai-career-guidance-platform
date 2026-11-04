@@ -5,19 +5,24 @@ import { getCoachingRun, startConversation } from '../api.js'
 import { ErrorMessage, TextLink, secondaryButtonClass } from '../components/ui.jsx'
 import {
   ANALYSIS_NOTE,
+  BUILDS_ON,
   CAREER_GAP,
   CV_LINE,
   DATA_FROM,
   DISCUSS,
+  FIX,
   FROM_CAREER,
   HEADING,
   INTERRUPTED,
   LOADING_RUN,
   LOOK_AT_TITLE,
   MILESTONES,
+  NOTHING_TO_FIX,
   NOTHING_TO_LOOK_AT,
   NO_GAPS,
   NO_REWRITES,
+  ORDER_HELP,
+  ORDER_TITLE,
   ORIGINAL,
   OUTSIDE_KENYA,
   PART_ORDER,
@@ -27,12 +32,15 @@ import {
   PLACEHOLDER_NOTE,
   PREFERRED,
   PROJECT_FOR,
+  PROJECT_NOTICE,
   REQUIRED,
   REWRITE,
   RUNNING,
   RUN_FOR,
   RUN_HEADING,
   RUN_POLL_MS,
+  SCREENING_ABSENT,
+  SCREENING_NOTE,
   SHOW_IT,
   SOURCES,
   SOURCES_AND_CREDITS,
@@ -40,9 +48,10 @@ import {
   START_NEW,
   STATUS_WORDS,
   WEEKS,
+  addsNote,
   formatWhen,
+  fromGuidance,
   lookAtText,
-  refusedNote,
   theJobSays,
   yourLine,
 } from '../coachingText.js'
@@ -162,6 +171,7 @@ function Part({ name, part, run }) {
       {status === 'pending' && <p className="text-muted-ink">{PART_PENDING}</p>}
       {status === 'running' && <p className="text-muted-ink">{PART_RUNNING}</p>}
       {status === 'failed' && <p className="rounded-lg bg-tint px-4 py-2">{part.message}</p>}
+      {status === 'absent' && <p className="text-muted-ink">{SCREENING_ABSENT}</p>}
       {status === 'done' && <PartBody name={name} part={part} run={run} />}
     </section>
   )
@@ -216,6 +226,11 @@ function PartBody({ name, part, run }) {
               <li key={p.requirement} className="flex flex-col gap-2 break-words">
                 <h4 className="text-lg font-semibold">{p.title}</h4>
                 <p className="text-muted-ink">{PROJECT_FOR(textOf(p.requirement))}</p>
+                {p.link && (
+                  <p>
+                    <span className="font-semibold">{BUILDS_ON}:</span> {p.link}
+                  </p>
+                )}
                 <p>{p.build}</p>
                 <p>{p.proves}</p>
                 {p.stack.length > 0 && (
@@ -236,9 +251,14 @@ function PartBody({ name, part, run }) {
                   <span className="font-semibold">{SHOW_IT}:</span> {p.show}
                 </p>
                 {p.cvLine && (
-                  <p>
-                    <span className="font-semibold">{CV_LINE}:</span> {p.cvLine}
-                  </p>
+                  <div className="flex flex-col gap-1">
+                    <p>
+                      <span className="font-semibold">{CV_LINE}:</span> {p.cvLine}
+                    </p>
+                    <p role="note" className="rounded-lg bg-tint px-4 py-2">
+                      {PROJECT_NOTICE}
+                    </p>
+                  </div>
                 )}
                 {p.data && (
                   <p>
@@ -280,11 +300,15 @@ function PartBody({ name, part, run }) {
                   <span className="font-semibold">{REWRITE}:</span> {w.rewrite}
                 </span>
                 {w.why && <span className="text-muted-ink">{w.why}</span>}
+                {w.adds?.length > 0 && (
+                  <span role="note" className="rounded-lg bg-tint px-4 py-2">
+                    {addsNote(w.adds)}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
           {part.items.length > 0 && <p className="text-muted-ink">{PLACEHOLDER_NOTE}</p>}
-          {refusedNote(part.refused) && <p className="text-muted-ink">{refusedNote(part.refused)}</p>}
         </>
       )
     case 'strongCv':
@@ -333,6 +357,43 @@ function PartBody({ name, part, run }) {
               ))}
             </ul>
           )}
+        </>
+      )
+    case 'screening':
+      return (
+        <>
+          <p className="text-muted-ink">{SCREENING_NOTE}</p>
+          {part.findings.length === 0 ? (
+            <p className="text-muted-ink">{NOTHING_TO_FIX}</p>
+          ) : (
+            <ul className="flex flex-col gap-4">
+              {part.findings.map((f) => (
+                <li key={f.kind} className="flex flex-col gap-1 break-words">
+                  <span>{f.finding}</span>
+                  {f.quotes.map((quote) => (
+                    <span key={quote} className="text-muted-ink">
+                      {yourLine(quote)}
+                    </span>
+                  ))}
+                  <span>
+                    <span className="font-semibold">{FIX}:</span> {f.fix}
+                  </span>
+                  <span className="text-muted-ink">{fromGuidance(f.sources.map((s) => s.title))}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <details className="flex flex-col gap-2">
+            <summary className="min-h-11 cursor-pointer py-2 font-semibold">{ORDER_TITLE}</summary>
+            <p className="text-muted-ink">{ORDER_HELP}</p>
+            <ol className="flex flex-col gap-1 rounded-lg bg-muted-bg p-4 font-mono text-sm">
+              {part.order.map((line, index) => (
+                <li key={index} className="break-words">
+                  {line || '\u00a0'}
+                </li>
+              ))}
+            </ol>
+          </details>
         </>
       )
     default:

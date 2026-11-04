@@ -39,6 +39,9 @@ import com.careerguidance.backend.conversation.GenerationClient.ChatMessage;
 import com.careerguidance.backend.knowledge.EmbeddingClient;
 import com.careerguidance.backend.knowledge.KnowledgeBaseImporter;
 import com.careerguidance.backend.knowledge.RetrievalRules;
+import com.careerguidance.backend.profile.CourseHistory;
+import com.careerguidance.backend.profile.StudentProfile;
+import com.careerguidance.backend.profile.StudentProfileRepository;
 import com.careerguidance.backend.user.User;
 import com.careerguidance.backend.user.UserRepository;
 import com.jayway.jsonpath.JsonPath;
@@ -46,9 +49,11 @@ import com.jayway.jsonpath.JsonPath;
 /**
  * CV coaching end to end (v2 plan item 5A.9; Decisions 97 and 98), with the real filter chain and PostgreSQL and the model and the
  * embeddings stood in for. It walks the done-when line (a CV and a job description produce every part, with checked quotes, specific
- * projects and rewrites that add no fact, and nothing is lost when no one is watching) and the cases that protect students: another
- * student's job descriptions and runs cannot be reached; an instruction planted in a job description stays data; the purge takes
- * both away; an unquoted requirement or evidence is never shown; a rewrite that adds a fact is refused.
+ * projects and rewrites, and nothing is lost when no one is watching) and the cases that protect students: another student's job
+ * descriptions and runs cannot be reached; an instruction planted in a job description stays data; the purge takes both away; an
+ * unquoted requirement or evidence is never shown. Sprint 7A (Decision 100(d) to (f)): two students with one advert get projects
+ * built on what each has, a project naming nothing of the student's is not shown, a project's line keeps its figures, a rewrite that
+ * adds a fact is shown with what it adds, and the screening part is read from the file with no model.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -130,6 +135,8 @@ class CoachingIntegrationTest {
     private StubEmbeddings embeddings;
     @Autowired
     private StubModel model;
+    @Autowired
+    private StudentProfileRepository profiles;
 
     private String amara;
     private String bola;
@@ -150,6 +157,21 @@ class CoachingIntegrationTest {
         amara = studentToken("amara@strathmore.edu");
         bola = studentToken("bola@strathmore.edu");
         amaraId = jdbc.queryForObject("SELECT user_id FROM users WHERE email = 'amara@strathmore.edu'", Long.class);
+        profile(amaraId, "BSc Statistics", List.of("Regression analysis"), List.of("R"));
+        profile(jdbc.queryForObject("SELECT user_id FROM users WHERE email = 'bola@strathmore.edu'", Long.class), "BCom Finance",
+                List.of("Management accounting"), List.of("Excel"));
+    }
+
+    private void profile(long userId, String programme, List<String> courses, List<String> skills) {
+        StudentProfile p = new StudentProfile(userId);
+        p.replaceWith(skills, List.of(), new CourseHistory(programme, courses), List.of());
+        profiles.save(p);
+    }
+
+    /** The student's first item as the project step numbered it ("S1 (programme): BSc Statistics"), or "". */
+    private static String firstItem(String prompt) {
+        Matcher m = Pattern.compile("S1 \\([^)]*\\): ([^\\n]+)").matcher(prompt);
+        return m.find() ? m.group(1).strip() : "";
     }
 
     /** What a model that read the prompts would answer, including what a model that followed the planted instruction would. */
@@ -164,16 +186,24 @@ class CoachingIntegrationTest {
                 "coaching_evidence", prompt -> "{\"judgements\": [{\"requirement\": \"R1\", \"status\": \"shown\", \"lines\": [\""
                         + lineId(prompt, "SQL") + "\"], \"note\": \"Your skills line names SQL.\"},"
                         + " {\"requirement\": \"R2\", \"status\": \"shown\", \"lines\": [\"L999\"], \"note\": \"Shown.\"}]}",
+                // a model that read [student]: the first project grows from the student's first item and names it; the second
+                // names nothing of the student's, so it could be anyone's; the third is generic
                 "coaching_projects", prompt -> """
                         {"projects": [
-                          {"requirement": "R2", "title": "County budget absorption dashboard", "build": "A Tableau dashboard of how much \
+                          {"requirement": "R2", "builds_on": "S1", "link": "It builds on your %1$s by applying it to public budget data.", \
+                        "title": "County budget absorption dashboard for a %1$s student", "build": "A Tableau dashboard of how much \
                         of its budget each county spent, from the Controller of Budget's reports, for county officials and students.", \
                         "proves": "It shows Tableau dashboards built on real Kenyan data.", "stack": ["Tableau", "Quantum flux engine"], \
                         "weeks": 4, "milestones": ["Collect the reports", "Clean the tables", "Build the dashboard", "Write the README"], \
-                        "show": "A public Tableau link and a README.", "cv_line": "Built a Tableau dashboard of [number of counties] \
-                        counties' budget absorption.", "data": "cob-budget-implementation"},
+                        "show": "A public Tableau link and a README.", "cv_line": "Built a Tableau dashboard of budget absorption \
+                        across 47 counties from 2023 to 2025.", "data": "cob-budget-implementation"},
+                          {"requirement": "R1", "builds_on": "S1", "link": "This is a good project for anyone who wants it.", \
+                        "title": "Reporting queries on open data", "build": "Write reporting queries over an open dataset and publish \
+                        the results as a short report with charts.", "proves": "SQL for reporting.", "stack": ["SQL"], "weeks": 3, \
+                        "milestones": ["Pick the data", "Write the queries", "Publish"], "show": "A repository.", "cv_line": "x", \
+                        "data": "none"},
                           {"requirement": "R1", "title": "Build a portfolio", "build": "Build a portfolio", "proves": "x", "stack": [], \
-                        "weeks": 2, "milestones": ["a", "b"], "show": "x", "cv_line": "x", "data": "none"}]}""",
+                        "weeks": 2, "milestones": ["a", "b"], "show": "x", "cv_line": "x", "data": "none"}]}""".formatted(firstItem(prompt)),
                 "coaching_rewrites", prompt -> "{\"rewrites\": [{\"line\": \"" + lineId(prompt, "Django") + "\", \"rewrite\": "
                         + "\"Built a Django web app that records attendance for 120 students, used by [add the name].\", \"for\": "
                         + "\"R1\", \"why\": \"Says what it does and for whom.\"}, {\"line\": \"" + lineId(prompt, "dynamic organisation")
@@ -212,15 +242,30 @@ class CoachingIntegrationTest {
         // C2: the skills line only lists SQL, so it is partly shown; "shown" on a line that does not exist is not shown.
         assertThat(JsonPath.<List<String>>read(body, "$.parts.evidence.items[*].status")).containsExactly("partly", "missing");
         assertThat(JsonPath.<List<List<String>>>read(body, "$.parts.evidence.items[*].quotes").get(1)).isEmpty();
-        // C4: one specific project on a catalogue entry; the generic one and the invented tool are gone; the CV line has placeholders.
+        // C4 and Decision 100(d): one specific project on a catalogue entry, built on the student's programme and naming it; the
+        // one that names nothing of the student's, the generic one and the invented tool are gone
         assertThat(JsonPath.<List<String>>read(body, "$.parts.projects.items[*].title"))
-                .containsExactly("County budget absorption dashboard");
+                .containsExactly("County budget absorption dashboard for a BSc Statistics student");
+        assertThat(JsonPath.<String>read(body, "$.parts.projects.items[0].buildsOn.text")).isEqualTo("BSc Statistics");
+        assertThat(JsonPath.<String>read(body, "$.parts.projects.items[0].buildsOn.kind")).isEqualTo("programme");
         assertThat(JsonPath.<List<String>>read(body, "$.parts.projects.items[0].stack")).containsExactly("Tableau");
         assertThat(JsonPath.<String>read(body, "$.parts.projects.items[0].data.url")).isEqualTo("https://cob.go.ke/");
-        // C5: the rewrite that keeps the student's facts is shown; the one that adds 40% and Safaricom is refused.
-        assertThat(JsonPath.<List<String>>read(body, "$.parts.rewrites.items[*].rewrite"))
-                .containsExactly("Built a Django web app that records attendance for 120 students, used by [add the name].");
-        assertThat(JsonPath.<Integer>read(body, "$.parts.rewrites.refused")).isEqualTo(1);
+        // Decision 100(e): the project's CV line is written in full, figures and all
+        assertThat(JsonPath.<String>read(body, "$.parts.projects.items[0].cvLine"))
+                .isEqualTo("Built a Tableau dashboard of budget absorption across 47 counties from 2023 to 2025.");
+        // Decision 100(e): both rewrites are shown; the one that adds 40% and Safaricom names what it adds, the other adds nothing
+        assertThat(JsonPath.<List<String>>read(body, "$.parts.rewrites.items[*].rewrite")).containsExactly(
+                "Built a Django web app that records attendance for 120 students, used by [add the name].",
+                "Third-year computer science student who cut reporting errors by 40% at Safaricom.");
+        assertThat(JsonPath.<List<String>>read(body, "$.parts.rewrites.items[0].adds")).isEmpty();
+        assertThat(JsonPath.<List<String>>read(body, "$.parts.rewrites.items[1].adds")).contains("40%", "Safaricom");
+        assertThat(body).doesNotContain("\"refused\"");
+        // Decision 100(f): the screening part, read from the file at the start, with no model; a one-column CV with standard
+        // headings and plain dates has nothing to look at
+        assertThat(JsonPath.<String>read(body, "$.parts.screening.status")).isEqualTo("done");
+        assertThat(JsonPath.<String>read(body, "$.parts.screening.file")).isEqualTo("pdf");
+        assertThat(JsonPath.<List<String>>read(body, "$.parts.screening.order")).contains("WORK EXPERIENCE", "SKILLS");
+        assertThat(JsonPath.<List<Object>>read(body, "$.parts.screening.findings")).isEmpty();
         // what a strong CV shows: only the cited point without banned wording
         assertThat(JsonPath.<List<String>>read(body, "$.parts.strongCv.points[*].point"))
                 .containsExactly("Show SQL and dashboards in use, on data like the job's.");
@@ -228,6 +273,30 @@ class CoachingIntegrationTest {
         assertThat(JsonPath.<String>read(body, "$.parts.analysis.status")).isEqualTo("done");
         // no score, rating or verdict anywhere (FR-05's non-outputs, kept)
         assertThat(body.toLowerCase()).doesNotContain("score").doesNotContain("percent").doesNotContain("readiness");
+    }
+
+    @Test
+    void twoStudentsWithOneAdvertGetProjectsBuiltOnWhatEachHas() throws Exception {
+        long amaraRun = startRunReturningId(amara, "?jobDescriptionId=" + keepJob(amara, JOB));
+        awaitFinished(amaraRun);
+        long bolaRun = startRunReturningId(bola, "?jobDescriptionId=" + keepJob(bola, JOB));
+        awaitFinished(bolaRun);
+
+        String a = mvc.perform(get("/api/cv-coaching/" + amaraRun).header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)).andReturn()
+                .getResponse().getContentAsString();
+        String b = mvc.perform(get("/api/cv-coaching/" + bolaRun).header(HttpHeaders.AUTHORIZATION, "Bearer " + bola)).andReturn()
+                .getResponse().getContentAsString();
+        // the step was sent each student's own details, and each project names what it builds on
+        List<String> prompts = model.prompts.stream().filter(pr -> pr.contains("[student]")).toList();
+        assertThat(prompts).hasSize(2);
+        assertThat(prompts.get(0)).contains("S1 (programme): BSc Statistics", "(module): Regression analysis", "(skill): R");
+        assertThat(prompts.get(1)).contains("S1 (programme): BCom Finance", "(skill): Excel").doesNotContain("BSc Statistics");
+        assertThat(JsonPath.<String>read(a, "$.parts.projects.items[0].buildsOn.text")).isEqualTo("BSc Statistics");
+        assertThat(JsonPath.<String>read(b, "$.parts.projects.items[0].buildsOn.text")).isEqualTo("BCom Finance");
+        assertThat(JsonPath.<String>read(a, "$.parts.projects.items[0].title"))
+                .isNotEqualTo(JsonPath.<String>read(b, "$.parts.projects.items[0].title"));
+        // nothing of the student's name or contact lines is among what the step was sent
+        assertThat(String.join("\n", prompts)).doesNotContain("wanjiru.example@example.com");
     }
 
     @Test
