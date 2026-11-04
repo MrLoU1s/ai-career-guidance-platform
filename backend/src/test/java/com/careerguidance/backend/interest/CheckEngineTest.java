@@ -218,6 +218,9 @@ class CheckEngineTest {
         List<Answered> analyst = List.of(opener(3), activity("A046", "enjoy"), activity("A053", "enjoy"));
         assertThat(ENGINE.leaning(analyst)).first().isEqualTo(InterestType.INVESTIGATIVE);
         assertThat(ENGINE.leaning(analyst)).hasSizeLessThanOrEqualTo(2);
+        // a kind two types name counts for the one it is closest to: work for communities reads as helping, never as creating
+        List<Answered> community = List.of(activity("A041", "enjoy"), activity("A035", "enjoy"));
+        assertThat(ENGINE.leaning(community)).contains(InterestType.SOCIAL).doesNotContain(InterestType.ARTISTIC);
         // answers that lean nowhere give no summary
         assertThat(ENGINE.leaning(List.of(activity("A046", "unsure")))).isEmpty();
     }

@@ -373,9 +373,12 @@ public final class CheckEngine {
         List<InterestType> types = new ArrayList<>(List.of(InterestType.values()));
         double[] score = new double[types.size()];
         for (InterestType t : types) {
-            for (String k : kinds.interestTypes().getOrDefault(String.valueOf(t.code()), List.of())) {
-                int i = kinds.indexOf(k);
-                if (i >= 0) {
+            List<String> named = kinds.interestTypes().getOrDefault(String.valueOf(t.code()), List.of());
+            for (int p = 0; p < named.size(); p++) {
+                int i = kinds.indexOf(named.get(p));
+                // a kind several types name counts only for the type that names it first (its closest), so wanting work for
+                // communities reads as helping, not as creating, which also lists it second
+                if (i >= 0 && firstPlace(named.get(p)) == p) {
                     score[t.ordinal()] += net[i];
                 }
             }
@@ -386,6 +389,18 @@ public final class CheckEngine {
             return c != 0 ? c : Integer.compare(a.ordinal(), b.ordinal());
         });
         return List.copyOf(types.subList(0, Math.min(2, types.size())));
+    }
+
+    /** The earliest place any interest type names this kind at. */
+    private int firstPlace(String kind) {
+        int best = Integer.MAX_VALUE;
+        for (List<String> named : kinds.interestTypes().values()) {
+            int p = named.indexOf(kind);
+            if (p >= 0) {
+                best = Math.min(best, p);
+            }
+        }
+        return best;
     }
 
     /** The words a line is kept in, by rule, so a flip changes them with it. */
