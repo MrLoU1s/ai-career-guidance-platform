@@ -383,8 +383,9 @@ public class CoachingSteps {
             yet. Reply with JSON.
             projects: one for each gap in [gaps], the most important first. requirement: the gap's id. builds_on: the id of the \
             item in [student] the project grows from: something this student has studied, can do or has done. link: one sentence \
-            on how the project builds on that item, naming it. title: a specific title. build: what to build, concretely, in two or \
-            three sentences: the data it uses, what it does, who it is for. proves: which requirement it proves and how. stack: the \
+            on how the project builds on that item, naming it in words, never by its id. title: a specific title. build: what to \
+            build, concretely, in two or three sentences: the data it uses, what it does, who it is for. proves: which requirement \
+            it proves and how. stack: the \
             tools, languages or methods it uses, preferring those the job description names and those the student already has. \
             weeks: a realistic number of weeks for this student working part time. milestones: three to five steps, in order. show: \
             how to show it (a public repository with a README, a short demo video, a written report, a dashboard link). cv_line: \
@@ -487,7 +488,7 @@ public class CoachingSteps {
             int weeks = p.path("weeks").asInt(0);
             List<String> milestones = strings(p.path("milestones"), 200);
             String all = String.join(" ", title, build, proves, show, String.join(" ", milestones));
-            String link = clean(p.path("link").asString(""), 300);
+            String link = withoutIds(clean(p.path("link").asString(""), 300), items);
             Integer from = studentIndex(p.path("builds_on").asString(""), items.size());
             if (gap == null || done.contains(gap.id()) || title.isEmpty() || build.length() < 40 || GENERIC.matcher(title).matches()
                     || GENERIC.matcher(build).matches() || weeks < 1 || weeks > 16 || milestones.size() < 2
@@ -612,7 +613,7 @@ public class CoachingSteps {
             Map<String, Object> r = new LinkedHashMap<>();
             r.put("original", original);
             r.put("rewrite", rewrite);
-            r.put("adds", asWritten(CoachingChecks.addedFacts(original, rewrite, vocabulary), rewrite));
+            r.put("adds", asWritten(CoachingChecks.addedFacts(original, rewrite, vocabulary), rewrite, original));
             String forId = w.path("for").asString("");
             r.put("requirement", ids.contains(forId) ? forId : null);
             String why = clean(w.path("why").asString(""), 200);
@@ -747,18 +748,46 @@ public class CoachingSteps {
         return CoachingChecks.comparable(BULLET.matcher(line).replaceFirst("")).replaceAll("[.;,!]+$", "").strip();
     }
 
-    /** Each fact as the text writes it ("Safaricom", not the compared "safaricom"); one the text does not hold as such is kept. */
-    static List<String> asWritten(List<String> facts, String text) {
+    /**
+     * What a rewrite adds, as the student is shown it (Decision 106(d)): each fact as the rewrite writes it ("Safaricom", not the
+     * compared "safaricom"); a fact the rewrite holds only inside another word ("sql" in "PostgreSQL") is that word's, so it is not
+     * listed again; and one the original holds in another form ("Saturday" for "Saturdays", "QR-code" for "QR codes") adds nothing.
+     * Found in the real-model pass.
+     */
+    static List<String> asWritten(List<String> facts, String rewrite, String original) {
+        String source = " " + CoachingChecks.comparable(original).replaceAll("[^\\p{L}\\p{N}%]+", " ") + " ";
         List<String> out = new ArrayList<>();
         for (String fact : facts) {
             java.util.regex.Matcher m = Pattern.compile("(?iu)(?<![\\p{L}\\p{N}])" + Pattern.quote(fact) + "(?![\\p{L}\\p{N}])")
-                    .matcher(text);
-            String shown = m.find() ? m.group() : fact;
-            if (!out.contains(shown)) {
+                    .matcher(rewrite);
+            if (!m.find()) {
+                continue;
+            }
+            String shown = m.group();
+            String plain = CoachingChecks.comparable(shown).replaceAll("[^\\p{L}\\p{N}%]+", " ").strip();
+            boolean inAnotherForm = source.contains(" " + plain + " ") || source.contains(" " + plain + "s ")
+                    || plain.endsWith("s") && source.contains(" " + plain.substring(0, plain.length() - 1) + " ");
+            if (!inAnotherForm && !out.contains(shown)) {
                 out.add(shown);
             }
         }
         return out;
+    }
+
+    /**
+     * The link sentence without the item ids the model sees ("from S2", "(S3)"), which mean nothing to the student (found in the
+     * real-model pass); any id left is replaced by the item's own words.
+     */
+    static String withoutIds(String link, List<String[]> items) {
+        String s = link.replaceAll("\\s*\\(\\s*S\\d+\\s*\\)", "").replaceAll("\\s+(?:from|in|of|at|on)\\s+S\\d+\\b", "");
+        java.util.regex.Matcher m = Pattern.compile("\\bS(\\d+)\\b").matcher(s);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            int i = Integer.parseInt(m.group(1)) - 1;
+            m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(i >= 0 && i < items.size() ? items.get(i)[1] : ""));
+        }
+        m.appendTail(out);
+        return out.toString().replaceAll("\\s+([,.;])", "$1").replaceAll("\\s{2,}", " ").strip();
     }
 
     /** One line, no control characters, cut to a length. */
