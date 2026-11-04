@@ -313,7 +313,7 @@ class RecordIntegrationTest {
         assertThatThrownBy(() -> splitter.split(amaraId, cv)).isInstanceOf(ConsentRequiredException.class);
         // saving needs no model
         saveEntry(amara, PROJECT);
-        as(amara, get("/api/account/consent")).andExpect(jsonPath("$.version").value(6)).andExpect(jsonPath("$.agreed").value(false));
+        as(amara, get("/api/account/consent")).andExpect(jsonPath("$.version").value(User.CONSENT_VERSION)).andExpect(jsonPath("$.agreed").value(false));
     }
 
     @Test
