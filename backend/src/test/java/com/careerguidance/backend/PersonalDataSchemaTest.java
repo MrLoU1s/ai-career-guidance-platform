@@ -129,15 +129,15 @@ class PersonalDataSchemaTest {
 
         // The check is not vacuous: today's student tables are found by walking the keys, including the two
         // recommendation tables Sprint 2 adds (task 5.3), which hang from the profile, not from users directly, and
-        // the CV reviews of Sprint 3 (task 5.4), whose key to career_records does not cascade and is allowed to.
+        // the student's record of Sprint 7B. (Version 1's cv_reviews were dropped by V26, Decision 110.)
         assertThat(covered(edges)).contains("users", "student_profiles", "password_tokens", "conversations", "messages",
-                "recommendations", "recommendation_items", "cv_reviews", "job_descriptions", "coaching_runs", "student_facts",
+                "recommendations", "recommendation_items", "record_entries", "job_descriptions", "coaching_runs", "student_facts",
                 "student_welcome", "conversation_summaries",
                 "interest_results", "interest_checks", "interest_facets", "interview_sessions");
         // and the pilot's anonymous table is the one table outside the cascade, named above with its reason
         assertThat(covered(edges)).doesNotContain("interest_pilot_responses");
         assertThat(tables).contains("users", "kb_passages", "messages", "career_records", "recommendations",
-                "recommendation_items", "cv_reviews");
+                "recommendation_items", "record_entries").doesNotContain("cv_reviews");
 
         assertThat(problems(tables, edges, HOLDS_NO_STUDENT_DATA)).isEmpty();
     }
@@ -232,8 +232,8 @@ class PersonalDataSchemaTest {
     void aTableWithNoKeyBackToUsersIsReported() {
         List<Edge> edges = List.of(new Edge("conversations", "users", true));
 
-        assertThat(problems(Set.of("users", "conversations", "cv_reviews"), edges, Set.of()))
-                .singleElement().asString().startsWith("cv_reviews is not reached");
+        assertThat(problems(Set.of("users", "conversations", "notes"), edges, Set.of()))
+                .singleElement().asString().startsWith("notes is not reached");
     }
 
     @Test

@@ -362,8 +362,8 @@ keeping its parts. Limits are `app.cv-coaching` in `application.yml` (no environ
 
 Its two data files are `datasets/coaching/vocabulary.json` (the ways of writing one term, added to by hand when a run marks missing
 what a CV shows in other words) and `datasets/coaching/open-data.json` (the open Kenyan data a project may use, checked by the
-documentation repository's `tools/open_data_catalogue.py --check`, with `--live` to ask each address). The old `cv_reviews` table is
-kept, read by nothing, and still deleted with its account; dropping it is a later decision.
+documentation repository's `tools/open_data_catalogue.py --check`, with `--live` to ask each address). The old `cv_reviews` table
+(version 1's one-call reviews) was dropped by V26 (Decision 110).
 
 **Since Sprint 7A (Decisions 100(d) to (f) and 106)** the project step is also sent the student's programme, modules and declared
 skills from the profile and up to 12 of the CV's lines (masked, as everything sent is); a project that does not name what of the
