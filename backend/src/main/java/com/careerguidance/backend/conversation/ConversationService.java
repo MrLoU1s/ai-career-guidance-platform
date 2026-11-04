@@ -113,14 +113,14 @@ public class ConversationService {
     public MessageView afterInterestCheck(long userId, long conversationId, boolean done) {
         Conversation conversation = owned(userId, conversationId);
         Reply reply = assistant.afterInterestCheck(userId, ConversationState.from(conversation.getState()), done);
-        return tx.execute(status -> {
+        return placed(conversation.getId(), tx.execute(status -> {
             Conversation current = conversations.findById(conversation.getId()).orElseThrow(ConversationNotFoundException::new);
             Message stored = messages.save(Message.fromAssistant(current.getId(), reply.text(), reply.grounding(),
                     withState(reply.meta(), reply.state()), Instant.now()).follows(current.getHeadMessageId()));
             current.moveHead(stored.getId());
             current.changeState(reply.state().toMap());
-            return MessageView.of(stored, register);
-        });
+            return stored;
+        }));
     }
 
     public List<ConversationView> list(long userId) {
@@ -288,13 +288,13 @@ public class ConversationService {
             Conversation current = conversations.findById(conversationId).orElseThrow(ConversationNotFoundException::new);
             return baseAt(current, question.getParentMessageId(), messages.findByConversationIdOrderByIdAsc(conversationId));
         }, question.getContent().strip(), listener));
-        return tx.execute(status -> {
+        return placed(conversationId, tx.execute(status -> {
             Message stored = messages.save(Message.fromAssistant(conversationId, reply.text(), reply.grounding(),
                     withState(reply.meta(), reply.state()), reply.trace(), Instant.now()).follows(question.getId()));
             moveHeadTo(userId, conversationId, stored.getId(), reply.state(), true);
             countGaps(reply);
-            return MessageView.of(stored, register);
-        });
+            return stored;
+        }));
     }
 
     /**
@@ -391,14 +391,24 @@ public class ConversationService {
 
     private MessageView storeTurn(long userId, Conversation conversation, Long parentId, String question, Instant askedAt, Reply reply,
             boolean branch) {
-        return tx.execute(status -> {
+        return placed(conversation.getId(), tx.execute(status -> {
             Message asked = messages.save(Message.fromStudent(conversation.getId(), question, null, askedAt).follows(parentId));
             Message stored = messages.save(Message.fromAssistant(conversation.getId(), reply.text(), reply.grounding(),
                     withState(reply.meta(), reply.state()), reply.trace(), Instant.now()).follows(asked.getId()));
             moveHeadTo(userId, conversation.getId(), stored.getId(), reply.state(), branch);
             countGaps(reply);
-            return MessageView.of(stored, register);
-        });
+            return stored;
+        }));
+    }
+
+    /**
+     * The stored answer as the screen sees it, with its place in the tree (its versions, whether it was stopped and whether it can be
+     * written again): what the stream's last event and the plain reply carry, the same as the message list then shows.
+     */
+    private MessageView placed(long conversationId, Message stored) {
+        Conversation conversation = conversations.findById(conversationId).orElseThrow(ConversationNotFoundException::new);
+        return view(conversation).stream().filter(m -> m.messageId().equals(stored.getId())).findFirst()
+                .orElseGet(() -> MessageView.of(stored, register));
     }
 
     /** Moves the head and the conversation's state; a new branch takes back what memory wrote from the old one (E3 plan §5.6 to §5.8). */

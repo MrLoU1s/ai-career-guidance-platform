@@ -279,7 +279,9 @@ class ConversationBranchesIntegrationTest {
         };
         mvc.perform(post("/api/conversations/" + conversation + "/messages").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"question\": \"What goes in a CV?\"}")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.content").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("120,000"))));
+                .andExpect(jsonPath("$.content").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("120,000"))))
+                // the reply itself says so, as the stream's last event does (found on the real-model pass)
+                .andExpect(jsonPath("$.stopped").value(true)).andExpect(jsonPath("$.regenerable").value(true));
         String shown = messages(amara, conversation);
         assertThat(JsonPath.<Boolean>read(shown, "$[1].stopped")).isTrue();
         assertThat(JsonPath.<Boolean>read(shown, "$[1].regenerable")).isTrue();
