@@ -140,9 +140,16 @@ public class CvSplitter {
             out.put("end", skill ? null : found(e.path("end").asString(""), source, RecordEntries.MAX_DATE));
             List<String> lines = new ArrayList<>();
             if (!skill) {
+                // found on the laptop's real-model pass: the model copied the entry's own title and date lines in as its points
+                List<String> own = new ArrayList<>(List.of(title));
+                for (String field : List.of("organisation", "start", "end")) {
+                    if (out.get(field) instanceof String value) {
+                        own.add(value);
+                    }
+                }
                 for (JsonNode l : e.path("lines")) {
                     String line = found(l.asString(""), source, RecordEntries.MAX_LINE);
-                    if (line != null && !lines.contains(line) && !line.equals(title) && lines.size() < RecordEntries.MAX_LINES) {
+                    if (line != null && !lines.contains(line) && !onlyItsOwnFields(line, own) && lines.size() < RecordEntries.MAX_LINES) {
                         lines.add(line);
                     }
                 }
@@ -155,6 +162,22 @@ public class CvSplitter {
             }
         }
         return kept;
+    }
+
+    /**
+     * Whether a line says nothing beyond the entry's own title, organisation and dates ("BSc Statistics, Strathmore University";
+     * "Sept 2023 - 2027"): such a line is the entry's heading, not one of its points.
+     */
+    static boolean onlyItsOwnFields(String line, List<String> own) {
+        String rest = CoachingChecks.comparable(line);
+        List<String> longestFirst = new ArrayList<>(own.stream().map(CoachingChecks::comparable).toList());
+        longestFirst.sort((a, b) -> b.length() - a.length());
+        for (String field : longestFirst) {
+            if (!field.isEmpty()) {
+                rest = rest.replace(field, " ");
+            }
+        }
+        return rest.replaceAll("[^\\p{L}\\p{N}]+", "").replaceAll("^(?:at|in|to|the|of|for|and|present)+$", "").isEmpty();
     }
 
     /** The field tidied and checked against the CV's text; null when it is empty, too long, or not what the CV says. */
