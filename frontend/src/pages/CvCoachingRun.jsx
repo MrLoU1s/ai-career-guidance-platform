@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
-import { getCoachingRun, startConversation } from '../api.js'
+import { addCoachingProject, getCoachingRun, startConversation } from '../api.js'
+import { ADDED_TO_CV, ADD_TO_CV, RECORD_LINK, addedToVersion } from '../recordText.js'
 import { ErrorMessage, TextLink, secondaryButtonClass } from '../components/ui.jsx'
 import {
   ANALYSIS_NOTE,
@@ -58,6 +59,36 @@ import {
 import { describe } from '../errors.js'
 
 const panelClass = 'flex flex-col gap-4 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft'
+
+// FR-13 rule 7: "Add to my CV" saves this project to the record as suggested (and to the job's CV when the run was for one), on the
+// press only.
+function AddToCv({ index }) {
+  const { coachingRunId } = useParams()
+  const [state, setState] = useState({ status: 'idle', message: null })
+  async function add() {
+    setState({ status: 'saving', message: null })
+    try {
+      const added = await addCoachingProject(Number(coachingRunId), index)
+      setState({ status: 'added', message: added.version ? addedToVersion(added.version.name) : ADDED_TO_CV })
+    } catch (error) {
+      setState({ status: 'idle', message: describe(error) })
+    }
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      {state.status === 'added' ? (
+        <p>
+          {state.message} <TextLink to="/cv-coaching/record">{RECORD_LINK}</TextLink>
+        </p>
+      ) : (
+        <button type="button" className={`${secondaryButtonClass} self-start`} disabled={state.status === 'saving'} onClick={add}>
+          {ADD_TO_CV}
+        </button>
+      )}
+      {state.status !== 'added' && <ErrorMessage>{state.message}</ErrorMessage>}
+    </div>
+  )
+}
 
 // One coaching run (v2 plan 6.11; Decision 98, C6). While it runs the screen reads it again every few seconds and shows each part the
 // moment it is stored; leaving and coming back loses nothing. Everything shown is the server's, as sent, as plain text through React's
@@ -222,7 +253,7 @@ function PartBody({ name, part, run }) {
         <>
           {part.items.length === 0 && <p className="text-muted-ink">{NO_GAPS}</p>}
           <ul className="flex flex-col gap-6">
-            {part.items.map((p) => (
+            {part.items.map((p, index) => (
               <li key={p.requirement} className="flex flex-col gap-2 break-words">
                 <h4 className="text-lg font-semibold">{p.title}</h4>
                 <p className="text-muted-ink">{PROJECT_FOR(textOf(p.requirement))}</p>
@@ -260,6 +291,7 @@ function PartBody({ name, part, run }) {
                     </p>
                   </div>
                 )}
+                <AddToCv index={index} />
                 {p.data && (
                   <p>
                     <span className="font-semibold">{DATA_FROM}:</span>{' '}

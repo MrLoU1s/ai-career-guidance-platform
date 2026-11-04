@@ -41,6 +41,7 @@ import com.careerguidance.backend.llm.BudgetReachedException;
 import com.careerguidance.backend.llm.ConsentRequiredException;
 import com.careerguidance.backend.memory.Memory;
 import com.careerguidance.backend.memory.MemoryStore;
+import com.careerguidance.backend.record.RecordEntries;
 import com.careerguidance.backend.recommendation.RecommenderRules;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -81,6 +82,12 @@ public class InterviewSessions {
     private final ExecutorService executor;
     private final InterviewProperties limits;
     private final Clock clock;
+    private RecordEntries record;
+
+    /** The student's record (FR-13), whose projects a session may ask about; set by the wiring, null in a test that needs none. */
+    public void setRecord(RecordEntries record) {
+        this.record = record;
+    }
 
     public InterviewSessions(InterviewPlanner planner, InterviewCoach coach, InterviewFormats formats, JobDescriptions jobs,
             InputScreen screen, MemoryStore memory, GenerationGuard guard, RecommenderRules careerRules, JdbcTemplate jdbc,
@@ -111,6 +118,14 @@ public class InterviewSessions {
      * @throws Preparing the student already has a session being prepared
      */
     public long start(long userId, String careerId, Long jobDescriptionId, String exampleKind) {
+        return start(userId, careerId, jobDescriptionId, exampleKind, false);
+    }
+
+    /**
+     * @param includeProjects ask about the student's own projects too (Decision 100(h); FR-13 rule 16); ignored when the record holds
+     *        none
+     */
+    public long start(long userId, String careerId, Long jobDescriptionId, String exampleKind, boolean includeProjects) {
         if (careerId == null || careerId.isBlank()) {
             throw new CareerNotSelectable();
         }
@@ -132,6 +147,9 @@ public class InterviewSessions {
             if (kind != null) {
                 progress.put("exampleKind", kind);
             }
+            if (includeProjects) {
+                progress.put("includeProjects", true);
+            }
             id = jdbc.queryForObject("INSERT INTO interview_sessions (user_id, career_id, job_description_id, job_title, job_text, status, "
                     + "progress, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'PREPARING', CAST(? AS jsonb), ?, ?) "
                     + "RETURNING interview_session_id", Long.class, userId, career.careerId(),
@@ -141,18 +159,27 @@ public class InterviewSessions {
         // remembered for later conversations, when the student's memory is on (item M3)
         memory.noteCareer(userId, MemoryStore.Topic.INTERVIEW_PRACTISED, career.careerId(), "interview-session:" + id);
         long sessionId = id;
-        executor.submit(() -> prepare(sessionId, userId, career, field, job, kind));
+        executor.submit(() -> prepare(sessionId, userId, career, field, job, kind, includeProjects));
         return sessionId;
     }
 
     /** The preparation job. Never throws: a step's failure is the session's, in the student's words. */
     void prepare(long sessionId, long userId, Career career, InterviewFormats.Field field, JobDescriptions.Full job, String exampleKind) {
+        prepare(sessionId, userId, career, field, job, exampleKind, false);
+    }
+
+    void prepare(long sessionId, long userId, Career career, InterviewFormats.Field field, JobDescriptions.Full job, String exampleKind,
+            boolean includeProjects) {
         long started = System.nanoTime();
         String jobText = job == null ? null : job.text();
         try {
             List<Requirement> requirements = planner.requirements(userId, career, jobText);
             stage(sessionId, "questions");
             List<Map<String, Object>> blueprint = planner.blueprint(userId, career, field, requirements, jobText, exampleKind);
+            if (includeProjects && record != null) {
+                // FR-13 rule 16: a question on each of up to two of the student's projects, worded by rule, its points fixed below
+                blueprint = InterviewPlanner.withProjects(blueprint, record.projects(userId), requirements, field);
+            }
             stage(sessionId, "points");
             InterviewPlanner.Points points = planner.points(userId, career, requirements, blueprint, jobText,
                     job == null ? null : job.title());
@@ -561,6 +588,10 @@ public class InterviewSessions {
             out.put("type", q.get("type"));
             out.put("formatName", q.get("formatName"));
             out.put("formatSources", q.get("formatSources"));
+            if (q.get("project") instanceof Map<?, ?> project) {
+                // the screen names the project and says when it is not marked built (FR-13 rule 16)
+                out.put("project", Map.of("title", project.get("title"), "status", project.get("status")));
+            }
             if (q.get("requirement") != null) {
                 out.put("requirement", requirementText.get((String) q.get("requirement")));
                 out.put("requirementQuote", requirementQuote.get((String) q.get("requirement")));

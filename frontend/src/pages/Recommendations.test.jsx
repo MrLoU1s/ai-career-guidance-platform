@@ -409,6 +409,7 @@ describe('"Practise an interview" (UC-04 link; G-c point 7 and acceptance test 2
     'GET /api/job-descriptions': reply(200, []),
     'GET /api/interviews': reply(200, { sessions: [], earlier: [] }),
     'GET /api/interviews/progress': reply(200, { sessions: 0, practised: [], returning: [] }),
+    'GET /api/record': reply(200, { entries: [], stories: [], maxEntries: 60 }),
   })
 
   it('opens interview practice with that career chosen, and starts nothing', async () => {

@@ -67,9 +67,14 @@ public class CoachingSteps {
     /**
      * What the project step knows of the student (Decision 100(d)): the programme and modules and the declared skills from the
      * profile, and the CV's own lines, masked as everything sent is. The profile holds no level or year of study: the CV's lines
-     * carry it when the student wrote it. The record of Sprint 7B adds its entries here.
+     * carry it when the student wrote it. Since Sprint 7B the student's record adds its entries (FR-13 rule 15), one line each, the
+     * education entries carrying the year of study when the student wrote it.
      */
-    public record Student(String programme, List<String> courses, List<String> skills, List<String> cvLines) {
+    public record Student(String programme, List<String> courses, List<String> skills, List<String> cvLines, List<String> record) {
+
+        public Student(String programme, List<String> courses, List<String> skills, List<String> cvLines) {
+            this(programme, courses, skills, cvLines, List.of());
+        }
 
         public static Student none() {
             return new Student(null, List.of(), List.of(), List.of());
@@ -398,6 +403,9 @@ public class CoachingSteps {
     /** The CV lines the project step is shown, at most. */
     static final int MAX_STUDENT_LINES = 12;
 
+    /** The record's entries the project step is shown, at most (FR-13 rule 15). */
+    public static final int MAX_RECORD_LINES = 10;
+
     /** The student's items as the project step numbers them (S1...): what a project may build on, each with its kind. */
     static List<String[]> studentItems(Student student) {
         List<String[]> items = new ArrayList<>();
@@ -407,6 +415,8 @@ public class CoachingSteps {
         student.courses().stream().limit(8).forEach(c -> items.add(new String[] {"module", clean(c, 120)}));
         student.skills().stream().limit(12).forEach(k -> items.add(new String[] {"skill", clean(k, 80)}));
         student.cvLines().stream().limit(MAX_STUDENT_LINES).forEach(l -> items.add(new String[] {"CV line", clean(l, 200)}));
+        (student.record() == null ? List.<String>of() : student.record()).stream().limit(MAX_RECORD_LINES)
+                .forEach(r -> items.add(new String[] {"record entry", clean(r, 200)}));
         items.removeIf(item -> item[1].isEmpty());
         return items;
     }
@@ -423,7 +433,7 @@ public class CoachingSteps {
      * or more that is not a common word (or a short name such as SQL or R), whole or by its first five letters, appears in it. A
      * project that names nothing of the student's could be handed to anyone, and is not shown.
      */
-    static boolean names(String item, String text) {
+    public static boolean names(String item, String text) {
         String haystack = " " + CoachingChecks.comparable(text).replaceAll("[^\\p{L}\\p{N}+#]+", " ") + " ";
         for (String raw : item.split("[^\\p{L}\\p{N}+#]+")) {
             String word = raw.toLowerCase(Locale.ROOT);
@@ -754,6 +764,11 @@ public class CoachingSteps {
      * listed again; and one the original holds in another form ("Saturday" for "Saturdays", "QR-code" for "QR codes") adds nothing.
      * Found in the real-model pass.
      */
+    /** {@link #asWritten}, for a CV version's rewrite of one line (FR-13 rule 10): the same rule, so the two never disagree. */
+    public static List<String> addsAsWritten(List<String> facts, String rewrite, String original) {
+        return asWritten(facts, rewrite, original);
+    }
+
     static List<String> asWritten(List<String> facts, String rewrite, String original) {
         String source = " " + CoachingChecks.comparable(original).replaceAll("[^\\p{L}\\p{N}%]+", " ") + " ";
         List<String> out = new ArrayList<>();

@@ -23,6 +23,7 @@ import com.careerguidance.backend.knowledge.RetrievalService;
 import com.careerguidance.backend.memory.MemoryStore;
 import com.careerguidance.backend.recommendation.RecommenderRules;
 import com.careerguidance.backend.websearch.WebSearchService;
+import com.careerguidance.backend.record.RecordEntries;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -61,9 +62,11 @@ class InterviewConfig {
     @Bean
     InterviewSessions interviewSessions(InterviewPlanner planner, InterviewCoach coach, InterviewFormats formats, JobDescriptions jobs,
             InputScreen screen, MemoryStore memory, GenerationGuard guard, RecommenderRules careerRules, JdbcTemplate jdbc,
-            JsonMapper json, ExecutorService interviewExecutor, InterviewProperties limits, Clock clock) {
-        return new InterviewSessions(planner, coach, formats, jobs, screen, memory, guard, careerRules, jdbc, json, interviewExecutor,
-                limits, clock);
+            JsonMapper json, ExecutorService interviewExecutor, InterviewProperties limits, Clock clock, RecordEntries record) {
+        InterviewSessions sessions = new InterviewSessions(planner, coach, formats, jobs, screen, memory, guard, careerRules, jdbc,
+                json, interviewExecutor, limits, clock);
+        sessions.setRecord(record);
+        return sessions;
     }
 
     /** Sessions a restart interrupted are failed once the platform is up. */

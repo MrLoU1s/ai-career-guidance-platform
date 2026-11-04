@@ -14,11 +14,13 @@ public class AssistantFlows {
     private final OnboardingFlow onboarding;
     private final ExplorationFlow exploration;
     private final CvCoachingFlow coaching;
+    private final RecordFlow record;
 
-    public AssistantFlows(OnboardingFlow onboarding, ExplorationFlow exploration, CvCoachingFlow coaching) {
+    public AssistantFlows(OnboardingFlow onboarding, ExplorationFlow exploration, CvCoachingFlow coaching, RecordFlow record) {
         this.onboarding = onboarding;
         this.exploration = exploration;
         this.coaching = coaching;
+        this.record = record;
     }
 
     /** The flow the conversation is in, or null when it is plain guidance (or in a flow this version does not have). */
@@ -28,6 +30,9 @@ public class AssistantFlows {
         }
         if (ExplorationFlow.NAME.equals(state.flow())) {
             return exploration;
+        }
+        if (RecordFlow.NAME.equals(state.flow())) {
+            return record;
         }
         return CvCoachingFlow.NAME.equals(state.flow()) ? coaching : null;
     }
@@ -58,6 +63,9 @@ public class AssistantFlows {
         }
         if (CvCoachingFlow.NAME.equals(flow)) {
             return coaching.begin(userId, coachingRunId);
+        }
+        if (RecordFlow.NAME.equals(flow)) {
+            return record.begin(ConversationState.empty());
         }
         throw new IllegalArgumentException("unknown flow: " + flow);
     }

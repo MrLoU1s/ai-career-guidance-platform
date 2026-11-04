@@ -119,6 +119,13 @@ class PersonalDataSchemaTest {
         assertThat(jdbc.queryForObject("SELECT confdeltype FROM pg_constraint WHERE conrelid = 'interview_sessions'::regclass "
                 + "AND confrelid = 'job_descriptions'::regclass", String.class)).isEqualTo("n");
         edges.removeIf(edge -> edge.child().equals("interview_sessions") && edge.parent().equals("job_descriptions"));
+        // FR-13 (V25): a CV version names a kept job description, and a coaching run the version it coached; deleting the job
+        // description or the version only clears the link, because the version and the run each cascade from users themselves.
+        for (String[] link : List.of(new String[] {"cv_versions", "job_descriptions"}, new String[] {"coaching_runs", "cv_versions"})) {
+            assertThat(jdbc.queryForObject("SELECT confdeltype FROM pg_constraint WHERE conrelid = ?::regclass AND confrelid = "
+                    + "?::regclass", String.class, link[0], link[1])).as(link[0] + " -> " + link[1]).isEqualTo("n");
+            edges.removeIf(edge -> edge.child().equals(link[0]) && edge.parent().equals(link[1]));
+        }
 
         // The check is not vacuous: today's student tables are found by walking the keys, including the two
         // recommendation tables Sprint 2 adds (task 5.3), which hang from the profile, not from users directly, and

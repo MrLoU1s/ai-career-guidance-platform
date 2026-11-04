@@ -7,6 +7,8 @@ import {
   getProfile,
   getStarters,
   keepInterestFacets,
+  saveRecordEntry,
+  setProjectStatus,
   listConversations,
   rememberNote,
   saveProfile,
@@ -209,6 +211,15 @@ export function Guidance() {
     // a line about the work the student enjoys (Decision 95(f)): kept on the profile, and in memory when memory is on
     if (card?.action === 'KEEP_FACET') {
       await keepInterestFacets([card.facet])
+      return 'added'
+    }
+    // FR-13: an entry for the record, or a project's status, saved through the record's own endpoints with their limits
+    if (card?.action === 'ADD_RECORD_ENTRY') {
+      await saveRecordEntry(card.entry, 'conversation')
+      return 'added'
+    }
+    if (card?.action === 'SET_PROJECT_STATUS') {
+      await setProjectStatus(card.entryId, card.status)
       return 'added'
     }
     const { changed, request } = applyChange(await getProfile(), card)

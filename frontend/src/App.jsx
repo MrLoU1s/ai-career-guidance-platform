@@ -12,6 +12,7 @@ import { AdminPersonalData } from './pages/AdminPersonalData.jsx'
 import { CreateAccount } from './pages/CreateAccount.jsx'
 import { CvCoaching } from './pages/CvCoaching.jsx'
 import { CvCoachingRun } from './pages/CvCoachingRun.jsx'
+import { CvVersion } from './pages/CvVersion.jsx'
 import { Dashboard } from './pages/Dashboard.jsx'
 import { ForgotPassword } from './pages/ForgotPassword.jsx'
 import { Guidance } from './pages/Guidance.jsx'
@@ -21,6 +22,7 @@ import { InterviewEarlier } from './pages/InterviewEarlier.jsx'
 import { InterviewSession } from './pages/InterviewSession.jsx'
 import { Profile } from './pages/Profile.jsx'
 import { Recommendations } from './pages/Recommendations.jsx'
+import { Record } from './pages/Record.jsx'
 import { SetPassword } from './pages/SetPassword.jsx'
 import { SignIn } from './pages/SignIn.jsx'
 import { Sources } from './pages/Sources.jsx'
@@ -93,6 +95,9 @@ export function App() {
               <Route path="/sources" element={<Sources />} />
               <Route path="/recommendations" element={<Recommendations />} />
               <Route path="/cv-coaching" element={<CvCoaching />} />
+              {/* FR-13: the record and the CVs built from it, under CV coaching (Decision 108(a)); before the run's own route */}
+              <Route path="/cv-coaching/record" element={<Record />} />
+              <Route path="/cv-coaching/cv/:versionId" element={<CvVersion />} />
               <Route path="/cv-coaching/:coachingRunId" element={<CvCoachingRun />} />
               {/* The old address, kept so a bookmark or an old message's link still arrives (Decision 98). */}
               <Route path="/cv-review/*" element={<Navigate to="/cv-coaching" replace />} />

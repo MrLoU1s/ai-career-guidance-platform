@@ -1,0 +1,261 @@
+package com.careerguidance.backend.record;
+
+import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.careerguidance.backend.account.FieldRejectedException;
+import com.careerguidance.backend.cvcoaching.CoachingController;
+import com.careerguidance.backend.cvcoaching.CoachingProperties;
+import com.careerguidance.backend.cvcoaching.CoachingRuns;
+import com.careerguidance.backend.record.RecordEntries.Entry;
+
+import jakarta.servlet.http.HttpServletRequest;
+
+/**
+ * FR-13, student only: the record (entries, a split CV, "Add to my CV", kept stories) and the CV versions (make, change, reword a
+ * line, coach, download). Everything is the caller's own, from the token's subject; another student's is a 404 (NFR-05). A download's
+ * name, contact details and referees arrive in the request body, make the file and are dropped: nothing here stores or logs them
+ * (FR-13 rule 11), and the file is not kept. A CV to split is the raw body, as coaching takes it (Decision 58, R1).
+ */
+@RestController
+@PreAuthorize("hasRole('STUDENT')")
+public class RecordController {
+
+    /** The most a download's details may hold, so a request cannot make a file without end. */
+    static final int MAX_NAME = 100;
+    static final int MAX_CONTACT = 5;
+    static final int MAX_DETAIL = 150;
+    static final int MAX_REFEREES = 4;
+    static final int MAX_REFEREE_LINES = 4;
+
+    private final RecordEntries record;
+    private final CvVersions versions;
+    private final RecordSources sources;
+    private final CvSplitter splitter;
+    private final CvLineRewriter rewriter;
+    private final CoachingRuns runs;
+    private final long maxBytes;
+
+    public RecordController(RecordEntries record, CvVersions versions, RecordSources sources, CvSplitter splitter,
+            CvLineRewriter rewriter, CoachingRuns runs, CoachingProperties limits) {
+        this.record = record;
+        this.versions = versions;
+        this.sources = sources;
+        this.splitter = splitter;
+        this.rewriter = rewriter;
+        this.runs = runs;
+        this.maxBytes = limits.maxBytes().toBytes();
+    }
+
+    // ---- the record --------------------------------------------------------------------------------------------------------
+
+    /** The record, the stories that could be added to it, and the limits the screen shows. */
+    @GetMapping("/api/record")
+    public Map<String, Object> record(@AuthenticationPrincipal Jwt token) {
+        long userId = ownerOf(token);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("entries", record.list(userId));
+        out.put("stories", sources.stories(userId));
+        out.put("maxEntries", RecordEntries.MAX_ENTRIES);
+        return out;
+    }
+
+    /** An entry the student pressed Save on; {@code source} is form, conversation, cv or story (form when absent). */
+    @PostMapping("/api/record/entries")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Entry create(@AuthenticationPrincipal Jwt token, @RequestBody Map<String, Object> body) {
+        Object from = body.get("source");
+        String source = from == null ? "form" : String.valueOf(from);
+        if (!RecordEntries.SAVED_FROM.contains(source)) {
+            throw new FieldRejectedException("source", "Choose form, conversation, cv or story.");
+        }
+        return record.create(ownerOf(token), RecordEntries.inputOf(body), source, null);
+    }
+
+    @PutMapping("/api/record/entries/{entryId}")
+    public Entry update(@AuthenticationPrincipal Jwt token, @PathVariable long entryId, @RequestBody Map<String, Object> body) {
+        return record.update(ownerOf(token), entryId, RecordEntries.inputOf(body));
+    }
+
+    public record Status(String status) {
+    }
+
+    @PutMapping("/api/record/entries/{entryId}/status")
+    public Entry status(@AuthenticationPrincipal Jwt token, @PathVariable long entryId, @RequestBody Status status) {
+        return record.setStatus(ownerOf(token), entryId, status == null ? null : status.status());
+    }
+
+    @DeleteMapping("/api/record/entries/{entryId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@AuthenticationPrincipal Jwt token, @PathVariable long entryId) {
+        record.delete(ownerOf(token), entryId);
+    }
+
+    /** An uploaded CV divided into proposed entries (FR-13 rule 5); none is stored. */
+    @PostMapping("/api/record/split")
+    public Map<String, Object> split(@AuthenticationPrincipal Jwt token, HttpServletRequest request) throws IOException {
+        return Map.of("entries", splitter.split(ownerOf(token), CoachingController.bounded(request, maxBytes)));
+    }
+
+    public record FromCoaching(Long coachingRunId, Integer project) {
+    }
+
+    /** "Add to my CV" on a coaching project (FR-13 rule 7). */
+    @PostMapping("/api/record/from-coaching")
+    @ResponseStatus(HttpStatus.CREATED)
+    public RecordSources.Added fromCoaching(@AuthenticationPrincipal Jwt token, @RequestBody FromCoaching body) {
+        if (body == null || body.coachingRunId() == null || body.project() == null) {
+            throw new FieldRejectedException("project", "Choose a project from a coaching run.");
+        }
+        return sources.fromCoaching(ownerOf(token), body.coachingRunId(), body.project());
+    }
+
+    // ---- the versions ------------------------------------------------------------------------------------------------------
+
+    @GetMapping("/api/cv-versions")
+    public List<CvVersions.Version> versions(@AuthenticationPrincipal Jwt token) {
+        return versions.list(ownerOf(token));
+    }
+
+    @PostMapping("/api/cv-versions")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CvVersions.Version createVersion(@AuthenticationPrincipal Jwt token, @RequestBody CvVersions.Spec spec) {
+        return versions.create(ownerOf(token), spec);
+    }
+
+    /** The version, its entries as this version words them, and the notice's projects (those not marked built). */
+    @GetMapping("/api/cv-versions/{versionId}")
+    public Map<String, Object> version(@AuthenticationPrincipal Jwt token, @PathVariable long versionId) {
+        CvVersions.Document document = versions.document(ownerOf(token), versionId);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("version", document.version());
+        out.put("entries", document.entries());
+        out.put("notBuilt", notBuilt(document));
+        return out;
+    }
+
+    @PutMapping("/api/cv-versions/{versionId}")
+    public CvVersions.Version updateVersion(@AuthenticationPrincipal Jwt token, @PathVariable long versionId,
+            @RequestBody CvVersions.Spec spec) {
+        return versions.update(ownerOf(token), versionId, spec);
+    }
+
+    @DeleteMapping("/api/cv-versions/{versionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteVersion(@AuthenticationPrincipal Jwt token, @PathVariable long versionId) {
+        versions.delete(ownerOf(token), versionId);
+    }
+
+    /** @param entryId the entry whose line is reworded, or null for the version's profile statement; @param line its index */
+    public record RewriteRequest(Long entryId, Integer line) {
+    }
+
+    /** One line reworded on request (FR-13 rule 10); shown, not saved: "Use this" saves it through the version's update. */
+    @PostMapping("/api/cv-versions/{versionId}/rewrite")
+    public CvLineRewriter.Rewrite rewrite(@AuthenticationPrincipal Jwt token, @PathVariable long versionId,
+            @RequestBody RewriteRequest body) {
+        long userId = ownerOf(token);
+        CvVersions.Document document = versions.document(userId, versionId);
+        String jobText = versions.jobText(userId, document.version());
+        if (body == null || body.entryId() == null) {
+            String profile = document.version().profile();
+            if (profile == null) {
+                throw new FieldRejectedException("profile", "Write a profile statement first.");
+            }
+            return rewriter.rewrite(userId, profile, null, jobText);
+        }
+        Entry entry = document.entries().stream().filter(e -> e.id() == body.entryId()).findFirst()
+                .orElseThrow(RecordEntries.NotFound::new);
+        int index = body.line() == null ? -1 : body.line();
+        if (index < 0 || index >= entry.lines().size()) {
+            throw new FieldRejectedException("line", "Choose one of the entry's lines.");
+        }
+        String context = entry.kind() + ": " + entry.title() + (entry.organisation() == null ? "" : ", " + entry.organisation());
+        return rewriter.rewrite(userId, entry.lines().get(index), context, jobText);
+    }
+
+    /** Coaches the version (FR-13 rule 13): laid out with no name or contact details, then FR-05's path; returns the run's id. */
+    @PostMapping("/api/cv-versions/{versionId}/coach")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public Map<String, Long> coach(@AuthenticationPrincipal Jwt token, @PathVariable long versionId,
+            @RequestParam(name = "careerId", required = false) String careerId) {
+        long userId = ownerOf(token);
+        CvVersions.Document document = versions.document(userId, versionId);
+        byte[] file = CvPdf.render(CvLayout.blocks(document, null));
+        return Map.of("coachingRunId", runs.startFromVersion(userId, file, careerId, document.version().jobDescriptionId(), versionId));
+    }
+
+    /**
+     * The file, made now and not kept (FR-13 rules 9 and 11). The details in the body go into the file and nowhere else.
+     *
+     * @param format {@code pdf} (the default) or {@code docx}
+     */
+    @PostMapping("/api/cv-versions/{versionId}/file")
+    public ResponseEntity<byte[]> file(@AuthenticationPrincipal Jwt token, @PathVariable long versionId,
+            @RequestParam(name = "format", required = false) String format, @RequestBody CvLayout.Details details) {
+        CvLayout.Details checked = check(details);
+        CvVersions.Document document = versions.document(ownerOf(token), versionId);
+        List<CvLayout.Block> blocks = CvLayout.blocks(document, checked);
+        boolean word = "docx".equals(format);
+        byte[] bytes = word ? CvDocx.render(blocks) : CvPdf.render(blocks);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(word ? MediaType.parseMediaType(
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document") : MediaType.APPLICATION_PDF);
+        headers.setContentDisposition(ContentDisposition.attachment().filename(word ? "cv.docx" : "cv.pdf").build());
+        headers.setCacheControl("no-store");
+        return new ResponseEntity<>(bytes, headers, HttpStatus.OK);
+    }
+
+    /** The details within their limits; the name is required. No value is echoed back in a refusal. */
+    static CvLayout.Details check(CvLayout.Details details) {
+        String name = details == null ? "" : RecordEntries.oneLine(details.name());
+        if (name.isEmpty()) {
+            throw new FieldRejectedException("name", "Type your name as it should appear on the CV.");
+        }
+        if (name.length() > MAX_NAME) {
+            throw new FieldRejectedException("name", "At most " + MAX_NAME + " characters.");
+        }
+        List<String> contact = details.contact() == null ? List.of() : details.contact();
+        if (contact.size() > MAX_CONTACT || contact.stream().anyMatch(c -> c != null && c.length() > MAX_DETAIL)) {
+            throw new FieldRejectedException("contact", "At most " + MAX_CONTACT + " contact details of " + MAX_DETAIL
+                    + " characters each.");
+        }
+        List<List<String>> referees = details.referees() == null ? List.of() : details.referees();
+        if (referees.size() > MAX_REFEREES || referees.stream().anyMatch(r -> r != null && (r.size() > MAX_REFEREE_LINES
+                || r.stream().anyMatch(l -> l != null && l.length() > MAX_DETAIL)))) {
+            throw new FieldRejectedException("referees", "At most " + MAX_REFEREES + " referees of " + MAX_REFEREE_LINES
+                    + " lines each.");
+        }
+        return new CvLayout.Details(name, contact, referees);
+    }
+
+    /** The projects of a version not marked built: what the notice at download is about (FR-13 rule 12). */
+    static List<Map<String, Object>> notBuilt(CvVersions.Document document) {
+        return document.entries().stream().filter(e -> "project".equals(e.kind()) && !"built".equals(e.status()))
+                .map(e -> Map.<String, Object>of("id", e.id(), "title", e.title(), "status", e.status())).toList();
+    }
+
+    private static long ownerOf(Jwt token) {
+        return Long.parseLong(token.getSubject());
+    }
+}

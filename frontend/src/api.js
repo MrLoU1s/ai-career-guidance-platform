@@ -313,10 +313,15 @@ async function readEvents(body, { onStatus, onDelta, onReset, heard, opened }) {
 // turns the screen had shown (`seen`), so the same answer sent twice over a stalling connection is stored once; it is not one of the
 // reads that try twice. Everything is the caller's own; another student's session is a 404 with the server's own words.
 export const TURN_TIMEOUT_MS = 90_000
-export const startInterview = ({ careerId, jobDescriptionId = null, exampleKind = '' }) =>
+export const startInterview = ({ careerId, jobDescriptionId = null, exampleKind = '', includeProjects = false }) =>
   request('/interviews', {
     method: 'POST',
-    body: { careerId, ...(jobDescriptionId ? { jobDescriptionId } : {}), ...(exampleKind ? { exampleKind } : {}) },
+    body: {
+      careerId,
+      ...(jobDescriptionId ? { jobDescriptionId } : {}),
+      ...(exampleKind ? { exampleKind } : {}),
+      ...(includeProjects ? { includeProjects: true } : {}),
+    },
   })
 export const listInterviews = () => request('/interviews')
 export const getInterviewProgress = () => request('/interviews/progress')
@@ -463,3 +468,67 @@ export const lookUpPerson = (email) => request('/admin/personal-data/lookup', { 
 export const deleteStudent = (id) => request(`/admin/students/${encodeURIComponent(id)}`, { method: 'DELETE' })
 export const purgeStudents = (expectedCount) =>
   request('/admin/students/purge', { method: 'POST', body: { expectedCount } })
+
+// FR-13: the student's record and the CVs built from it. Every entry is saved only by the student's own press.
+export const getRecord = () => request('/record')
+// source: 'form' | 'conversation' | 'cv' | 'story'
+export const saveRecordEntry = (entry, source = 'form') =>
+  request('/record/entries', { method: 'POST', body: { ...entry, source } })
+export const updateRecordEntry = (id, entry) =>
+  request(`/record/entries/${encodeURIComponent(id)}`, { method: 'PUT', body: entry })
+export const setProjectStatus = (id, status) =>
+  request(`/record/entries/${encodeURIComponent(id)}/status`, { method: 'PUT', body: { status } })
+export const deleteRecordEntry = (id) => request(`/record/entries/${encodeURIComponent(id)}`, { method: 'DELETE' })
+// A CV divided into proposed entries; nothing is stored (FR-13 rule 5). The model reads it, so it may take a while.
+export const splitCv = (file) => request('/record/split', { method: 'POST', file, timeoutMs: ANSWER_TIMEOUT_MS })
+// "Add to my CV" on project `project` (its index) of a coaching run (FR-13 rule 7).
+export const addCoachingProject = (coachingRunId, project) =>
+  request('/record/from-coaching', { method: 'POST', body: { coachingRunId, project } })
+export const listCvVersions = () => request('/cv-versions')
+export const createCvVersion = (spec) => request('/cv-versions', { method: 'POST', body: spec })
+export const getCvVersion = (id) => request(`/cv-versions/${encodeURIComponent(id)}`)
+export const updateCvVersion = (id, spec) => request(`/cv-versions/${encodeURIComponent(id)}`, { method: 'PUT', body: spec })
+export const deleteCvVersion = (id) => request(`/cv-versions/${encodeURIComponent(id)}`, { method: 'DELETE' })
+// entryId null rewords the profile statement; `line` is the line's index in the entry.
+export const rewriteCvLine = (id, entryId, line) =>
+  request(`/cv-versions/${encodeURIComponent(id)}/rewrite`, { method: 'POST', body: { entryId, line }, timeoutMs: ANSWER_TIMEOUT_MS })
+export const coachCvVersion = (id, careerId = null) =>
+  request(`/cv-versions/${encodeURIComponent(id)}/coach${careerId ? `?careerId=${encodeURIComponent(careerId)}` : ''}`, {
+    method: 'POST',
+  })
+
+// The file (FR-13 rule 11): the name, contact details and referees go in this one request and nowhere else. Returns a Blob.
+export async function downloadCv(id, format, details) {
+  const session = loadSession()
+  if (session === null) {
+    sessionEnded()
+    throw new ApiError('http', 401, null)
+  }
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS)
+  let response
+  try {
+    response = await fetch(`/api/cv-versions/${encodeURIComponent(id)}/file?format=${format === 'docx' ? 'docx' : 'pdf'}`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/pdf, application/vnd.openxmlformats-officedocument.wordprocessingml.document, application/problem+json',
+        Authorization: `Bearer ${session.accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(details),
+      signal: controller.signal,
+    })
+  } catch (error) {
+    throw new ApiError(error?.name === 'AbortError' ? 'timeout' : 'network')
+  } finally {
+    clearTimeout(timer)
+  }
+  if (!response.ok) {
+    if (response.status === 401) {
+      sessionEnded()
+    }
+    const text = await response.text()
+    throw problem(response.status, text ? safeJson(text) : null)
+  }
+  return response.blob()
+}

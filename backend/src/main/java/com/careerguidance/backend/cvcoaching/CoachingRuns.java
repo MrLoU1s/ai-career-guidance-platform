@@ -33,6 +33,7 @@ import com.careerguidance.backend.profile.StudentProfile;
 import com.careerguidance.backend.profile.StudentProfileRepository;
 import com.careerguidance.backend.recommendation.CareerExplanations;
 import com.careerguidance.backend.recommendation.RecommenderRules;
+import com.careerguidance.backend.record.RecordEntries;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -67,10 +68,19 @@ public class CoachingRuns {
     private final ExecutorService executor;
     private final CoachingProperties limits;
     private final Clock clock;
+    private final RecordEntries record;
 
     public CoachingRuns(CoachingSteps steps, CvText reader, JobDescriptions jobs, CareerExplanations careerGap,
             RecommenderRules careerRules, MemoryStore memory, StudentProfileRepository profiles, JdbcTemplate jdbc, JsonMapper json,
             ExecutorService executor, CoachingProperties limits, Clock clock) {
+        this(steps, reader, jobs, careerGap, careerRules, memory, profiles, jdbc, json, executor, limits, clock, null);
+    }
+
+    /** @param record the student's record (FR-13), read into the project step; null reads none */
+    public CoachingRuns(CoachingSteps steps, CvText reader, JobDescriptions jobs, CareerExplanations careerGap,
+            RecommenderRules careerRules, MemoryStore memory, StudentProfileRepository profiles, JdbcTemplate jdbc, JsonMapper json,
+            ExecutorService executor, CoachingProperties limits, Clock clock, RecordEntries record) {
+        this.record = record;
         this.steps = steps;
         this.reader = reader;
         this.jobs = jobs;
@@ -92,6 +102,18 @@ public class CoachingRuns {
      * @throws RunInProgress the student already has a run going
      */
     public long start(long userId, byte[] file, String careerId, Long jobDescriptionId) {
+        return start(userId, file, careerId, jobDescriptionId, null);
+    }
+
+    /**
+     * Coaches a CV the platform laid out from the student's record (FR-13 rule 13): the file has no name or contact details, so the
+     * analysis does not look for them and says why; the run records the version it came from.
+     */
+    public long startFromVersion(long userId, byte[] file, String careerId, Long jobDescriptionId, long cvVersionId) {
+        return start(userId, file, careerId, jobDescriptionId, cvVersionId);
+    }
+
+    private long start(long userId, byte[] file, String careerId, Long jobDescriptionId, Long cvVersionId) {
         boolean hasCareer = careerId != null && !careerId.isBlank();
         if (!hasCareer && jobDescriptionId == null) {
             throw new NoTarget();
@@ -102,7 +124,7 @@ public class CoachingRuns {
         Instant now = clock.instant();
         Map<String, Object> parts = new LinkedHashMap<>();
         // What the CV shows is read by rule at once (Decision 75): it needs no model.
-        parts.put("analysis", done(Map.of("analysis", CvAnalysis.analyse(text))));
+        parts.put("analysis", done(Map.of("analysis", CvAnalysis.analyse(text, cvVersionId != null))));
         // How screening software may read the file (Decision 100(f)): by rule, from the file while it is in memory; the file is not kept.
         try {
             parts.put("screening", done(ScreeningRead.read(file, text, limits.maxBytes().toBytes())));
@@ -119,10 +141,10 @@ public class CoachingRuns {
                 throw new RunInProgress();
             }
             id = jdbc.queryForObject("INSERT INTO coaching_runs (user_id, career_id, job_description_id, job_title, job_text, cv_text, "
-                    + "status, parts, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'RUNNING', CAST(? AS jsonb), ?, ?) "
+                    + "status, parts, created_at, updated_at, cv_version_id) VALUES (?, ?, ?, ?, ?, ?, 'RUNNING', CAST(? AS jsonb), ?, ?, ?) "
                     + "RETURNING coaching_run_id", Long.class, userId, career == null ? null : career.careerId(),
                     job == null ? null : job.jobDescriptionId(), job == null ? null : job.title(), job == null ? null : job.text(),
-                    text, json.writeValueAsString(parts), Timestamp.from(now), Timestamp.from(now));
+                    text, json.writeValueAsString(parts), Timestamp.from(now), Timestamp.from(now), cvVersionId);
         }
         if (career != null) {
             // remembered for later conversations, when the student's memory is on (item M3)
@@ -270,13 +292,15 @@ public class CoachingRuns {
                 lines.add(l);
             }
         }
+        // FR-13 rule 15: the student's record, one line an entry, neutralised, so a project can build on what they entered there
+        List<String> entries = record == null ? List.of() : record.forPrompt(userId, CoachingSteps.MAX_RECORD_LINES);
         if (profile == null) {
-            return new CoachingSteps.Student(null, List.of(), List.of(), List.copyOf(lines));
+            return new CoachingSteps.Student(null, List.of(), List.of(), List.copyOf(lines), entries);
         }
         String programme = profile.getCourseHistory() == null ? null : profile.getCourseHistory().programme();
         List<String> courses = profile.getCourseHistory() == null || profile.getCourseHistory().courses() == null ? List.of()
                 : profile.getCourseHistory().courses();
-        return new CoachingSteps.Student(programme, courses, List.copyOf(profile.getDeclaredSkills()), List.copyOf(lines));
+        return new CoachingSteps.Student(programme, courses, List.copyOf(profile.getDeclaredSkills()), List.copyOf(lines), entries);
     }
 
     static Map<String, Object> requirementView(Requirement r) {

@@ -187,6 +187,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, CoachingExceptions.NotFound.MESSAGE);
     }
 
+    /** No such record entry or CV version for this student; another student's looks exactly the same (FR-13; NFR-05). */
+    @ExceptionHandler(com.careerguidance.backend.record.RecordEntries.NotFound.class)
+    ProblemDetail handleRecordNotFound(com.careerguidance.backend.record.RecordEntries.NotFound ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, com.careerguidance.backend.record.RecordEntries.NotFound.MESSAGE);
+    }
+
+    /** A CV that could not be divided into entries, or a line no usable rewrite came back for; nothing was saved (FR-13). */
+    @ExceptionHandler(com.careerguidance.backend.record.CvSplitter.Unusable.class)
+    ProblemDetail handleRecordUnusable(com.careerguidance.backend.record.CvSplitter.Unusable ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
+    }
+
     /** Coaching needs a career or a job description to coach against. */
     @ExceptionHandler(CoachingExceptions.NoTarget.class)
     ProblemDetail handleNoTarget(CoachingExceptions.NoTarget ex) {

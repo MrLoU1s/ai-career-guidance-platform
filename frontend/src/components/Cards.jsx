@@ -27,6 +27,8 @@ import { describe } from '../errors.js'
 import { FACET_DECLINED, FACET_KEEP, FACET_KEPT } from '../interestText.js'
 import { REMEMBERED, REMEMBER_BUTTON, REMEMBER_DECLINED, RULES_IN, RULES_OUT } from '../memoryText.js'
 import { ErrorMessage, TextLink, secondaryButtonClass } from './ui.jsx'
+import { EntrySummary } from './EntrySummary.jsx'
+import { KIND_OPTIONS, STATUS_BUTTON, STATUS_LABELS } from '../recordText.js'
 
 // Cards under an answer (item A3): data the server built from its own records, drawn here in the design system's tokens and
 // never as prose. A recommendation card shows what the Recommendations screen shows and no more: no score, percentage, label
@@ -35,7 +37,18 @@ import { ErrorMessage, TextLink, secondaryButtonClass } from './ui.jsx'
 // The changes to the profile a card may offer; a card with any other action is not drawn.
 // REMEMBER keeps a note in the student's own words (item M3), through the memory endpoint rather than the profile; KEEP_FACET keeps
 // a line about the work the student enjoys (Decision 95(f)), through the interest check's facets endpoint.
-const OFFERS = ['ADD_SKILLS', 'ADD_INTERESTS', 'SET_PROGRAMME', 'SET_ROUTES', 'SET_ASPIRATION', 'REMEMBER', 'KEEP_FACET']
+// ADD_RECORD_ENTRY and SET_PROJECT_STATUS change the student's record (FR-13), through its own endpoints, on the press only.
+const OFFERS = [
+  'ADD_SKILLS',
+  'ADD_INTERESTS',
+  'SET_PROGRAMME',
+  'SET_ROUTES',
+  'SET_ASPIRATION',
+  'REMEMBER',
+  'KEEP_FACET',
+  'ADD_RECORD_ENTRY',
+  'SET_PROJECT_STATUS',
+]
 
 const list = (value) => (Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [])
 
@@ -242,13 +255,27 @@ function ConfirmCard({ card, onConfirm }) {
       {remember && card.rulesOut?.length > 0 && (
         <p className="text-sm">{RULES_OUT}{card.rulesOut.map((career) => career.title).join(', ')}</p>
       )}
+      {card.action === 'ADD_RECORD_ENTRY' && card.entry && (
+        <div className="text-sm">
+          <p>{KIND_OPTIONS[card.entry.kind] ?? card.entry.kind}{card.entry.status ? ` · ${STATUS_LABELS[card.entry.status]}` : ''}</p>
+          <EntrySummary entry={card.entry} />
+        </div>
+      )}
       {remember && card.rulesIn?.length > 0 && (
         <p className="text-sm">{RULES_IN}{card.rulesIn.map((career) => career.title).join(', ')}</p>
       )}
       {!done && (
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={add} disabled={state.status === 'saving' || !onConfirm} className={secondaryButtonClass}>
-            {state.status === 'saving' ? CONFIRM_SAVING : remember ? REMEMBER_BUTTON : facet ? FACET_KEEP : CONFIRM_ADD}
+            {state.status === 'saving'
+              ? CONFIRM_SAVING
+              : remember
+                ? REMEMBER_BUTTON
+                : facet
+                  ? FACET_KEEP
+                  : card.action === 'SET_PROJECT_STATUS'
+                    ? STATUS_BUTTON
+                    : CONFIRM_ADD}
           </button>
           <button
             type="button"

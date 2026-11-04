@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 
 import {
   getInterviewProgress,
+  getRecord,
   keepJobDescription,
   listCareers,
   listInterviews,
@@ -12,6 +13,7 @@ import {
 } from '../api.js'
 import { ErrorMessage, PrimaryButton, inputClass, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
+import { INCLUDE_PROJECTS, INCLUDE_PROJECTS_HELP } from '../recordText.js'
 import {
   ADD_JOB,
   CAREER_LABEL,
@@ -67,6 +69,16 @@ export function Interview() {
   const [careerId, setCareerId] = useState('')
   const [jobId, setJobId] = useState('')
   const [exampleKind, setExampleKind] = useState('')
+  // FR-13 rule 16: offered only when the record holds a project
+  const [hasProjects, setHasProjects] = useState(false)
+  const [includeProjects, setIncludeProjects] = useState(false)
+  useEffect(() => {
+    // read after a tick, so a screen whose record cannot be read still starts a session without projects
+    Promise.resolve()
+      .then(() => getRecord())
+      .then((record) => setHasProjects(record.entries.some((entry) => entry.kind === 'project')))
+      .catch(() => setHasProjects(false))
+  }, [])
   const [careers, setCareers] = useState({ state: 'loading', items: [], error: null })
   const [jobs, setJobs] = useState({ state: 'loading', items: [], error: null })
   const [sessions, setSessions] = useState({ state: 'loading', items: [], earlier: [], error: null })
@@ -149,7 +161,12 @@ export function Interview() {
     setAlert(null)
     setStarting(true)
     try {
-      const created = await startInterview({ careerId, jobDescriptionId: jobId === '' ? null : Number(jobId), exampleKind })
+      const created = await startInterview({
+        careerId,
+        jobDescriptionId: jobId === '' ? null : Number(jobId),
+        exampleKind,
+        includeProjects: hasProjects && includeProjects,
+      })
       navigate(`/interview/${created.interviewSessionId}`)
     } catch (error) {
       setAlert(describe(error))
@@ -273,6 +290,22 @@ export function Interview() {
             </label>
           ))}
         </fieldset>
+        {hasProjects && (
+          <label htmlFor="include-projects" className="flex min-h-11 items-start gap-2">
+            <input
+              id="include-projects"
+              type="checkbox"
+              checked={includeProjects}
+              onChange={(event) => setIncludeProjects(event.target.checked)}
+              disabled={starting}
+              className="mt-1 size-4 shrink-0 accent-primary"
+            />
+            <span>
+              <span className="font-semibold">{INCLUDE_PROJECTS}</span>
+              <span className="block text-sm text-muted-ink">{INCLUDE_PROJECTS_HELP}</span>
+            </span>
+          </label>
+        )}
         <div>
           <PrimaryButton type="submit" disabled={careerId === '' || starting}>
             {starting ? STARTING : START}

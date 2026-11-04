@@ -11,6 +11,6 @@ import jakarta.validation.constraints.Pattern;
  * @param coachingRunId the coaching run to discuss, for {@code cv-coaching} (Decision 98)
  */
 public record StartRequest(
-        @Pattern(regexp = "onboarding|exploration|cv-coaching", message = "Unknown flow.") String flow,
+        @Pattern(regexp = "onboarding|exploration|cv-coaching|record", message = "Unknown flow.") String flow,
         Long coachingRunId) {
 }

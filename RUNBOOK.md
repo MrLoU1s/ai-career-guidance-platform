@@ -378,6 +378,28 @@ a deployed run has the part:
     docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
       -c "SELECT coaching_run_id, parts->'screening'->>'status' FROM coaching_runs ORDER BY coaching_run_id DESC LIMIT 3"
 
+## The student's record and the CV (FR-13; Decisions 100(g), (h) and 108)
+
+**Since Sprint 7B** a student keeps a record (`/api/record`; `record_entries`, V25): education, work, projects, activities, skills and
+certifications, each saved only on the student's press, from the form, a split CV, the guided conversation (flow `record`, its card
+`ADD_RECORD_ENTRY`), a kept story, or "Add to my CV" on a coaching project (`/api/record/from-coaching`, saved as `suggested` and added
+to the job's version, made if missing). A project's status (`suggested`, `started`, `built`) changes only on the student's press. CV
+versions (`/api/cv-versions`; `cv_versions`, V25) choose and order entries and hold the student's profile statement and any line
+reworded on request (`.../rewrite`, use `coaching`, shown and saved only on "Use this"). The file (`.../file?format=pdf|docx`) is laid
+out by code in one column of black Times New Roman (PDFBox's built-in Times; Word built from its parts) and made on each download; the
+name, contact details and referees arrive in that request's body, go into the file and nowhere else: they are never stored or logged,
+and nothing here should ever be added that logs a request body. "Coach this CV" (`.../coach`) lays the version out with no details and
+starts an ordinary coaching run (`coaching_runs.cv_version_id` records which), whose analysis skips the contact checks. A split CV
+(`/api/record/split`, use `coaching`) sends only the lines from the first recognised heading on and keeps nothing. Limits are in code
+(`RecordEntries`, `CvVersions`): 60 entries and 20 versions a student. The record joins the project step, interview practice's project
+questions (`includeProjects`), "What it would take" (N-8) and the assistant's tools `get_record`, `propose_record_entry` and
+`propose_project_status` (cards only). Consent version 6 names the record: every account agrees again at its next sign-in. To see that
+a deployment has the tables and that the routes are guarded:
+
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
+      -c "SELECT (SELECT count(*) FROM record_entries) AS entries, (SELECT count(*) FROM cv_versions) AS versions"
+    curl -s -o /dev/null -w "%{http_code}\n" https://careers.stream.sarl/api/record     # 401 without a token
+
 ## Interview practice (Decisions 97 and 99)
 
 **A practice session is its own record** (`/api/interviews`; `interview_sessions`, V21), no longer a conversation. Starting one for an

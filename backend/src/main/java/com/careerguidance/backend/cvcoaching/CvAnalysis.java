@@ -125,13 +125,29 @@ public final class CvAnalysis {
 
     /** Reads the CV's text (the lines {@link CvText} extracted) and returns what it shows and what to look at. */
     public static Result analyse(String text) {
+        return analyse(text, false);
+    }
+
+    /** What a CV built on the platform says in place of the contact findings: its details are typed at download (FR-13 rule 13). */
+    public static final String DETAILS_AT_DOWNLOAD = "This CV was built on the platform: your name and contact details are added "
+            + "when you download it, so they were not checked here.";
+
+    /**
+     * @param detailsAtDownload the CV was laid out from the student's record with no name or contact details (FR-13 rule 13), so the
+     *        contact checks are not made and {@link #DETAILS_AT_DOWNLOAD} is said instead
+     */
+    public static Result analyse(String text, boolean detailsAtDownload) {
         List<String> lines = List.of(text.replace("\r", "").split("\n", -1));
         List<Heading> headings = headingsOf(lines);
         List<String> shows = new ArrayList<>();
         List<Check> checks = new ArrayList<>();
 
         sectionsShown(headings, shows);
-        contact(lines, headings, shows, checks);
+        if (detailsAtDownload) {
+            shows.add(DETAILS_AT_DOWNLOAD);
+        } else {
+            contact(lines, headings, shows, checks);
+        }
         introduction(lines, headings, shows, checks);
         education(lines, headings, shows, checks);
         experience(lines, headings, shows, checks);
@@ -159,6 +175,15 @@ public final class CvAnalysis {
             out.add(Map.entry(h.label().text, h.line()));
         }
         return out;
+    }
+
+    /**
+     * The index of the first line read as a standard section heading in the text's lines, or -1 when none is (FR-13 rule 5: a CV split
+     * into record entries sends the model only what follows it, so not the name and contact lines above).
+     */
+    public static int firstHeadingIndex(String text) {
+        List<Heading> headings = headingsOf(List.of(text.replace("\r", "").split("\n", -1)));
+        return headings.isEmpty() ? -1 : headings.get(0).index();
     }
 
     private static List<Heading> headingsOf(List<String> lines) {

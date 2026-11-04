@@ -1,0 +1,583 @@
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router'
+
+import {
+  coachCvVersion,
+  deleteCvVersion,
+  downloadCv,
+  getCvVersion,
+  getRecord,
+  listJobDescriptions,
+  rewriteCvLine,
+  updateCvVersion,
+} from '../api.js'
+import {
+  ErrorMessage,
+  Notice,
+  PrimaryButton,
+  TextLink,
+  destructiveButtonClass,
+  inputClass,
+  secondaryButtonClass,
+} from '../components/ui.jsx'
+import { describe } from '../errors.js'
+import * as T from '../recordText.js'
+import { EntrySummary } from '../components/EntrySummary.jsx'
+
+const panelClass = 'flex max-w-2xl flex-col gap-4 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft'
+
+// Where the download's details are kept: this browser only (FR-13 rule 11; Decision 108(f)). Never sent anywhere but the file request.
+export const DETAILS_KEY = 'careerguidance.cvDetails'
+const EMPTY_DETAILS = {
+  name: '',
+  phone: '',
+  email: '',
+  town: '',
+  link: '',
+  onRequest: true,
+  referees: [{}, {}],
+}
+
+export function loadDetails() {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(DETAILS_KEY) ?? 'null')
+    return stored && typeof stored === 'object' ? { ...EMPTY_DETAILS, ...stored } : EMPTY_DETAILS
+  } catch {
+    return EMPTY_DETAILS
+  }
+}
+
+/** What the file request carries: the name, the contact line's parts and the referees' lines; nothing else. */
+export function detailsBody(details) {
+  const referees = details.onRequest
+    ? []
+    : details.referees
+        .map((r) => [r.name, r.role, r.contact].map((part) => (part ?? '').trim()).filter(Boolean))
+        .filter((r) => r.length > 0)
+  return {
+    name: details.name.trim(),
+    contact: [details.phone, details.email, details.town, details.link].map((part) => part.trim()).filter(Boolean),
+    referees,
+  }
+}
+
+const SECTIONS = [
+  ['Education', 'education'],
+  ['Work experience', 'work'],
+  ['Projects', 'project'],
+  ['Activities', 'activity'],
+  ['Certifications', 'certification'],
+  ['Skills', 'skill'],
+]
+
+/** The CV as code will lay it out, with placeholders for the details typed at download. */
+function Preview({ profile, entries }) {
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-border-tint bg-surface p-4" style={{ fontFamily: 'serif' }}>
+      <p className="text-lg font-semibold">{T.PREVIEW_NAME}</p>
+      <p className="text-sm">{T.PREVIEW_CONTACT}</p>
+      {profile?.trim() && (
+        <>
+          <p className="mt-2 border-b border-ink font-semibold">Profile</p>
+          <p className="text-sm">{profile}</p>
+        </>
+      )}
+      {SECTIONS.map(([heading, kind]) => {
+        const held = entries.filter((entry) => entry.kind === kind)
+        if (held.length === 0) {
+          return null
+        }
+        return (
+          <div key={kind} className="flex flex-col gap-1">
+            <p className="mt-2 border-b border-ink font-semibold">{heading}</p>
+            {kind === 'skill' ? (
+              <p className="text-sm">{held.map((entry) => entry.title).join(', ')}</p>
+            ) : (
+              held.map((entry) => <EntrySummary key={entry.id} entry={entry} />)
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+// One CV version (FR-13): its entries chosen and ordered, its profile statement, lines reworded on request, the notice for projects
+// not built, the download with the details typed here, and coaching on the result.
+export function CvVersion() {
+  const { versionId } = useParams()
+  const navigate = useNavigate()
+  const [loaded, setLoaded] = useState({ state: 'loading', error: null })
+  const [all, setAll] = useState([])
+  const [jobs, setJobs] = useState([])
+  const [name, setName] = useState('')
+  const [jobId, setJobId] = useState('')
+  const [profile, setProfile] = useState('')
+  const [chosen, setChosen] = useState([])
+  const [wording, setWording] = useState({})
+  const [savedVersion, setSavedVersion] = useState(null)
+  const [status, setStatus] = useState(null)
+  const [failure, setFailure] = useState(null)
+  const [rewrite, setRewrite] = useState(null)
+  const [details, setDetails] = useState(loadDetails)
+  const [downloading, setDownloading] = useState(false)
+  const [downloadError, setDownloadError] = useState(null)
+
+  async function load() {
+    try {
+      const [version, record] = await Promise.all([getCvVersion(versionId), getRecord()])
+      setAll(record.entries)
+      setName(version.version.name)
+      setJobId(version.version.jobDescriptionId ? String(version.version.jobDescriptionId) : '')
+      setProfile(version.version.profile ?? '')
+      setChosen(version.version.entries)
+      setWording(version.version.wording ?? {})
+      setSavedVersion(version)
+      setLoaded({ state: 'ready', error: null })
+    } catch (error) {
+      setLoaded({ state: 'failed', error: describe(error) })
+    }
+  }
+
+  useEffect(() => {
+    load()
+    listJobDescriptions()
+      .then(setJobs)
+      .catch(() => setJobs([]))
+  }, [versionId])
+
+  const byId = Object.fromEntries(all.map((entry) => [entry.id, entry]))
+  const held = chosen
+    .map((id) => byId[id])
+    .filter(Boolean)
+    .map((entry) => (wording[String(entry.id)] ? { ...entry, lines: wording[String(entry.id)] } : entry))
+  const notBuilt = held.filter((entry) => entry.kind === 'project' && entry.status !== 'built')
+
+  function spec(overrides = {}) {
+    return {
+      name,
+      jobDescriptionId: jobId ? Number(jobId) : null,
+      profile,
+      entries: chosen,
+      wording,
+      ...overrides,
+    }
+  }
+
+  async function save(overrides) {
+    setFailure(null)
+    setStatus(null)
+    try {
+      await updateCvVersion(versionId, spec(overrides))
+      setStatus(T.SAVED)
+      await load()
+    } catch (error) {
+      setFailure(describe(error) ?? Object.values(error?.fieldErrors ?? {})[0] ?? null)
+    }
+  }
+
+  function toggle(id) {
+    setChosen((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]))
+  }
+
+  function move(id, step) {
+    setChosen((current) => {
+      const index = current.indexOf(id)
+      const next = index + step
+      if (index < 0 || next < 0 || next >= current.length) {
+        return current
+      }
+      const copy = [...current]
+      copy.splice(index, 1)
+      copy.splice(next, 0, id)
+      return copy
+    })
+  }
+
+  async function reword(entry, line) {
+    setRewrite({ entryId: entry?.id ?? null, line, state: 'loading' })
+    try {
+      const written = await rewriteCvLine(versionId, entry?.id ?? null, line)
+      setRewrite({
+        entryId: entry?.id ?? null,
+        line,
+        state: 'ready',
+        ...written,
+      })
+    } catch (error) {
+      setRewrite({
+        entryId: entry?.id ?? null,
+        line,
+        state: 'failed',
+        error: describe(error),
+      })
+    }
+  }
+
+  async function useRewrite() {
+    if (rewrite.entryId === null) {
+      setProfile(rewrite.rewrite)
+      await save({ profile: rewrite.rewrite })
+    } else {
+      const entry = held.find((e) => e.id === rewrite.entryId)
+      const lines = [...entry.lines]
+      lines[rewrite.line] = rewrite.rewrite
+      const next = { ...wording, [String(entry.id)]: lines }
+      setWording(next)
+      await save({ wording: next })
+    }
+    setRewrite(null)
+  }
+
+  async function undoWording(entry) {
+    const next = { ...wording }
+    delete next[String(entry.id)]
+    setWording(next)
+    await save({ wording: next })
+  }
+
+  function setDetail(field) {
+    return (event) => setDetails((current) => ({ ...current, [field]: event.target.value }))
+  }
+
+  function setReferee(index, field) {
+    return (event) =>
+      setDetails((current) => {
+        const referees = current.referees.map((r, i) => (i === index ? { ...r, [field]: event.target.value } : r))
+        return { ...current, referees }
+      })
+  }
+
+  async function download(format) {
+    setDownloadError(null)
+    if (!details.name.trim()) {
+      setDownloadError(T.NAME_NEEDED)
+      return
+    }
+    setDownloading(true)
+    try {
+      window.localStorage.setItem(DETAILS_KEY, JSON.stringify(details))
+      const blob = await downloadCv(versionId, format, detailsBody(details))
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = format === 'docx' ? 'cv.docx' : 'cv.pdf'
+      link.click()
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      setDownloadError(describe(error) ?? Object.values(error?.fieldErrors ?? {})[0] ?? null)
+    } finally {
+      setDownloading(false)
+    }
+  }
+
+  function forget() {
+    window.localStorage.removeItem(DETAILS_KEY)
+    setDetails(EMPTY_DETAILS)
+    setStatus(T.FORGOTTEN)
+  }
+
+  async function coach() {
+    setFailure(null)
+    try {
+      const started = await coachCvVersion(versionId)
+      navigate(`/cv-coaching/${started.coachingRunId}`)
+    } catch (error) {
+      setFailure(describe(error))
+    }
+  }
+
+  async function remove() {
+    try {
+      await deleteCvVersion(versionId)
+      navigate('/cv-coaching/record')
+    } catch (error) {
+      setFailure(describe(error))
+    }
+  }
+
+  if (loaded.state === 'loading') {
+    return <p>…</p>
+  }
+  if (loaded.state === 'failed') {
+    return <ErrorMessage>{loaded.error}</ErrorMessage>
+  }
+
+  const savedJob = savedVersion?.version?.jobDescriptionId ?? null
+
+  return (
+    <div className="flex flex-col gap-6">
+      <TextLink to="/cv-coaching/record">{T.BACK_TO_RECORD}</TextLink>
+      <h1 className="text-3xl">{name}</h1>
+      <ErrorMessage>{failure}</ErrorMessage>
+      <div aria-live="polite">{status && <p>{status}</p>}</div>
+
+      <section className={panelClass} aria-labelledby="version-details">
+        <h2 id="version-details" className="sr-only">
+          {T.VERSION_NAME}
+        </h2>
+        <label className="flex flex-col gap-1">
+          {T.VERSION_NAME}
+          <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
+        </label>
+        <label className="flex flex-col gap-1">
+          {T.VERSION_JOB}
+          <select className={inputClass} value={jobId} onChange={(e) => setJobId(e.target.value)}>
+            <option value="">{T.VERSION_NO_JOB}</option>
+            {jobs.map((job) => (
+              <option key={job.jobDescriptionId} value={job.jobDescriptionId}>
+                {job.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1">
+          {T.PROFILE_LABEL}
+          <textarea
+            className={inputClass}
+            rows={3}
+            maxLength={600}
+            value={profile}
+            onChange={(e) => setProfile(e.target.value)}
+          />
+          <span className="text-sm">{T.PROFILE_HELP}</span>
+        </label>
+        {savedVersion?.version?.profile && (
+          <button type="button" className={`${secondaryButtonClass} self-start`} onClick={() => reword(null, 0)}>
+            {T.REWORD}
+          </button>
+        )}
+        {rewrite?.entryId === null && <RewriteBox rewrite={rewrite} onUse={useRewrite} onKeep={() => setRewrite(null)} />}
+      </section>
+
+      <section className={panelClass} aria-labelledby="version-entries">
+        <h2 id="version-entries" className="text-xl">
+          {T.ENTRIES_HEADING}
+        </h2>
+        <p className="text-sm">{T.ENTRIES_HELP}</p>
+        {[...held, ...all.filter((entry) => !chosen.includes(entry.id))].map((entry) => {
+          const included = chosen.includes(entry.id)
+          return (
+            <div key={entry.id} className="flex flex-col gap-2 rounded-lg border border-border-tint p-3">
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={included} onChange={() => toggle(entry.id)} />
+                <span>
+                  {T.KIND_OPTIONS[entry.kind]}: {entry.title}
+                </span>
+              </label>
+              {included && (
+                <>
+                  <div className="flex gap-2">
+                    <button type="button" className={secondaryButtonClass} onClick={() => move(entry.id, -1)}>
+                      {T.MOVE_UP}
+                    </button>
+                    <button type="button" className={secondaryButtonClass} onClick={() => move(entry.id, 1)}>
+                      {T.MOVE_DOWN}
+                    </button>
+                  </div>
+                  {wording[String(entry.id)] && (
+                    <p className="text-sm">
+                      {T.REWORDED}{' '}
+                      <button type="button" className="underline" onClick={() => undoWording(entry)}>
+                        {T.UNDO_WORDING}
+                      </button>
+                    </p>
+                  )}
+                  {savedVersion?.version?.entries?.includes(entry.id) &&
+                    entry.lines.map((line, index) => (
+                      <div key={index} className="flex flex-col gap-1">
+                        <p className="text-sm">• {line}</p>
+                        <button
+                          type="button"
+                          className={`${secondaryButtonClass} self-start text-sm`}
+                          onClick={() => reword(entry, index)}
+                        >
+                          {rewrite?.entryId === entry.id && rewrite?.line === index && rewrite.state === 'loading'
+                            ? T.REWORDING
+                            : T.REWORD}
+                        </button>
+                        {rewrite?.entryId === entry.id && rewrite?.line === index && (
+                          <RewriteBox rewrite={rewrite} onUse={useRewrite} onKeep={() => setRewrite(null)} />
+                        )}
+                      </div>
+                    ))}
+                </>
+              )}
+            </div>
+          )
+        })}
+        <div className="flex flex-wrap gap-2">
+          <PrimaryButton type="button" onClick={() => save()}>
+            {T.SAVE_VERSION}
+          </PrimaryButton>
+          <button type="button" className={destructiveButtonClass} onClick={remove}>
+            {T.DELETE_VERSION}
+          </button>
+        </div>
+      </section>
+
+      <section className={panelClass} aria-labelledby="preview">
+        <h2 id="preview" className="text-xl">
+          {T.PREVIEW_HEADING}
+        </h2>
+        <p className="text-sm">{T.PREVIEW_HELP}</p>
+        <Preview profile={profile} entries={held} />
+      </section>
+
+      <section className={panelClass} aria-labelledby="download">
+        <h2 id="download" className="text-xl">
+          {T.DOWNLOAD_HEADING}
+        </h2>
+        {notBuilt.length > 0 && (
+          <Notice>
+            <p>{T.NOTICE}</p>
+            <p>
+              {T.NOTICE_LEAD}
+              {notBuilt.map((entry) => entry.title).join('; ')}
+            </p>
+          </Notice>
+        )}
+        <p className="text-sm">{T.DOWNLOAD_HELP}</p>
+        <label className="flex flex-col gap-1">
+          {T.DETAIL_NAME}
+          <input className={inputClass} value={details.name} onChange={setDetail('name')} maxLength={100} autoComplete="name" />
+        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1">
+            {T.DETAIL_PHONE}
+            <input
+              className={inputClass}
+              value={details.phone}
+              onChange={setDetail('phone')}
+              maxLength={150}
+              autoComplete="tel"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            {T.DETAIL_EMAIL}
+            <input
+              className={inputClass}
+              value={details.email}
+              onChange={setDetail('email')}
+              maxLength={150}
+              autoComplete="email"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            {T.DETAIL_TOWN}
+            <input className={inputClass} value={details.town} onChange={setDetail('town')} maxLength={150} />
+          </label>
+          <label className="flex flex-col gap-1">
+            {T.DETAIL_LINK}
+            <input className={inputClass} value={details.link} onChange={setDetail('link')} maxLength={150} />
+          </label>
+        </div>
+        <fieldset className="flex flex-col gap-2">
+          <legend>{T.REFEREES_LABEL}</legend>
+          <label className="flex items-center gap-2">
+            <input
+              type="radio"
+              checked={details.onRequest}
+              onChange={() => setDetails((current) => ({ ...current, onRequest: true }))}
+            />
+            {T.REFEREES_ON_REQUEST}
+          </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="radio"
+              checked={!details.onRequest}
+              onChange={() => setDetails((current) => ({ ...current, onRequest: false }))}
+            />
+            {T.REFEREES_TYPED}
+          </label>
+          {!details.onRequest &&
+            details.referees.map((referee, index) => (
+              <div key={index} className="flex flex-col gap-2 rounded-lg border border-border-tint p-3">
+                <input
+                  className={inputClass}
+                  aria-label={T.REFEREE_NAME}
+                  placeholder={T.REFEREE_NAME}
+                  value={referee.name ?? ''}
+                  onChange={setReferee(index, 'name')}
+                  maxLength={150}
+                />
+                <input
+                  className={inputClass}
+                  aria-label={T.REFEREE_ROLE}
+                  placeholder={T.REFEREE_ROLE}
+                  value={referee.role ?? ''}
+                  onChange={setReferee(index, 'role')}
+                  maxLength={150}
+                />
+                <input
+                  className={inputClass}
+                  aria-label={T.REFEREE_CONTACT}
+                  placeholder={T.REFEREE_CONTACT}
+                  value={referee.contact ?? ''}
+                  onChange={setReferee(index, 'contact')}
+                  maxLength={150}
+                />
+              </div>
+            ))}
+        </fieldset>
+        <div className="flex flex-wrap gap-2">
+          <PrimaryButton type="button" disabled={downloading} onClick={() => download('pdf')}>
+            {downloading ? T.DOWNLOADING : T.DOWNLOAD_PDF}
+          </PrimaryButton>
+          <button type="button" className={secondaryButtonClass} disabled={downloading} onClick={() => download('docx')}>
+            {T.DOWNLOAD_WORD}
+          </button>
+          <button type="button" className={secondaryButtonClass} onClick={forget}>
+            {T.FORGET_DETAILS}
+          </button>
+        </div>
+        <ErrorMessage>{downloadError}</ErrorMessage>
+      </section>
+
+      <section className={panelClass} aria-labelledby="coach">
+        <h2 id="coach" className="text-xl">
+          {T.COACH_HEADING}
+        </h2>
+        <p className="text-sm">{T.COACH_HELP}</p>
+        {savedJob ? (
+          <button type="button" className={`${secondaryButtonClass} self-start`} onClick={coach}>
+            {T.COACH_BUTTON}
+          </button>
+        ) : (
+          <p className="text-sm">{T.COACH_NEEDS_JOB}</p>
+        )}
+      </section>
+    </div>
+  )
+}
+
+function RewriteBox({ rewrite, onUse, onKeep }) {
+  if (rewrite.state === 'loading') {
+    return <p className="text-sm">{T.REWORDING}</p>
+  }
+  if (rewrite.state === 'failed') {
+    return <ErrorMessage>{rewrite.error}</ErrorMessage>
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-primary p-3">
+      <p className="text-sm font-semibold">{T.REWRITE_LABEL}</p>
+      <p>{rewrite.rewrite}</p>
+      {rewrite.adds?.length > 0 && (
+        <p className="text-sm">
+          {T.REWRITE_ADDS}
+          {rewrite.adds.join(', ')}
+          {T.REWRITE_ADDS_AFTER}
+        </p>
+      )}
+      {rewrite.why && <p className="text-sm">{rewrite.why}</p>}
+      <div className="flex gap-2">
+        <button type="button" className={secondaryButtonClass} onClick={onUse}>
+          {T.USE_REWRITE}
+        </button>
+        <button type="button" className={secondaryButtonClass} onClick={onKeep}>
+          {T.KEEP_MINE}
+        </button>
+      </div>
+    </div>
+  )
+}

@@ -16,6 +16,10 @@ final class Proposals {
     static final String ADD_INTERESTS = "ADD_INTERESTS";
     static final String SET_ROUTES = "SET_ROUTES";
     static final String KEEP_FACET = "KEEP_FACET";
+    /** An entry for the student's record (FR-13 rule 4), saved through {@code POST /api/record/entries} on the press. */
+    static final String ADD_RECORD_ENTRY = "ADD_RECORD_ENTRY";
+    /** A project's status (FR-13 rule 8), set through {@code PUT /api/record/entries/{id}/status} on the press. */
+    static final String SET_PROJECT_STATUS = "SET_PROJECT_STATUS";
 
     /** The route preferences in words, by the rule file's ids, for a card's question and the student block. */
     static final Map<String, String> ROUTE_LABELS = Map.of(

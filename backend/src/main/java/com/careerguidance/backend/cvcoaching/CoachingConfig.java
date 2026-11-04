@@ -21,6 +21,7 @@ import com.careerguidance.backend.memory.MemoryStore;
 import com.careerguidance.backend.profile.StudentProfileRepository;
 import com.careerguidance.backend.recommendation.CareerExplanations;
 import com.careerguidance.backend.recommendation.RecommenderRules;
+import com.careerguidance.backend.record.RecordEntries;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -67,9 +68,9 @@ class CoachingConfig {
     @Bean
     CoachingRuns coachingRuns(CoachingSteps steps, JobDescriptions jobs, CareerExplanations careerGap, RecommenderRules careerRules,
             MemoryStore memory, StudentProfileRepository profiles, JdbcTemplate jdbc, JsonMapper json,
-            ExecutorService coachingExecutor, CoachingProperties limits, Clock clock) {
+            ExecutorService coachingExecutor, CoachingProperties limits, Clock clock, RecordEntries record) {
         return new CoachingRuns(steps, CvText.forCv(limits), jobs, careerGap, careerRules, memory, profiles, jdbc, json,
-                coachingExecutor, limits, clock);
+                coachingExecutor, limits, clock, record);
     }
 
     /** Runs a restart interrupted are closed once the platform is up, keeping the parts they stored (C6). */

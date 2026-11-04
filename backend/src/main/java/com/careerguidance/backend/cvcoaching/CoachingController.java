@@ -107,7 +107,7 @@ public class CoachingController {
     static final long DRAIN_LIMIT = 16L * 1024 * 1024;
 
     /** The body, read into memory up to the limit; a longer one is refused with "too large" and nothing of it is kept. */
-    static byte[] bounded(HttpServletRequest request, long maxBytes) throws IOException {
+    public static byte[] bounded(HttpServletRequest request, long maxBytes) throws IOException {
         long declared = request.getContentLengthLong();
         try (InputStream in = request.getInputStream()) {
             if (declared > maxBytes) {

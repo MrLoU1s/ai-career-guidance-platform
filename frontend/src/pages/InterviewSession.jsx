@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router'
 import { actInInterview, getInterview, strengthenAnswer } from '../api.js'
 import { ErrorMessage, PrimaryButton, TextLink, inputClass, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
+import { PROJECT_NOT_BUILT, PROJECT_QUESTION } from '../recordText.js'
 import {
   ANSWER_LABEL,
   ANSWER_PLACEHOLDER,
@@ -309,6 +310,19 @@ function QuestionCard({ question, planned, current }) {
         {questionHeading(question.number, planned, question.formatName)}
       </h2>
       <p className="text-lg">{question.text}</p>
+      {question.project && (
+        <div className="flex flex-col gap-1 text-sm">
+          <p className="text-muted-ink">
+            {PROJECT_QUESTION}
+            {question.project.title}
+          </p>
+          {question.project.status !== 'built' && (
+            <p role="note" className="rounded-lg bg-tint px-4 py-2">
+              {PROJECT_NOT_BUILT}
+            </p>
+          )}
+        </div>
+      )}
       {question.requirement && (
         <p className="text-sm text-muted-ink">
           {TESTS}: {question.requirement}

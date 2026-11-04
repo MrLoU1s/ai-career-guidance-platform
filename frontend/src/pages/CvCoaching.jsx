@@ -45,6 +45,7 @@ import {
   pastRunLabel,
 } from '../coachingText.js'
 import { describe } from '../errors.js'
+import { RECORD_LINK, RECORD_LINK_HELP } from '../recordText.js'
 
 const panelClass = 'flex max-w-2xl flex-col gap-6 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft'
 
@@ -186,6 +187,10 @@ export function CvCoaching() {
       <div className="flex max-w-2xl flex-col gap-2">
         <h1 className="text-3xl">{HEADING}</h1>
         <p className="text-muted-ink">{INTRO}</p>
+        <p>
+          <TextLink to="/cv-coaching/record">{RECORD_LINK}</TextLink>
+          <span className="text-muted-ink"> {RECORD_LINK_HELP}</span>
+        </p>
       </div>
 
       <form onSubmit={onSubmit} className={panelClass}>

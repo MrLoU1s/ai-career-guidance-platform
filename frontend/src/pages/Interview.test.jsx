@@ -27,6 +27,7 @@ function open(entry, routes) {
     'GET /api/job-descriptions': reply(200, JOBS),
     'GET /api/interviews': reply(200, { sessions: [], earlier: [] }),
     'GET /api/interviews/progress': reply(200, { sessions: 0, practised: [], returning: [] }),
+    'GET /api/record': reply(200, { entries: [], stories: [], maxEntries: 60 }),
     ...routes,
   })
   return render(

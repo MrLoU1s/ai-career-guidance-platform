@@ -59,7 +59,7 @@ public class User {
      * adaptive interest check and the stored picture of the work the student wants (Decision 102(m), item 6C.6). Raised in the same
      * change as the statement's text, so an older account is asked again.
      */
-    public static final int CONSENT_VERSION = 5;
+    public static final int CONSENT_VERSION = 6;
 
     protected User() {
         // for JPA

@@ -21,6 +21,11 @@
 // shown on the Profile screen, which orders their careers; answers in their own words and the closest careers' descriptions are sent
 // to the hosted model during the check. The interest sentences and a picture sentence say so; nothing else changed.
 //
+// VERSION 6 (Sprint 7B, FR-13 and Decision 100(g); User.CONSENT_VERSION is 6): the student's record and the CV versions made from it
+// are stored; the name, contact details and referees typed at download are not; the record is read by the hosted model, and a CV
+// uploaded to fill the record is sent from its first section heading onward to be divided into entries. Three sentences say so
+// (FR-13's "The consent statement, version 6"); nothing else changed.
+//
 // A DRAFT, built now and refactored after the supervisor's Friday review (Decision 41(c)). Every sentence
 // comes from a project file (the source is named in the specification's D9); nothing is invented. Where the
 // files do not say, the text carries a bracketed marker instead of a guess, and the marker is listed in
@@ -54,7 +59,11 @@ export const CONSENT_SECTIONS = [
       'enjoy or would rather avoid, not your answer to any question. A picture of the work you want and would rather avoid, ' +
       'and of the skills and experience you bring, read from what you save on your profile, keep from a conversation, keep ' +
       'from the interest check or mark on a career, with the words each part came from. You can see or delete all of this on ' +
-      'your Profile screen; taking the check again replaces its result and lines.',
+      'your Profile screen; taking the check again replaces its result and lines. If you fill in your record: your education, work, ' +
+      'projects, activities, skills and certifications as you enter them, confirm them from a CV, or add them from a conversation ' +
+      'or your coaching, with the status you give each project, and the CV versions you make from it. Your name, contact details ' +
+      'and referees are never stored: you type them when you download a CV, they are kept only in your browser, and they are sent ' +
+      'only to make the file, which is not kept.',
   },
   {
     heading: 'Where it is kept.',
@@ -71,14 +80,15 @@ export const CONSENT_SECTIONS = [
     text:
       'By a language model hosted by Fireworks AI, a service outside Kenya. Your questions, your profile, the text of ' +
       'a CV you submit, what it remembers about you, your interest check result and the lines you kept, and any answer you ' +
-      'write in your own words during the interest check, are sent to it so that it can write the answer, and so that it ' +
+      'write in your own words during the interest check, and your record, are sent to it so that it can write the answer, and so that it ' +
       'can read what you saved or kept into your picture. Before anything is sent, email addresses, phone ' +
       'numbers, identity numbers and the contact lines of a CV are replaced with a marker, and your name is never sent. ' +
       "On 26 October 2026 Fireworks' published terms said that on the models this platform uses it keeps no prompt and no " +
       'answer by default, holds data in short-lived memory for a few minutes to answer faster, and logs only counts and ' +
       'timings. This platform claims nothing beyond what they say. The assistant may also search trusted websites for ' +
       'something the checked sources do not cover; if it does, only a short search query, written without your personal ' +
-      'details, is sent to a web-search service.',
+      'details, is sent to a web-search service. When you upload a CV to fill your record, its text from its first section ' +
+      'heading onward is sent so that it can be divided into entries for you to confirm.',
   },
   {
     heading: 'What is sent outside Kenya.',
@@ -108,7 +118,8 @@ export const CONSENT_SECTIONS = [
       'suggesting you might be in danger is not read for this. Your picture, with your interest check result and the lines you ' +
       'keep, is used to choose the next question of the interest check, to list careers for you and say why each one is listed, and ' +
       'is read by the language model when it answers you. An answer in your own words that suggests you might be in danger is ' +
-      'not sent to it.',
+      'not sent to it. Your record is used to lay out the CVs you make, to suggest projects that build on it, to ask you about ' +
+      'your projects in interview practice, and to say what a career would take.',
   },
   {
     heading: 'How long it is kept.',

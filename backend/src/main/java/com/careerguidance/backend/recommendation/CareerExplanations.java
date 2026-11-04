@@ -60,7 +60,7 @@ public class CareerExplanations {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     /** Raised with the prompt's meaning, so a kept explanation written by an older prompt is written again. */
-    static final String PROMPT_VERSION = "3";
+    static final String PROMPT_VERSION = "4";
 
     static final Map<String, Object> SCHEMA;
 
@@ -167,8 +167,9 @@ public class CareerExplanations {
         CourseHistory history = profile == null ? CourseHistory.empty() : profile.getCourseHistory();
         List<Memory> kept = memory.usable(userId);
         List<String> declared = profile == null ? List.of() : profile.getDeclaredSkills();
-        List<String> notShown = skillsNotShown(career.requiredSkills(), declared, kept, commonSkills());
-        String student = studentBlock(profile, history, kept, facets.forPrompt(userId), interests.summary(userId).orElse(null));
+        List<String> notShown = skillsNotShown(career.requiredSkills(), declared, kept, commonSkills(), shownElsewhere(userId, kept));
+        String student = studentBlock(profile, history, kept, facets.forPrompt(userId), interests.summary(userId).orElse(null),
+                recordLines(userId));
         if (pic != null) {
             student = student.replace("[/student]", pictureLines(pic) + "[/student]");
         }
@@ -262,7 +263,7 @@ public class CareerExplanations {
     /**
      * "What it would take"'s skills not shown, for one student and one active career, by the same rule as the explanation (Decision
      * 96(g)); CV coaching's career-level gap calls this, so the two never disagree (Decision 97, C4). Empty when the career is not
-     * active or the student has no profile.
+     * active; a student with no profile is read from their record, stories and coaching alone (N-8).
      */
     public List<String> skillsNotShownFor(long userId, String careerId) {
         List<String> skills = jdbc.queryForList("SELECT required_skills FROM career_records WHERE career_id = ? AND status = 'active'",
@@ -270,9 +271,9 @@ public class CareerExplanations {
         if (skills.isEmpty()) {
             return List.of();
         }
-        return profiles.findByUserId(userId)
-                .map(profile -> skillsNotShown(skills.get(0), profile.getDeclaredSkills(), memory.usable(userId), commonSkills()))
-                .orElse(List.of());
+        List<Memory> kept = memory.usable(userId);
+        List<String> declared = profiles.findByUserId(userId).map(StudentProfile::getDeclaredSkills).orElse(List.of());
+        return skillsNotShown(skills.get(0), declared, kept, commonSkills(), shownElsewhere(userId, kept));
     }
 
     /**
@@ -281,6 +282,15 @@ public class CareerExplanations {
      * or lacks.
      */
     List<String> skillsNotShown(String requiredSkills, List<String> declared, List<Memory> kept, Set<String> common) {
+        return skillsNotShown(requiredSkills, declared, kept, common, "");
+    }
+
+    /**
+     * As above, and (N-8, Decision 102(l); FR-13 rule 17) not a skill {@code shown} names: the text of the student's record, their kept
+     * stories, and what their coaching runs judged their CV to show (a requirement shown or partly shown, and the lines quoted for it).
+     */
+    List<String> skillsNotShown(String requiredSkills, List<String> declared, List<Memory> kept, Set<String> common, String shown) {
+        String elsewhere = " " + (shown == null ? "" : shown.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}+#]+", " ")) + " ";
         List<String> have = new ArrayList<>();
         declared.forEach(s -> have.add(s.strip().toLowerCase(Locale.ROOT)));
         String strengths = String.join(" ", kept.stream().filter(m -> m.kind() == Memory.Kind.STRENGTH).map(Memory::content).toList())
@@ -289,11 +299,70 @@ public class CareerExplanations {
         for (String skill : requiredSkills.split(Pattern.quote(rules.skillSeparator()), -1)) {
             String s = skill.strip();
             String lower = s.toLowerCase(Locale.ROOT);
-            if (!s.isEmpty() && !have.contains(lower) && !strengths.contains(lower) && !common.contains(lower)) {
+            String asWords = " " + lower.replaceAll("[^\\p{L}\\p{N}+#]+", " ").strip() + " ";
+            if (!s.isEmpty() && !have.contains(lower) && !strengths.contains(lower) && !common.contains(lower)
+                    && !elsewhere.contains(asWords)) {
                 missing.add(s);
             }
         }
         return List.copyOf(missing);
+    }
+
+    /** How many of the student's latest coaching runs N-8 reads the evidence of. */
+    static final int COACHING_RUNS_READ = 5;
+
+    /**
+     * Everything besides the declared skills and kept strengths that shows what the student can do (N-8): the record's entries, the
+     * kept stories, and the requirements their latest coaching runs judged the CV to show or partly show, with the lines quoted for
+     * them. Read by rule; nothing is sent anywhere.
+     */
+    @SuppressWarnings("unchecked")
+    String shownElsewhere(long userId, List<Memory> kept) {
+        StringBuilder text = new StringBuilder();
+        jdbc.query("SELECT title, organisation, CAST(lines AS text) AS lines FROM record_entries WHERE user_id = ?", rs -> {
+            text.append(rs.getString("title")).append(" . ").append(rs.getString("organisation") == null ? "" : rs.getString("organisation"))
+                    .append(" . ").append(rs.getString("lines")).append(" . ");
+        }, userId);
+        kept.stream().filter(m -> m.kind() == Memory.Kind.STORY).forEach(m -> text.append(m.content()).append(" . "));
+        for (String raw : jdbc.queryForList("SELECT CAST(parts AS text) FROM coaching_runs WHERE user_id = ? ORDER BY created_at DESC "
+                + "LIMIT " + COACHING_RUNS_READ, String.class, userId)) {
+            try {
+                Map<String, Object> parts = JSON.readValue(raw, Map.class);
+                Map<String, String> requirement = new HashMap<>();
+                for (Map<String, Object> r : items(parts.get("requirements"))) {
+                    requirement.put(String.valueOf(r.get("id")), String.valueOf(r.get("text")));
+                }
+                for (Map<String, Object> e : items(parts.get("evidence"))) {
+                    if ("shown".equals(e.get("status")) || "partly".equals(e.get("status"))) {
+                        text.append(requirement.getOrDefault(String.valueOf(e.get("requirement")), "")).append(" . ");
+                        if (e.get("quotes") instanceof List<?> quotes) {
+                            quotes.forEach(q -> text.append(q).append(" . "));
+                        }
+                    }
+                }
+            } catch (RuntimeException e) {
+                log.debug("A coaching run's parts could not be read for N-8: {}", e.getClass().getSimpleName());
+            }
+        }
+        return text.toString();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> items(Object part) {
+        if (part instanceof Map<?, ?> map && map.get("items") instanceof List<?> list) {
+            return list.stream().filter(Map.class::isInstance).map(m -> (Map<String, Object>) m).toList();
+        }
+        return List.of();
+    }
+
+    /** The student's record as the explanation's [student] block lists it (FR-13 rule 15): one line an entry, at most ten. */
+    private List<String> recordLines(long userId) {
+        List<String> lines = new ArrayList<>();
+        jdbc.query("SELECT kind, title, organisation FROM record_entries WHERE user_id = ? ORDER BY created_at LIMIT 10", rs -> {
+            lines.add(rs.getString("kind") + ": " + rs.getString("title")
+                    + (rs.getString("organisation") == null ? "" : ", " + rs.getString("organisation")));
+        }, userId);
+        return lines;
     }
 
     /** The kinds of work in the student's picture, wanted and avoided, each with the words it came from (R-3). */
@@ -324,7 +393,7 @@ public class CareerExplanations {
     }
 
     private static String studentBlock(StudentProfile profile, CourseHistory history, List<Memory> kept, List<String> facets,
-            InterestChecks.Summary result) {
+            InterestChecks.Summary result, List<String> record) {
         StringBuilder text = new StringBuilder("[student]\n");
         line(text, "Programme", history.programme() == null ? List.of() : List.of(history.programme()));
         line(text, "Courses", history.courses());
@@ -342,6 +411,7 @@ public class CareerExplanations {
             }, kept.stream().filter(m -> m.kind() == kind && m.topic() == null).map(Memory::content).toList());
         }
         line(text, "Work they would enjoy or would rather avoid (kept from the interest check)", facets);
+        line(text, "Their record (education, work, projects, activities, skills, certifications)", record);
         if (result != null && !result.leaning().isEmpty()) {
             List<String> kinds = new ArrayList<>();
             for (InterestType type : result.leaning()) {

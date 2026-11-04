@@ -1,0 +1,163 @@
+// The words of the record and CV screens (FR-13; v2 plan 6.18). Nothing here scores, rates or speaks of anyone's chances (FR-05's
+// non-outputs). The notice is Decision 100(e)'s, word for word.
+
+export const RECORD_HEADING = 'My record and CV'
+export const RECORD_INTRO =
+  'Keep what you have studied, done and built in one place, then make a CV from it for each job. Nothing is saved until you ' +
+  'press Save, Keep or Add.'
+export const RECORD_LINK = 'My record and CV'
+export const RECORD_LINK_HELP = 'No CV yet? Build one from what you have done and the projects coaching suggests.'
+
+export const KIND_LABELS = {
+  education: 'Education',
+  work: 'Work and attachments',
+  project: 'Projects',
+  activity: 'Activities and volunteering',
+  certification: 'Certifications',
+  skill: 'Skills',
+}
+export const KIND_OPTIONS = {
+  education: 'Education',
+  work: 'Work or attachment',
+  project: 'Project',
+  activity: 'Activity or volunteering',
+  certification: 'Certification',
+  skill: 'Skill',
+}
+export const STATUS_BUTTON = 'Yes, change it'
+export const STATUS_LABELS = {
+  suggested: 'Suggested (not started)',
+  started: 'Started',
+  built: 'Built',
+}
+
+export const EMPTY_RECORD =
+  'Your record is empty. Start from a CV, tell the assistant about something you did, or add an entry below.'
+
+export const FROM_CV_HEADING = 'Start from a CV you have'
+export const FROM_CV_HELP =
+  'Upload a PDF or Word CV. It is read and not kept, and it is divided into entries for you to check: keep the ones that are right.'
+export const FROM_CV_BUTTON = 'Choose a CV to divide'
+export const SPLITTING = 'Reading your CV…'
+export const PROPOSED_HEADING = 'Entries found in your CV'
+export const PROPOSED_HELP = 'Nothing is saved until you press Keep. Edit an entry after keeping it if something is not right.'
+export const KEEP = 'Keep'
+export const SKIP = 'Skip'
+export const KEPT = 'Kept'
+
+export const CONVERSATION_HEADING = 'Tell the assistant about it'
+export const CONVERSATION_HELP =
+  'The assistant asks what it was, why you did it, the tools, your part, the result and a link, then offers it as an entry.'
+export const CONVERSATION_BUTTON = 'Tell the assistant about something I did'
+
+export const FORM_ADD_HEADING = 'Add an entry'
+export const FORM_EDIT_HEADING = 'Edit the entry'
+export const FIELD_KIND = 'Kind'
+export const FIELD_TITLE = 'Title'
+export const FIELD_TITLE_HELP = 'The degree, job title, project name, activity, certificate or skill.'
+export const FIELD_ORGANISATION = 'Organisation'
+export const FIELD_ORGANISATION_HELP = 'The institution, employer, club or issuer.'
+export const FIELD_START = 'From'
+export const FIELD_END = 'To'
+export const FIELD_DATES_HELP = 'As you would write them on a CV, such as Sept 2023 or Present.'
+export const FIELD_LINES = 'What you did'
+export const FIELD_LINES_HELP = 'One point a line: what you did, with what, and the result. At most eight lines.'
+export const FIELD_LINK = 'Link'
+export const FIELD_LINK_HELP = 'A repository, a demo or a report: its full web address, as your browser shows it.'
+export const FIELD_STATUS = 'Status'
+export const SAVE = 'Save'
+export const SAVING = 'Saving…'
+export const CANCEL = 'Cancel'
+export const EDIT = 'Edit'
+export const DELETE = 'Delete'
+
+export const STORIES_HEADING = 'Stories you kept'
+export const STORIES_HELP =
+  'Experiences you kept from interview practice or a conversation. Add one to your record if it belongs on a CV.'
+export const ADD_STORY = 'Add to my record'
+
+export const VERSIONS_HEADING = 'Your CVs'
+export const VERSIONS_HELP = 'Make one CV for each job: choose and order the entries it holds.'
+export const NO_VERSIONS = 'You have not made a CV yet.'
+export const VERSION_NAME = 'Name of this CV'
+export const VERSION_NAME_HELP = 'For example, the job it is for.'
+export const VERSION_JOB = 'Job description (optional)'
+export const VERSION_NO_JOB = 'None'
+export const MAKE_VERSION = 'Make a CV'
+
+// ---- one version ----------------------------------------------------------------------------------------------------------
+export const BACK_TO_RECORD = 'Back to my record'
+export const PROFILE_LABEL = 'Profile statement (optional)'
+export const PROFILE_HELP = 'Two or three sentences about you, in your own words, at the top of the CV.'
+export const ENTRIES_HEADING = 'What this CV holds'
+export const ENTRIES_HELP =
+  'Tick the entries this CV holds, and move them up or down. The CV puts them under the standard headings.'
+export const MOVE_UP = 'Move up'
+export const MOVE_DOWN = 'Move down'
+export const SAVE_VERSION = 'Save this CV'
+export const SAVED = 'Saved.'
+export const DELETE_VERSION = 'Delete this CV'
+
+export const REWORD = 'Suggest a new wording'
+export const REWORDING = 'Writing…'
+export const REWRITE_LABEL = 'Suggested wording:'
+export const REWRITE_ADDS = 'This adds what your line did not say: '
+export const REWRITE_ADDS_AFTER = '. Keep it only if it is true, and make sure you can explain it.'
+export const USE_REWRITE = 'Use this'
+export const KEEP_MINE = 'Keep mine'
+export const REWORDED = 'This CV uses a new wording of this entry.'
+export const UNDO_WORDING = 'Go back to the record’s wording'
+
+export const PREVIEW_HEADING = 'How it will look'
+export const PREVIEW_HELP =
+  'One column, black Times New Roman, standard headings. Your name and contact details are added when you download.'
+export const PREVIEW_NAME = '[Your name]'
+export const PREVIEW_CONTACT = '[Your contact details]'
+
+export const NOTICE =
+  'This project is here to show what it could look like on your CV. Build it before you send this CV, and make sure you can ' +
+  'explain it in an interview.'
+export const NOTICE_LEAD = 'Not built yet: '
+
+export const DOWNLOAD_HEADING = 'Download'
+export const DOWNLOAD_HELP =
+  'Type your name and contact details here. They stay in this browser, go only into the file, and are never stored on the ' +
+  'platform or read by the assistant.'
+export const DETAIL_NAME = 'Your name'
+export const DETAIL_PHONE = 'Phone'
+export const DETAIL_EMAIL = 'Email'
+export const DETAIL_TOWN = 'Town'
+export const DETAIL_LINK = 'A link (such as LinkedIn)'
+export const REFEREES_LABEL = 'Referees'
+export const REFEREES_ON_REQUEST = 'Available on request'
+export const REFEREES_TYPED = 'Name them'
+export const REFEREE_NAME = 'Referee’s name'
+export const REFEREE_ROLE = 'Role and organisation'
+export const REFEREE_CONTACT = 'Phone or email'
+export const DOWNLOAD_PDF = 'Download PDF'
+export const DOWNLOAD_WORD = 'Download Word'
+export const DOWNLOADING = 'Making the file…'
+export const FORGET_DETAILS = 'Forget these details on this device'
+export const FORGOTTEN = 'Forgotten on this device.'
+export const NAME_NEEDED = 'Type your name as it should appear on the CV.'
+
+export const COACH_HEADING = 'Coach this CV'
+export const COACH_HELP = 'Coaching reads this CV as it reads any other, against its job description.'
+export const COACH_BUTTON = 'Coach this CV'
+export const COACH_NEEDS_JOB = 'Choose a job description for this CV first, then save it.'
+
+// ---- coaching run and interview --------------------------------------------------------------------------------------------
+export const ADD_TO_CV = 'Add to my CV'
+export const ADDED_TO_CV = 'Added to your record'
+export const addedToVersion = (name) => `Added to your record and to “${name}”.`
+export const INCLUDE_PROJECTS = 'Include my projects'
+export const INCLUDE_PROJECTS_HELP =
+  'Questions on up to two projects in your record: what you built, why that way, what went wrong.'
+export const PROJECT_QUESTION = 'About your project: '
+export const PROJECT_NOT_BUILT = 'You have not marked this project built. This is practice at explaining it before you claim it.'
+
+export const linesOf = (text) =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '')

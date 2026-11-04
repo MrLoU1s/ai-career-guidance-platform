@@ -36,7 +36,7 @@ public class InterviewController {
      * @param jobDescriptionId one of the student's kept job descriptions, or none (I2)
      * @param exampleKind where the student's examples will come from: {@code study}, {@code volunteering} or {@code work}
      */
-    public record StartInterview(String careerId, Long jobDescriptionId, String exampleKind) {
+    public record StartInterview(String careerId, Long jobDescriptionId, String exampleKind, Boolean includeProjects) {
     }
 
     /** Starts a session; its blueprint is prepared in the background, so this answers at once (202). */
@@ -44,7 +44,8 @@ public class InterviewController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public Map<String, Long> start(@AuthenticationPrincipal Jwt token, @RequestBody(required = false) StartInterview request) {
         return Map.of("interviewSessionId", sessions.start(ownerOf(token), request == null ? null : request.careerId(),
-                request == null ? null : request.jobDescriptionId(), request == null ? null : request.exampleKind()));
+                request == null ? null : request.jobDescriptionId(), request == null ? null : request.exampleKind(),
+                request != null && Boolean.TRUE.equals(request.includeProjects())));
     }
 
     @GetMapping
