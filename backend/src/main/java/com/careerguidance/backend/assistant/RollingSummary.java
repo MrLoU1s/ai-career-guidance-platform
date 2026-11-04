@@ -92,7 +92,7 @@ public class RollingSummary {
         if (!settings.on() || dropped <= 0 || !memory.switchedOn(userId)) {
             return null;
         }
-        return summaries.covering(conversationId, dropped).or(() -> {
+        return summaries.covering(conversationId, throughMessage(history, dropped)).or(() -> {
             try {
                 return java.util.Optional.ofNullable(summarise(userId, conversationId, history, dropped));
             } catch (RuntimeException e) {
@@ -110,15 +110,17 @@ public class RollingSummary {
         if (!memory.switchedOn(userId) || history.size() / 2 < through) {
             return null;
         }
-        ConversationSummaries.Summary previous = summaries.latestBelow(conversationId, through).orElse(null);
-        int from = previous == null ? 0 : previous.through();
         List<Message> covered = PromptBuilder.firstExchanges(history, through);
+        long throughId = throughMessage(history, through);
+        // only a summary of this same path is built on: one of an abandoned branch never enters (E3 plan §5.5)
+        ConversationSummaries.Summary previous = summaries.latestOn(conversationId, idsOf(covered), through).orElse(null);
+        int from = previous == null ? 0 : previous.through();
         List<Message> newer = covered.subList(Math.min(covered.size(), PromptBuilder.firstExchanges(history, from).size()),
                 covered.size());
         List<String> said = newest(ConversationDigest.readable(newer, screen), MAX_READ_TOKENS);
         if (said.stream().noneMatch(line -> line.startsWith("Student: "))) {
             if (previous != null) {
-                summaries.write(conversationId, through, previous.content());
+                summaries.write(conversationId, through, throughId, previous.content());
             }
             return previous == null ? null : previous.content();
         }
@@ -130,15 +132,30 @@ public class RollingSummary {
         if (text.isEmpty()) {
             return null;
         }
-        summaries.write(conversationId, through, text);
+        summaries.write(conversationId, through, throughId, text);
         log.info("Summary written in {} ms: {} prompt tokens, {} generated", (System.nanoTime() - started) / 1_000_000,
                 generated.promptTokens(), generated.generatedTokens());
         return text;
     }
 
-    /** As above, reading the conversation first; for tests and for a caller that has no history at hand. */
+    /** As above, reading the conversation's newest path first; for tests and for a caller that has no history at hand. */
     String summarise(long userId, long conversationId, int through) {
-        return summarise(userId, conversationId, messages.findByConversationIdOrderByIdAsc(conversationId), through);
+        return summarise(userId, conversationId,
+                com.careerguidance.backend.conversation.ConversationTree.newestPath(messages.findByConversationIdOrderByIdAsc(conversationId)),
+                through);
+    }
+
+    /** The id of the last message of the first {@code exchanges} exchanges of {@code history}: what a summary of them is stored by. */
+    static long throughMessage(List<Message> history, int exchanges) {
+        List<Message> covered = PromptBuilder.firstExchanges(history, exchanges);
+        if (covered.isEmpty() || covered.getLast().getId() == null) {
+            return 0L;
+        }
+        return covered.getLast().getId();
+    }
+
+    private static List<Long> idsOf(List<Message> messages) {
+        return messages.stream().map(Message::getId).filter(java.util.Objects::nonNull).toList();
     }
 
     /** The newest of {@code lines} that fit {@code maxTokens} together, oldest first; at least the last one. */

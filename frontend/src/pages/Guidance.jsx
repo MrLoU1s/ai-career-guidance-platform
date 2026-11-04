@@ -3,6 +3,7 @@ import { Plus, SendHorizontal } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
 import {
+  deleteConversation,
   getMessages,
   getProfile,
   getStarters,
@@ -11,8 +12,10 @@ import {
   setProjectStatus,
   listConversations,
   rememberNote,
+  renameConversation,
   saveProfile,
   startConversation,
+  switchVersion,
 } from '../api.js'
 import { AnswerProgress } from '../components/AnswerProgress.jsx'
 import { KeepCard } from '../components/KeepCard.jsx'
@@ -24,13 +27,22 @@ import { useChat } from '../chat/ChatContext.jsx'
 import { FLOWS } from '../chat/flows.js'
 import { applyChange } from '../chat/profileChange.js'
 import {
+  CANCEL,
+  CONVERSATION_NAME,
+  DELETE,
+  DELETE_CONFIRM,
+  DELETE_CONVERSATION,
   EMPTY_THREAD,
   NO_CONVERSATIONS,
   OTHER_CONVERSATION,
   PLACEHOLDER_FIRST,
   PLACEHOLDER_FOLLOW_UP,
+  RENAME,
+  SAVE_NAME,
   STARTERS_HEADING,
   STEP_COPY,
+  STOP,
+  STOPPING,
 } from '../chat/copy.js'
 
 /** A question can be at most this long (AskRequest.MAX_LENGTH, 2000 characters). */
@@ -55,11 +67,13 @@ const same = (a, b) => String(a ?? '') === String(b ?? '')
 // "Retrieved from:" line and, since Decision 92, its web sources, and the question box. Everything the server says is shown as
 // sent; the words this screen adds are in chat/copy.js. An answer is shown as it is written (item B4, Decision 64) and replaced by
 // the stored message at the end; the step the stream reports says what the assistant is doing, so the screen no longer polls for
-// it. Follow-up questions arrive as buttons that send their words. There is no copy, rename or delete control.
+// it. Follow-up questions arrive as buttons that send their words. Since Sprint 8B (E3; Decision 100(i)) the student can edit any
+// message they sent, regenerate the latest answer, switch between versions with the arrows and stop an answer being written; and
+// rename or delete a conversation (Decision 112(f)). Plain controls: Sprint 8C styles them. There is no copy control.
 export function Guidance() {
   const { conversationId: param } = useParams()
   const conversationId = param ?? null
-  const { pending, failure, version, send, clearFailure } = useChat()
+  const { pending, failure, version, send, stop, clearFailure } = useChat()
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -79,6 +93,10 @@ export function Guidance() {
   const [suggested, setSuggested] = useState([])
   const loadedFor = useRef(conversationId)
   const bottom = useRef(null)
+  // Rename and delete (Decision 112(f)): which of the two is open, the name being typed, and a count that reloads the list.
+  const [managing, setManaging] = useState(null)
+  const [name, setName] = useState('')
+  const [listVersion, setListVersion] = useState(0)
 
   const showingPending = pending !== null && same(pending.conversationId, conversationId)
 
@@ -97,7 +115,7 @@ export function Guidance() {
     return () => {
       current = false
     }
-  }, [version])
+  }, [version, listVersion])
 
   // The open conversation's messages: the stored messages are the truth, so they are read again after every question.
   useEffect(() => {
@@ -149,8 +167,9 @@ export function Guidance() {
   // A question that got no answer comes back into the box, with the reason above it (G-e point 6).
   useEffect(() => {
     if (failure !== null && same(failure.conversationId, conversationId)) {
-      // A button's words are not the student's to edit: a failed "Tell me more" shows the reason and leaves the box alone.
-      if (!failure.more) {
+      // A button's words are not the student's to edit: a failed "Tell me more" shows the reason and leaves the box alone, and so
+      // does a failed edit or regeneration, whose words belong to a message already shown, not to a new question.
+      if (!failure.more && failure.editOf == null && failure.regenerateOf == null) {
         setText(failure.question)
       }
       setAlert(failure.message)
@@ -160,6 +179,7 @@ export function Guidance() {
 
   useEffect(() => {
     setAlert(null)
+    setManaging(null)
   }, [conversationId])
 
   useEffect(() => {
@@ -167,6 +187,9 @@ export function Guidance() {
   }, [thread.messages.length, showingPending])
 
   const canSend = text.trim() !== '' && pending === null && thread.state === 'ready'
+  // Where the next question sits (E3 plan §5.14): after the last message shown, and newer than any the screen knows.
+  const lastId = thread.messages.length > 0 ? (thread.messages[thread.messages.length - 1].messageId ?? null) : null
+  const newestId = thread.messages.reduce((highest, message) => Math.max(highest, Number(message.messageId) || 0), 0)
 
   const submit = useCallback(
     (event) => {
@@ -177,9 +200,9 @@ export function Guidance() {
       }
       setAlert(null)
       setText('')
-      send({ conversationId, question, knownMessages: thread.messages.length })
+      send({ conversationId, question, known: { anchor: lastId, newestId } })
     },
-    [text, pending, send, conversationId, thread.messages.length],
+    [text, pending, send, conversationId, lastId, newestId],
   )
 
   // A question that could mean several careers (item U4): the button asks the student's last question again, about the career
@@ -192,9 +215,9 @@ export function Guidance() {
       const asked = [...thread.messages].reverse().find((message) => message.sender === 'STUDENT')
       const question = `${(asked?.content ?? '').slice(0, MAX_QUESTION_LENGTH - 200)} (about ${action.label})`.trim()
       setAlert(null)
-      send({ conversationId, question, knownMessages: thread.messages.length })
+      send({ conversationId, question, known: { anchor: lastId, newestId } })
     },
-    [pending, send, conversationId, thread.messages],
+    [pending, send, conversationId, thread.messages, lastId, newestId],
   )
 
   // A profile change the assistant offered (item A1e). It is made only here, on the student's press, through the Profile
@@ -237,10 +260,78 @@ export function Guidance() {
         return
       }
       setAlert(null)
-      send({ conversationId, question: words, knownMessages: thread.messages.length })
+      send({ conversationId, question: words, known: { anchor: lastId, newestId } })
     },
-    [pending, send, conversationId, thread.messages.length],
+    [pending, send, conversationId, lastId, newestId],
   )
+
+  // E3 (plan §4): an edit asks the new words from the edited message's place; the earlier version and all after it are kept.
+  const edit = useCallback(
+    (messageId, words) => {
+      if (pending !== null) {
+        return
+      }
+      const edited = thread.messages.find((message) => same(message.messageId, messageId))
+      setAlert(null)
+      send({ conversationId, question: words, editOf: messageId, known: { anchor: edited?.parentId ?? null, newestId } })
+    },
+    [pending, send, conversationId, thread.messages, newestId],
+  )
+
+  // E3: the latest answer written again, from the same question.
+  const regenerate = useCallback(
+    (messageId) => {
+      if (pending !== null) {
+        return
+      }
+      const answer = thread.messages.find((message) => same(message.messageId, messageId))
+      setAlert(null)
+      send({ conversationId, question: '', regenerateOf: messageId, known: { anchor: answer?.parentId ?? null, newestId } })
+    },
+    [pending, send, conversationId, thread.messages, newestId],
+  )
+
+  // E3: the arrows show the branch under another version, as the student left it; the server answers with the path then shown.
+  const switchTo = useCallback(
+    async (messageId) => {
+      if (pending !== null || messageId == null) {
+        return
+      }
+      try {
+        const messages = await switchVersion(conversationId, messageId)
+        setThread({ state: 'ready', messages, error: null })
+        setListVersion((current) => current + 1)
+      } catch (error) {
+        setAlert(describe(error))
+      }
+    },
+    [pending, conversationId],
+  )
+
+  // Decision 112(f): the conversation's own name, and its deletion after the question in the page.
+  const saveName = useCallback(
+    async (event) => {
+      event?.preventDefault()
+      try {
+        await renameConversation(conversationId, name.trim())
+        setManaging(null)
+        setListVersion((current) => current + 1)
+      } catch (error) {
+        setAlert(describe(error) ?? Object.values(error?.fieldErrors ?? {})[0])
+      }
+    },
+    [conversationId, name],
+  )
+  const confirmDelete = useCallback(async () => {
+    try {
+      await deleteConversation(conversationId)
+      setManaging(null)
+      setListVersion((current) => current + 1)
+      navigate('/guidance', { replace: true })
+    } catch (error) {
+      setAlert(describe(error))
+    }
+  }, [conversationId, navigate])
 
   // A button that begins a flow opens a new conversation that starts in it, with the assistant's first message already there.
   const start = useCallback(
@@ -259,6 +350,10 @@ export function Guidance() {
   )
 
   const hasMessages = thread.messages.length > 0 || showingPending
+  // While an edit or a regeneration is answered, the conversation is shown up to the place it is asked from (E3 plan §5.17).
+  const anchorAt = showingPending && pending.branching ? thread.messages.findIndex((message) => same(message.messageId, pending.anchor)) : -1
+  const shownMessages = showingPending && pending.branching ? thread.messages.slice(0, anchorAt + 1) : thread.messages
+  const current = list.items.find((item) => same(item.conversationId, conversationId))
   // A conversation created by this very question is shown at once, not after a needless "loading".
   const view = thread.state === 'loading' && showingPending ? 'ready' : thread.state
 
@@ -306,6 +401,66 @@ export function Guidance() {
         )}
         {view === 'notfound' && <ErrorMessage>{thread.error}</ErrorMessage>}
         {view === 'failed' && <ErrorMessage>{thread.error}</ErrorMessage>}
+        {view === 'ready' && conversationId !== null && (
+          <div className="flex flex-col gap-2">
+            {managing === null && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={pending !== null}
+                  onClick={() => {
+                    setName(current?.title ?? '')
+                    setManaging('rename')
+                  }}
+                  className="min-h-11 rounded-lg border px-4 py-2 disabled:opacity-60"
+                >
+                  {RENAME}
+                </button>
+                <button
+                  type="button"
+                  disabled={pending !== null}
+                  onClick={() => setManaging('delete')}
+                  className="min-h-11 rounded-lg border px-4 py-2 disabled:opacity-60"
+                >
+                  {DELETE_CONVERSATION}
+                </button>
+              </div>
+            )}
+            {managing === 'rename' && (
+              <form onSubmit={saveName} className="flex flex-wrap items-end gap-2">
+                <label htmlFor="conversation-name" className="flex flex-col gap-1">
+                  {CONVERSATION_NAME}
+                  <input
+                    id="conversation-name"
+                    value={name}
+                    maxLength={60}
+                    onChange={(event) => setName(event.target.value)}
+                    className={inputClass}
+                  />
+                </label>
+                <button type="submit" className="min-h-11 rounded-lg border px-4 py-2">
+                  {SAVE_NAME}
+                </button>
+                <button type="button" onClick={() => setManaging(null)} className="min-h-11 rounded-lg border px-4 py-2">
+                  {CANCEL}
+                </button>
+              </form>
+            )}
+            {managing === 'delete' && (
+              <div className="flex flex-col gap-2">
+                <p>{DELETE_CONFIRM}</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={confirmDelete} className="min-h-11 rounded-lg border px-4 py-2">
+                    {DELETE}
+                  </button>
+                  <button type="button" onClick={() => setManaging(null)} className="min-h-11 rounded-lg border px-4 py-2">
+                    {CANCEL}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         {view === 'ready' && (
           <>
             {!hasMessages && welcome && <p className="text-lg">{welcome}</p>}
@@ -334,7 +489,7 @@ export function Guidance() {
               </div>
             )}
             <ul aria-label="Messages" className="flex flex-col gap-4">
-              {thread.messages.map((message, index) => (
+              {shownMessages.map((message, index) => (
                 <Message
                   key={message.messageId}
                   messageId={message.messageId}
@@ -349,7 +504,18 @@ export function Guidance() {
                   helpful={message.helpful}
                   conversationId={conversationId}
                   // Next steps belong to the latest answer only: under an older one they would point at a moment that has passed.
-                  actions={index === thread.messages.length - 1 && !showingPending ? message.actions : undefined}
+                  actions={index === shownMessages.length - 1 && !showingPending ? message.actions : undefined}
+                  version={message.version}
+                  versions={message.versions}
+                  previousVersionId={message.previousVersionId}
+                  nextVersionId={message.nextVersionId}
+                  stopped={message.stopped}
+                  regenerable={message.regenerable}
+                  // Regenerate sits under the latest answer only (E3 plan §5.17)
+                  showRegenerate={index === shownMessages.length - 1 && !showingPending}
+                  onEdit={edit}
+                  onSwitch={switchTo}
+                  onRegenerate={regenerate}
                   onChoose={choose}
                   onConfirm={confirmChange}
                   onSay={say}
@@ -357,7 +523,7 @@ export function Guidance() {
                   moreDisabled={pending !== null}
                 />
               ))}
-              {showingPending && <Message sender="STUDENT" content={pending.question} pending />}
+              {showingPending && pending.showQuestion && <Message sender="STUDENT" content={pending.question} pending />}
               {showingPending && pending.text === '' && (
                 <AnswerProgress startedAt={pending.startedAt} step={pending.step} />
               )}
@@ -404,10 +570,22 @@ export function Guidance() {
                   className={`${inputClass} resize-y`}
                 />
               </div>
-              <PrimaryButton type="submit" disabled={!canSend} className="flex items-center gap-2">
-                <SendHorizontal aria-hidden="true" className="size-5" />
-                Send
-              </PrimaryButton>
+              {showingPending ? (
+                // Stop in place of Send while this conversation's answer is written (E3 plan §6); the stream ends with what it wrote
+                <button
+                  type="button"
+                  onClick={stop}
+                  disabled={pending.stopping}
+                  className="min-h-11 rounded-lg border px-4 py-2 disabled:opacity-60"
+                >
+                  {pending.stopping ? STOPPING : STOP}
+                </button>
+              ) : (
+                <PrimaryButton type="submit" disabled={!canSend} className="flex items-center gap-2">
+                  <SendHorizontal aria-hidden="true" className="size-5" />
+                  Send
+                </PrimaryButton>
+              )}
             </div>
           </form>
         )}

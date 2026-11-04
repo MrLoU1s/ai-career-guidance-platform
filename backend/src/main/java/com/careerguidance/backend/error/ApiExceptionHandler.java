@@ -20,6 +20,7 @@ import com.careerguidance.backend.account.AdminRefusedException;
 import com.careerguidance.backend.account.FieldRejectedException;
 import com.careerguidance.backend.account.InvalidLinkException;
 import com.careerguidance.backend.assistant.InterestCheckNotWaitingException;
+import com.careerguidance.backend.auth.DeletionScheduledException;
 import com.careerguidance.backend.auth.InvalidCredentialsException;
 import com.careerguidance.backend.auth.SignInLimitedException;
 import com.careerguidance.backend.careers.CareersImporter;
@@ -31,6 +32,7 @@ import com.careerguidance.backend.conversation.MoreNotAvailableException;
 import com.careerguidance.backend.conversation.RewriteNotAvailableException;
 import com.careerguidance.backend.conversation.ServiceBusyException;
 import com.careerguidance.backend.conversation.StudentBusyException;
+import com.careerguidance.backend.conversation.VersionRefusedException;
 import com.careerguidance.backend.cvcoaching.CoachingExceptions;
 import com.careerguidance.backend.cvcoaching.CvUnreadableException;
 import com.careerguidance.backend.datasets.DatasetImportUnavailableException;
@@ -80,6 +82,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InvalidCredentialsException.class)
     ProblemDetail handleInvalidCredentials(InvalidCredentialsException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, InvalidCredentialsException.MESSAGE);
+    }
+
+    /**
+     * FR-14 rules 3 and 4: the right password for an account whose own deletion is waiting, with the date it is due, so the screen can
+     * offer to restore it; or the date has passed.
+     */
+    @ExceptionHandler(DeletionScheduledException.class)
+    ProblemDetail handleDeletionScheduled(DeletionScheduledException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setProperty("code", ex.tooLate() ? "deletion-too-late" : "deletion-scheduled");
+        problem.setProperty("deletionDueAt", ex.due().toString());
+        return problem;
     }
 
     /** Decision 100(b): too many failed sign-ins; the same for every address, with how long to wait. */
@@ -155,6 +169,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /** UC-03: no such conversation for this student; another student's looks exactly the same (NFR-05). */
+    /** E3's refusals (sprint-8b-specification.md): each says why, and nothing was generated or stored. */
+    @ExceptionHandler(VersionRefusedException.class)
+    ProblemDetail handleVersionRefused(VersionRefusedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
     @ExceptionHandler(ConversationNotFoundException.class)
     ProblemDetail handleConversationNotFound(ConversationNotFoundException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Conversation not found.");

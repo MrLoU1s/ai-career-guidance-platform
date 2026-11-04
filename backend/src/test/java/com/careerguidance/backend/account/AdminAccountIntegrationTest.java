@@ -128,11 +128,11 @@ class AdminAccountIntegrationTest {
 
         Mailpit.Message message = mailpit.awaitMessages(1).getFirst();
         assertThat(message.to()).isEqualTo(NEW_ADDRESS);
-        assertThat(message.subject()).isEqualTo("Your account has been created — Career Guidance Platform");
+        assertThat(message.subject()).isEqualTo("An account has been created for you");
         assertThat(message.text())
-                .contains("An administrator has created an account for this address")
+                .contains("has created an account for this address")
                 .contains("http://localhost:8081/set-password#token=")
-                .contains("This link works once and expires in 30 minutes.")
+                .contains("The link works once and for 30 minutes.")
                 .doesNotContain("If you did not ask to create an account");
 
         User created = users.findByEmail(NEW_ADDRESS).orElseThrow();

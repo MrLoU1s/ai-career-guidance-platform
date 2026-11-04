@@ -83,9 +83,9 @@ class AccountIntegrationTest {
 
         Mailpit.Message message = mailpit.awaitMessages(1).getFirst();
         assertThat(message.to()).isEqualTo(NEW_ADDRESS);
-        assertThat(message.subject()).isEqualTo("Finish creating your account — Career Guidance Platform");
+        assertThat(message.subject()).isEqualTo("Set your password to finish creating your account");
         assertThat(message.text()).contains("http://localhost:8081/set-password#token=")
-                .contains("This link works once and expires in 30 minutes.");
+                .contains("The link works once and for 30 minutes.");
 
         User created = users.findByEmail(NEW_ADDRESS).orElseThrow();
         assertThat(created.hasPassword()).isFalse();
@@ -106,7 +106,7 @@ class AccountIntegrationTest {
         assertThat(second.getResponse().getContentAsString()).isEqualTo(first.getResponse().getContentAsString());
         assertThat(second.getResponse().getHeaderNames()).isEqualTo(first.getResponse().getHeaderNames());
         List<Mailpit.Message> messages = mailpit.awaitMessages(2);
-        assertThat(messages.getFirst().subject()).isEqualTo("You already have an account — Career Guidance Platform");
+        assertThat(messages.getFirst().subject()).isEqualTo("You already have an account");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE email = ?", Integer.class, NEW_ADDRESS))
                 .isEqualTo(1);
     }
@@ -169,7 +169,7 @@ class AccountIntegrationTest {
 
         requestReset(NEW_ADDRESS).andExpect(status().isAccepted());
         Mailpit.Message message = mailpit.awaitMessages(1).getFirst();
-        assertThat(message.subject()).isEqualTo("Reset your password — Career Guidance Platform");
+        assertThat(message.subject()).isEqualTo("Choose a new password");
 
         setPassword(Mailpit.tokenIn(message), "New passw0rd here!").andExpect(status().isNoContent());
         signIn(NEW_ADDRESS, "old password here").andExpect(status().isUnauthorized());

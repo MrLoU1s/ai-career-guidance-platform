@@ -14,12 +14,16 @@ import {
   inputClass,
 } from '../components/ui.jsx'
 import { describe } from '../errors.js'
+import { deletionDate } from '../components/AccountDeletionPanel.jsx'
+
+export const RESTORE_ACCOUNT = 'Restore my account'
+export const restoreQuestion = (date) => `This account is due to be deleted on ${date}. Restore it to sign in.`
 
 // FR-01 sign-in (Figure 4.9; screen S1). The error area shows the server's own message, which is the same
 // for every failure (FR-01 rule 7), and field messages appear under the field they name. "Forgot password?"
 // (FR-11) and "Create account" (FR-12) are the two links Figure 4.9 gains (Decision 53).
 export function SignIn() {
-  const { signIn, notice } = useAuth()
+  const { signIn, restore, notice } = useAuth()
   const navigate = useNavigate()
 
   const [email, setEmail] = useState('')
@@ -28,6 +32,8 @@ export function SignIn() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
+  // FR-14 rule 3: the right password for an account whose own deletion is waiting; the date, until Restore or Cancel
+  const [dueAt, setDueAt] = useState(null)
 
   async function submit(event) {
     event.preventDefault()
@@ -38,8 +44,27 @@ export function SignIn() {
       const session = await signIn(email, password, keepSignedIn)
       navigate(homeFor(session.role), { replace: true })
     } catch (failure) {
+      if (failure?.code === 'deletion-scheduled' && failure.deletionDueAt) {
+        setDueAt(failure.deletionDueAt)
+        setBusy(false)
+        return
+      }
       setError(describe(failure))
       setFieldErrors(failure.fieldErrors ?? {})
+      setBusy(false)
+    }
+  }
+
+  // FR-14 rule 4: the account is given back as it was, and signed in.
+  async function restoreAndSignIn() {
+    setBusy(true)
+    setError(null)
+    try {
+      const session = await restore(email, password, keepSignedIn)
+      navigate(homeFor(session.role), { replace: true })
+    } catch (failure) {
+      setDueAt(null)
+      setError(describe(failure))
       setBusy(false)
     }
   }
@@ -54,6 +79,19 @@ export function SignIn() {
         <Notice>{notice}</Notice>
         <div aria-live="polite">
           <ErrorMessage>{error}</ErrorMessage>
+          {dueAt !== null && (
+            <div className="flex flex-col gap-3">
+              <p>{restoreQuestion(deletionDate(dueAt))}</p>
+              <div className="flex flex-wrap gap-3">
+                <button type="button" onClick={restoreAndSignIn} disabled={busy} className="min-h-11 rounded-lg border px-4 py-2">
+                  {RESTORE_ACCOUNT}
+                </button>
+                <button type="button" onClick={() => setDueAt(null)} disabled={busy} className="min-h-11 rounded-lg border px-4 py-2">
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
         </div>
         <div className="flex flex-col gap-2">
           <label htmlFor="email" className="font-semibold">

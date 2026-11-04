@@ -54,7 +54,8 @@ class AnswerStreamerTest {
                 + "event: done\ndata: {\"messageId\":9,\"sender\":\"ASSISTANT\",\"content\":\"Start with your contact "
                 + "details.\",\"createdAt\":\"2026-10-17T08:00:00Z\",\"retrievedFrom\":[{\"documentId\":\"cv-content\","
                 + "\"title\":\"What a CV is for\"}],\"actions\":[],\"citations\":[],\"cards\":[],\"helpful\":null,"
-                + "\"webSources\":[],\"rateable\":true}\n\n");
+                + "\"webSources\":[],\"rateable\":true,\"parentId\":null,\"version\":1,\"versions\":1,\"previousVersionId\":null,"
+                + "\"nextVersionId\":null,\"stopped\":false,\"regenerable\":false}\n\n");
     }
 
     @Test

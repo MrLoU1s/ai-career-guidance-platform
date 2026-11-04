@@ -111,7 +111,7 @@ class MemoryRulesTest {
         ConversationSummaries stored = mock(ConversationSummaries.class);
         GenerationClient model = mock(GenerationClient.class);
         when(memory.switchedOn(7L)).thenReturn(false);
-        when(stored.covering(anyLong(), anyInt())).thenReturn(java.util.Optional.of("A summary."));
+        when(stored.covering(anyLong(), anyLong())).thenReturn(java.util.Optional.of("A summary."));
         RollingSummary summary = summary(new PromptBuilder("preparing a CV", 2, new PromptBuilder.Carry(true, 6, 3)), memory, stored,
                 model);
         List<Message> sevenExchanges = exchanges(7);
@@ -119,7 +119,7 @@ class MemoryRulesTest {
         assertThat(summary.summarise(7L, 1L, sevenExchanges, 3)).isNull();
         assertThat(summary.covering(7L, 1L, sevenExchanges, 3)).isNull();
         assertThat(summary.forPrompt(7L, 1L, sevenExchanges)).isNull();
-        verify(stored, never()).write(anyLong(), anyInt(), anyString());
+        verify(stored, never()).write(anyLong(), anyInt(), anyLong(), anyString());
         verify(model, never()).generate(any(), any(), anyInt());
         when(memory.switchedOn(7L)).thenReturn(true);
         assertThat(summary.forPrompt(7L, 1L, sevenExchanges)).as("the same history with the switch on").isEqualTo("A summary.");
@@ -132,15 +132,15 @@ class MemoryRulesTest {
         ConversationSummaries stored = mock(ConversationSummaries.class);
         GenerationClient model = mock(GenerationClient.class);
         when(memory.switchedOn(7L)).thenReturn(true);
-        when(stored.covering(anyLong(), anyInt())).thenReturn(java.util.Optional.empty());
-        when(stored.latestBelow(anyLong(), anyInt())).thenReturn(java.util.Optional.empty());
+        when(stored.covering(anyLong(), anyLong())).thenReturn(java.util.Optional.empty());
+        when(stored.latestOn(anyLong(), any(), anyInt())).thenReturn(java.util.Optional.empty());
         when(model.generate(any(), any(), anyInt())).thenReturn(new GenerationClient.Generation("The student asked about actuaries.",
                 "stop", 40, 8));
         RollingSummary summary = summary(new PromptBuilder("preparing a CV", 2, new PromptBuilder.Carry(true, 6, 3)), memory, stored,
                 model);
 
         assertThat(summary.covering(7L, 1L, exchanges(7), 3)).isEqualTo("The student asked about actuaries.");
-        verify(stored).write(1L, 3, "The student asked about actuaries.");
+        verify(stored).write(1L, 3, 0L, "The student asked about actuaries.");
         assertThat(summary.covering(7L, 1L, exchanges(7), 0)).as("nothing dropped, nothing to summarise").isNull();
     }
 
@@ -249,7 +249,7 @@ class MemoryRulesTest {
             GenerationClient model) {
         AssistantProperties settings = new AssistantProperties(null, null, null, null,
                 new AssistantProperties.Summary("on", 300, 2), new AssistantProperties.Prompt(24000, 0.5, true, 6, 3), null, null,
-                null, null, null, null);
+                null, null, null, null, null);
         return new RollingSummary(prompts, mock(MessageRepository.class), stored, model, new GenerationGuard(2, 2), memory, SCREEN,
                 settings);
     }

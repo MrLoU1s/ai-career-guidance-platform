@@ -57,3 +57,25 @@ export const CONFIRM_SAVING = 'Saving…'
 export const CONFIRM_ADDED = 'Added to your profile.'
 export const CONFIRM_ALREADY = 'Already on your profile.'
 export const CONFIRM_DECLINED = 'Nothing was changed.'
+
+// Sprint 8B, E3 (Decision 100(i); e3-conversation-branches-plan.md §5.17): editing, regenerating, the version arrows and Stop. Plain
+// controls: Sprint 8C styles them. Every earlier version is kept and can be switched back to.
+export const EDIT = 'Edit'
+export const EDIT_LABEL = 'Edit your message'
+export const SAVE_EDIT = 'Save and ask'
+export const CANCEL = 'Cancel'
+export const REGENERATE = 'Regenerate'
+export const PREVIOUS_VERSION = 'Previous version'
+export const NEXT_VERSION = 'Next version'
+export const versionOf = (index, count) => `${index} / ${count}`
+export const STOP = 'Stop'
+export const STOPPING = 'Stopping…'
+export const STOPPED = 'Stopped'
+
+// Decision 112(f): a conversation can be renamed and deleted. Deleting asks first, in the page, never in a browser dialog.
+export const RENAME = 'Rename'
+export const CONVERSATION_NAME = 'Conversation name'
+export const SAVE_NAME = 'Save name'
+export const DELETE_CONVERSATION = 'Delete conversation'
+export const DELETE_CONFIRM = 'Delete this conversation? Its messages are deleted and cannot be brought back. What you kept from it stays.'
+export const DELETE = 'Delete'

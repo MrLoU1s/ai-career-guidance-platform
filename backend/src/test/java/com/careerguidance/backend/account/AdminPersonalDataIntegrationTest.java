@@ -132,7 +132,8 @@ class AdminPersonalDataIntegrationTest {
                 .andExpect(jsonPath("$.passwordSet").value(true))
                 .andReturn();
         Map<String, Object> keys = JsonPath.read(result.getResponse().getContentAsString(), "$");
-        assertThat(keys.keySet()).isEqualTo(Set.of("id", "email", "role", "active", "passwordSet"));
+        // FR-14: when the student's own deletion is due, null here, so the administrator can still delete at once
+        assertThat(keys.keySet()).isEqualTo(Set.of("id", "email", "role", "active", "passwordSet", "deletionDueAt"));
 
         asAdmin(post("/api/admin/personal-data/lookup").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"" + ADMIN_EMAIL + "\"}"))

@@ -89,6 +89,7 @@ public class ChatCompletions {
         Map<String, Object> body = body(request, scope, false);
         String model = (String) body.get("model");
         admit(scope);
+        StopSignal.check("");
         String raw;
         try {
             raw = clients.get(scope.use()).post().uri("/chat/completions").headers(h -> headers(h, scope)).body(body)
@@ -122,6 +123,7 @@ public class ChatCompletions {
         Map<String, Object> body = body(request, scope, true);
         String model = (String) body.get("model");
         admit(scope);
+        StopSignal.check("");
         Completion completion;
         try {
             completion = clients.get(scope.use()).post().uri("/chat/completions").headers(h -> headers(h, scope)).body(body)
@@ -132,13 +134,35 @@ public class ChatCompletions {
                         }
                         return read(response.getBody(), model, onDelta);
                     });
-        } catch (RestClientResponseException e) {
-            throw unavailable(model, e);
-        } catch (RestClientException | java.io.UncheckedIOException e) {
-            throw new ModelUnavailableException("the language model " + model + " did not answer", e);
+        } catch (RuntimeException e) {
+            StopSignal.Stopped stopped = StopSignal.in(e);
+            if (stopped != null) {
+                // the provider reports usage only at a stream's end; a stopped one is counted by estimate (E3 plan §6)
+                estimated(scope, model, body, stopped.written());
+                throw stopped;
+            }
+            if (e instanceof RestClientResponseException response) {
+                throw unavailable(model, response);
+            }
+            if (e instanceof RestClientException || e instanceof java.io.UncheckedIOException) {
+                throw new ModelUnavailableException("the language model " + model + " did not answer", e);
+            }
+            throw e;
         }
         recorded(scope, model, completion);
         return completion;
+    }
+
+    /** About this many characters make a token of the prompt, as the conversation's own estimate counts them (TurnHistory). */
+    static final double PROMPT_CHARS_PER_TOKEN = 3.5;
+
+    /** About this many characters make a written token, for a stopped answer (E3 plan §6). */
+    static final double WRITTEN_CHARS_PER_TOKEN = 4.0;
+
+    private void estimated(LlmCall.Scope scope, String model, Map<String, Object> body, String written) {
+        int in = (int) Math.ceil(String.valueOf(body.get("messages")).length() / PROMPT_CHARS_PER_TOKEN);
+        int out = (int) Math.ceil(written.length() / WRITTEN_CHARS_PER_TOKEN);
+        ledger.recordEstimate(scope.userId(), scope.use(), model, in, out);
     }
 
     private Completion read(java.io.InputStream stream, String model, Consumer<String> onDelta) {
@@ -149,6 +173,8 @@ public class ChatCompletions {
         try (BufferedReader lines = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
             String line;
             while ((line = lines.readLine()) != null) {
+                // the student's Stop closes the connection at once, keeping what was written (E3 plan §6)
+                StopSignal.check(text);
                 // a line that is not data is a keep-alive comment or a blank separator
                 if (!line.startsWith("data:")) {
                     continue;

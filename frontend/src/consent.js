@@ -26,6 +26,12 @@
 // uploaded to fill the record is sent from its first section heading onward to be divided into entries. Three sentences say so
 // (FR-13's "The consent statement, version 6"); nothing else changed.
 //
+// VERSION 7 (Sprint 8B, FR-14 and Decision 112(a), (b); User.CONSENT_VERSION is 7): a student can delete their own account, which is
+// locked at once and deleted 14 days later unless restored; copies of the database are kept for 30 days, so a deleted account's data
+// can remain in one for up to 30 days. "How long it is kept" and "Withdrawing" say so (sprint-8b-specification.md, "The consent
+// statement, version 7"); the withdrawing marker is replaced by the button and its open point closed; "never backed up anywhere else"
+// becomes "never copied anywhere else", since the copies stay on the same server. Nothing else changed.
+//
 // A DRAFT, built now and refactored after the supervisor's Friday review (Decision 41(c)). Every sentence
 // comes from a project file (the source is named in the specification's D9); nothing is invented. Where the
 // files do not say, the text carries a bracketed marker instead of a guess, and the marker is listed in
@@ -69,7 +75,7 @@ export const CONSENT_SECTIONS = [
     heading: 'Where it is kept.',
     text:
       "On one server under the researcher's control [location to be stated before the evaluation]. It is " +
-      'never placed in any code or document repository and never backed up anywhere else.',
+      'never placed in any code or document repository and never copied anywhere else.',
   },
   {
     heading: 'Who can see it.',
@@ -127,14 +133,16 @@ export const CONSENT_SECTIONS = [
       "Until you withdraw, and for everyone until after the project's final defence, when it is deleted " +
       "[retention terms awaiting the supervisor's confirmation]. What the assistant remembers is kept until you delete " +
       'it or switch memory off, and otherwise for as long as the rest of your data; of the careers you looked at, only ' +
-      'the last five are kept.',
+      'the last five are kept. If you delete your account, it is locked at once and deleted, with everything in it, 14 days ' +
+      'later; until then you can sign in to restore it. Copies of the database, made on the same server before each update, are ' +
+      'kept for 30 days and then deleted, so your data can remain in such a copy for up to 30 days after it is deleted.',
   },
   {
     heading: 'Withdrawing.',
     text:
-      'You may withdraw at any time and have your data deleted [how to withdraw to be stated before the ' +
-      'evaluation]. You do not need to withdraw to delete what the assistant remembers. Withdrawing deletes it, and ' +
-      'your summaries, with everything else.',
+      'You may withdraw at any time by deleting your account from your Profile screen; it is then deleted as described above. ' +
+      'You do not need to withdraw to delete what the assistant remembers, a conversation or anything else you saved: each can ' +
+      'be deleted on its own. Withdrawing deletes everything, your summaries included.',
   },
 ]
 
@@ -145,5 +153,4 @@ export const CONSENT_CHECKBOX_LABEL =
 export const CONSENT_OPEN_POINTS = [
   'The server location (Decision 34(c) requires the statement to say where the machine is).',
   "The supervisor's confirmation of the retention terms (DR-08).",
-  'A contact route for withdrawing.',
 ]

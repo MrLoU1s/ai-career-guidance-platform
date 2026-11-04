@@ -276,6 +276,34 @@ class ChatCompletionsTest {
                 .containsExactly(new ChatCompletions.ToolCall("call_9", "get_career", "{\"career\": \"Actuary\"}"));
     }
 
+    /** E3 plan §6: the student's Stop closes the stream at the next line, keeps what was written and records an estimate. */
+    @Test
+    void aStopCutsTheStreamKeepsWhatWasWrittenAndRecordsAnEstimate() {
+        server.expect(requestTo(URL)).andRespond(withSuccess("""
+                data: {"choices": [{"delta": {"content": "Start "}}]}
+
+                data: {"choices": [{"delta": {"content": "with "}}]}
+
+                data: {"choices": [{"delta": {"content": "contact details."}, "finish_reason": "stop"}]}
+
+                data: [DONE]
+                """, MediaType.TEXT_EVENT_STREAM));
+        List<String> pieces = new ArrayList<>();
+        java.util.concurrent.atomic.AtomicBoolean stop = new java.util.concurrent.atomic.AtomicBoolean();
+
+        assertThatThrownBy(() -> StopSignal.watching(stop::get, () -> LlmCall.as(LlmUse.CHAT, STUDENT,
+                () -> completions.stream(ask("Q"), piece -> {
+                    pieces.add(piece);
+                    stop.set(true);
+                })))).isInstanceOfSatisfying(StopSignal.Stopped.class, stopped -> assertThat(stopped.written()).isEqualTo("Start "));
+
+        assertThat(pieces).containsExactly("Start ");
+        verify(ledger).recordEstimate(org.mockito.ArgumentMatchers.eq(STUDENT), org.mockito.ArgumentMatchers.eq(LlmUse.CHAT), any(),
+                org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.eq(2));
+        verify(ledger, never()).record(any(), any(), any(), org.mockito.ArgumentMatchers.anyInt(),
+                org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt());
+    }
+
     // ===== failure =========================================================================================
 
     @Test

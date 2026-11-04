@@ -14,7 +14,8 @@ import com.careerguidance.backend.user.UserRepository;
 /**
  * FR-01 rule 5: a signature and an expiry are not enough. The account must still exist, still be
  * active, and still hold the version the token was issued with, so that deactivation (FR-09) and a
- * password reset (FR-11) take effect on the very next request rather than when the token expires.
+ * password reset (FR-11) take effect on the very next request rather than when the token expires. An account whose own deletion is
+ * waiting (FR-14) is refused as well, whatever version its token carries.
  *
  * <p>This is a lookup by primary key on each request, not a server session: nothing is stored per
  * sign-in and session creation stays stateless.
@@ -37,6 +38,7 @@ public class AccountStateValidator implements OAuth2TokenValidator<Jwt> {
         Object version = jwt.getClaims().get(TokenService.VERSION_CLAIM);
         boolean valid = user.isPresent()
                 && user.get().isActive()
+                && !user.get().isLocked()
                 && version instanceof Number number
                 && number.intValue() == user.get().getTokenVersion();
         return valid ? OAuth2TokenValidatorResult.success() : OAuth2TokenValidatorResult.failure(NO_LONGER_VALID);

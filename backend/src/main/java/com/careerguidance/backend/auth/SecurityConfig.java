@@ -53,7 +53,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register",
-                                "/api/auth/password-reset", "/api/auth/password").permitAll()
+                                "/api/auth/password-reset", "/api/auth/password", "/api/auth/restore").permitAll()
                         // The Compose health check; Caddy does not route /actuator at all.
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         // Where the servlet container forwards errors; must not itself demand a token.

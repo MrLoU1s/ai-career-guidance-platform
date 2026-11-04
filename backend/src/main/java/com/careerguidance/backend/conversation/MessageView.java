@@ -26,11 +26,37 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * <p>An answer of version 2's guidance turn (Decision 92(d)) lists only the documents it cites, since its tools may have read many,
  * and {@code webSources} the web pages it cites, each under its {@code [Wn]} number with the site, the title, the address the
  * search returned and the date it was read (v2 plan 6.6). {@code rateable} says whether "Helpful / not helpful" may be pressed.
+ *
+ * <p>Since Sprint 8B (E3; Decision 100(i)) each message also says where it sits in the conversation's tree: the message it follows,
+ * which version it is of how many, the ids of the versions either side (null at either end), whether it is an answer the student
+ * stopped, and whether it can be written again (an answer to a message the student sent).
  */
 public record MessageView(Long messageId, String sender, String content, Instant createdAt,
         List<RetrievedFrom> retrievedFrom, List<NextStep> actions, List<Citation> citations,
         List<java.util.Map<String, Object>> cards, @JsonInclude(JsonInclude.Include.NON_NULL) String afterActions,
-        Boolean helpful, List<WebSource> webSources, boolean rateable) {
+        Boolean helpful, List<WebSource> webSources, boolean rateable, Long parentId, int version, int versions,
+        Long previousVersionId, Long nextVersionId, boolean stopped, boolean regenerable) {
+
+    /**
+     * A message with no place among versions given (E3): the form every message had before Sprint 8B, as the only version of itself.
+     */
+    public MessageView(Long messageId, String sender, String content, Instant createdAt,
+            List<RetrievedFrom> retrievedFrom, List<NextStep> actions, List<Citation> citations,
+            List<java.util.Map<String, Object>> cards, String afterActions, Boolean helpful, List<WebSource> webSources,
+            boolean rateable) {
+        this(messageId, sender, content, createdAt, retrievedFrom, actions, citations, cards, afterActions, helpful, webSources,
+                rateable, null, 1, 1, null, null, false, false);
+    }
+
+    /**
+     * The same message with its place in the conversation's tree (E3 plan §5.17): its parent, its position among its versions and
+     * their number, the versions either side, and whether it is an answer to the student's message, which can be written again.
+     */
+    MessageView inTree(Long parent, ConversationTree.Versions place, boolean stoppedAnswer, boolean canRegenerate) {
+        return new MessageView(messageId, sender, content, createdAt, retrievedFrom, actions, citations, cards, afterActions, helpful,
+                webSources, rateable, parent, place.index(), place.count(), place.previous(), place.next(), stoppedAnswer,
+                canRegenerate);
+    }
 
     /** A message of the form before web sources existed. */
     public MessageView(Long messageId, String sender, String content, Instant createdAt,

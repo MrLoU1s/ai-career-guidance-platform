@@ -16,6 +16,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     long countByRole(Role role);
 
+    /** The accounts whose own deletion is not waiting (FR-14 rule 3: a locked account is left out of every list). */
+    java.util.List<User> findByDeletionDueAtIsNull(org.springframework.data.domain.Pageable page);
+
     /**
      * FR-10: one statement removes every account of the role, and the database's own {@code ON DELETE CASCADE}
      * removes everything that belongs to them (profile, links, conversations, messages, and any table added later

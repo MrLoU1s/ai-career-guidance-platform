@@ -490,8 +490,8 @@ class MemoryIntegrationTest {
         assertThat(count("SELECT count(*) FROM student_facts WHERE user_id = ? AND embedding IS NOT NULL", amaraId)).isEqualTo(1);
         long conversation = start(amara);
         ask(amara, conversation, "What goes in a CV?");
-        jdbc.update("INSERT INTO conversation_summaries (conversation_id, through, content, created_at) VALUES (?, 1, 's', now())",
-                conversation);
+        jdbc.update("INSERT INTO conversation_summaries (conversation_id, through, through_message_id, content, created_at) "
+                + "VALUES (?, 1, (SELECT max(message_id) FROM messages WHERE conversation_id = ?), 's', now())", conversation, conversation);
         memory.saveDigest(amaraId, conversation, "A summary.", 2);
         memory.writeWelcome(amaraId, conversation, new MemoryStore.Welcome("Welcome back.", List.of("Q?")));
         memory.remember(brianId, Memory.Kind.GOAL, "I like ships");
@@ -545,8 +545,9 @@ class MemoryIntegrationTest {
         assertThat(generation.prompts).noneMatch(p -> p.get(0).content().equals(RollingSummary.INSTRUCTIONS));
 
         // a summary left from before the switch went off stays with the conversation but is not read
-        jdbc.update("INSERT INTO conversation_summaries (conversation_id, through, content, created_at) VALUES (?, 3, ?, now())",
-                conversation, "The student said they live in Kisumu.");
+        jdbc.update("INSERT INTO conversation_summaries (conversation_id, through, through_message_id, content, created_at) "
+                + "VALUES (?, 3, (SELECT max(message_id) FROM messages WHERE conversation_id = ?), ?, now())", conversation, conversation,
+                "The student said they live in Kisumu.");
         for (int turn = 4; turn <= 8; turn++) {
             ask(amara, conversation, "Question " + turn + " about CVs");
         }

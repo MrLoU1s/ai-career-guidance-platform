@@ -20,6 +20,7 @@ import com.careerguidance.backend.conversation.PromptBuilder;
 import com.careerguidance.backend.knowledge.RetrievalRules;
 import com.careerguidance.backend.llm.LlmCall;
 import com.careerguidance.backend.llm.LlmUse;
+import com.careerguidance.backend.llm.StopSignal;
 
 /**
  * One guidance turn of the assistant in version 2 (v2 plan 6.5; Decision 92(a)), after the screen ({@link InputScreen}) has let the
@@ -107,7 +108,10 @@ public class AssistantTurn {
         List<Map<String, Object>> trace = new ArrayList<>();
         int maxRounds = settings.tools().maxRounds();
         ChatModel.Round answer = null;
+        try {
         for (int round = 0; round <= maxRounds; round++) {
+            // the student's Stop, between rounds: a web search already sent has finished, and its result is not used (E3 plan §6)
+            StopSignal.check("");
             List<Map<String, Object>> offered = round < maxRounds ? toolbox.definitions() : List.of();
             // the last round is offered no tools; told so, the model answers instead of returning nothing (found in Sprint 3's
             // real-model pass: a broad question used all four rounds and the fifth came back empty). Sent for that call only.
@@ -155,8 +159,37 @@ public class AssistantTurn {
             }
             listener.status(TurnListener.Step.WRITING);
         }
+        } catch (StopSignal.Stopped stopped) {
+            log.info("Guidance turn stopped by the student after {} tool round(s)", trace.size());
+            return stoppedReply(stopped.written(), session, window, trace, screened);
+        }
         log.info("Guidance turn answered after {} tool round(s), tools {}", trace.size(), session.called);
         return replyOf(answer, session, window, trace, screened);
+    }
+
+    /** Said for an answer stopped before any word of it was written (E3 plan §6). */
+    static final String STOPPED_BEFORE = "Stopped before an answer was written.";
+
+    /**
+     * The part of the answer written before the student's Stop, through the same check as any answer (unsourced Kenyan figures and
+     * unknown markers removed), marked stopped so it can be regenerated; with nothing written, the platform's own sentence.
+     */
+    private Reply stoppedReply(String written, AssistantToolbox.Session session, TurnHistory.Window window,
+            List<Map<String, Object>> trace, InputScreen.Screened screened) {
+        Reply reply;
+        if (written == null || written.isBlank()) {
+            Map<String, Object> meta = new LinkedHashMap<>();
+            meta.put("turn", 2);
+            meta.put("actions", List.of());
+            reply = new Reply(STOPPED_BEFORE, new Grounding(rules.kbVersion(), List.of()), meta, session.state, trace);
+        } else {
+            reply = replyOf(new ChatModel.Round(written, "stop", List.of(), 0, 0, 0), session, window, trace, screened);
+            if (reply.meta().get("actions") instanceof List<?> actions && !actions.isEmpty()) {
+                // follow-up questions and buttons are offered by a finished answer only
+                reply = reply.withMeta(Map.of("actions", List.of()));
+            }
+        }
+        return reply.withMeta(Map.of(Message.STOPPED, true));
     }
 
     /** One call to the model, in a place among the platform's model calls, counted as a chat call for this student. */

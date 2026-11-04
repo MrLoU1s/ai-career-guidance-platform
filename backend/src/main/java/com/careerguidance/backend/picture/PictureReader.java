@@ -95,7 +95,7 @@ public class PictureReader {
     /** Every few minutes, students on the current consent statement are read, so nothing waits for its next save. */
     @Scheduled(fixedDelayString = "${app.picture.every:10m}", initialDelayString = "${app.picture.first:2m}")
     public void sweep() {
-        for (long userId : jdbc.queryForList("SELECT user_id FROM users WHERE role = 'STUDENT' AND consent_version >= ? "
+        for (long userId : jdbc.queryForList("SELECT user_id FROM users WHERE role = 'STUDENT' AND consent_version >= ? AND deletion_due_at IS NULL "
                 + "ORDER BY user_id LIMIT ?", Long.class, User.CONSENT_VERSION, PER_SWEEP)) {
             background.submit("picture:" + userId, () -> read(userId));
         }

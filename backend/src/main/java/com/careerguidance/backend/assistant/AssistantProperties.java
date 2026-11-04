@@ -26,13 +26,14 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param supportCheck item T3
  * @param tools the guidance turn's tool loop (Decision 92(a))
  * @param background section 3.8: background jobs
+ * @param versions E3 (Decision 100(i)): how many versions one message may have
  */
 @ConfigurationProperties("app.assistant")
 public record AssistantProperties(@DefaultValue Screen screen, @DefaultValue EntitySettings entities,
         @DefaultValue StudentBlock studentBlock, @DefaultValue Memory memory,
         @DefaultValue Summary summary, @DefaultValue Prompt prompt, @DefaultValue Streaming streaming,
         @DefaultValue Answer answer, @DefaultValue Citations citations, @DefaultValue SupportCheck supportCheck,
-        @DefaultValue Tools tools, @DefaultValue Background background) {
+        @DefaultValue Tools tools, @DefaultValue Background background, @DefaultValue Versions versions) {
 
     /** @param rulesFile the distress, pay and tripwire patterns, relative to the datasets folder */
     public record Screen(@DefaultValue("assistant/screen-rules.json") String rulesFile) {
@@ -154,6 +155,19 @@ public record AssistantProperties(@DefaultValue Screen screen, @DefaultValue Ent
 
     /** @param enabled off, no background job runs: no note is extracted */
     public record Background(@DefaultValue("true") boolean enabled) {
+    }
+
+    /**
+     * @param max the most versions one message may have, the first included: each edit or regeneration is a full turn, so this bounds
+     *        what one message can spend (E3 plan §5.12)
+     */
+    public record Versions(@DefaultValue("10") int max) {
+
+        public Versions {
+            if (max < 1) {
+                throw new IllegalStateException("app.assistant.versions.max must be at least 1.");
+            }
+        }
     }
 
 }

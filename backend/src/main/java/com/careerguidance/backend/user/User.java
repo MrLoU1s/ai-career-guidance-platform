@@ -54,12 +54,21 @@ public class User {
     private int consentVersion;
 
     /**
+     * When the student's own deletion of this account is due (FR-14; Decision 112(a)); null unless they asked for it. While it is set
+     * the account is locked: no token works, sign-in only restores it, no model call or background work is made for it, and it is left
+     * out of the administrator's list. The daily job deletes it once this time has passed.
+     */
+    @Column(name = "deletion_due_at")
+    private Instant deletionDueAt;
+
+    /**
      * The current consent statement: 1 was version 1's (a model on the same server), 2 is version 2's (Decision 90), 3 adds memory
      * version 2 (Decision 93(h)), 4 the interest check written by the model and the facets kept from it (Decision 95(g)), 5 the
-     * adaptive interest check and the stored picture of the work the student wants (Decision 102(m), item 6C.6). Raised in the same
-     * change as the statement's text, so an older account is asked again.
+     * adaptive interest check and the stored picture of the work the student wants (Decision 102(m), item 6C.6), 6 the record and the
+     * CV versions made from it (FR-13), 7 a student's own deletion of their account and the 30 days backups keep data (Decision
+     * 112(b)). Raised in the same change as the statement's text, so an older account is asked again.
      */
-    public static final int CONSENT_VERSION = 6;
+    public static final int CONSENT_VERSION = 7;
 
     protected User() {
         // for JPA
@@ -112,6 +121,29 @@ public class User {
     /** FR-09 (Decision 54): restores access. The old password works again; nothing is sent. */
     public void reactivate() {
         this.active = true;
+    }
+
+    /**
+     * FR-14: the student asked for their account to be deleted at {@code due}. Every session ends at once, this device's too, and the
+     * account is locked until it is restored or deleted.
+     */
+    public void scheduleDeletion(Instant due) {
+        this.deletionDueAt = due;
+        this.tokenVersion++;
+    }
+
+    /** FR-14 rule 4: the student signed in before the date and restored the account; nothing was removed. */
+    public void restore() {
+        this.deletionDueAt = null;
+    }
+
+    /** Whether the student's own deletion is waiting (FR-14). */
+    public boolean isLocked() {
+        return deletionDueAt != null;
+    }
+
+    public Instant getDeletionDueAt() {
+        return deletionDueAt;
     }
 
     public Long getId() {

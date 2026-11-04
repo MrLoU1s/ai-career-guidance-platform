@@ -32,6 +32,13 @@ public class Message {
     @Column(name = "conversation_id", nullable = false)
     private Long conversationId;
 
+    /**
+     * The message this one follows (E3; Decision 100(i)): null for a conversation's first. Two messages with the same parent are
+     * versions of each other.
+     */
+    @Column(name = "parent_message_id")
+    private Long parentMessageId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Sender sender;
@@ -107,6 +114,34 @@ public class Message {
     public Long getConversationId() {
         return conversationId;
     }
+
+    public Long getParentMessageId() {
+        return parentMessageId;
+    }
+
+    /** Sets the message this one follows, before it is stored; returns it. */
+    Message follows(Long parent) {
+        this.parentMessageId = parent;
+        return this;
+    }
+
+    /** For tests that build a tree in memory: an unsaved message with the given id and parent. */
+    static Message withId(Message message, long id, Long parent) {
+        message.id = id;
+        message.parentMessageId = parent;
+        return message;
+    }
+
+    /** Whether this answer was stopped by the student before it was finished (plan §6). */
+    public boolean isStopped() {
+        return meta != null && Boolean.TRUE.equals(meta.get(STOPPED));
+    }
+
+    /** The key in {@code meta} of a stopped answer. */
+    public static final String STOPPED = "stopped";
+
+    /** The key in {@code meta} of the conversation's state after this answer (plan §4, state per turn). */
+    public static final String STATE_AFTER = "state_after";
 
     public Sender getSender() {
         return sender;

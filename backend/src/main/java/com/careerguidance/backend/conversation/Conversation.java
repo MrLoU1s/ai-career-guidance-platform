@@ -53,6 +53,14 @@ public class Conversation {
     @Column(nullable = false)
     private Map<String, Object> state = new HashMap<>();
 
+    /** The last message of the path the student is looking at (E3); null until the first message is stored. */
+    @Column(name = "head_message_id")
+    private Long headMessageId;
+
+    /** The student's name for it, or the title of a conversation a button started (Decision 112(f)); null for the computed title. */
+    @Column(length = 80)
+    private String title;
+
     protected Conversation() {
         // for JPA
     }
@@ -92,6 +100,24 @@ public class Conversation {
 
     public Map<String, Object> getState() {
         return state;
+    }
+
+    public Long getHeadMessageId() {
+        return headMessageId;
+    }
+
+    /** Moves the shown path's end; the caller has checked that the message is this conversation's. */
+    public void moveHead(Long messageId) {
+        this.headMessageId = messageId;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    /** The conversation's own name; null gives back the title computed from its first question. */
+    public void rename(String newTitle) {
+        this.title = newTitle;
     }
 
     /** Replaces the state; the assistant does this when it stores a turn (item U3). */

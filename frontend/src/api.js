@@ -132,7 +132,15 @@ function problem(status, payload) {
     }
   }
   const detail = typeof payload?.detail === 'string' ? payload.detail : null
-  return new ApiError('http', status, detail, fieldErrors)
+  const error = new ApiError('http', status, detail, fieldErrors)
+  // FR-14: the right password for an account whose own deletion is waiting names the date, so the screen can offer to restore it
+  if (typeof payload?.code === 'string') {
+    error.code = payload.code
+  }
+  if (typeof payload?.deletionDueAt === 'string') {
+    error.deletionDueAt = payload.deletionDueAt
+  }
+  return error
 }
 
 // FR-01, FR-11, FR-12: the four public endpoints.
@@ -146,6 +154,14 @@ export const setPassword = (token, newPassword) =>
   request('/auth/password', { method: 'POST', body: { token, newPassword }, auth: false })
 // Decision 100(b): ends every sign-in of this account, this one too (204).
 export const signOutEverywhere = () => request('/account/sign-out-everywhere', { method: 'POST' })
+
+// FR-14 (Decision 112(a)): a student's own deletion of their account. {deletionDueAt}: the date a press now would delete it on, and
+// after the press the date it will be deleted on. The press ends every sign-in, this one too.
+export const getDeletionDate = () => request('/account/deletion')
+export const scheduleDeletion = () => request('/account/deletion', { method: 'POST' })
+// FR-14 rule 4: "Restore my account" on the sign-in screen; answers as sign-in does.
+export const restoreAccount = (email, password, keepSignedIn) =>
+  request('/auth/restore', { method: 'POST', body: { email, password, keepSignedIn }, auth: false })
 
 // Decision 90 (v2 plan 6.3): the consent statement is versioned. {version, agreed}: agreed is false for an account that agreed to an
 // older statement, which is shown the new one before anything else.
@@ -162,6 +178,16 @@ export const listConversations = () => request('/conversations')
 export const startConversation = (options) =>
   options === undefined ? request('/conversations', { method: 'POST' }) : request('/conversations', { method: 'POST', body: options })
 export const getMessages = (conversationId) => request(`/conversations/${encodeURIComponent(conversationId)}/messages`)
+// E3 (Decision 100(i)): the version arrows show the branch under the version chosen; the answer is the path then shown.
+export const switchVersion = (conversationId, messageId) =>
+  request(`/conversations/${encodeURIComponent(conversationId)}/head`, { method: 'PUT', body: { messageId } })
+// Stop (E3 plan §6): the answer being written in this conversation stops; what it wrote is stored and arrives as the stream's end.
+export const stopAnswer = (conversationId) => request(`/conversations/${encodeURIComponent(conversationId)}/stop`, { method: 'POST' })
+// Decision 112(f): deleting a conversation (204), and naming it ({title}; an empty name gives back the title from its first question).
+export const deleteConversation = (conversationId) =>
+  request(`/conversations/${encodeURIComponent(conversationId)}`, { method: 'DELETE' })
+export const renameConversation = (conversationId, title) =>
+  request(`/conversations/${encodeURIComponent(conversationId)}/title`, { method: 'PUT', body: { title } })
 // Item X3: "Helpful" (true), "Not helpful" (false) or the vote taken back (null) on one answer; 409 for a message that is not an answer.
 export const rateAnswer = (conversationId, messageId, helpful) =>
   request(`/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/feedback`, {
@@ -185,7 +211,27 @@ export const ask = (conversationId, question) =>
 // `more` is the "Tell me more" button (item X2): the server stores and answers its own fixed words and makes no new search.
 // `rewrite` is "Show me a stronger version" under the guidance of a practice interview answer (Decision 83(e)): likewise the server's own
 // words, no new search, and the reply is a rewrite of the student's latest answer.
-export async function askStreaming(conversationId, question, { onStatus, onDelta, onReset, more = false, rewrite = false } = {}) {
+// `editOf` (Sprint 8B, E3; Decision 100(i)) is the id of the student's own message this question edits: the server answers it from that
+// message's place and keeps the earlier version.
+export async function askStreaming(
+  conversationId,
+  question,
+  { onStatus, onDelta, onReset, more = false, rewrite = false, editOf = null } = {},
+) {
+  const body = more ? { question, more: true } : rewrite ? { question, rewrite: true } : editOf != null ? { question, editOf } : { question }
+  return streamTurn(`/api/conversations/${encodeURIComponent(conversationId)}/messages`, body, { onStatus, onDelta, onReset })
+}
+
+// "Regenerate" under an answer (E3): the same question answered again, streamed exactly as a question is.
+export async function regenerateStreaming(conversationId, messageId, { onStatus, onDelta, onReset } = {}) {
+  return streamTurn(
+    `/api/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/regenerate`,
+    null,
+    { onStatus, onDelta, onReset },
+  )
+}
+
+async function streamTurn(path, requestBody, { onStatus, onDelta, onReset }) {
   const session = loadSession()
   if (session === null) {
     sessionEnded()
@@ -210,14 +256,14 @@ export async function askStreaming(conversationId, question, { onStatus, onDelta
   try {
     let response
     try {
-      response = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}/messages`, {
+      response = await fetch(path, {
         method: 'POST',
         headers: {
           Accept: 'text/event-stream, application/json, application/problem+json',
           'Content-Type': 'application/json',
           Authorization: `Bearer ${session.accessToken}`,
         },
-        body: JSON.stringify(more ? { question, more: true } : rewrite ? { question, rewrite: true } : { question }),
+        body: requestBody === null ? undefined : JSON.stringify(requestBody),
         signal: controller.signal,
       })
     } catch (error) {

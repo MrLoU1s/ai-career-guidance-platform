@@ -3,7 +3,19 @@ import { Link } from 'react-router'
 
 import { rateAnswer } from '../api.js'
 import { destinationOf } from '../chat/actions.js'
-import { WEB_READ, WEB_SOURCES } from '../chat/copy.js'
+import {
+  CANCEL,
+  EDIT,
+  EDIT_LABEL,
+  NEXT_VERSION,
+  PREVIOUS_VERSION,
+  REGENERATE,
+  SAVE_EDIT,
+  STOPPED,
+  WEB_READ,
+  WEB_SOURCES,
+  versionOf,
+} from '../chat/copy.js'
 import { hideMarkers, splitMarkers } from '../chat/markers.js'
 import { Cards } from './Cards.jsx'
 import { TextLink } from './ui.jsx'
@@ -128,6 +140,57 @@ function WithMarkers({ text, messageId, citations, retrievedFrom, webSources }) 
   )
 }
 
+/** A question can be at most this long (AskRequest.MAX_LENGTH). */
+const MAX_EDIT_LENGTH = 2000
+
+/**
+ * The student's message opened for editing in place (E3 plan §5.17): Save asks the edited words from the message's place, and the
+ * earlier version is kept. Enter saves, Shift+Enter starts a new line, and a key that is composing text is left alone (K-02).
+ */
+function EditInPlace({ messageId, content, onSave, onCancel }) {
+  const [text, setText] = useState(content)
+  const id = `edit-${messageId}`
+  const ready = text.trim() !== '' && text.trim() !== content.trim()
+  const save = () => {
+    if (ready) {
+      onSave(text.trim())
+    }
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="sr-only">
+        {EDIT_LABEL}
+      </label>
+      <textarea
+        id={id}
+        rows={3}
+        maxLength={MAX_EDIT_LENGTH}
+        value={text}
+        autoFocus
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+            event.preventDefault()
+            save()
+          }
+          if (event.key === 'Escape') {
+            onCancel()
+          }
+        }}
+        className="w-full rounded-lg border border-border-tint bg-surface px-4 py-2 text-ink"
+      />
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={save} disabled={!ready} className="min-h-11 rounded-lg border px-4 py-2 disabled:opacity-60">
+          {SAVE_EDIT}
+        </button>
+        <button type="button" onClick={onCancel} className="min-h-11 rounded-lg border px-4 py-2">
+          {CANCEL}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 /**
  * One message of a conversation (Figure 4.11). Under an answer that was built from documents, one numbered line names them,
  * in rank order, as plain text, and ends with the single link to the source credits (FR-03; Decision 48(f), D3); the
@@ -160,7 +223,18 @@ export function Message({
   conversationId = null,
   moreDisabled = false,
   pending = false,
+  version = 1,
+  versions = 1,
+  previousVersionId = null,
+  nextVersionId = null,
+  stopped = false,
+  regenerable = false,
+  showRegenerate = false,
+  onEdit,
+  onSwitch,
+  onRegenerate,
 }) {
+  const [editing, setEditing] = useState(false)
   const student = sender === 'STUDENT'
   // The buttons are shown in the order the server gave them: a step of a flow fixes the order of its choices (Decision 83(g)(1), (4)).
   // Each kind does what its screen can do: `MORE` asks for a fuller answer; `REWRITE` asks for a stronger version of an interview
@@ -221,7 +295,18 @@ export function Message({
           student ? 'bg-muted-bg' : 'border border-border-tint bg-surface shadow-soft'
         } ${pending ? 'text-muted-ink' : ''}`}
       >
-        {paragraphs(shown).map((paragraph, index) => (
+        {editing && (
+          <EditInPlace
+            messageId={messageId}
+            content={content}
+            onCancel={() => setEditing(false)}
+            onSave={(words) => {
+              setEditing(false)
+              onEdit(messageId, words)
+            }}
+          />
+        )}
+        {!editing && paragraphs(shown).map((paragraph, index) => (
           <p key={index} className="whitespace-pre-line break-words">
             {linked ? (
               <WithMarkers
@@ -283,7 +368,84 @@ export function Message({
         )}
         {/* A line the platform put below a step's buttons (Decision 83(g)(1), (4)); it belongs to the buttons, so it goes with them. */}
         {typeof afterActions === 'string' && afterActions !== '' && rendered.length > 0 && <p>{afterActions}</p>}
+        {/* E3 (plan §5.17): an answer the student stopped says so, and can be written again */}
+        {!student && !pending && stopped && <p className="text-muted-ink">{STOPPED}</p>}
+        {!pending && !editing && (
+          <MessageControls
+            student={student}
+            canEdit={student && messageId !== undefined && onEdit !== undefined}
+            canRegenerate={!student && showRegenerate && regenerable && onRegenerate !== undefined}
+            version={version}
+            versions={versions}
+            previousVersionId={previousVersionId}
+            nextVersionId={nextVersionId}
+            disabled={moreDisabled}
+            onEdit={() => setEditing(true)}
+            onRegenerate={() => onRegenerate(messageId)}
+            onSwitch={onSwitch}
+          />
+        )}
       </div>
     </li>
+  )
+}
+
+/**
+ * The controls under a message (E3 plan §5.17): Edit under the student's own, Regenerate under the latest answer, and the arrows
+ * under a message with versions. All are disabled while an answer is being written (§5.13), so nothing moves under it.
+ */
+function MessageControls({
+  canEdit,
+  canRegenerate,
+  version,
+  versions,
+  previousVersionId,
+  nextVersionId,
+  disabled,
+  onEdit,
+  onRegenerate,
+  onSwitch,
+}) {
+  const arrows = versions > 1 && onSwitch !== undefined
+  if (!canEdit && !canRegenerate && !arrows) {
+    return null
+  }
+  const control = 'min-h-11 min-w-11 rounded-lg border px-3 py-1 disabled:cursor-not-allowed disabled:opacity-60'
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-muted-ink">
+      {arrows && (
+        <div role="group" aria-label={`Version ${versionOf(version, versions)}`} className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-label={PREVIOUS_VERSION}
+            disabled={disabled || previousVersionId == null}
+            onClick={() => onSwitch(previousVersionId)}
+            className={control}
+          >
+            ‹
+          </button>
+          <span>{versionOf(version, versions)}</span>
+          <button
+            type="button"
+            aria-label={NEXT_VERSION}
+            disabled={disabled || nextVersionId == null}
+            onClick={() => onSwitch(nextVersionId)}
+            className={control}
+          >
+            ›
+          </button>
+        </div>
+      )}
+      {canEdit && (
+        <button type="button" disabled={disabled} onClick={onEdit} className={control}>
+          {EDIT}
+        </button>
+      )}
+      {canRegenerate && (
+        <button type="button" disabled={disabled} onClick={onRegenerate} className={control}>
+          {REGENERATE}
+        </button>
+      )}
+    </div>
   )
 }

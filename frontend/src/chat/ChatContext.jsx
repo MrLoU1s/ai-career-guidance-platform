@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
-import { askStreaming, getMessages, startConversation } from '../api.js'
+import { askStreaming, getMessages, regenerateStreaming, startConversation, stopAnswer } from '../api.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { FALLBACK_MESSAGE, NETWORK_MESSAGE, describe } from '../errors.js'
 import { NO_ANSWER } from './copy.js'
@@ -23,10 +23,24 @@ function messageFor(error) {
 export const ANSWER_LOOK_UNTIL_MS = 75_000
 export const ANSWER_LOOK_EVERY_MS = 2_500
 
+const same = (a, b) => String(a ?? '') === String(b ?? '')
+
+/**
+ * Where a question was asked (E3 plan §5.14): `anchor` is the message it follows (the last one shown, the parent of a message being
+ * edited, or the question an answer is regenerated for; null at a conversation's start) and `newestId` the newest message id the
+ * screen knew. The answer has arrived when the shown path holds a message newer than that whose parent is the anchor: found by its
+ * parent, not by a count, which an edit early in a conversation makes shorter.
+ */
+export function arrivedIn(messages, { anchor = null, newestId = 0 } = {}) {
+  return messages.some(
+    (message) => Number(message.messageId) > Number(newestId ?? 0) && (message.parentId === undefined || same(message.parentId, anchor)),
+  )
+}
+
 /** After a timeout or a lost connection the server may still have answered: the stored messages are the truth. */
-async function answerArrived(conversationId, knownMessages) {
+async function answerArrived(conversationId, known) {
   try {
-    return (await getMessages(conversationId)).length > knownMessages
+    return arrivedIn(await getMessages(conversationId), known)
   } catch {
     return false
   }
@@ -36,9 +50,9 @@ async function answerArrived(conversationId, knownMessages) {
  * A stalled or broken stream (ledger V-31): the answer is usually stored already, or will be within the server's own limit, so
  * the stored messages are read now and then until it is there or the server has certainly given up. At least one read is made.
  */
-async function awaitStoredAnswer(conversationId, knownMessages, startedAt) {
+async function awaitStoredAnswer(conversationId, known, startedAt) {
   for (;;) {
-    if (await answerArrived(conversationId, knownMessages)) {
+    if (await answerArrived(conversationId, known)) {
       return true
     }
     if (Date.now() - startedAt + ANSWER_LOOK_EVERY_MS > ANSWER_LOOK_UNTIL_MS) {
@@ -54,6 +68,9 @@ async function awaitStoredAnswer(conversationId, knownMessages, startedAt) {
  * kept until its conversation is shown, so the question can be put back in the box (G-e point 6). Nothing here is
  * stored anywhere: after a reload the message list is the truth, and a question still being answered on the server
  * simply appears once it is stored.
+ *
+ * Since Sprint 8B (E3) the same question may be an edit of the student's own message (`editOf`) or a regeneration of an answer
+ * (`regenerateOf`), and the answer being written can be stopped (`stop`), which the server ends with what it wrote.
  */
 export function ChatProvider({ children }) {
   const { session } = useAuth()
@@ -73,7 +90,7 @@ export function ChatProvider({ children }) {
   }, [session])
 
   const send = useCallback(
-    async ({ conversationId, question, knownMessages, more = false, rewrite = false }) => {
+    async ({ conversationId, question, known = {}, more = false, rewrite = false, editOf = null, regenerateOf = null }) => {
       if (busy.current) {
         return
       }
@@ -82,9 +99,35 @@ export function ChatProvider({ children }) {
       let id = conversationId
       setFailure(null)
       // `step` is the last step the server reported and `text` the answer so far (item B4). Both belong to this question
-      // only, and both are dropped with it: when the answer is done the stored messages are what is shown.
-      const asking = { conversationId: id, question, startedAt, step: null, text: '' }
+      // only, and both are dropped with it: when the answer is done the stored messages are what is shown. `anchor` is where the
+      // question sits, so the screen shows the conversation up to it while an edit or a regeneration is answered.
+      const asking = {
+        conversationId: id,
+        question,
+        startedAt,
+        step: null,
+        text: '',
+        anchor: known.anchor ?? null,
+        branching: editOf != null || regenerateOf != null,
+        showQuestion: regenerateOf == null,
+        stopping: false,
+      }
       setPending(asking)
+      const handlers = {
+        onStatus: (step) => {
+          asking.step = step
+          setPending((current) => (current === null ? null : { ...current, step }))
+        },
+        onDelta: (piece) => {
+          asking.text += piece
+          setPending((current) => (current === null ? null : { ...current, text: asking.text }))
+        },
+        // what was written before a tool call is not the answer (Decision 92): the screen drops it and waits for the next words
+        onReset: () => {
+          asking.text = ''
+          setPending((current) => (current === null ? null : { ...current, text: '' }))
+        },
+      }
       try {
         if (id == null) {
           id = (await startConversation()).conversationId
@@ -93,23 +136,11 @@ export function ChatProvider({ children }) {
           navigate(`/guidance/${id}`)
           setVersion((current) => current + 1)
         }
-        await askStreaming(id, question, {
-          more,
-          rewrite,
-          onStatus: (step) => {
-            asking.step = step
-            setPending((current) => (current === null ? null : { ...current, step }))
-          },
-          onDelta: (piece) => {
-            asking.text += piece
-            setPending((current) => (current === null ? null : { ...current, text: asking.text }))
-          },
-          // what was written before a tool call is not the answer (Decision 92): the screen drops it and waits for the next words
-          onReset: () => {
-            asking.text = ''
-            setPending((current) => (current === null ? null : { ...current, text: '' }))
-          },
-        })
+        if (regenerateOf != null) {
+          await regenerateStreaming(id, regenerateOf, handlers)
+        } else {
+          await askStreaming(id, question, { ...handlers, more, rewrite, editOf })
+        }
       } catch (error) {
         if (error?.status === 401) {
           // The session is over; the api module has already sent the student back to sign-in.
@@ -119,16 +150,25 @@ export function ChatProvider({ children }) {
         }
         // A stall is a connection that stopped carrying the answer, not a server that failed: the answer is looked for until the
         // server has certainly given up. After a timeout or a lost connection one look is enough, as before.
+        const where = { anchor: known.anchor ?? null, newestId: known.newestId ?? 0 }
         const stored =
           id == null
             ? false
             : error?.kind === 'stalled'
-              ? await awaitStoredAnswer(id, knownMessages, startedAt)
-              : (error?.kind === 'timeout' || error?.kind === 'network') && (await answerArrived(id, knownMessages))
+              ? await awaitStoredAnswer(id, where, startedAt)
+              : (error?.kind === 'timeout' || error?.kind === 'network') && (await answerArrived(id, where))
         if (stored) {
           // The answer was stored after all; there is nothing to apologise for.
         } else {
-          setFailure({ conversationId: id, question, message: messageFor(error), more, rewrite })
+          setFailure({
+            conversationId: id,
+            question,
+            message: messageFor(error),
+            more,
+            rewrite,
+            editOf,
+            regenerateOf,
+          })
         }
       }
       busy.current = false
@@ -138,11 +178,25 @@ export function ChatProvider({ children }) {
     [navigate],
   )
 
+  // Stop (E3 plan §6): a request of its own, since a dropped connection is not a stop. The stream then ends with the stored answer.
+  const stop = useCallback(async () => {
+    const current = pending
+    if (current === null || current.conversationId == null || current.stopping) {
+      return
+    }
+    setPending((now) => (now === null ? null : { ...now, stopping: true }))
+    try {
+      await stopAnswer(current.conversationId)
+    } catch {
+      setPending((now) => (now === null ? null : { ...now, stopping: false }))
+    }
+  }, [pending])
+
   const clearFailure = useCallback(() => setFailure(null), [])
 
   const value = useMemo(
-    () => ({ pending, failure, version, send, clearFailure }),
-    [pending, failure, version, send, clearFailure],
+    () => ({ pending, failure, version, send, stop, clearFailure }),
+    [pending, failure, version, send, stop, clearFailure],
   )
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>
 }

@@ -95,7 +95,7 @@ class LlmUsageIntegrationTest {
         // no column can hold text: the record is counts, a name for the use and the model
         assertThat(jdbc.queryForList("SELECT column_name FROM information_schema.columns WHERE table_name = 'llm_usage'", String.class))
                 .containsExactlyInAnyOrder("llm_usage_id", "day", "user_id", "use", "model", "tokens_in", "tokens_cached", "tokens_out",
-                        "created_at");
+                        "created_at", "estimated");
     }
 
     @Test

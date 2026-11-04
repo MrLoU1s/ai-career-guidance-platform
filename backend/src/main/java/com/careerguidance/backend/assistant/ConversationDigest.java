@@ -18,6 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.careerguidance.backend.conversation.BackgroundWork;
 import com.careerguidance.backend.conversation.Conversation;
 import com.careerguidance.backend.conversation.ConversationRepository;
+import com.careerguidance.backend.conversation.ConversationTree;
 import com.careerguidance.backend.conversation.GenerationClient.ChatMessage;
 import com.careerguidance.backend.conversation.GenerationGuard;
 import com.careerguidance.backend.conversation.Message;
@@ -42,7 +43,8 @@ import tools.jackson.databind.json.JsonMapper;
  * <li>"<b>Welcome back</b>" and up to three questions to offer with it, written from the kept items and the summary.</li>
  * </ul>
  * A conversation is quiet {@code app.assistant.memory.quiet-after} after its last message, or as soon as the student starts another.
- * It is read from where the job last stopped, so a conversation taken up again is read again from there.
+ * It is read from where the job last stopped, so a conversation taken up again is read again from there; only its shown path is read
+ * (E3 plan §5.6), and a change of path takes back what was written from it ({@link #pathChanged}).
  *
  * <p>Who is read: only a student whose memory is on, on a server with it on, who has agreed to the current consent statement
  * (which describes this); the conversation is read only for its owner. What is read: the student's messages and the assistant's
@@ -113,13 +115,15 @@ public class ConversationDigest {
     private static final Pattern FIGURE = Pattern.compile("\\d");
     private static final Pattern ADDRESS = Pattern.compile("(?i)https?://|www\\.|\\[\\w*\\d+\\]");
 
+    // a locked account (FR-14) gets no background work; a conversation is quiet once it has unread messages and none recent
     private static final String QUIET = """
             SELECT c.conversation_id, c.user_id FROM conversations c
               JOIN users u ON u.user_id = c.user_id
-              JOIN LATERAL (SELECT max(m.message_id) AS last_id, max(m.created_at) AS last_at FROM messages m
+              JOIN LATERAL (SELECT max(m.created_at) AS last_at FROM messages m
                             WHERE m.conversation_id = c.conversation_id) l ON TRUE
-            WHERE u.role = 'STUDENT' AND u.memory_enabled AND u.consent_version >= ?
-              AND l.last_id > COALESCE(c.digested_through, 0) AND l.last_at < ?
+            WHERE u.role = 'STUDENT' AND u.memory_enabled AND u.consent_version >= ? AND u.deletion_due_at IS NULL
+              AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.conversation_id AND NOT m.digested)
+              AND l.last_at < ?
             ORDER BY l.last_at LIMIT ?
             """;
 
@@ -180,8 +184,7 @@ public class ConversationDigest {
         jdbc.queryForList("""
                 SELECT c.conversation_id FROM conversations c
                 WHERE c.user_id = ? AND c.conversation_id <> ?
-                  AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.conversation_id
-                              AND m.message_id > COALESCE(c.digested_through, 0))
+                  AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.conversation_id AND NOT m.digested)
                 ORDER BY c.conversation_id DESC LIMIT 3""", Long.class, userId, startedId)
                 .forEach(id -> submit(userId, id));
     }
@@ -192,23 +195,36 @@ public class ConversationDigest {
 
     // ---- what -------------------------------------------------------------------------------------------------------------------
 
-    /** Reads one of the student's conversations from where the last reading stopped, and stores what it found. */
+    /**
+     * Reads the shown path of one of the student's conversations from where the last reading stopped, and stores what it found. Only
+     * the path is read (E3 plan §5.6): a message on a branch not shown is marked read without being read, so it can never reach
+     * memory; if the student shows that branch again, the path change has the whole path read again.
+     */
     void digest(long userId, long conversationId) {
         Conversation conversation = conversations.findByIdAndUserId(conversationId, userId).orElse(null);
         if (conversation == null || !memory.enabled(userId)) {
             return;
         }
-        Long done = jdbc.queryForObject("SELECT digested_through FROM conversations WHERE conversation_id = ? AND user_id = ?",
-                Long.class, conversationId, userId);
-        long from = done == null ? 0 : done;
         List<Message> all = messages.findByConversationIdOrderByIdAsc(conversationId);
-        if (all.isEmpty() || all.getLast().getId() <= from) {
+        if (all.isEmpty()) {
             return;
         }
-        long through = all.getLast().getId();
-        List<String> lines = readable(all.stream().filter(m -> m.getId() > from).toList(), screen);
+        long newest = all.stream().mapToLong(Message::getId).max().getAsLong();
+        java.util.Set<Long> read = new java.util.HashSet<>(jdbc.queryForList(
+                "SELECT message_id FROM messages WHERE conversation_id = ? AND digested", Long.class, conversationId));
+        Long head = conversation.getHeadMessageId() == null ? newest : conversation.getHeadMessageId();
+        List<Message> path = ConversationTree.pathOf(all, head);
+        List<Message> unread = path.stream().filter(m -> !read.contains(m.getId())).toList();
+        if (unread.isEmpty() && read.size() == all.size()) {
+            return;
+        }
+        long through = path.isEmpty() ? newest : path.getLast().getId();
+        List<String> lines = readable(unread, screen);
         if (lines.stream().noneMatch(line -> line.startsWith("Student: "))) {
-            tx.executeWithoutResult(status -> memory.saveDigest(userId, conversationId, null, through));
+            tx.executeWithoutResult(status -> {
+                memory.saveDigest(userId, conversationId, null, through);
+                markRead(conversationId, newest);
+            });
             return;
         }
         List<Memory> known = memory.list(userId);
@@ -222,12 +238,44 @@ public class ConversationDigest {
             }
             int proposed = memory.suggest(userId, digest.proposals(), "conversation:" + conversationId);
             memory.saveDigest(userId, conversationId, digest.summary(), through);
+            markRead(conversationId, newest);
             if (digest.welcome() != null) {
                 memory.writeWelcome(userId, conversationId, digest.welcome());
             }
             log.info("Conversation read for memory: {} proposed, summary {}, greeting {}", proposed,
                     digest.summary() == null ? "none" : "written", digest.welcome() == null ? "none" : "written");
         });
+    }
+
+    /** Every message of the conversation up to {@code newest} counts as read: those on the path were, the others never will be. */
+    private void markRead(long conversationId, long newest) {
+        jdbc.update("UPDATE messages SET digested = TRUE WHERE conversation_id = ? AND message_id <= ? AND NOT digested",
+                conversationId, newest);
+    }
+
+    /**
+     * The student edited, regenerated or switched (E3 plan §5.6 to §5.8; Decision 100(i)): what the job wrote from this conversation
+     * may name a turn that is no longer shown, so it is taken back now. The conversation's recap goes (and with it the summary carried
+     * into the next conversation, which is read from it), the "Welcome back" written from it goes, and the suggestions from it that
+     * wait to be kept are deleted (Decision 113(b)). Its messages count as unread, so at the next quiet period the job reads the whole
+     * shown path again, as if for the first time, and may suggest again what the path still says. Kept items stay: the student kept
+     * them (§5.9). Runs in the caller's transaction.
+     */
+    public void pathChanged(long userId, long conversationId) {
+        jdbc.update("UPDATE conversations SET recap = NULL WHERE conversation_id = ? AND user_id = ?", conversationId, userId);
+        jdbc.update("DELETE FROM student_welcome WHERE user_id = ? AND conversation_id = ?", userId, conversationId);
+        jdbc.update("DELETE FROM student_facts WHERE user_id = ? AND status = 'PENDING' AND evidence = ?", userId,
+                "conversation:" + conversationId);
+        jdbc.update("UPDATE messages SET digested = FALSE WHERE conversation_id = ?", conversationId);
+    }
+
+    /**
+     * The student deleted the conversation (Decision 112(f)): the suggestions from it that wait to be kept go with it, since the words
+     * they came from are gone. Its recap, summaries and "Welcome back" go by the conversation's own cascade; kept items stay.
+     */
+    public void conversationDeleted(long userId, long conversationId) {
+        jdbc.update("DELETE FROM student_facts WHERE user_id = ? AND status = 'PENDING' AND evidence = ?", userId,
+                "conversation:" + conversationId);
     }
 
     /**

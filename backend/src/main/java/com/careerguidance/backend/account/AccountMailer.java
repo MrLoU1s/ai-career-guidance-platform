@@ -50,43 +50,59 @@ class AccountMailer {
         }
     }
 
+    /** The subjects (Decision 112(h); sprint-8b-specification.md, "The account emails' words"). */
     static String subject(AccountMessage.Kind kind) {
         return switch (kind) {
-            case FINISH_REGISTRATION -> "Finish creating your account — Career Guidance Platform";
-            case ALREADY_REGISTERED -> "You already have an account — Career Guidance Platform";
-            case RESET -> "Reset your password — Career Guidance Platform";
-            case ADMIN_CREATED -> "Your account has been created — Career Guidance Platform";
+            case FINISH_REGISTRATION -> "Set your password to finish creating your account";
+            case ALREADY_REGISTERED -> "You already have an account";
+            case RESET -> "Choose a new password";
+            case ADMIN_CREATED -> "An account has been created for you";
         };
     }
 
+    /** What the platform is, said once in the first message a student receives. */
+    static final String PLATFORM = "the Career Guidance Platform, a careers assistant for Kenyan university students built as a "
+            + "final-year research project at Strathmore University";
+
+    /**
+     * The bodies, in plain text (Decision 112(h)): what the platform is, the link on a line of its own, how long it works and what to
+     * do once it has expired, and what to do if the student did not ask.
+     */
     static String body(AccountMessage.Kind kind, String link, Duration lifetime) {
-        String expiry = "This link works once and expires in " + lifetime.toMinutes() + " minutes.";
+        String expiry = "The link works once and for " + lifetime.toMinutes() + " minutes. If it has expired, choose "
+                + "Forgot password? on the sign-in page and a new one is sent.";
         return switch (kind) {
             case FINISH_REGISTRATION -> String.join("\n\n",
-                    "To finish creating your account, set your password here:",
+                    "Hello,",
+                    "You asked to create an account on " + PLATFORM + ".",
+                    "To finish, choose your password here:",
                     link,
                     expiry,
-                    "If you did not ask to create an account, you can ignore this email; "
-                            + "no one can sign in to it without this link.");
+                    "If you did not ask for an account, you can ignore this email: no one can use the account without this link.");
             case ALREADY_REGISTERED -> String.join("\n\n",
-                    "Someone, probably you, tried to create an account with this address. You already have one.",
-                    "To set a new password, use this link:",
+                    "Hello,",
+                    "Someone, probably you, tried to create an account with this address on the Career Guidance Platform. "
+                            + "You already have one, so no new account was made.",
+                    "If you have forgotten your password, choose a new one here:",
                     link,
                     expiry,
-                    "If this wasn't you, you can ignore this email; your password has not changed.");
+                    "If this was not you, you can ignore this email: your password has not changed.");
             case RESET -> String.join("\n\n",
-                    "To reset your password, use this link:",
+                    "Hello,",
+                    "Someone, probably you, asked to reset the password of your account on the Career Guidance Platform.",
+                    "To choose a new password, use this link:",
                     link,
                     expiry,
-                    "If you did not ask to reset your password, you can ignore this email; "
-                            + "your password has not changed.");
+                    "Choosing a new password signs you out on every device.",
+                    "If you did not ask for this, you can ignore this email: your password has not changed.");
             case ADMIN_CREATED -> String.join("\n\n",
-                    "An administrator has created an account for this address on the Career Guidance Platform.",
-                    "To choose your password, use this link:",
+                    "Hello,",
+                    "The administrator of " + PLATFORM + ", has created an account for this address.",
+                    "To choose your password and start, use this link:",
                     link,
                     expiry,
-                    "If you were not expecting this, you can ignore this email; "
-                            + "no one can sign in to the account without this link.");
+                    "If you were not expecting this, you can ignore this email: no one can sign in to the account without this "
+                            + "link.");
         };
     }
 }

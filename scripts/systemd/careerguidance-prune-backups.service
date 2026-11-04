@@ -1,0 +1,10 @@
+# Decision 112(b): deletes database backups older than 30 days. Installed from the repository by RUNBOOK's "Backups" section;
+# never edited on the server (known issue K10).
+[Unit]
+Description=Delete career guidance database backups older than 30 days
+
+[Service]
+Type=oneshot
+User=opc
+Environment=BACKUP_DIR=/home/opc/backups
+ExecStart=/bin/bash /opt/careerguidance/scripts/prune-backups.sh

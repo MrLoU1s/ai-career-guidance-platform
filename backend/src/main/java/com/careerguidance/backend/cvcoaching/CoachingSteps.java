@@ -531,14 +531,21 @@ public class CoachingSteps {
                 project.put("buildsOn", Map.of("kind", items.get(from)[0], "text", items.get(from)[1]));
                 project.put("link", link);
             }
-            project.put("title", title);
-            project.put("build", build);
-            project.put("proves", proves);
+            // the requirement ids the model is shown ("R1") mean nothing to the student and are taken out of what a project shows,
+            // as Decision 106(j) took out the item ids (Sprint 8B, item 8B.3; ledger V-45(1))
+            Map<String, String> words = requirementWords(gaps);
+            if (project.containsKey("link")) {
+                project.put("link", withoutRequirementIds(link, words));
+            }
+            project.put("title", withoutRequirementIds(title, words));
+            project.put("build", withoutRequirementIds(build, words));
+            project.put("proves", withoutRequirementIds(proves, words));
             project.put("stack", List.copyOf(stack));
             project.put("weeks", weeks);
-            project.put("milestones", milestones.subList(0, Math.min(5, milestones.size())));
-            project.put("show", show);
-            project.put("cvLine", cvLine);
+            project.put("milestones", milestones.subList(0, Math.min(5, milestones.size())).stream()
+                    .map(m -> withoutRequirementIds(m, words)).toList());
+            project.put("show", withoutRequirementIds(show, words));
+            project.put("cvLine", withoutRequirementIds(cvLine, words));
             catalogue.find(p.path("data").asString("")).ifPresent(entry -> project.put("data", Map.of("id", entry.id(), "name",
                     entry.name(), "publisher", entry.publisher(), "url", entry.url())));
             out.add(project);
@@ -627,7 +634,7 @@ public class CoachingSteps {
             String forId = w.path("for").asString("");
             r.put("requirement", ids.contains(forId) ? forId : null);
             String why = clean(w.path("why").asString(""), 200);
-            r.put("why", CoachingChecks.usesBannedWording(why) ? "" : why);
+            r.put("why", CoachingChecks.usesBannedWording(why) ? "" : withoutRequirementIds(why, requirementWords(requirements)));
             kept.add(r);
         }
         return new Rewrites(kept);
@@ -803,6 +810,48 @@ public class CoachingSteps {
         }
         m.appendTail(out);
         return out.toString().replaceAll("\\s+([,.;])", "$1").replaceAll("\\s{2,}", " ").strip();
+    }
+
+    /** Each requirement's id and its own words. */
+    static Map<String, String> requirementWords(List<Requirement> requirements) {
+        Map<String, String> words = new HashMap<>();
+        requirements.forEach(r -> words.put(r.id(), r.text()));
+        return words;
+    }
+
+    private static final Pattern REQUIREMENT_WITH_WORDS = Pattern.compile("\\b(R\\d+)\\s*\\(([^()]*)\\)");
+    private static final Pattern REQUIREMENT_IN_BRACKETS = Pattern.compile("\\s*\\(\\s*(R\\d+)\\s*\\)");
+    private static final Pattern REQUIREMENT = Pattern.compile("\\b(R\\d+)\\b");
+
+    /**
+     * Text a project or a rewrite shows without the requirement ids the model is shown (Sprint 8B, item 8B.3; ledger V-45(1)), as
+     * {@link #withoutIds} does for the student's items: "R1 (a degree in a numerate subject) by showing" keeps the words in the brackets,
+     * "(R1)" goes, and a bare "R1" becomes the requirement's own words. Only the ids of this run's requirements are touched.
+     */
+    static String withoutRequirementIds(String text, Map<String, String> words) {
+        if (text == null || text.isEmpty() || words.isEmpty()) {
+            return text;
+        }
+        java.util.regex.Matcher m = REQUIREMENT_WITH_WORDS.matcher(text);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(words.containsKey(m.group(1)) ? m.group(2).strip() : m.group()));
+        }
+        m.appendTail(out);
+        m = REQUIREMENT_IN_BRACKETS.matcher(out.toString());
+        out = new StringBuilder();
+        while (m.find()) {
+            m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(words.containsKey(m.group(1)) ? "" : m.group()));
+        }
+        m.appendTail(out);
+        m = REQUIREMENT.matcher(out.toString());
+        out = new StringBuilder();
+        while (m.find()) {
+            String own = words.get(m.group(1));
+            m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(own == null ? m.group() : own));
+        }
+        m.appendTail(out);
+        return out.toString().replaceAll("\\s+([,.;:])", "$1").replaceAll("\\s{2,}", " ").strip();
     }
 
     /** One line, no control characters, cut to a length. */

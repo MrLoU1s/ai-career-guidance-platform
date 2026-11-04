@@ -27,7 +27,8 @@ public class AdminPersonalDataService {
     private static final Logger log = LoggerFactory.getLogger(AdminPersonalDataService.class);
 
     /** What the administrator may see of the account they are about to delete: account facts, no content. */
-    public record LookupView(Long id, String email, Role role, boolean active, boolean passwordSet) {
+    /** @param deletionDueAt when the student's own deletion is due (FR-14), or null; the administrator can still delete at once */
+    public record LookupView(Long id, String email, Role role, boolean active, boolean passwordSet, java.time.Instant deletionDueAt) {
     }
 
     public record PurgeResult(int deleted) {
@@ -45,7 +46,8 @@ public class AdminPersonalDataService {
     @Transactional(readOnly = true)
     public LookupView lookup(String email) {
         User user = users.findByEmail(User.normaliseEmail(email)).orElseThrow(AdminRefusedException::accountNotFound);
-        return new LookupView(user.getId(), user.getEmail(), user.getRole(), user.isActive(), user.hasPassword());
+        return new LookupView(user.getId(), user.getEmail(), user.getRole(), user.isActive(), user.hasPassword(),
+                user.getDeletionDueAt());
     }
 
     /** FR-10 rule 2. Nothing identifying the student is logged. */

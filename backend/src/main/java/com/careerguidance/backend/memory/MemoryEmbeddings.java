@@ -54,7 +54,8 @@ public class MemoryEmbeddings {
         int done = 0;
         while (true) {
             List<Object[]> rows = jdbc.query("SELECT fact_id, kind, content FROM student_facts WHERE embedding IS NULL "
-                    + "ORDER BY fact_id LIMIT ?", (row, i) -> new Object[] {row.getLong("fact_id"),
+                    // a locked account (FR-14) gets no background work
+                    + "AND user_id NOT IN (SELECT user_id FROM users WHERE deletion_due_at IS NOT NULL) ORDER BY fact_id LIMIT ?", (row, i) -> new Object[] {row.getLong("fact_id"),
                             Memory.Kind.valueOf(row.getString("kind")), row.getString("content")}, BATCH);
             if (rows.isEmpty()) {
                 break;

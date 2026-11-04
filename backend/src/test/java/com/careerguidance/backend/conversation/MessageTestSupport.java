@@ -28,4 +28,9 @@ public final class MessageTestSupport {
             java.util.List<Map<String, Object>> trace, Instant at) {
         return Message.fromAssistant(conversationId, text, grounding, meta, trace, at);
     }
+
+    /** The message with an id and the message it follows, as if stored, for a tree built in memory (E3). */
+    public static Message placed(Message message, long id, Long parent) {
+        return Message.withId(message, id, parent);
+    }
 }

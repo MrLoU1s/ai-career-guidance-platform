@@ -39,7 +39,7 @@ class AuthServiceTest {
         when(encoder.encode(anyString())).thenReturn("{bcrypt}decoy");
         limit = new SignInLimit(new SignInLimitProperties(8, 30, java.time.Duration.ofMinutes(15), java.time.Duration.ofSeconds(60)),
                 java.time.Clock.systemUTC());
-        service = new AuthService(users, encoder, tokens, limit);
+        service = new AuthService(users, encoder, tokens, limit, java.time.Clock.systemUTC());
     }
 
     @Test

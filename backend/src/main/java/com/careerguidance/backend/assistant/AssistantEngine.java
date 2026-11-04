@@ -71,11 +71,32 @@ public class AssistantEngine {
         return run(userId, conversationId, state, question, TurnListener.NONE);
     }
 
-    /** As above, telling {@code listener} each step and the answer as it is written (item B4). */
+    /**
+     * Where a turn starts (E3 plan §4): the message the new one follows (null at a conversation's root), the path up to it, which is
+     * the history the turn sees, and the state stored after it.
+     */
+    public record TurnBase(Long parentId, List<Message> history, ConversationState state) {
+    }
+
+    /** As above, telling {@code listener} each step and the answer as it is written (item B4); the history is the newest path. */
     public Reply run(long userId, long conversationId, ConversationState state, String question, TurnListener listener) {
+        return run(userId, conversationId, () -> {
+            List<Message> path = com.careerguidance.backend.conversation.ConversationTree.newestPath(
+                    messages.findByConversationIdOrderByIdAsc(conversationId));
+            return new TurnBase(path.isEmpty() ? null : path.getLast().getId(), path, state);
+        }, question, listener);
+    }
+
+    /**
+     * One turn from {@code base}, which is read inside the generation guard, so a turn sees every answer stored before it and the head
+     * cannot move under it (E3 plan §5.13). Only the path is read: nothing said on a branch not shown reaches the prompt (§5.1).
+     */
+    public Reply run(long userId, long conversationId, java.util.function.Supplier<TurnBase> base, String question,
+            TurnListener listener) {
         return guard.forStudent(userId, () -> {
-            List<Message> history = messages.findByConversationIdOrderByIdAsc(conversationId);
-            ConversationState chosen = memoryContext.choose(userId, conversationId, state, question);
+            TurnBase start = base.get();
+            List<Message> history = start.history();
+            ConversationState chosen = memoryContext.choose(userId, conversationId, start.state(), question);
             InputScreen.Screened screened = screen.screen(question);
             Reply reply = decide(userId, conversationId, chosen, question, history, screened, listener);
             ConversationState next = reply.state() != null ? reply.state() : chosen;

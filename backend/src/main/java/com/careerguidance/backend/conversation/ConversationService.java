@@ -1,16 +1,20 @@
 package com.careerguidance.backend.conversation;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.careerguidance.backend.assistant.AssistantEngine;
-import com.careerguidance.backend.assistant.ConversationState;
+import com.careerguidance.backend.assistant.AssistantProperties;
 import com.careerguidance.backend.assistant.ConversationDigest;
+import com.careerguidance.backend.assistant.ConversationState;
 import com.careerguidance.backend.assistant.Reply;
 import com.careerguidance.backend.assistant.TurnListener;
 import com.careerguidance.backend.interview.InterviewExceptions;
@@ -20,11 +24,24 @@ import com.careerguidance.backend.knowledge.DocumentRegister;
  * FR-03 / UC-03: a student's conversations and the messages recorded in them (Figure 4.4). The turn itself, from
  * question to answer, is the assistant's (Decision 64); this service owns the storage around it.
  *
+ * <p>Since Sprint 8B (E3; Decision 100(i); {@code e3-conversation-branches-plan.md}) a conversation's messages are a tree: each
+ * follows its parent, versions share a parent, and the conversation's head ends the path the student is looking at. Every read here
+ * is of that path. An edit, a regeneration and a switch move the head; what the memory job wrote from the conversation is then taken
+ * back ({@link ConversationDigest#pathChanged}), so nothing said on a branch no longer shown reaches a prompt, a summary, a
+ * suggestion, a recap or a greeting. A conversation can also be deleted and renamed (Decision 112(f)).
+ *
  * <p>Nothing about the question or the answer is logged: they are stored, by design, only in the messages
  * table with their grounding record.
  */
 @Service
 public class ConversationService {
+
+    /** Titles of conversations a button started, by flow (Decision 112(f); Decision 113(d)). */
+    static final Map<String, String> FLOW_TITLES = Map.of(
+            "onboarding", "Setting up my profile",
+            "exploration", "Exploring what might suit me",
+            "cv-coaching", "Talking through my CV coaching",
+            "record", "Filling in my record");
 
     private final ConversationRepository conversations;
     private final MessageRepository messages;
@@ -34,10 +51,12 @@ public class ConversationService {
     private final TransactionTemplate tx;
     private final ConversationDigest digest;
     private final GapLog gaps;
+    private final TurnStops stops;
+    private final int maxVersions;
 
     public ConversationService(ConversationRepository conversations, MessageRepository messages,
             DocumentRegister register, AssistantEngine assistant, GenerationGuard guard, TransactionTemplate tx,
-            ConversationDigest digest, GapLog gaps) {
+            ConversationDigest digest, GapLog gaps, TurnStops stops, AssistantProperties settings) {
         this.conversations = conversations;
         this.messages = messages;
         this.register = register;
@@ -46,6 +65,8 @@ public class ConversationService {
         this.tx = tx;
         this.digest = digest;
         this.gaps = gaps;
+        this.stops = stops;
+        this.maxVersions = settings.versions() == null ? 10 : settings.versions().max();
     }
 
     /** A new conversation; the student's earlier ones are now finished, so they are read for memory (v2 plan 6.9). */
@@ -56,8 +77,9 @@ public class ConversationService {
     }
 
     /**
-     * A conversation that begins in a flow (items G1, G2, G4): it is created in the flow's state and holds the assistant's
-     * opening message, which the screen shows at once. With no flow it is plain guidance, as before.
+     * A conversation that begins in a flow (items G1, G2, G4): it is created in the flow's state, titled by what its button started
+     * (Decision 112(f)), and holds the assistant's opening message, which the screen shows at once. With no flow it is plain guidance,
+     * as before.
      *
      * @throws ConversationNotFoundException for a review that is not the caller's own
      */
@@ -69,9 +91,12 @@ public class ConversationService {
         ConversationView started = tx.execute(status -> {
             Conversation conversation = new Conversation(userId, Instant.now());
             conversation.changeState(opening.state().toMap());
+            conversation.rename(FLOW_TITLES.get(request.flow()));
             Conversation saved = conversations.save(conversation);
-            messages.save(Message.fromAssistant(saved.getId(), opening.text(), opening.grounding(), opening.meta(), Instant.now()));
-            return ConversationView.of(saved, null);
+            Message first = messages.save(Message.fromAssistant(saved.getId(), opening.text(), opening.grounding(),
+                    withState(opening.meta(), opening.state()), Instant.now()));
+            saved.moveHead(first.getId());
+            return ConversationView.of(saved, saved.getTitle());
         });
         digest.afterNewConversation(userId, started.conversationId());
         return started;
@@ -89,9 +114,11 @@ public class ConversationService {
         Conversation conversation = owned(userId, conversationId);
         Reply reply = assistant.afterInterestCheck(userId, ConversationState.from(conversation.getState()), done);
         return tx.execute(status -> {
-            Message stored = messages.save(Message.fromAssistant(conversation.getId(), reply.text(), reply.grounding(), reply.meta(),
-                    Instant.now()));
-            conversations.findById(conversation.getId()).ifPresent(c -> c.changeState(reply.state().toMap()));
+            Conversation current = conversations.findById(conversation.getId()).orElseThrow(ConversationNotFoundException::new);
+            Message stored = messages.save(Message.fromAssistant(current.getId(), reply.text(), reply.grounding(),
+                    withState(reply.meta(), reply.state()), Instant.now()).follows(current.getHeadMessageId()));
+            current.moveHead(stored.getId());
+            current.changeState(reply.state().toMap());
             return MessageView.of(stored, register);
         });
     }
@@ -102,10 +129,35 @@ public class ConversationService {
         if (found.isEmpty()) {
             return List.of();
         }
-        Map<Long, String> titles = messages
-                .firstBySender(found.stream().map(Conversation::getId).toList(), Message.Sender.STUDENT).stream()
-                .collect(Collectors.toMap(Message::getConversationId, m -> ConversationTitle.of(m.getContent())));
-        return found.stream().map(c -> ConversationView.of(c, titles.get(c.getId()))).toList();
+        Map<Long, String> titles = computedTitles(found);
+        return found.stream().map(c -> ConversationView.of(c, c.getTitle() != null ? c.getTitle() : titles.get(c.getId()))).toList();
+    }
+
+    /** Each conversation's title from its first student message on the shown path (E3 plan §5.15). */
+    private Map<Long, String> computedTitles(List<Conversation> found) {
+        List<Conversation> untitled = found.stream().filter(c -> c.getTitle() == null && c.getHeadMessageId() != null).toList();
+        if (untitled.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, List<ConversationTree.Node>> trees = new HashMap<>();
+        Map<Long, String> senders = new HashMap<>();
+        for (Object[] row : messages.links(untitled.stream().map(Conversation::getId).toList())) {
+            long id = ((Number) row[0]).longValue();
+            Long parent = row[1] == null ? null : ((Number) row[1]).longValue();
+            long conversation = ((Number) row[2]).longValue();
+            trees.computeIfAbsent(conversation, k -> new ArrayList<>()).add(new ConversationTree.Node(id, parent));
+            senders.put(id, String.valueOf(row[3]));
+        }
+        Map<Long, Long> firstAsked = new LinkedHashMap<>();
+        for (Conversation conversation : untitled) {
+            ConversationTree tree = ConversationTree.of(trees.getOrDefault(conversation.getId(), List.of()));
+            tree.path(conversation.getHeadMessageId()).stream().filter(id -> Message.Sender.STUDENT.name().equals(senders.get(id)))
+                    .findFirst().ifPresent(id -> firstAsked.put(id, conversation.getId()));
+        }
+        Map<Long, String> titles = new HashMap<>();
+        messages.findAllById(firstAsked.keySet())
+                .forEach(m -> titles.put(firstAsked.get(m.getId()), ConversationTitle.of(m.getContent())));
+        return titles;
     }
 
     /** Only the caller's own question is described (Decision 53, D5); nothing about any other student. */
@@ -113,10 +165,36 @@ public class ConversationService {
         return new AnswerStatusView(guard.stateOf(userId).name());
     }
 
+    /** The shown path, root first, each message with its place among its versions (E3 plan §5.14, §5.17). */
     public List<MessageView> messages(long userId, long conversationId) {
-        Conversation conversation = owned(userId, conversationId);
-        return messages.findByConversationIdOrderByIdAsc(conversation.getId()).stream()
-                .map(m -> MessageView.of(m, register)).toList();
+        return view(owned(userId, conversationId));
+    }
+
+    private List<MessageView> view(Conversation conversation) {
+        List<Message> all = messages.findByConversationIdOrderByIdAsc(conversation.getId());
+        ConversationTree tree = ConversationTree.ofMessages(all);
+        Map<Long, Message> byId = new HashMap<>();
+        all.forEach(m -> byId.put(m.getId(), m));
+        List<MessageView> shown = new ArrayList<>();
+        for (Long id : tree.path(headOf(conversation, all))) {
+            Message message = byId.get(id);
+            Long parentId = tree.parentOf(id);
+            Message parent = parentId == null ? null : byId.get(parentId);
+            boolean answer = message.getSender() == Message.Sender.ASSISTANT;
+            boolean regenerable = answer && parent != null && parent.getSender() == Message.Sender.STUDENT
+                    && message.getParentMessageId() != null && conversation.getKind() == Conversation.Kind.GUIDANCE;
+            shown.add(MessageView.of(message, register).inTree(parentId, tree.versions(id), answer && message.isStopped(),
+                    regenerable));
+        }
+        return shown;
+    }
+
+    /** The head, or for a conversation from before the head was recorded, its newest message. */
+    private static Long headOf(Conversation conversation, List<Message> all) {
+        if (conversation.getHeadMessageId() != null) {
+            return conversation.getHeadMessageId();
+        }
+        return all.isEmpty() ? null : all.stream().mapToLong(Message::getId).max().getAsLong();
     }
 
     /**
@@ -147,10 +225,19 @@ public class ConversationService {
      * @throws InterviewExceptions.Earlier for a practice session of version 1: it can be read, and no longer answered
      */
     public MessageView ask(long userId, long conversationId, String question, boolean more, boolean rewrite, TurnListener listener) {
-        Conversation conversation = owned(userId, conversationId);
-        if (conversation.getKind() == Conversation.Kind.INTERVIEW) {
-            throw new InterviewExceptions.Earlier();
-        }
+        return ask(userId, conversationId, question, more, rewrite, null, listener);
+    }
+
+    /**
+     * As above; with {@code editOf}, the student edited that message of theirs (E3 plan §4): the new one takes its parent, is answered
+     * as any message, and the head moves to the answer, leaving the old version and everything after it kept and not shown.
+     *
+     * @throws VersionRefusedException when {@code editOf} is not a message the student sent in this conversation, or already has the
+     *         most versions it can have
+     */
+    public MessageView ask(long userId, long conversationId, String question, boolean more, boolean rewrite, Long editOf,
+            TurnListener listener) {
+        Conversation conversation = guidance(userId, conversationId);
         if (rewrite) {
             throw new RewriteNotAvailableException();
         }
@@ -158,30 +245,208 @@ public class ConversationService {
             throw new MoreNotAvailableException();
         }
         Instant askedAt = Instant.now();
-        ConversationState state = ConversationState.from(conversation.getState());
         String asked = question.strip();
-        Reply reply = assistant.run(userId, conversation.getId(), state, asked, listener);
-        return store(conversation, asked, null, askedAt, reply);
+        Long editedParent = null;
+        if (editOf != null) {
+            Message edited = inConversation(conversationId, editOf);
+            if (edited.getSender() != Message.Sender.STUDENT) {
+                throw new VersionRefusedException(VersionRefusedException.NOT_EDITABLE);
+            }
+            refuseOverLimit(conversationId, edited.getId());
+            editedParent = edited.getParentMessageId();
+        }
+        boolean branch = editOf != null;
+        Long fixedParent = editedParent;
+        AtomicReference<AssistantEngine.TurnBase> base = new AtomicReference<>();
+        Reply reply = stops.run(userId, conversationId, () -> assistant.run(userId, conversationId, () -> {
+            // read inside the guard: for an append the head as it is now, for an edit the edited message's parent
+            Conversation current = conversations.findById(conversationId).orElseThrow(ConversationNotFoundException::new);
+            List<Message> all = messages.findByConversationIdOrderByIdAsc(conversationId);
+            AssistantEngine.TurnBase start = baseAt(current, branch ? fixedParent : headOf(current, all), all);
+            base.set(start);
+            return start;
+        }, asked, listener));
+        return storeTurn(userId, conversation, base.get().parentId(), asked, askedAt, reply, branch);
     }
 
-    private MessageView store(Conversation conversation, String question, Map<String, Object> questionMeta,
-            Instant askedAt, Reply reply) {
-        MessageView view = tx.execute(status -> {
-            messages.save(Message.fromStudent(conversation.getId(), question, questionMeta, askedAt));
-            Message stored = messages.save(Message.fromAssistant(conversation.getId(), reply.text(), reply.grounding(),
-                    reply.meta(), reply.trace(), Instant.now()));
-            if (reply.state() != null) {
-                conversations.findById(conversation.getId()).ifPresent(c -> c.changeState(reply.state().toMap()));
-            }
-            if (Boolean.FALSE.equals(reply.meta().get("covered"))) {
-                // item X3: a question the knowledge base did not cover, counted by the nearest category and nothing else
-                gaps.add(GapLog.Kind.NOT_COVERED, reply.meta().get("nearest_category") instanceof String category ? category : GapLog.NONE,
-                        reply.grounding() == null ? null : reply.grounding().kbVersion());
-            }
-            countWebSources(reply);
+    /**
+     * "Regenerate" under an answer (E3 plan §4): the same question answered again by a full turn, from the same place, stored as
+     * another version of the answer; the head moves to it.
+     *
+     * @throws VersionRefusedException when the message is not an answer to the student's message here, or has the most versions
+     */
+    public MessageView regenerate(long userId, long conversationId, long answerId, TurnListener listener) {
+        guidance(userId, conversationId);
+        Message answer = inConversation(conversationId, answerId);
+        Message question = answer.getSender() != Message.Sender.ASSISTANT || answer.getParentMessageId() == null ? null
+                : messages.findById(answer.getParentMessageId()).filter(m -> m.getSender() == Message.Sender.STUDENT).orElse(null);
+        if (question == null) {
+            throw new VersionRefusedException(VersionRefusedException.NOT_REGENERABLE);
+        }
+        refuseOverLimit(conversationId, answerId);
+        Reply reply = stops.run(userId, conversationId, () -> assistant.run(userId, conversationId, () -> {
+            Conversation current = conversations.findById(conversationId).orElseThrow(ConversationNotFoundException::new);
+            return baseAt(current, question.getParentMessageId(), messages.findByConversationIdOrderByIdAsc(conversationId));
+        }, question.getContent().strip(), listener));
+        return tx.execute(status -> {
+            Message stored = messages.save(Message.fromAssistant(conversationId, reply.text(), reply.grounding(),
+                    withState(reply.meta(), reply.state()), reply.trace(), Instant.now()).follows(question.getId()));
+            moveHeadTo(userId, conversationId, stored.getId(), reply.state(), true);
+            countGaps(reply);
             return MessageView.of(stored, register);
         });
-        return view;
+    }
+
+    /**
+     * The version arrows (E3 plan §4): the head moves to the newest last message under {@code messageId}, the branch as the student
+     * left it, and the conversation's state follows it. Refused while an answer of the student's is being written (§5.13).
+     *
+     * @return the shown path after the switch
+     */
+    public List<MessageView> switchTo(long userId, long conversationId, long messageId) {
+        Conversation conversation = guidance(userId, conversationId);
+        refuseWhileAnswering(userId);
+        inConversation(conversationId, messageId);
+        List<Message> all = messages.findByConversationIdOrderByIdAsc(conversationId);
+        ConversationTree tree = ConversationTree.ofMessages(all);
+        Long leaf = tree.newestLeafUnder(messageId);
+        if (!leaf.equals(conversation.getHeadMessageId())) {
+            Message last = all.stream().filter(m -> m.getId().equals(leaf)).findFirst().orElseThrow();
+            ConversationState state = stateOf(last, conversation, false);
+            tx.executeWithoutResult(status -> moveHeadTo(userId, conversationId, leaf, state, true));
+        }
+        return view(owned(userId, conversationId));
+    }
+
+    /** The student pressed Stop (E3 plan §6): their turn in this conversation, if one is running, stops and stores what it wrote. */
+    public void stop(long userId, long conversationId) {
+        owned(userId, conversationId);
+        stops.stop(userId, conversationId);
+    }
+
+    /**
+     * Deletes one of the student's conversations with everything held for it (Decision 112(f)): its messages and versions, summaries,
+     * recap and "Welcome back" by the database's cascade, and the memory suggestions from it that wait to be kept. Kept items stay.
+     */
+    public void delete(long userId, long conversationId) {
+        Conversation conversation = guidance(userId, conversationId);
+        refuseWhileAnswering(userId);
+        tx.executeWithoutResult(status -> {
+            digest.conversationDeleted(userId, conversationId);
+            conversations.delete(conversation);
+        });
+    }
+
+    /** The student's own name for a conversation; blank gives back the title computed from its first question. */
+    public ConversationView rename(long userId, long conversationId, String title) {
+        guidance(userId, conversationId);
+        String name = title == null ? "" : title.strip().replaceAll("\\s+", " ");
+        return tx.execute(status -> {
+            Conversation conversation = conversations.findById(conversationId).orElseThrow(ConversationNotFoundException::new);
+            conversation.rename(name.isEmpty() ? null : name);
+            return list(userId).stream().filter(c -> c.conversationId().equals(conversationId)).findFirst()
+                    .orElse(ConversationView.of(conversation, conversation.getTitle()));
+        });
+    }
+
+    // ---- the tree --------------------------------------------------------------------------------------------------------------
+
+    /**
+     * Where a turn after {@code parentId} starts: the path up to it, which is its history, and the state stored after it (E3 plan §4).
+     * A message stored before Sprint 8B has no stored state: the conversation's own state stands in when it is the head, as before,
+     * and the empty state when it is not, so no setting of a later turn can steer an earlier branch.
+     */
+    private AssistantEngine.TurnBase baseAt(Conversation conversation, Long parentId, List<Message> all) {
+        if (parentId == null) {
+            return new AssistantEngine.TurnBase(null, List.of(), ConversationState.empty());
+        }
+        List<Message> path = ConversationTree.pathOf(all, parentId);
+        if (path.isEmpty()) {
+            return new AssistantEngine.TurnBase(null, List.of(), ConversationState.empty());
+        }
+        return new AssistantEngine.TurnBase(parentId, path, stateOf(path.getLast(), conversation, true));
+    }
+
+    /** The state after {@code message}: its own stored state, else as {@link #baseAt} says. */
+    private static ConversationState stateOf(Message message, Conversation conversation, boolean headFallback) {
+        if (message.getMeta() != null && message.getMeta().get(Message.STATE_AFTER) instanceof Map<?, ?> stored) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> state = (Map<String, Object>) stored;
+            return ConversationState.from(state);
+        }
+        if (headFallback && message.getId().equals(conversation.getHeadMessageId())) {
+            return ConversationState.from(conversation.getState());
+        }
+        return ConversationState.empty();
+    }
+
+    /** {@code meta} with the state after the message, which a later turn on any branch starts from (E3 plan §4). */
+    private static Map<String, Object> withState(Map<String, Object> meta, ConversationState state) {
+        Map<String, Object> all = new LinkedHashMap<>(meta == null ? Map.of() : meta);
+        if (state != null) {
+            all.put(Message.STATE_AFTER, state.toMap());
+        }
+        return all;
+    }
+
+    private MessageView storeTurn(long userId, Conversation conversation, Long parentId, String question, Instant askedAt, Reply reply,
+            boolean branch) {
+        return tx.execute(status -> {
+            Message asked = messages.save(Message.fromStudent(conversation.getId(), question, null, askedAt).follows(parentId));
+            Message stored = messages.save(Message.fromAssistant(conversation.getId(), reply.text(), reply.grounding(),
+                    withState(reply.meta(), reply.state()), reply.trace(), Instant.now()).follows(asked.getId()));
+            moveHeadTo(userId, conversation.getId(), stored.getId(), reply.state(), branch);
+            countGaps(reply);
+            return MessageView.of(stored, register);
+        });
+    }
+
+    /** Moves the head and the conversation's state; a new branch takes back what memory wrote from the old one (E3 plan §5.6 to §5.8). */
+    private void moveHeadTo(long userId, long conversationId, Long head, ConversationState state, boolean branch) {
+        Conversation current = conversations.findById(conversationId).orElseThrow(ConversationNotFoundException::new);
+        current.moveHead(head);
+        if (state != null) {
+            current.changeState(state.toMap());
+        }
+        if (branch) {
+            digest.pathChanged(userId, conversationId);
+        }
+    }
+
+    private void countGaps(Reply reply) {
+        if (Boolean.FALSE.equals(reply.meta().get("covered"))) {
+            // item X3: a question the knowledge base did not cover, counted by the nearest category and nothing else
+            gaps.add(GapLog.Kind.NOT_COVERED, reply.meta().get("nearest_category") instanceof String category ? category : GapLog.NONE,
+                    reply.grounding() == null ? null : reply.grounding().kbVersion());
+        }
+        countWebSources(reply);
+    }
+
+    private void refuseOverLimit(long conversationId, long messageId) {
+        ConversationTree tree = ConversationTree.ofMessages(messages.findByConversationIdOrderByIdAsc(conversationId));
+        if (tree.siblings(messageId).size() >= maxVersions) {
+            throw VersionRefusedException.tooMany(maxVersions);
+        }
+    }
+
+    private void refuseWhileAnswering(long userId) {
+        if (guard.stateOf(userId) != GenerationGuard.AnswerState.NONE) {
+            throw new StudentBusyException();
+        }
+    }
+
+    private Message inConversation(long conversationId, long messageId) {
+        return messages.findById(messageId).filter(m -> m.getConversationId().equals(conversationId))
+                .orElseThrow(() -> new VersionRefusedException(VersionRefusedException.NOT_HERE));
+    }
+
+    /** The caller's own guidance conversation; a practice session of version 1 can be read and no longer answered or changed. */
+    private Conversation guidance(long userId, long conversationId) {
+        Conversation conversation = owned(userId, conversationId);
+        if (conversation.getKind() == Conversation.Kind.INTERVIEW) {
+            throw new InterviewExceptions.Earlier();
+        }
+        return conversation;
     }
 
     /**

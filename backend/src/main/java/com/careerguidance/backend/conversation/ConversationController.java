@@ -28,9 +28,10 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 
 /**
- * FR-03 / UC-03, student only: start a conversation, ask in it, and reopen an earlier one. Every conversation is
- * the caller's own, from the token's subject; another student's conversation answers 404 (NFR-05).
- * There is no rename or delete: no requirement covers either.
+ * FR-03 / UC-03, student only: start a conversation, ask in it, and reopen an earlier one; since Sprint 8B also edit a message,
+ * regenerate an answer, switch between versions and stop an answer (E3; Decision 100(i)), and delete or rename a conversation
+ * (Decision 112(f)). Every conversation is the caller's own, from the token's subject; another student's conversation, or a message in
+ * one, answers 404 (NFR-05).
  */
 @RestController
 @RequestMapping("/api/conversations")
@@ -103,10 +104,60 @@ public class ConversationController {
         if (assistant.streaming().enabled() && wantsStream(http)) {
             conversations.requireOwned(userId, conversationId);
             streamer.stream(response, listener -> conversations.ask(userId, conversationId, request.question(),
-                    request.isMore(), request.isRewrite(), listener));
+                    request.isMore(), request.isRewrite(), request.editOf(), listener));
             return null;
         }
-        return conversations.ask(userId, conversationId, request.question(), request.isMore(), request.isRewrite(), TurnListener.NONE);
+        return conversations.ask(userId, conversationId, request.question(), request.isMore(), request.isRewrite(), request.editOf(),
+                TurnListener.NONE);
+    }
+
+    /** "Regenerate" (E3 plan §4): the answer's question answered again, streamed like a question; 409 when it cannot be. */
+    @PostMapping("/{conversationId}/messages/{messageId}/regenerate")
+    public MessageView regenerate(@AuthenticationPrincipal Jwt token, @PathVariable long conversationId, @PathVariable long messageId,
+            HttpServletRequest http, HttpServletResponse response) throws IOException {
+        long userId = ownerOf(token);
+        if (assistant.streaming().enabled() && wantsStream(http)) {
+            conversations.requireOwned(userId, conversationId);
+            streamer.stream(response, listener -> conversations.regenerate(userId, conversationId, messageId, listener));
+            return null;
+        }
+        return conversations.regenerate(userId, conversationId, messageId, TurnListener.NONE);
+    }
+
+    /** @param messageId the version to show */
+    public record HeadRequest(@jakarta.validation.constraints.NotNull Long messageId) {
+    }
+
+    /** The version arrows (E3 plan §4): shows the branch under the version chosen, as the student left it; returns the path. */
+    @PutMapping("/{conversationId}/head")
+    public List<MessageView> switchVersion(@AuthenticationPrincipal Jwt token, @PathVariable long conversationId,
+            @Valid @RequestBody HeadRequest request) {
+        return conversations.switchTo(ownerOf(token), conversationId, request.messageId());
+    }
+
+    /** Stop (E3 plan §6): the answer being written in this conversation stops; what it wrote is stored with the question. */
+    @PostMapping("/{conversationId}/stop")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void stop(@AuthenticationPrincipal Jwt token, @PathVariable long conversationId) {
+        conversations.stop(ownerOf(token), conversationId);
+    }
+
+    /** Deletes the conversation with everything held for it (Decision 112(f)). */
+    @org.springframework.web.bind.annotation.DeleteMapping("/{conversationId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@AuthenticationPrincipal Jwt token, @PathVariable long conversationId) {
+        conversations.delete(ownerOf(token), conversationId);
+    }
+
+    /** @param title the student's name for it; blank gives back the title from its first question */
+    public record RenameRequest(
+            @jakarta.validation.constraints.Size(max = 60, message = "A name can be at most 60 characters.") String title) {
+    }
+
+    @PutMapping("/{conversationId}/title")
+    public ConversationView rename(@AuthenticationPrincipal Jwt token, @PathVariable long conversationId,
+            @Valid @RequestBody RenameRequest request) {
+        return conversations.rename(ownerOf(token), conversationId, request.title());
     }
 
     /** {@code helpful}: true for "Helpful", false for "Not helpful", null to take the vote back. */

@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * A career question (FR-03 input). The length limit is a derived bound, not a specified one: long enough for any
+ * A career question (FR-03 input); with {@code editOf}, the student's edit of that message of theirs (E3; Decision 100(i)). The length limit is a derived bound, not a specified one: long enough for any
  * real question, short enough that one request cannot fill the model's context window.
  */
 public record AskRequest(
@@ -12,14 +12,19 @@ public record AskRequest(
         @Size(max = AskRequest.MAX_LENGTH, message = "A question can be at most " + AskRequest.MAX_LENGTH + " characters.")
         String question,
         Boolean more,
-        Boolean rewrite) {
+        Boolean rewrite,
+        Long editOf) {
 
     public AskRequest(String question) {
-        this(question, null, null);
+        this(question, null, null, null);
     }
 
     public AskRequest(String question, Boolean more) {
-        this(question, more, null);
+        this(question, more, null, null);
+    }
+
+    public AskRequest(String question, Boolean more, Boolean rewrite) {
+        this(question, more, rewrite, null);
     }
 
     /** Whether the student pressed "Show me a stronger version" in a practice interview (Decision 83(e)): the server stores its own words. */

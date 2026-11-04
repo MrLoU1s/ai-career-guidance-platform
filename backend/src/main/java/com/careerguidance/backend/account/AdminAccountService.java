@@ -59,7 +59,8 @@ public class AdminAccountService {
 
     @Transactional(readOnly = true)
     public AccountList list() {
-        List<AccountView> shown = users.findAll(PageRequest.of(0, LIST_LIMIT, Sort.by(Sort.Direction.DESC, "id")))
+        // FR-14 rule 3: an account whose own deletion is waiting is left out of the list; the lookup of a named person still finds it
+        List<AccountView> shown = users.findByDeletionDueAtIsNull(PageRequest.of(0, LIST_LIMIT, Sort.by(Sort.Direction.DESC, "id")))
                 .stream().map(AccountView::of).toList();
         return new AccountList(shown, users.count(), users.countByRole(Role.STUDENT), shown.size());
     }

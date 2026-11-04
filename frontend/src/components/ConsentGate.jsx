@@ -8,9 +8,11 @@ import { ConsentStatement } from './ConsentStatement.jsx'
 import { Brand, ErrorMessage, PrimaryButton, cardClass, secondaryButtonClass } from './ui.jsx'
 
 export const RECONSENT_TITLE = 'The consent statement has changed'
+// Version 7 (Decision 112(b)): what changed is said in one sentence; the rest of the statement is as before.
 export const RECONSENT_INTRO =
-  'The platform now uses a hosted language model, and the statement below says what that means for your data. ' +
-  'Please read it and agree to continue. Your account and everything saved in it are as you left them.'
+  'The statement below has changed: you can now delete your account yourself, and it says when a deleted account goes and ' +
+  'that copies of the database keep data for up to 30 days. Please read it and agree to continue. Your account and everything ' +
+  'saved in it are as you left them.'
 
 /**
  * Holds back the student screens until the signed-in student has agreed to the current consent statement (v2 plan 6.3).

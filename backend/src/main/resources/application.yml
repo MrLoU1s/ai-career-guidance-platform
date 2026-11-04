@@ -97,6 +97,11 @@ app:
     messages-per-day: 80
     # FR-12 rule 5: comma-separated; empty admits any domain.
     registration-email-domains: ${APP_REGISTRATION_EMAIL_DOMAINS:}
+    deletion: # FR-14 (Decision 112(a)): a student's own deletion, locked at once and deleted this long after the press
+      after: 14d
+      # the daily job that deletes the accounts whose date has passed, in East Africa Time
+      cron: "0 0 3 * * *"
+      zone: Africa/Nairobi
   knowledge-base:
     # The repository's datasets/ folder (Decision 28's single deployed copy), mounted read-only in Compose.
     # The retrieval configuration (encoder, chunking, k, threshold) is read from its curation-rules.json,
@@ -257,6 +262,8 @@ app:
       enabled: true
     answer: # Decision 92(l): about 1,200 tokens a round (v2 plan 6.5), in place of 180 and "Tell me more"
       max-tokens: 1200
+    versions: # E3 (Decision 100(i)): the most versions one message may have; each edit or regeneration is a full turn
+      max: 10
     citations: # T1
       enabled: true
     support-check: # T3

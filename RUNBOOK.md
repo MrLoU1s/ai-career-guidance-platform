@@ -72,7 +72,9 @@ The same steps each time. Run on the server, in `/opt/careerguidance`; detach an
    `docker compose ps`, `free -m`, `df -h /`.
 2. **Back up the database.** `mkdir -p ~/backups` once, then
    `docker exec careerguidance-db-1 pg_dump -U careerguidance careerguidance | gzip > ~/backups/before-<sprint>-$(date +%Y%m%d-%H%M).sql.gz`
-   (`*.sql.gz` is git-ignored and nothing in it leaves the server).
+   (`*.sql.gz` is git-ignored and nothing in it leaves the server). Then `bash scripts/prune-backups.sh`: backups are kept for 30
+   days (Decision 112(b); the consent statement, version 7, says so), and the script deletes those older and says how many. The
+   daily timer does the same between deploys (section "Backups").
 3. **Pull.** `git pull` (the deploy key is read-only). Compare `.env.example` with `.env` (next section).
 4. **Rebuild, detached.** `nohup docker compose build > build.log 2>&1 &` then `tail -f build.log`; then `docker compose up -d`.
 5. **Health.** `bash scripts/health-check.sh` must read 7 / 7. Then free the build's leftovers: `docker image prune -f && docker builder prune -f`
@@ -163,6 +165,39 @@ docker compose logs backend | grep "first administrator"
   recreate it from the variables:
   `docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance -c "DELETE FROM users WHERE role = 'ADMINISTRATOR';"`
   then set `ADMIN_INITIAL_PASSWORD` again and `docker compose up -d backend`.
+
+## Backups (Decision 112(b))
+
+Database backups live in `~/backups` on the server and are kept for 30 days: the consent statement (version 7) tells students that a
+deleted account's data can remain in one for up to 30 days. `scripts/prune-backups.sh` deletes every file there last changed more
+than 30 × 24 hours ago. It runs at each deploy (step 2 above) and every day at 03:30 (server time) from a systemd timer installed
+from the repository, once, after the pull that brings it (Sprint 8B):
+
+    sudo cp scripts/systemd/careerguidance-prune-backups.service scripts/systemd/careerguidance-prune-backups.timer /etc/systemd/system/
+    sudo systemctl daemon-reload && sudo systemctl enable --now careerguidance-prune-backups.timer
+    sudo systemctl start careerguidance-prune-backups.service && journalctl -u careerguidance-prune-backups.service -n 3 --no-pager
+    systemctl list-timers careerguidance-prune-backups.timer
+
+The journal's last line is the script's count ("Backups older than 30 days deleted: …"). After a change to either unit in the
+repository, copy both again and run `sudo systemctl daemon-reload`; never edit them in `/etc/systemd/system` (known issue K10).
+
+## A student's own account deletion (FR-14; Decision 112(a))
+
+"Delete my account" on the Profile screen locks the account at once and records when it is due, 14 days later
+(`app.account.deletion.after` in `application.yml`). While it is locked every token is refused, sign-in with the right password
+answers 409 with the date and offers "Restore my account" (`POST /api/auth/restore`), the consent gate refuses the model to it, the
+background jobs skip it, and the administrator's account list leaves it out (the personal-data lookup still finds it, with
+`deletionDueAt`, and its delete still works at once). A daily job (`app.account.deletion.cron`, 03:00 East Africa Time) deletes every
+account whose date has passed through the `users` row and its cascade, and logs only the count:
+
+    docker compose logs backend | grep "whose own deletion was due"
+
+Accounts waiting, without naming anyone:
+
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance -c "SELECT count(*), min(deletion_due_at) FROM users WHERE deletion_due_at IS NOT NULL"
+
+The 14 days are still to be checked against the Data Protection Act, 2019 and its 2021 regulations (ledger V-27); a shorter limit
+there means a shorter setting, with the consent statement's sentence changed in the same change.
 
 ## Passwords, signing out everywhere and the sign-in limit (Decision 101)
 
@@ -456,6 +491,21 @@ and who agreed to the current consent statement is read. The backend logs one li
 
 - **Embeddings** are written by a background job after each change and once after start-up; an item without one is still read into
   the core of a prompt. If `embedded` stays behind `count`, check that Ollama is up (`bash scripts/health-check.sh`).
+
+## Editing, regenerating and stopping (E3; Decision 100(i))
+
+A conversation's messages are a tree since V27 (`messages.parent_message_id`, `conversations.head_message_id`): an edit or a
+regeneration adds a version, the version arrows move the head, and every reader (the turn, the screen, the title, the rolling summary
+and the memory job) reads the path to the head only. An edit, a regeneration or a switch takes back the conversation's recap, its
+"Welcome back" and the memory suggestions from it that wait to be kept; the memory job then reads the path again. A message may have
+at most `app.assistant.versions.max` versions (10). Stop is `POST /api/conversations/{id}/stop`: the running turn closes its stream to
+Fireworks at the next line and stores what it wrote, marked stopped; its cost is recorded with `llm_usage.estimated` true, since the
+provider reports usage only at a stream's end:
+
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance -c "SELECT day, count(*) FILTER (WHERE estimated) AS stopped, count(*) FROM llm_usage GROUP BY 1 ORDER BY 1 DESC LIMIT 7"
+
+V27 dropped the rolling summaries written before it (they were stored by count, not by message); each is written again, as one
+background call, when a long conversation next needs it. A student can also rename and delete a conversation (Decision 112(f)).
 
 ## Web search (Decision 92)
 

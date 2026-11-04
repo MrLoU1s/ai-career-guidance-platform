@@ -47,6 +47,19 @@ public class UsageLedger {
         }
     }
 
+    /**
+     * Records a call the student stopped: the provider reports usage only at the end of a stream, so the tokens are estimated and the
+     * row says so (E3 plan §6). The budgets count it like any other.
+     */
+    public void recordEstimate(Long userId, LlmUse use, String model, int tokensIn, int tokensOut) {
+        try {
+            jdbc.update("INSERT INTO llm_usage (day, user_id, use, model, tokens_in, tokens_cached, tokens_out, estimated) "
+                    + "VALUES (?, ?, ?, ?, ?, 0, ?, TRUE)", LocalDate.now(clock), userId, use.label(), model, tokensIn, tokensOut);
+        } catch (RuntimeException e) {
+            log.warn("A stopped call's usage could not be recorded: {}", e.getClass().getSimpleName());
+        }
+    }
+
     /** Records one finished call. A failure to record is logged and never fails the answer the student is waiting for. */
     public void record(Long userId, LlmUse use, String model, int tokensIn, int tokensCached, int tokensOut) {
         try {

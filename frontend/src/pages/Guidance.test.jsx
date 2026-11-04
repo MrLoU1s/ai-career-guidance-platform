@@ -116,7 +116,7 @@ describe('the conversation list (Figure 4.11; Decision 53, D2)', () => {
     expect(api.count('GET /api/conversations/answer-status')).toBe(0)
   })
 
-  it('offers "New conversation" and no rename, delete or copy control; the only other controls are the vote under an answer (item X3)', async () => {
+  it('offers "New conversation", Rename and Delete for the open one, Edit under a message the student sent, the vote, and no copy control', async () => {
     open('/guidance/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [ask, answer]),
@@ -124,8 +124,10 @@ describe('the conversation list (Figure 4.11; Decision 53, D2)', () => {
     await screen.findByText('Start with your contact details.')
     expect(screen.getByRole('link', { name: 'New conversation' })).toHaveAttribute('href', '/guidance')
     const buttons = within(screen.getByRole('main')).getAllByRole('button').map((button) => button.textContent)
-    expect(buttons).toEqual(['Helpful', 'Not helpful', 'Send'])
-    expect(screen.queryByText(/rename|delete|copy|thumbs/i)).not.toBeInTheDocument()
+    // Decision 112(f) and E3 (Decision 100(i)): plain controls, which Sprint 8C styles; no Regenerate under an answer the server
+    // does not mark as one that can be written again
+    expect(buttons).toEqual(['Rename', 'Delete conversation', 'Edit', 'Helpful', 'Not helpful', 'Send'])
+    expect(screen.queryByText(/copy|thumbs/i)).not.toBeInTheDocument()
   })
 })
 
@@ -246,10 +248,11 @@ describe('asking (NFR-10, NFR-11; Decision 35(e); Decision 53, D4)', () => {
 
     await userEvent.type(box(), 'What goes in a CV?{Enter}')
 
-    // In flight: the question is shown as pending, one honest sentence, and nothing can be sent.
+    // In flight: the question is shown as pending, one honest sentence, and nothing can be sent; Stop stands where Send was (E3).
     expect(await screen.findByText(PROGRESS)).toBeInTheDocument()
     expect(within(thread()).getByText('What goes in a CV?')).toBeInTheDocument()
-    expect(send()).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled()
     expect(box()).toBeDisabled()
     expect(box()).toHaveValue('')
     expect(screen.getByRole('status')).not.toHaveTextContent(/\d\s*%/)

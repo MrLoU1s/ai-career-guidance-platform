@@ -209,7 +209,7 @@ public class InterestFacets {
     /** Students with a facet still unlabelled who have agreed to consent version {@code consentVersion} or later, at most {@code limit}. */
     public List<Long> studentsWithUnlabelled(int consentVersion, int limit) {
         return jdbc.queryForList("SELECT DISTINCT f.user_id FROM interest_facets f JOIN users u ON u.user_id = f.user_id "
-                + "WHERE f.direction IS NULL AND u.consent_version >= ? ORDER BY f.user_id LIMIT ?", Long.class, consentVersion, limit);
+                + "WHERE f.direction IS NULL AND u.consent_version >= ? AND u.deletion_due_at IS NULL ORDER BY f.user_id LIMIT ?", Long.class, consentVersion, limit);
     }
 
     /**

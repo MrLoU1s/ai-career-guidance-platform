@@ -6,6 +6,7 @@ import { InterestPanel } from '../components/InterestPanel.jsx'
 import { PicturePanel } from '../components/PicturePanel.jsx'
 import { MemoryPanel } from '../components/MemoryPanel.jsx'
 import { SessionsPanel } from '../components/SessionsPanel.jsx'
+import { AccountDeletionPanel } from '../components/AccountDeletionPanel.jsx'
 import { ErrorMessage, FieldError, PrimaryButton, inputClass } from '../components/ui.jsx'
 import { ASPIRATION_CONSENT, ASPIRATION_HINT, ASPIRATION_TITLE } from '../aspiration.js'
 import { describe } from '../errors.js'
@@ -288,6 +289,7 @@ export function Profile() {
       <InterestPanel />
       <MemoryPanel />
       <SessionsPanel />
+      <AccountDeletionPanel />
     </div>
   )
 }
