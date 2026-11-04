@@ -19,8 +19,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import com.careerguidance.backend.conversation.GenerationClient.ChatMessage;
 import com.careerguidance.backend.conversation.GenerationGuard;
 import com.careerguidance.backend.interest.InterestFacets;
-import com.careerguidance.backend.interest.InterestResults;
-import com.careerguidance.backend.interest.InterestScoring;
+import com.careerguidance.backend.interest.InterestChecks;
 import com.careerguidance.backend.interest.InterestType;
 import com.careerguidance.backend.interest.UnitGroupTasks;
 import com.careerguidance.backend.knowledge.ModelUnavailableException;
@@ -111,7 +110,7 @@ public class CareerExplanations {
     private final StudentProfileRepository profiles;
     private final MemoryStore memory;
     private final InterestFacets facets;
-    private final InterestResults interests;
+    private final InterestChecks interests;
     private final UnitGroupTasks unitGroups;
     private final RecommenderRules rules;
     private final RecommendationModel model;
@@ -121,14 +120,14 @@ public class CareerExplanations {
     private final StudentPicture picture;
     private final CareerPictures careerPictures;
 
-    public CareerExplanations(StudentProfileRepository profiles, MemoryStore memory, InterestFacets facets, InterestResults interests,
+    public CareerExplanations(StudentProfileRepository profiles, MemoryStore memory, InterestFacets facets, InterestChecks interests,
             UnitGroupTasks unitGroups, RecommenderRules rules, RecommendationModel model, GenerationGuard guard, JdbcTemplate jdbc,
             Clock clock) {
         this(profiles, memory, facets, interests, unitGroups, rules, model, guard, jdbc, clock, null, null);
     }
 
     /** @param picture the student pictures under the picture method; null under the fused and sealed methods */
-    public CareerExplanations(StudentProfileRepository profiles, MemoryStore memory, InterestFacets facets, InterestResults interests,
+    public CareerExplanations(StudentProfileRepository profiles, MemoryStore memory, InterestFacets facets, InterestChecks interests,
             UnitGroupTasks unitGroups, RecommenderRules rules, RecommendationModel model, GenerationGuard guard, JdbcTemplate jdbc,
             Clock clock, StudentPicture picture, CareerPictures careerPictures) {
         this.profiles = profiles;
@@ -169,7 +168,7 @@ public class CareerExplanations {
         List<Memory> kept = memory.usable(userId);
         List<String> declared = profile == null ? List.of() : profile.getDeclaredSkills();
         List<String> notShown = skillsNotShown(career.requiredSkills(), declared, kept, commonSkills());
-        String student = studentBlock(profile, history, kept, facets.forPrompt(userId), interests.find(userId).orElse(null));
+        String student = studentBlock(profile, history, kept, facets.forPrompt(userId), interests.summary(userId).orElse(null));
         if (pic != null) {
             student = student.replace("[/student]", pictureLines(pic) + "[/student]");
         }
@@ -325,7 +324,7 @@ public class CareerExplanations {
     }
 
     private static String studentBlock(StudentProfile profile, CourseHistory history, List<Memory> kept, List<String> facets,
-            InterestResults.Result result) {
+            InterestChecks.Summary result) {
         StringBuilder text = new StringBuilder("[student]\n");
         line(text, "Programme", history.programme() == null ? List.of() : List.of(history.programme()));
         line(text, "Courses", history.courses());
@@ -343,9 +342,9 @@ public class CareerExplanations {
             }, kept.stream().filter(m -> m.kind() == kind && m.topic() == null).map(Memory::content).toList());
         }
         line(text, "Work they would enjoy or would rather avoid (kept from the interest check)", facets);
-        if (result != null) {
+        if (result != null && !result.leaning().isEmpty()) {
             List<String> kinds = new ArrayList<>();
-            for (InterestType type : InterestScoring.leaning(result.scores())) {
+            for (InterestType type : result.leaning()) {
                 kinds.add(type.label());
             }
             line(text, "Interest check, the kinds of work they lean towards most", kinds);

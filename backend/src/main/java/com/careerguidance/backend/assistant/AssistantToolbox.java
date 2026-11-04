@@ -21,8 +21,7 @@ import org.springframework.stereotype.Component;
 import com.careerguidance.backend.conversation.ChatModel;
 import com.careerguidance.backend.conversation.Grounding;
 import com.careerguidance.backend.interest.InterestFacets;
-import com.careerguidance.backend.interest.InterestResults;
-import com.careerguidance.backend.interest.InterestScoring;
+import com.careerguidance.backend.interest.InterestChecks;
 import com.careerguidance.backend.interest.InterestType;
 import com.careerguidance.backend.knowledge.DocumentRegister;
 import com.careerguidance.backend.knowledge.EmbeddingClient;
@@ -177,7 +176,7 @@ public class AssistantToolbox {
     private final CareerFacts facts;
     private final ProfileService profiles;
     private final RecommendationService recommendations;
-    private final InterestResults interests;
+    private final InterestChecks interests;
     private final InterestFacets facets;
     private final NextStepSuggestion suggestion;
     private final MemoryStore memory;
@@ -189,7 +188,7 @@ public class AssistantToolbox {
 
     public AssistantToolbox(RetrievalService retrieval, EmbeddingClient embeddings, DocumentRegister register,
             NotCoveredReply notCovered, EntityVocabulary vocabulary, CareerFacts facts, ProfileService profiles,
-            RecommendationService recommendations, InterestResults interests, InterestFacets facets, NextStepSuggestion suggestion,
+            RecommendationService recommendations, InterestChecks interests, InterestFacets facets, NextStepSuggestion suggestion,
             MemoryStore memory, WebSearchService web, InputScreen screen, JdbcTemplate jdbc, Clock clock, AssistantProperties settings) {
         this.retrieval = retrieval;
         this.embeddings = embeddings;
@@ -618,18 +617,19 @@ public class AssistantToolbox {
     }
 
     private String interestResult(Session session) {
-        Optional<InterestResults.Result> found = interests.find(session.userId);
+        Optional<InterestChecks.Summary> found = interests.summary(session.userId);
         if (found.isEmpty()) {
             addAction(session, NextStep.open(NextStep.INTERESTS, "Take the interest check", null));
             return "The student has not taken the interest check. A button to it is shown.";
         }
-        int[] scores = found.get().scores();
-        if (InterestScoring.flat(scores)) {
-            return "The student's interest check leaned towards no kind of work more than another.";
+        List<InterestType> leaning = found.get().leaning();
+        String which = found.get().miniIp() ? "an earlier version, the O*NET Mini Interest Profiler" : "the platform's own adaptive check";
+        String taken = found.get().takenAt().atZone(ZoneOffset.UTC).toLocalDate().format(READ_ON);
+        if (leaning.isEmpty()) {
+            return "The student's interest check (" + which + ", taken " + taken + ") leaned towards no kind of work more than another.";
         }
-        List<InterestType> leaning = InterestScoring.leaning(scores);
-        StringBuilder text = new StringBuilder("The student's interest check (the O*NET Mini Interest Profiler, taken "
-                + found.get().takenAt().atZone(ZoneOffset.UTC).toLocalDate().format(READ_ON) + ") leans towards, strongest first:");
+        StringBuilder text = new StringBuilder("The student's interest check (" + which + ", taken " + taken
+                + ") leans towards, strongest first:");
         for (InterestType type : leaning) {
             text.append("\n- ").append(type.label());
         }

@@ -126,7 +126,7 @@ class PersonalDataSchemaTest {
         assertThat(covered(edges)).contains("users", "student_profiles", "password_tokens", "conversations", "messages",
                 "recommendations", "recommendation_items", "cv_reviews", "job_descriptions", "coaching_runs", "student_facts",
                 "student_welcome", "conversation_summaries",
-                "interest_results", "interest_facets", "interview_sessions");
+                "interest_results", "interest_checks", "interest_facets", "interview_sessions");
         // and the pilot's anonymous table is the one table outside the cascade, named above with its reason
         assertThat(covered(edges)).doesNotContain("interest_pilot_responses");
         assertThat(tables).contains("users", "kb_passages", "messages", "career_records", "recommendations",
@@ -189,7 +189,11 @@ class PersonalDataSchemaTest {
     void theInterestTablesHoldExactlyWhatDecisions95And102Name() {
         // Decision 102(a), V22: a direction and a strength, both set by the model, both null until then
         assertThat(columnsOf("interest_facets")).containsExactly("facet_id", "user_id", "position", "content", "source", "created_at",
-                "direction", "strength");
+                "direction", "strength", "kind");
+        // Decision 102, R-5 (V24): the adaptive check keeps when, the bank's version and the summary's letters, never an answer
+        assertThat(columnsOf("interest_checks")).containsExactly("user_id", "bank_version", "leaning", "taken_at");
+        assertThat(jdbc.queryForObject("SELECT confrelid::regclass::text FROM pg_constraint WHERE contype = 'f' "
+                + "AND conrelid = 'interest_checks'::regclass", String.class)).isEqualTo("users");
         assertThat(columnsOf("interest_cards")).isEmpty();
         assertThat(columnsOf("interest_pilot_responses")).containsExactly("response_id", "collected_week", "instrument",
                 "item_answers");

@@ -3,64 +3,41 @@ package com.careerguidance.backend.interest;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * The interest check's settings. The pool the questions are written to separate is not here: it is the rule file's
- * {@code recommender.diversity.pool}, so the questions and the list always look at the same careers.
+ * The interest check's settings (Decision 102, R-5; v2 plan 6.20, Sprint 6C). The Mini-IP's pilot setting and Sprint 6's question
+ * pools are gone with them (R-6, item 6C.5).
  *
- * @param questions the adaptive second part (Decision 95)
- * @param pilot whether the end of the check offers the anonymous Strathmore pilot box (Decision 89(d)); off unless the researcher turns it on
+ * @param check the adaptive check's rules ({@link CheckEngine})
  */
 @ConfigurationProperties("app.interest")
-public record InterestProperties(Questions questions, Pilot pilot) {
+public record InterestProperties(Check check) {
 
     /**
-     * @param maxQuestions at most this many questions (8, the plan's); then the model writes the facets
-     * @param maxFacets at most this many facets in a say-back (6; the table holds 6)
-     * @param tasksPerCareer the KeSCO tasks the prompt carries for each candidate career
-     * @param descriptionChars the characters of each candidate's description the prompt carries
-     * @param maxTokens the cap on what the model writes for one question or for the facets
-     * @param pool which careers the question writer is given (Decision 100(c)): {@code fixed}, the list's own pool as before, or
-     *        {@code moving}, a broad start that each tapped answer moves; {@code fixed} until the comparison of item 6.6 says otherwise
-     * @param moving the moving pool's starting rule
+     * @param minQuestions the check asks at least this many before it may stop (the opener included)
+     * @param maxQuestions and at most this many, scenarios included
+     * @param maxScenarios at most this many scenarios written by the model, at the end
+     * @param lead the leading careers the next question must tell apart
+     * @param outside and this many outside the lead, the best placed of each KeSCO major group the lead does not reach
+     * @param outsideWeight how much each of those counts beside one in the lead
+     * @param stableFor the check may stop when the five leading careers have not changed for this many answers
+     * @param maxLines the say-back offers at most this many lines (the table keeps {@link InterestFacets#MAX})
+     * @param maxTokens the cap on what the model writes for a scenario
      */
-    public record Questions(int maxQuestions, int maxFacets, int tasksPerCareer, int descriptionChars, int maxTokens, PoolMode pool,
-            Moving moving) {
+    public record Check(int minQuestions, int maxQuestions, int maxScenarios, int lead, int outside, double outsideWeight, int stableFor,
+            int maxLines, int maxTokens) {
 
-        public Questions {
-            pool = pool == null ? PoolMode.FIXED : pool;
-            moving = moving == null ? new Moving(8, 0.3, 12) : moving;
-            if (maxQuestions < 1 || maxQuestions > 12 || maxFacets < 1 || maxFacets > InterestFacets.MAX || tasksPerCareer < 1
-                    || descriptionChars < 40 || maxTokens < 200) {
-                throw new IllegalStateException("app.interest.questions: 1 to 12 questions, 1 to " + InterestFacets.MAX
-                        + " facets, at least one task and 40 characters a career, and at least 200 tokens");
+        public Check {
+            if (maxTokens < 200) {
+                throw new IllegalStateException("app.interest.check.max-tokens: at least 200");
             }
         }
-    }
 
-    /** Decision 100(c): the question writer's pool. */
-    public enum PoolMode {
-        FIXED, MOVING
-    }
-
-    /**
-     * @param perGroup at most this many careers of one KeSCO sub-major group, in the start and after each tap
-     * @param floor the correlation a career needs to enter the starting pool
-     * @param minimum when fewer careers reach the floor, the starting pool is filled to this many from below it
-     */
-    public record Moving(int perGroup, double floor, int minimum) {
-
-        public Moving {
-            if (perGroup < 1 || floor < -1 || floor > 1 || minimum < 1) {
-                throw new IllegalStateException("app.interest.questions.moving: at least one career a group, a floor from -1 to 1,"
-                        + " and a minimum of at least one");
-            }
+        public CheckEngine.Settings engine() {
+            return new CheckEngine.Settings(minQuestions, maxQuestions, maxScenarios, lead, outside, outsideWeight, stableFor, maxLines);
         }
-    }
-
-    public record Pilot(boolean enabled) {
     }
 
     public InterestProperties {
-        questions = questions == null ? new Questions(8, 6, 6, 320, 900, PoolMode.FIXED, null) : questions;
-        pilot = pilot == null ? new Pilot(false) : pilot;
+        check = check == null ? new Check(8, 16, 2, 8, 3, 0.25, 3, 8, 900) : check;
+        check.engine();
     }
 }

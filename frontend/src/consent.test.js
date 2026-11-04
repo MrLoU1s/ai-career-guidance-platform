@@ -70,7 +70,7 @@ describe('the consent statement (DR-06; Decision 53, D9)', () => {
     expect(fullText).toContain('What the assistant remembers about you, so it can pick up where you left off')
     // memory version 2: suggestions are kept only on a press, and what is remembered is sent to the model with the questions
     expect(fullText).toContain('A suggestion is kept only if you press Keep, and is not used until then.')
-    expect(fullText).toContain('what it remembers about you, and your interest check result')
+    expect(fullText).toContain('what it remembers about you, your interest check result')
     expect(fullText).toContain('switching it off deletes it')
     expect(fullText).toContain('the summary is kept with that conversation')
     expect(fullText).toContain('You do not need to withdraw to delete what the assistant remembers.')
@@ -80,22 +80,21 @@ describe('the consent statement (DR-06; Decision 53, D9)', () => {
     expect(fullText).not.toMatch(/goal you gave/i)
   })
 
-  // Decision 95(g), consent version 4: the check keeps the scores, the date and only the lines the student keeps; the answers to the
-  // model's questions are sent to it and not kept; the lines order the list and are read by the model.
-  it('says what the interest check stores, what the model is sent and what the kept lines are used for (Decision 95(g))', () => {
+  // Decision 102(m), consent version 5 (item 6C.6): the adaptive check keeps the date, what the answers leaned towards and only the
+  // lines the student keeps; the picture of the work they want is stored; own words in the check are sent to the model and not kept.
+  it('says what the interest check and the picture store, what the model is sent and what they are used for (Decision 102(m))', () => {
     const stores = CONSENT_SECTIONS.find((section) => section.heading === 'What we store.').text
     const produced = CONSENT_SECTIONS.find((section) => section.heading === 'How answers are produced.').text
     const uses = CONSENT_SECTIONS.find((section) => section.heading === 'How it is used.').text
     expect(stores).toContain(
-      'If you take the interest check, your six interest scores, the date you took it, and the lines you choose to keep about ' +
-        'the work you enjoy, not your answer to any of the 30 activities or to the questions after them.',
+      'If you take the interest check, the date you took it, the kinds of interest it leaned towards, and the lines you choose to ' +
+        'keep about the work you would enjoy or would rather avoid, not your answer to any question.',
     )
-    expect(stores).not.toMatch(/answers to the tasks/)
-    expect(produced).toContain('your interest check result with your answers to the questions it asks after the 30 activities')
-    expect(uses).toContain(
-      'Your interest scores and the lines you keep are used to list careers linked to your interests and to say why each one ' +
-        "is listed, and are read by the language model when it asks the interest check's questions and when it answers you.",
-    )
+    expect(stores).toContain('A picture of the work you want and would rather avoid')
+    expect(stores).not.toMatch(/30 activities|six interest scores/)
+    expect(produced).toContain('any answer you write in your own words during the interest check')
+    expect(uses).toContain('is used to choose the next question of the interest check, to list careers for you')
+    expect(uses).toContain('An answer in your own words that suggests you might be in danger is not sent to it.')
     expect(uses).not.toContain('they are not given to the language model')
     expect(CONSENT_SECTIONS).toHaveLength(9)
   })

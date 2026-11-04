@@ -203,8 +203,16 @@ public class StudentPicture {
             }
         }
         for (InterestFacets.Facet facet : facets.list(userId)) {
-            // R-1: a line is read for its kinds of work once it carries its direction and strength; until then it is neutral
-            if (facet.label() != null) {
+            // Decision 102, R-5 (6C.4): a line kept from the adaptive check's say-back names its kind of work, so it is written by
+            // rule, with no model; any other line is read for its kinds once it carries its direction and strength (R-1), and until
+            // then it is neutral
+            if (facet.label() != null && facet.kind() != null && kinds().indexOf(facet.kind()) >= 0) {
+                List<Entry> entries = List.of(work(facet.kind(), facet.label().direction(), facet.label().strength(),
+                        MemoryStore.clean(facet.content(), MAX_WORDS), Source.FACET, Long.toString(facet.id())));
+                out.add(new Current(Source.FACET, Long.toString(facet.id()), digest("facet-kind\n" + facet.kind() + "\n"
+                        + facet.label().direction().stored() + facet.label().strength().stored() + "\n" + facet.content()), null,
+                        entries));
+            } else if (facet.label() != null) {
                 out.add(text(Source.FACET, Long.toString(facet.id()), facet.content(), facet.label(), null));
             }
         }

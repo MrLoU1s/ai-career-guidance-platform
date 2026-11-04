@@ -25,32 +25,23 @@ import com.careerguidance.backend.memory.MemoryStore;
 import com.careerguidance.backend.picture.PictureReader;
 
 /**
- * The interest check (Decisions 83, 89 and 95), student only. The result is always the caller's own: the student comes from the token's
- * subject, never from the request, so no student can read, replace or delete another's (NFR-05, DR-08). A client sends the answers to
- * the 30 activities and the facets the student kept from the say-back, and the server scores the first; only the six sums, the kept
- * facets and the date are kept, never an answer to an activity or to an adaptive question (the pilot row, when the setting is on and
- * the student ticked its box, holds the 30 answers and no user). There is no call to read another student's result, to list results,
- * or to export one: no requirement covers one.
+ * The interest check (Decisions 83, 95 and 102), student only. Since Sprint 6C it is the adaptive check ({@link AdaptiveCheck}): the
+ * client sends the questions asked so far with the answers, and the server gives the next question or the say-back; on Finish it keeps
+ * the lines the student kept and the summary, never an answer. The result is always the caller's own: the student comes from the token's
+ * subject, never from the request, so no student can read, replace or delete another's (NFR-05, DR-08). There is no call to read another
+ * student's result, to list results, or to export one: no requirement covers one.
  */
 @RestController
 @RequestMapping("/api/interests")
 @PreAuthorize("hasRole('STUDENT')")
 public class InterestController {
 
-    /** The activities as the screen shows them, one at a time: their words and position only, never their type. */
-    public record ItemView(int position, String text) {
-    }
-
-    public record AnswerView(int score, String label) {
-    }
-
     /**
-     * The check: its activities, its five answers, and the attribution its licence requires and the licence's address (shown at the
-     * screen's foot). {@code pilotEnabled} is the server's setting: the box at the end of the check is shown only while it is on.
-     * {@code maxQuestions} is the most adaptive questions the second part asks.
+     * The caller's interest check result: when it was taken, which check it came from ({@code adaptive}, or {@code mini-ip} for a
+     * result saved before Sprint 6C), the kinds of interest it leans towards in words, strongest first, and for a Mini-IP result its six
+     * scores out of {@code outOf} (empty for the adaptive check, which keeps no number).
      */
-    public record CheckView(String instrument, String attribution, String licenceUrl, boolean pilotEnabled, int maxQuestions,
-            List<ItemView> items, List<AnswerView> answers) {
+    public record ResultView(Instant takenAt, String check, List<String> leaning, int outOf, List<ScoreView> scores) {
     }
 
     public record ScoreView(String type, String label, int score) {
@@ -60,31 +51,15 @@ public class InterestController {
     public record FacetView(long id, String content, String source) {
     }
 
-    /** The six scores out of {@code outOf}, in O*NET's order, and when they were taken. */
-    public record ResultView(Instant takenAt, int outOf, List<ScoreView> scores) {
+    /** {@code asked}: the questions so far, in order, with the answers; {@code finish}: Finish now was pressed. */
+    public record NextRequest(List<AdaptiveCheck.Asked> asked, Boolean finish) {
     }
 
-    /**
-     * A facet kept from the say-back: the words, whether the student changed the model's words first, and the direction ({@code for}
-     * or {@code against}) and strength ({@code strong} or {@code mild}) the model wrote with it (Decision 102(a)); a label that is
-     * missing or not one of those values leaves the facet for the labelling job.
-     */
-    public record FacetRequest(String text, Boolean edited, String direction, String strength) {
-
-        public FacetRequest(String text, Boolean edited) {
-            this(text, edited, null, null);
-        }
+    /** {@code asked}: every question answered; {@code lines}: the lines the student kept from the say-back. */
+    public record SaveRequest(List<AdaptiveCheck.Asked> asked, List<AdaptiveCheck.KeptLine> lines) {
     }
 
-    /**
-     * {@code answers}: one choice (0 to 4) for each activity, in the order the screen showed them. {@code facets}: what the student
-     * kept from the say-back, or absent when the check ended without one. {@code pilot} is the box at the end of the check; it is read
-     * only while the server's setting is on.
-     */
-    public record SaveRequest(List<Integer> answers, List<FacetRequest> facets, Boolean pilot) {
-    }
-
-    /** {@code saved} false means a flat profile: nothing was saved and any earlier result is as it was. */
+    /** {@code saved} false means the answers gave nothing to keep: nothing was saved and any earlier result is as it was. */
     public record SavedView(boolean saved, ResultView result, List<FacetView> facets) {
     }
 
@@ -92,71 +67,56 @@ public class InterestController {
     public record AddFacetsRequest(List<String> facets) {
     }
 
-    private static final int OUT_OF = InterestItems.PER_TYPE * 4;
+    private static final int OUT_OF = 20;
 
-    private final InterestItems instrument;
-    private final InterestResults results;
+    private final AdaptiveCheck check;
+    private final InterestChecks checks;
     private final InterestFacets facets;
-    private final InterestCheckService check;
-    private final InterestPilot pilot;
     private final MemoryStore memory;
-    private final InterestProperties properties;
     private final FacetLabels labels;
     private final ApplicationEventPublisher events;
-    private final String attribution;
 
-    public InterestController(InterestItems instrument, InterestResults results, InterestAttribution attribution,
-            InterestFacets facets, InterestCheckService check, InterestPilot pilot, MemoryStore memory, InterestProperties properties,
-            FacetLabels labels, ApplicationEventPublisher events) {
-        this.instrument = instrument;
-        this.results = results;
-        this.facets = facets;
+    public InterestController(AdaptiveCheck check, InterestChecks checks, InterestFacets facets, MemoryStore memory, FacetLabels labels,
+            ApplicationEventPublisher events) {
         this.check = check;
-        this.pilot = pilot;
+        this.checks = checks;
+        this.facets = facets;
         this.memory = memory;
-        this.properties = properties;
         this.labels = labels;
         this.events = events;
-        this.attribution = attribution.text();
     }
 
-    @GetMapping("/check")
-    public CheckView check() {
-        return new CheckView(instrument.instrument(), attribution, instrument.licenceUrl(), pilot.enabled(),
-                properties.questions().maxQuestions(),
-                instrument.items().stream().map(item -> new ItemView(item.position(), item.text())).toList(),
-                instrument.answers().stream().map(answer -> new AnswerView(answer.score(), answer.label())).toList());
+    /** The next question, or the say-back, after the answers so far. */
+    @PostMapping("/next")
+    public AdaptiveCheck.Step next(@AuthenticationPrincipal Jwt token, @RequestBody NextRequest request) {
+        try {
+            return check.next(ownerOf(token), request == null ? null : request.asked(), request != null && Boolean.TRUE.equals(request.finish()));
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
     }
 
     /** The caller's result, or 204 when they have none. */
     @GetMapping
     public ResponseEntity<ResultView> result(@AuthenticationPrincipal Jwt token) {
-        return results.find(ownerOf(token)).map(found -> ResponseEntity.ok(view(found)))
+        return checks.summary(ownerOf(token)).map(found -> ResponseEntity.ok(view(found)))
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     /**
-     * Scores the answers and keeps the six sums and the kept facets in place of any earlier result. A flat profile saves nothing
-     * (Decision 83(c)); an answer list that is not 30 choices of the five, an empty or overlong facet and more facets than a say-back
-     * offers are refused, and nothing changes.
+     * Keeps the finished check: its summary in place of any earlier result, and the kept lines in place of the lines the student had.
+     * Answers that gave nothing to keep save nothing; answers or lines the check could not have given are refused, and nothing changes.
      */
     @PutMapping
     public SavedView save(@AuthenticationPrincipal Jwt token, @RequestBody SaveRequest request) {
-        if (request == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Answer every one of the " + instrument.items().size() + " activities.");
-        }
-        List<InterestCheckService.KeptFacet> kept = request.facets() == null ? null
-                : request.facets().stream().map(facet -> facet == null ? null
-                        : new InterestCheckService.KeptFacet(facet.text(), Boolean.TRUE.equals(facet.edited()),
-                                InterestFacets.Label.of(facet.direction(), facet.strength()))).toList();
         long owner = ownerOf(token);
         try {
-            return check.save(owner, new InterestCheckService.Submission(request.answers(), kept, Boolean.TRUE.equals(request.pilot())))
+            return check.save(owner, request == null ? null : request.asked(), request == null ? null : request.lines())
                     .map(saved -> {
                         labels.soon(owner);
-                        // Decision 102(c): the kept lines are read into the student's picture soon after
+                        // Decision 102(c): the kept lines are in the student's picture at once (a line with its kind) or soon after
                         events.publishEvent(new PictureReader.Changed(owner));
-                        return new SavedView(true, view(saved.result()), facetsOf(owner));
+                        return new SavedView(true, view(checks.summary(owner).orElseThrow()), facetsOf(owner));
                     })
                     .orElseGet(() -> new SavedView(false, null, List.of()));
         } catch (IllegalArgumentException e) {
@@ -164,10 +124,14 @@ public class InterestController {
         }
     }
 
-    /** Deletes the caller's result and, with it, their facets; 204 whether or not they had one. */
+    /** Deletes the caller's result (either check's) and, with it, their facets; 204 whether or not they had one. */
     @DeleteMapping
+    @Transactional
     public ResponseEntity<Void> delete(@AuthenticationPrincipal Jwt token) {
-        check.delete(ownerOf(token));
+        long owner = ownerOf(token);
+        facets.deleteAll(owner);
+        checks.delete(owner);
+        events.publishEvent(new PictureReader.Changed(owner));
         return ResponseEntity.noContent().build();
     }
 
@@ -202,21 +166,30 @@ public class InterestController {
     /** Deletes one of the caller's facets; 404 if it is not theirs. Its copy in memory is the memory panel's to delete. */
     @DeleteMapping("/facets/{id}")
     public ResponseEntity<Void> deleteFacet(@AuthenticationPrincipal Jwt token, @PathVariable long id) {
-        return facets.delete(ownerOf(token), id) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
+        long owner = ownerOf(token);
+        if (!facets.delete(owner, id)) {
+            return ResponseEntity.notFound().build();
+        }
+        events.publishEvent(new PictureReader.Changed(owner));
+        return ResponseEntity.noContent().build();
     }
 
     private List<FacetView> facetsOf(long owner) {
         return facets.list(owner).stream().map(facet -> new FacetView(facet.id(), facet.content(), facet.source())).toList();
     }
 
-    static ResultView view(InterestResults.Result result) {
-        int[] scores = result.scores();
+    static ResultView view(InterestChecks.Summary summary) {
+        List<String> leaning = summary.leaning().stream().map(InterestType::label).toList();
+        if (!summary.miniIp()) {
+            return new ResultView(summary.takenAt(), "adaptive", leaning, 0, List.of());
+        }
+        int[] scores = summary.scores();
         InterestType[] types = InterestType.values();
         List<ScoreView> views = new ArrayList<>();
         for (int i = 0; i < types.length; i++) {
             views.add(new ScoreView(String.valueOf(types[i].code()), types[i].label(), scores[i]));
         }
-        return new ResultView(result.takenAt(), OUT_OF, List.copyOf(views));
+        return new ResultView(summary.takenAt(), "mini-ip", leaning, OUT_OF, List.copyOf(views));
     }
 
     private static long ownerOf(Jwt token) {

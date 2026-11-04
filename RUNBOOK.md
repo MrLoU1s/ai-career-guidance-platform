@@ -249,24 +249,35 @@ Under an answer built from documents a student can press "Helpful" or "Not helpf
 A topic that keeps coming back as `NOT_COVERED`, or with many `UNHELPFUL` votes, is where to add documents next. Since Decision 92 a
 third kind, `WEB`, counts each web page an answer cited, by its address (`source_url`, with no query string); see "Web search" below.
 
-## The interest check's questions and facets (Decision 95)
+## The interest check (Decisions 95 and 102)
 
-Since Sprint 4A the check's second part is written by the hosted model: `POST /api/interests/questions` sends the student's profile
-(never their name), the kinds of work their 30 answers lean towards, the 25 candidate careers with their KeSCO-2022 descriptions and
-tasks (`datasets/interest-check/unit-group-tasks.json`, written and gated by the documentation repository's
-`tools/unit_group_tasks.py`) and the questions answered so far. It stores nothing; its tokens are counted under the `interest` use in
-`llm_usage` (`app.llm.models.interest`). The settings are `app.interest.questions` (8 questions, 6 facets). What a student keeps is in
-`interest_facets` (V17), at most six lines, with a copy in `student_facts` as kept `INTEREST` items (evidence `interest-check` or
-`interest-facet`) when memory is on. To see how much the questions cost:
+Since Sprint 6C the check is the platform's own adaptive check (Decision 102, R-5; the Mini-IP is retired, R-6). `POST
+/api/interests/next` takes the questions answered so far and gives the next one or the say-back; nothing is stored until the student
+presses Finish (`PUT /api/interests`), and then only `interest_checks` (V24: the date, the question bank's version and up to two
+letters of what the answers leaned towards) and the kept lines in `interest_facets` (at most eight, each with its `kind` of work when
+it is kept as offered), with a copy in `student_facts` as kept `INTEREST` items (evidence `interest-check`) when memory is on. A kept
+line with a kind goes into the student's picture at once, by rule; an edited one is labelled and read as before.
 
-    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
-      -c "SELECT day, count(*), sum(tokens_in) AS read, sum(tokens_cached) AS cached, sum(tokens_out) AS written FROM llm_usage WHERE use = 'interest' GROUP BY 1 ORDER BY 1 DESC"
+The questions come from `datasets/interest-check/question-bank.json` (102 activities and the opener, each tagged with the kinds of work
+of `work-kinds.json`), written for this platform and gated by the documentation repository's `tools/question_bank.py --check` (step 14
+of `grow_gate.py`); the backend reads it at start-up and refuses one whose tags name a kind that is not listed, so a change needs
+`docker compose up -d backend`. Which question comes next is `CheckEngine`'s rule, with the settings in `app.interest.check`
+(`application.yml`; no environment variable): at least 8 and at most 16 questions, the activity whose kinds best tell apart the 8
+leading careers and 3 outside them, stopping once the five leading careers have not changed for 3 answers, then up to 2 scenarios the
+model writes for the closest careers (sent only those careers, never an answer). An answer in the student's own words is read into
+kinds of work by the model, without their name, after the input screen has passed it. Both are counted under the `interest` use in
+`llm_usage` (`app.llm.models.interest`); a check with no typed answer makes at most two scenario calls, plus one more try each when a
+reply cannot be used. To see what it costs:
 
-If the model is unavailable the screen says so and the student can still save the first part; nothing else depends on it.
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance       -c "SELECT day, count(*), sum(tokens_in) AS read, sum(tokens_cached) AS cached, sum(tokens_out) AS written FROM llm_usage WHERE use = 'interest' GROUP BY 1 ORDER BY 1 DESC"
+
+If the model is unavailable the check carries on with the bank's questions and no scenario; only an answer in the student's own words
+waits for it (the screen offers Try again). A result saved from the Mini-IP before Sprint 6C stays in `interest_results`, counts weakly
+in the picture and is shown with its six scores on the Profile screen, until the student takes the new check, which deletes it.
 
 **Direction and strength (Decision 102(a), V22).** Each line in `interest_facets` has `direction` (`for` or `against`) and
-`strength` (`strong` or `mild`), written by the model as fields. The say-back's model writes them; a line the student edited, a
-line kept from a conversation card and every line kept before V22 are labelled by `FacetLabels`, a background job: after each keep,
+`strength` (`strong` or `mild`), written as fields: since Sprint 6C the check's code sets them for a line kept as offered (or
+flipped); a line the student edited, a line kept from a conversation card and every line kept before V22 are labelled by `FacetLabels`, a background job: after each keep,
 and every `app.interest.labels.every` (10 minutes, first run 1 minute after start) for students on the current consent version. One
 small call per student, counted under `interest`. Until a line is labelled it is neutral: it neither lifts nor pushes down a career
 and is never a reason. A "for" line works as before; an "against" line pushes the careers closest to it down in both lists and is
@@ -375,22 +386,17 @@ prepared at a time per student; a session still `PREPARING` when the backend res
 The formats catalogue is changed only after reading the sources it cites, then checked with the documentation repository's
 `tools/interview_formats.py --check`; the backend reads it at start-up, so a change needs `docker compose up -d backend`.
 
-## The Strathmore pilot of the interest check (Decision 89)
+## The Strathmore pilot of the interest check (Decision 89; retired by Decision 102(f))
 
-The researcher can run an anonymous pilot of the check's first part (the Mini-IP's 30 activities; since Decision 95 the pilot holds
-nothing of the second part, whose questions are written for each student). It is **off**: `INTEREST_PILOT_ENABLED` in `.env` is unset,
-so Compose passes `false` (`app.interest.pilot.enabled`). To run a cohort, set `INTEREST_PILOT_ENABLED=true` and recreate the backend
-(`docker compose up -d backend`). The end of the check then shows an unticked box, *"Add my answers to the 30 activities, without my
-name or email, to the Strathmore pilot of this check. Once added they cannot be withdrawn, because they cannot be linked to me."* A
-ticked box adds one row to `interest_pilot_responses`: a random key, the Monday of the week, the instrument and the 30 answers, and
-nothing else (no user, no exact time). No screen shows the table. When the cohort has finished, turn the setting off again, then read
-the aggregate (alpha per scale with its 95% interval and the correlations of the six scales; no row is printed):
+The pilot is not run: the Mini-IP left the student's path in Sprint 6C, and its setting (`INTEREST_PILOT_ENABLED`) and the box at the
+end of the check went with it. The rows already in `interest_pilot_responses` are kept (a random key, the Monday of the week, the
+instrument and the 30 answers, and no user); no screen shows them, and FR-10's purge of every student still empties the table. The
+aggregate can still be read:
 
-    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance --csv \
-      -c "SELECT array_to_string(item_answers, ' ') AS items FROM interest_pilot_responses" \
-      | python -I scripts/interest-pilot-export.py
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance --csv       -c "SELECT array_to_string(item_answers, ' ') AS items FROM interest_pilot_responses"       | python -I scripts/interest-pilot-export.py
 
-FR-10's purge of every student empties the table too; deleting one student cannot, because no row says whose it is.
+A server `.env` that still sets `INTEREST_PILOT_ENABLED` or `APP_INTEREST_QUESTIONS_POOL` is harmless (Compose no longer passes either);
+the lines can be removed.
 
 ## Memory (Decision 93)
 

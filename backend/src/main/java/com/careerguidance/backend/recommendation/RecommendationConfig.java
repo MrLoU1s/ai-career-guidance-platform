@@ -14,13 +14,11 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 
-import com.careerguidance.backend.assistant.InputScreen;
 import com.careerguidance.backend.careers.CareersImporter;
 import com.careerguidance.backend.conversation.GenerationGuard;
 import com.careerguidance.backend.conversation.GenerationProperties;
 import com.careerguidance.backend.interest.InterestFacets;
-import com.careerguidance.backend.interest.InterestItems;
-import com.careerguidance.backend.interest.InterestProperties;
+import com.careerguidance.backend.interest.InterestChecks;
 import com.careerguidance.backend.interest.InterestResults;
 import com.careerguidance.backend.interest.OccupationInterests;
 import com.careerguidance.backend.interest.UnitGroupTasks;
@@ -30,7 +28,6 @@ import com.careerguidance.backend.llm.ChatCompletions;
 import com.careerguidance.backend.memory.MemoryStore;
 import com.careerguidance.backend.picture.CareerPictures;
 import com.careerguidance.backend.picture.StudentPicture;
-import com.careerguidance.backend.profile.ProfileService;
 import com.careerguidance.backend.profile.StudentProfileRepository;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -102,7 +99,7 @@ class RecommendationConfig {
 
     @Bean
     CareerExplanations careerExplanations(StudentProfileRepository profiles, MemoryStore memory, InterestFacets facets,
-            InterestResults interests, UnitGroupTasks unitGroups, RecommenderRules rules, RecommendationModel model,
+            InterestChecks interests, UnitGroupTasks unitGroups, RecommenderRules rules, RecommendationModel model,
             GenerationGuard guard, JdbcTemplate jdbc, Clock clock, RecommenderProperties properties, StudentPicture picture,
             CareerPictures careerPictures) {
         return new CareerExplanations(profiles, memory, facets, interests, unitGroups, rules, model, guard, jdbc, clock,
@@ -118,19 +115,12 @@ class RecommendationConfig {
     @Bean
     RecommendationService recommendationService(StudentProfileRepository profiles, CareerRanking ranking,
             RouteNotes routeNotes, JdbcTemplate jdbc, PlatformTransactionManager transactions, Clock clock,
-            InterestResults interestResults, OccupationInterests occupationInterests, InterestFacets interestFacets, MemoryStore memory,
-            ListReorder reorder, StudentPicture picture, CareerPictures careerPictures, ApplicationEventPublisher events) {
+            InterestResults interestResults, InterestChecks interestChecks, OccupationInterests occupationInterests,
+            InterestFacets interestFacets, MemoryStore memory, ListReorder reorder, StudentPicture picture, CareerPictures careerPictures,
+            ApplicationEventPublisher events) {
         return new RecommendationService(profiles, ranking, routeNotes, jdbc, new TransactionTemplate(transactions),
-                clock, interestResults, occupationInterests, interestFacets, memory, reorder, picture, careerPictures, events);
-    }
-
-    /** The interest check's second part (Decision 95(a)): the model's next question or the facets. Stateless, stores nothing. */
-    @Bean
-    InterestQuestions interestQuestions(InterestItems instrument, OccupationInterests occupationInterests, UnitGroupTasks unitGroups,
-            CareerRanking ranking, JdbcTemplate jdbc, ProfileService profiles, InputScreen screen, GenerationGuard guard,
-            InterestQuestionModel model, InterestProperties properties) {
-        return new InterestQuestions(instrument, occupationInterests, unitGroups, ranking, jdbc, profiles, screen, guard, model,
-                properties);
+                clock, interestResults, interestChecks, occupationInterests, interestFacets, memory, reorder, picture, careerPictures,
+                events);
     }
 
     @Bean

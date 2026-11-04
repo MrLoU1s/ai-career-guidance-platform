@@ -28,7 +28,7 @@ export function sourceOf(source, origin) {
     interests: 'From the interests on your profile',
     note: 'From what you wrote about what you enjoy',
     facet: 'From your interest check',
-    check: 'From your interest check answers',
+    check: 'From your earlier interest check (counted only a little)',
     memory: 'From a note you kept',
     mark: 'From a career you marked Interested',
   }

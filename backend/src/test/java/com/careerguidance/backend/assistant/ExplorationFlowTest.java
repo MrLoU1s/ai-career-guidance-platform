@@ -14,7 +14,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import com.careerguidance.backend.conversation.MessageView;
-import com.careerguidance.backend.interest.InterestResults;
+import com.careerguidance.backend.interest.InterestChecks;
+import com.careerguidance.backend.interest.InterestType;
 import com.careerguidance.backend.knowledge.RetrievalRules;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -28,7 +29,7 @@ class ExplorationFlowTest {
 
     private static final long STUDENT = 7L;
 
-    private final InterestResults results = mock(InterestResults.class);
+    private final InterestChecks results = mock(InterestChecks.class);
     private final ExplorationFlow flow = new ExplorationFlow(RetrievalRules.load(Path.of("../datasets"), JsonMapper.builder().build()),
             results);
 
@@ -72,8 +73,8 @@ class ExplorationFlowTest {
 
     @Test
     void afterTheCheckOneFixedQuestionThenTheModelLeads() {
-        when(results.find(STUDENT)).thenReturn(Optional.of(new InterestResults.Result(new int[] {4, 9, 2, 3, 5, 6}, "mini-ip",
-                "5-point", Instant.now())));
+        when(results.summary(STUDENT)).thenReturn(Optional.of(new InterestChecks.Summary(Instant.now(),
+                java.util.List.of(InterestType.INVESTIGATIVE), false, null)));
 
         Reply done = flow.afterCheck(at(ExplorationFlow.AT_TRIAGE), STUDENT, true);
         Reply declined = flow.afterCheck(at(ExplorationFlow.AT_TRIAGE), STUDENT, false);

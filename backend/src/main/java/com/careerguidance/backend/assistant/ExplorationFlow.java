@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 
 import com.careerguidance.backend.conversation.Grounding;
 import com.careerguidance.backend.conversation.MessageView;
-import com.careerguidance.backend.interest.InterestResults;
+import com.careerguidance.backend.interest.InterestChecks;
 import com.careerguidance.backend.knowledge.RetrievalRules;
 
 /**
@@ -100,9 +100,9 @@ public class ExplorationFlow implements Flow {
     static final String AT_TRIAGE = "TRIAGE";
 
     private final RetrievalRules rules;
-    private final InterestResults results;
+    private final InterestChecks results;
 
-    public ExplorationFlow(RetrievalRules rules, InterestResults results) {
+    public ExplorationFlow(RetrievalRules rules, InterestChecks results) {
         this.rules = rules;
         this.results = results;
     }
@@ -139,7 +139,7 @@ public class ExplorationFlow implements Flow {
         if (!NAME.equals(state.flow()) || !atTriage(state)) {
             throw new InterestCheckNotWaitingException();
         }
-        boolean checked = done && results.find(userId).isPresent();
+        boolean checked = done && results.summary(userId).isPresent();
         String text = checked ? AFTER_CHECK + CONFIDENCE_Q : "No problem. " + INTERESTS_Q;
         return fixed(text, List.of(NextStep.say(STOP).toMap()), state.inFlow(NAME, "1", null), null);
     }

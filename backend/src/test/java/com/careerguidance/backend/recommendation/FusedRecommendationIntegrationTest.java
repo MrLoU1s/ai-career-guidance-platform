@@ -35,9 +35,9 @@ import com.careerguidance.backend.PostgresTestcontainersConfiguration;
 import com.careerguidance.backend.auth.AdministratorBootstrap;
 import com.careerguidance.backend.careers.CareersImporter;
 import com.careerguidance.backend.conversation.GenerationClient.ChatMessage;
-import com.careerguidance.backend.interest.InterestItems;
-import com.careerguidance.backend.memory.Memory;
+import com.careerguidance.backend.interest.InterestFacets;
 import com.careerguidance.backend.memory.MemoryStore;
+import com.careerguidance.backend.memory.Memory;
 import com.careerguidance.backend.recommendation.RecommenderClient.RankRequest;
 import com.careerguidance.backend.user.User;
 import com.careerguidance.backend.user.UserRepository;
@@ -110,7 +110,11 @@ class FusedRecommendationIntegrationTest {
     @Autowired
     private CareersImporter importer;
     @Autowired
-    private InterestItems instrument;
+    private com.careerguidance.backend.interest.InterestResults interestResults;
+    @Autowired
+    private InterestFacets interestFacets;
+    @Autowired
+    private MemoryStore memoryStore;
     @Autowired
     private MemoryStore memory;
     @Autowired
@@ -389,16 +393,23 @@ class FusedRecommendationIntegrationTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
     }
 
+    /**
+     * A student who took the Mini-IP before Sprint 6C (the fused method reads its six scores) with these lines kept from it, given as
+     * the old say-back sent them, and their copies in memory.
+     */
     private void interests(String token, String facets) throws Exception {
-        int[] perType = {4, 1, 0, 3, 1, 0};
-        List<Integer> answers = new ArrayList<>();
-        for (InterestItems.Item item : instrument.items()) {
-            answers.add(perType[item.type().ordinal()]);
+        long userId = Long.parseLong(JsonPath.read(new String(java.util.Base64.getUrlDecoder().decode(token.split("[.]")[1]),
+                java.nio.charset.StandardCharsets.UTF_8), "$.sub"));
+        interestResults.save(userId, new int[] {20, 5, 0, 15, 5, 0}, "mini-ip", "5-point");
+        if (facets != null) {
+            List<Map<String, Object>> sent = JsonPath.read(facets, "$");
+            List<InterestFacets.Kept> kept = sent.stream().map(f -> new InterestFacets.Kept((String) f.get("text"),
+                    Boolean.TRUE.equals(f.get("edited")) ? null
+                            : InterestFacets.Label.of((String) f.get("direction"), (String) f.get("strength")))).toList();
+            interestFacets.replaceKept(userId, kept);
+            memoryStore.keepInterests(userId, kept.stream().map(k -> new MemoryStore.KeptInterest(k.text(), k.label() == null))
+                    .toList(), MemoryStore.INTEREST_CHECK, true);
         }
-        mvc.perform(put("/api/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"answers\": " + answers + (facets == null ? "" : ", \"facets\": " + facets) + "}"))
-                .andExpect(status().isOk());
     }
 
     private void saveProfile(String token) throws Exception {

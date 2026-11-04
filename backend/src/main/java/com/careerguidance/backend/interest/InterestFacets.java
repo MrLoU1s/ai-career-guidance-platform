@@ -26,8 +26,8 @@ import com.careerguidance.backend.memory.MemoryStore;
  */
 public class InterestFacets {
 
-    /** The most facets a student keeps; the table holds positions 1 to 6. */
-    public static final int MAX = 6;
+    /** The most facets a student keeps; the table holds positions 1 to 8 (V24: the adaptive check's say-back offers up to 8). */
+    public static final int MAX = 8;
 
     /** The longest a facet may be, in characters. */
     public static final int MAX_CONTENT = 160;
@@ -122,8 +122,15 @@ public class InterestFacets {
         }
     }
 
-    /** A stored facet; {@code label} is null until it is labelled. */
-    public record Facet(long id, int position, String content, String source, Instant createdAt, Label label) {
+    /**
+     * A stored facet; {@code label} is null until it is labelled. {@code kind} is the kind of work a line kept from the adaptive
+     * check's say-back is about (V24), set by the check's code; null for any other line, which the model reads.
+     */
+    public record Facet(long id, int position, String content, String source, Instant createdAt, Label label, String kind) {
+
+        public Facet(long id, int position, String content, String source, Instant createdAt, Label label) {
+            this(id, position, content, source, createdAt, label, null);
+        }
 
         public boolean isFor() {
             return label != null && label.direction() == Direction.FOR;
@@ -134,8 +141,15 @@ public class InterestFacets {
         }
     }
 
-    /** A facet to keep: its words, and its label when the model that wrote it gave one (null otherwise). */
-    public record Kept(String text, Label label) {
+    /**
+     * A facet to keep: its words, its label when the model or the check's code gave one (null otherwise), and the kind of work it is
+     * about when the adaptive check's code made it (null otherwise; a kind always comes with a label).
+     */
+    public record Kept(String text, Label label, String kind) {
+
+        public Kept(String text, Label label) {
+            this(text, label, null);
+        }
     }
 
     private final JdbcTemplate jdbc;
@@ -153,10 +167,10 @@ public class InterestFacets {
 
     /** The student's facets in the order they were kept. */
     public List<Facet> list(long userId) {
-        return jdbc.query("SELECT facet_id, position, content, source, created_at, direction, strength FROM interest_facets "
+        return jdbc.query("SELECT facet_id, position, content, source, created_at, direction, strength, kind FROM interest_facets "
                 + "WHERE user_id = ? ORDER BY position", (rs, i) -> new Facet(rs.getLong("facet_id"), rs.getInt("position"),
                         rs.getString("content"), rs.getString("source"), rs.getTimestamp("created_at").toInstant(),
-                        Label.of(rs.getString("direction"), rs.getString("strength"))), userId);
+                        Label.of(rs.getString("direction"), rs.getString("strength")), rs.getString("kind")), userId);
     }
 
     /** The texts of the student's facets, in order, whatever their label (for a repeat check, or a prompt that labels nothing). */
@@ -228,7 +242,7 @@ public class InterestFacets {
                 have.stream().map(Facet::content).toList(), MAX - have.size());
         int next = have.stream().mapToInt(Facet::position).max().orElse(0) + 1;
         if (next + added.size() - 1 > MAX) {
-            // positions are kept 1 to 6; a gap left by a deleted facet is closed first
+            // positions are kept 1 to MAX; a gap left by a deleted facet is closed first
             renumber(userId, have);
             next = have.size() + 1;
         }
@@ -247,11 +261,8 @@ public class InterestFacets {
     }
 
     private void renumber(long userId, List<Facet> have) {
-        // two passes, so that no position is held twice in between
-        for (Facet facet : have) {
-            jdbc.update("UPDATE interest_facets SET position = ? WHERE facet_id = ? AND user_id = ?", facet.position() + MAX + 1,
-                    facet.id(), userId);
-        }
+        // in position order, each moves down to the next free place: the place is always free (every earlier facet already moved to
+        // a lower one, every later one is higher), so no position is held twice and none leaves the table's 1 to MAX
         for (int i = 0; i < have.size(); i++) {
             jdbc.update("UPDATE interest_facets SET position = ? WHERE facet_id = ? AND user_id = ?", i + 1, have.get(i).id(), userId);
         }
@@ -261,9 +272,10 @@ public class InterestFacets {
         Timestamp now = Timestamp.from(clock.instant());
         for (int i = 0; i < kept.size(); i++) {
             Label label = kept.get(i).label();
-            jdbc.update("INSERT INTO interest_facets (user_id, position, content, source, created_at, direction, strength) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?)", userId, from + i, kept.get(i).text(), source.stored(), now,
-                    label == null ? null : label.direction().stored(), label == null ? null : label.strength().stored());
+            jdbc.update("INSERT INTO interest_facets (user_id, position, content, source, created_at, direction, strength, kind) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", userId, from + i, kept.get(i).text(), source.stored(), now,
+                    label == null ? null : label.direction().stored(), label == null ? null : label.strength().stored(),
+                    label == null ? null : kept.get(i).kind());
         }
     }
 
@@ -275,7 +287,7 @@ public class InterestFacets {
         for (Kept one : kept == null ? List.<Kept>of() : kept) {
             String text = one == null ? "" : clean(one.text());
             if (out.size() < Math.max(room, 0) && !text.isEmpty() && seen.add(text.toLowerCase(Locale.ROOT))) {
-                out.add(new Kept(text, one.label()));
+                out.add(new Kept(text, one.label(), one.kind()));
             }
         }
         return out;

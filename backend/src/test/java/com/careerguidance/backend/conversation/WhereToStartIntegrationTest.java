@@ -80,17 +80,13 @@ class WhereToStartIntegrationTest {
     private String student;
     private String other;
 
-    /** Investigative and Conventional strongest. */
-    private static final String ANALYST = answers(0, 4, 1, 1, 2, 3);
-
-    /** Thirty answers where each type, in O*NET's order, gets the same choice at each of its five items. */
-    private static String answers(int... perType) {
-        StringBuilder list = new StringBuilder("[");
-        for (int position = 0; position < 30; position++) {
-            list.append(position == 0 ? "" : ",").append(perType[position % 6]);
-        }
-        return "{\"answers\": " + list + "]}";
-    }
+    /**
+     * The adaptive check (Decision 102, R-5) as a student who likes analysing would finish it: the opener's figures-and-records
+     * choice and "I'd enjoy it" to finding patterns in survey answers, keeping both lines it says back.
+     */
+    private static final String ANALYST = "{\"asked\": [{\"id\": \"Q00\", \"choice\": 3}, {\"id\": \"A046\", \"answer\": \"enjoy\"}], "
+            + "\"lines\": [{\"kind\": \"data\", \"direction\": \"for\", \"edited\": false}, "
+            + "{\"kind\": \"computers\", \"direction\": \"for\", \"edited\": false}]}";
 
     @BeforeEach
     void setUp() throws Exception {

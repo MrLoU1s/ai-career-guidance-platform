@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -34,7 +35,6 @@ import com.careerguidance.backend.PostgresTestcontainersConfiguration;
 import com.careerguidance.backend.auth.AdministratorBootstrap;
 import com.careerguidance.backend.careers.CareersImporter;
 import com.careerguidance.backend.conversation.GenerationClient.ChatMessage;
-import com.careerguidance.backend.interest.InterestItems;
 import com.careerguidance.backend.memory.Memory;
 import com.careerguidance.backend.memory.MemoryStore;
 import com.careerguidance.backend.picture.CareerPictures;
@@ -100,8 +100,6 @@ class PictureRecommendationIntegrationTest {
     @Autowired
     private CareersImporter importer;
     @Autowired
-    private InterestItems instrument;
-    @Autowired
     private MemoryStore memory;
     @Autowired
     private StubReader reader;
@@ -156,8 +154,8 @@ class PictureRecommendationIntegrationTest {
         assertThat(recommender.ranks).noneMatch(r -> r.query() != null);
         assertThat(jdbc.queryForObject("SELECT ranking_config FROM recommendations", String.class)).contains("\"method\":\"picture-v3\"")
                 .contains("picture_version");
-        // the interest list is there too, and says nothing about kept lines, since none was kept
-        assertThat(JsonPath.<Boolean>read(interestList(amara), "$.orderedByFacets")).isFalse();
+        // the interest list is there too, and says it took in the lines kept from the check
+        assertThat(JsonPath.<Boolean>read(interestList(amara), "$.orderedByFacets")).isTrue();
     }
 
     @Test
@@ -385,15 +383,16 @@ class PictureRecommendationIntegrationTest {
                 + "\"rules_out\": [], \"rules_in\": []}]}";
     }
 
-    /** Takes the interest check with Investigative and Conventional strongest. */
+    /**
+     * Takes the adaptive interest check as a student who likes analysing (Decision 102, R-5): the opener's figures-and-records
+     * choice and "I'd enjoy it" to finding patterns in survey answers, keeping the two lines it says back.
+     */
     private void check(String token) throws Exception {
-        int[] perType = {0, 4, 1, 1, 2, 3};
-        List<Integer> answers = new ArrayList<>();
-        for (InterestItems.Item item : instrument.items()) {
-            answers.add(perType[item.type().ordinal()]);
-        }
         mvc.perform(put("/api/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"answers\": " + answers + "}")).andExpect(status().isOk());
+                .content("{\"asked\": [{\"id\": \"Q00\", \"choice\": 3}, {\"id\": \"A046\", \"answer\": \"enjoy\"}], \"lines\": "
+                        + "[{\"kind\": \"data\", \"direction\": \"for\", \"edited\": false}, {\"kind\": \"computers\", "
+                        + "\"direction\": \"for\", \"edited\": false}]}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.saved").value(true));
     }
 
     private void saveProfile(String token, String programme, String skill, String note) throws Exception {

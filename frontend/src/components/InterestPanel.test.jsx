@@ -5,14 +5,17 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
-import { PANEL_DELETE_WARNING, PANEL_EMPTY, PANEL_FACETS } from '../interestText.js'
+import { PANEL_DELETE_WARNING, PANEL_EMPTY, PANEL_FACETS, PANEL_LEANED, PANEL_MINI_IP } from '../interestText.js'
 import { reply, stubApi } from '../test/helpers.js'
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
 
 // The six scores as the server sends them (Decision 83(c)): out of 20, in O*NET's order, with the words of Decision 83(g)(3).
+// A result saved from the Mini-IP before Sprint 6C: its six scores are still shown, with a line saying the new check replaces it.
 const RESULT = {
   takenAt: '2026-10-22T08:30:00Z',
+  check: 'mini-ip',
+  leaning: ['investigating: studying and working out answers to problems (Investigative)'],
   outOf: 20,
   scores: [
     { type: 'R', label: 'hands-on work with tools, machines, plants or animals (Realistic)', score: 4 },
@@ -50,10 +53,7 @@ const panel = () => screen.findByRole('region', { name: 'Your interest check' })
 
 describe('the interest check on the Profile screen (Decision 83(c), (g)(2))', () => {
   it('invites a student who has not taken the check to take it', async () => {
-    open({
-      'GET /api/interests': reply(204),
-      'GET /api/interests/check': reply(200, { instrument: 'mini-ip', attribution: 'Attribution.', licenceUrl: 'https://a.test', items: [], answers: [] }),
-    })
+    open({ 'GET /api/interests': reply(204) })
 
     const section = await panel()
     expect(await within(section).findByText(PANEL_EMPTY)).toBeInTheDocument()
@@ -64,11 +64,12 @@ describe('the interest check on the Profile screen (Decision 83(c), (g)(2))', ()
     expect(screen.getByTestId('where')).toHaveTextContent('"back":"/profile","done":"/profile"')
   })
 
-  it('shows the six scores out of 20 and the day they were taken, and a link to take the check again', async () => {
+  it('shows an earlier Mini-IP result as its six scores out of 20, says the new check replaces it, and links to take the check again', async () => {
     open({ 'GET /api/interests': reply(200, RESULT) })
 
     const section = await panel()
     expect(await within(section).findByText('Taken on 22 October 2026')).toBeInTheDocument()
+    expect(within(section).getByText(PANEL_MINI_IP)).toBeInTheDocument()
     const rows = within(section).getAllByRole('listitem').map((row) => row.textContent)
     expect(rows).toEqual([
       'hands-on work with tools, machines, plants or animals (Realistic)4 of 20',
@@ -79,6 +80,28 @@ describe('the interest check on the Profile screen (Decision 83(c), (g)(2))', ()
       'organising information, records and procedures (Conventional)15 of 20',
     ])
     expect(within(section).getByRole('link', { name: 'Take it again' })).toHaveAttribute('href', '/interests')
+  })
+
+  it('shows what the adaptive check leaned towards, with no number (Decision 102(f))', async () => {
+    open({
+      'GET /api/interests': reply(200, {
+        takenAt: '2026-11-04T08:30:00Z',
+        check: 'adaptive',
+        leaning: ['hands-on work with tools, machines, plants or animals (Realistic)', 'helping: teaching, advising and caring for people (Social)'],
+        outOf: 0,
+        scores: [],
+      }),
+    })
+
+    const section = await panel()
+    expect(await within(section).findByText('Taken on 4 November 2026')).toBeInTheDocument()
+    expect(within(section).getByText(PANEL_LEANED)).toBeInTheDocument()
+    expect(within(section).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      'hands-on work with tools, machines, plants or animals (Realistic)',
+      'helping: teaching, advising and caring for people (Social)',
+    ])
+    expect(section.textContent).not.toMatch(/of 20|\d+%/)
+    expect(within(section).queryByText(PANEL_MINI_IP)).toBeNull()
   })
 
   it('lists what the student kept about the work they enjoy under the six scores, each with its own delete (Decision 95(c))', async () => {

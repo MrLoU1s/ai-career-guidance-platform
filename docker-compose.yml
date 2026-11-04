@@ -53,8 +53,6 @@ services:
       # Decision 92: web search beyond the knowledge base, through Tavily (secret; blank means the assistant answers without the web).
       # The trusted sites are datasets/web-sources.json; the budgets are in application.yml.
       APP_WEBSEARCH_API_KEY: ${APP_WEBSEARCH_API_KEY:-}
-      # Decision 89(d): off unless the researcher turns on the anonymous Strathmore pilot box at the end of the interest check.
-      APP_INTEREST_PILOT_ENABLED: ${INTEREST_PILOT_ENABLED:-false}
       # Decision 93: "quiet" reads each finished conversation once for memory (one background model call); "off" stops it.
       APP_ASSISTANT_MEMORY_EXTRACTION: ${MEMORY_EXTRACTION:-quiet}
       # IR-03: the recommender, by service name (Decision 56).
@@ -62,9 +60,6 @@ services:
       # Decision 94: the main list's ranking (fused-v2 unless the freeze's comparison needs sealed-v1) and the model re-order (off).
       APP_RECOMMENDER_METHOD: ${APP_RECOMMENDER_METHOD:-picture-v3}
       APP_RECOMMENDER_RERANK: ${APP_RECOMMENDER_RERANK:-false}
-      # Decision 100(c): the careers the interest check's questions are written from: fixed (the list's pool) or moving (a broad start
-      # that tapped answers move). fixed unless the comparison of Sprint 6 item 6.6 says otherwise (v2 plan 12).
-      APP_INTEREST_QUESTIONS_POOL: ${APP_INTEREST_QUESTIONS_POOL:-fixed}
     volumes:
       - ./datasets:/app/datasets:ro
     ports:

@@ -37,9 +37,10 @@ import com.careerguidance.backend.user.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 
 /**
- * The interest check and the list it makes (Decision 83), through the real security filter chain and a real PostgreSQL. It shows the
- * acceptance of the specification and the privacy cases: a result is the caller's own and no other student's, an administrator is
- * refused, a flat profile and a malformed answer save nothing, retaking replaces, deleting a student removes the result (FR-10),
+ * A saved Mini-IP result and the list it makes in the fused method kept for the freeze (Decision 83; Decision 102(f), R-6), through the
+ * real security filter chain and a real PostgreSQL. Since Sprint 6C no Mini-IP result is taken any more: one saved before is read, as
+ * here, until the student takes the adaptive check (its own test is {@code AdaptiveCheckIntegrationTest}). It shows the privacy cases:
+ * a result is the caller's own and no other student's, an administrator is refused, deleting a student removes the result (FR-10),
  * and the list names its reasons, shows no score, keeps to the cap, lists only active careers and stores nothing.
  */
 @SpringBootTest
@@ -69,7 +70,9 @@ class InterestIntegrationTest {
     private CareersImporter importer;
 
     @Autowired
-    private InterestItems instrument;
+    private InterestResults results;
+
+    private final Map<String, Long> ids = new java.util.HashMap<>();
 
     @Autowired
     private OccupationInterests occupations;
@@ -87,23 +90,19 @@ class InterestIntegrationTest {
         bola = studentToken("bola@strathmore.edu");
     }
 
-    /** Answers that give each type the value (0 to 4) at its place in {@link InterestType#values()}: five items, so 5 times it. */
-    private String answers(int... perType) {
-        List<Integer> list = new ArrayList<>();
-        for (InterestItems.Item item : instrument.items()) {
-            list.add(perType[item.type().ordinal()]);
-        }
-        return "{\"answers\": " + list + "}";
-    }
-
-    /** Investigative and Conventional strongest, as a student who likes analysing and organising would answer. */
-    private String analyst() {
-        return answers(0, 4, 1, 1, 2, 3);
+    /** Investigative and Conventional strongest, as a student who likes analysing and organising answered the Mini-IP. */
+    private static int[] analyst() {
+        return new int[] {0, 20, 5, 5, 10, 15};
     }
 
     /** Social and Artistic strongest. */
-    private String helper() {
-        return answers(1, 0, 3, 4, 2, 0);
+    private static int[] helper() {
+        return new int[] {5, 0, 15, 20, 10, 0};
+    }
+
+    /** The result a student saved from the Mini-IP before Sprint 6C. */
+    private void save(String token, int[] scores) {
+        results.save(ids.get(token), scores, "mini-ip", "5-point");
     }
 
     // ===== access (NFR-05) =====================================================================================
@@ -113,113 +112,49 @@ class InterestIntegrationTest {
         String admin = token("admin@test.local", "Test-Fixture-Value-7!");
 
         mvc.perform(get("/api/interests")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/interests/check")).andExpect(status().isUnauthorized());
-        mvc.perform(put("/api/interests").contentType(MediaType.APPLICATION_JSON).content(analyst()))
+        mvc.perform(post("/api/interests/next").contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/interests").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(delete("/api/interests")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/recommendations/interests")).andExpect(status().isUnauthorized());
 
         mvc.perform(get("/api/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)).andExpect(status().isForbidden());
-        mvc.perform(get("/api/interests/check").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
-                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/interests/next").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isForbidden());
         mvc.perform(put("/api/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)
-                .contentType(MediaType.APPLICATION_JSON).content(analyst())).andExpect(status().isForbidden());
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isForbidden());
         mvc.perform(delete("/api/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin)).andExpect(status().isForbidden());
         mvc.perform(post("/api/recommendations/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
                 .andExpect(status().isForbidden());
         assertThat(resultCount()).isZero();
     }
 
-    // ===== the check =========================================================================================
+    // ===== reading and deleting ===============================================================================
 
     @Test
-    void theCheckHoldsThirtyActivitiesFiveAnswersAndTheLicencesAttributionButNoTypes() throws Exception {
-        String body = mvc.perform(get("/api/interests/check").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-
-        assertThat(JsonPath.<List<Map<String, Object>>>read(body, "$.items")).hasSize(30)
-                .allSatisfy(item -> assertThat(item.keySet()).containsExactlyInAnyOrder("position", "text"));
-        assertThat(JsonPath.<List<String>>read(body, "$.answers[*].label"))
-                .containsExactly("Strongly dislike", "Dislike", "Unsure", "Like", "Strongly like");
-        assertThat(JsonPath.<String>read(body, "$.items[0].text")).isEqualTo("Build kitchen cabinets");
-        // Decision 83(a), word for word, from the source register
-        assertThat(JsonPath.<String>read(body, "$.attribution")).isEqualTo("This page includes information from the O*NET Career "
-                + "Exploration Tools by the U.S. Department of Labor, Employment and Training Administration (USDOL/ETA). Used "
-                + "under the CC BY-ND 4.0 license. O*NET® is a trademark of USDOL/ETA.");
-    }
-
-    // ===== saving, reading, retaking, deleting ===============================================================
-
-    @Test
-    void aResultIsSixSumsOutOfTwentyAndTheDateAndNothingElse() throws Exception {
-        save(amara, analyst()).andExpect(status().isOk()).andExpect(jsonPath("$.saved").value(true))
-                .andExpect(jsonPath("$.result.outOf").value(20));
+    void aSavedResultIsReadAsTheMiniIpsSixScoresOutOfTwentyWithWhatItLeansTowards() throws Exception {
+        save(amara, analyst());
 
         String body = mvc.perform(get("/api/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
+        assertThat(JsonPath.<String>read(body, "$.check")).isEqualTo("mini-ip");
         assertThat(JsonPath.<List<Integer>>read(body, "$.scores[*].score")).containsExactly(0, 20, 5, 5, 10, 15);
-        assertThat(JsonPath.<List<String>>read(body, "$.scores[*].type")).containsExactly("R", "I", "A", "S", "E", "C");
-        assertThat(JsonPath.<String>read(body, "$.scores[1].label"))
-                .isEqualTo("investigating: studying and working out answers to problems (Investigative)");
-        assertThat(JsonPath.<Map<String, Object>>read(body, "$").keySet()).containsExactlyInAnyOrder("takenAt", "outOf", "scores");
-        // the table holds the six sums, the instrument, its scale and the date, and was written once
-        Map<String, Object> row = jdbc.queryForMap("SELECT * FROM interest_results");
-        assertThat(row).containsEntry("score_i", 20).containsEntry("instrument", "mini-ip").containsEntry("scale", "5-point");
-        assertThat(resultCount()).isEqualTo(1);
-    }
-
-    @Test
-    void takingTheCheckAgainReplacesTheEarlierResult() throws Exception {
-        save(amara, analyst()).andExpect(status().isOk());
-        save(amara, helper()).andExpect(status().isOk());
-
-        mvc.perform(get("/api/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.scores[3].score").value(20)).andExpect(jsonPath("$.scores[1].score").value(0));
-        assertThat(resultCount()).isEqualTo(1);
-    }
-
-    @Test
-    void aFlatProfileSavesNothingAndLeavesAnEarlierResultAsItWas() throws Exception {
-        save(amara, answers(2, 2, 2, 2, 2, 2)).andExpect(status().isOk()).andExpect(jsonPath("$.saved").value(false))
-                .andExpect(jsonPath("$.result").doesNotExist());
-        assertThat(resultCount()).isZero();
-
-        save(amara, analyst()).andExpect(status().isOk());
-        save(amara, answers(4, 4, 4, 4, 4, 4)).andExpect(jsonPath("$.saved").value(false));
-
-        mvc.perform(get("/api/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
-                .andExpect(jsonPath("$.scores[1].score").value(20));
-        assertThat(resultCount()).isEqualTo(1);
-    }
-
-    @Test
-    void aMalformedAnswerListIsRefusedAndNothingChanges() throws Exception {
-        save(amara, analyst()).andExpect(status().isOk());
-        String twentyNine = "{\"answers\": " + Arrays.toString(new int[29]) + "}";
-        String five = answers(0, 0, 0, 0, 0, 0).replaceFirst("0", "5");
-
-        save(amara, twentyNine).andExpect(status().isBadRequest());
-        save(amara, five).andExpect(status().isBadRequest());
-        save(amara, "{\"answers\": null}").andExpect(status().isBadRequest());
-        save(amara, "{}").andExpect(status().isBadRequest());
-        save(amara, answers(0, 0, 0, 0, 0, 0).replaceFirst("0", "null")).andExpect(status().isBadRequest());
-
-        mvc.perform(get("/api/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
-                .andExpect(jsonPath("$.scores[1].score").value(20));
+        assertThat(JsonPath.<Integer>read(body, "$.outOf")).isEqualTo(20);
+        assertThat(JsonPath.<List<String>>read(body, "$.leaning").get(0)).startsWith("investigating");
     }
 
     @Test
     void deletingTheResultRemovesItAndSoDoesDeletingTheAccount() throws Exception {
-        save(amara, analyst()).andExpect(status().isOk());
+        save(amara, analyst());
         mvc.perform(delete("/api/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)).andExpect(status().isNoContent());
         mvc.perform(get("/api/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)).andExpect(status().isNoContent());
         mvc.perform(delete("/api/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)).andExpect(status().isNoContent());
         assertThat(resultCount()).isZero();
 
         // FR-10: deleting the student removes the row, with nothing else done
-        save(amara, analyst()).andExpect(status().isOk());
-        save(bola, helper()).andExpect(status().isOk());
+        save(amara, analyst());
+        save(bola, helper());
         jdbc.update("DELETE FROM users WHERE email = 'amara@strathmore.edu'");
 
         assertThat(resultCount()).isEqualTo(1);
@@ -228,10 +163,10 @@ class InterestIntegrationTest {
 
     @Test
     void aStudentReadsReplacesAndDeletesOnlyTheirOwnResult() throws Exception {
-        save(amara, analyst()).andExpect(status().isOk());
+        save(amara, analyst());
         mvc.perform(get("/api/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + bola)).andExpect(status().isNoContent());
 
-        save(bola, helper()).andExpect(status().isOk());
+        save(bola, helper());
         mvc.perform(delete("/api/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + bola)).andExpect(status().isNoContent());
 
         // Amara's is as she left it, though Bola took the check, retook and deleted
@@ -252,7 +187,7 @@ class InterestIntegrationTest {
 
     @Test
     void theListNamesItsReasonsShowsNoScoreAndStoresNothing() throws Exception {
-        save(amara, analyst()).andExpect(status().isOk());
+        save(amara, analyst());
         long stored = jdbc.queryForObject("SELECT (SELECT count(*) FROM recommendations) + (SELECT count(*) FROM recommendation_items)",
                 Long.class);
 
@@ -280,7 +215,7 @@ class InterestIntegrationTest {
 
     @Test
     void theListIsInOrderOfHowCloselyTheCareersOccupationFollowsTheStudentsInterests() throws Exception {
-        save(amara, analyst()).andExpect(status().isOk());
+        save(amara, analyst());
         int[] scores = {0, 20, 5, 5, 10, 15};
 
         List<String> ids = JsonPath.read(linked(amara).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(),
@@ -297,7 +232,7 @@ class InterestIntegrationTest {
 
     @Test
     void atMostTwoCareersOfOneUnitGroupAreListed() throws Exception {
-        save(amara, analyst()).andExpect(status().isOk());
+        save(amara, analyst());
 
         List<String> ids = JsonPath.read(linked(amara).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(),
                 "$.results[*].careerId");
@@ -312,7 +247,7 @@ class InterestIntegrationTest {
 
     @Test
     void aRetiredCareerIsNeverListed() throws Exception {
-        save(amara, analyst()).andExpect(status().isOk());
+        save(amara, analyst());
         List<String> first = JsonPath.read(linked(amara).andReturn().getResponse().getContentAsString(), "$.results[*].careerId");
 
         jdbc.update("UPDATE career_records SET status = 'retired' WHERE career_id = ?", first.get(0));
@@ -323,8 +258,8 @@ class InterestIntegrationTest {
 
     @Test
     void twoStudentsWithDifferentResultsAreListedDifferentCareersAndNeitherSeesTheOthersReason() throws Exception {
-        save(amara, analyst()).andExpect(status().isOk());
-        save(bola, helper()).andExpect(status().isOk());
+        save(amara, analyst());
+        save(bola, helper());
 
         String forAmara = linked(amara).andReturn().getResponse().getContentAsString();
         String forBola = linked(bola).andReturn().getResponse().getContentAsString();
@@ -338,11 +273,6 @@ class InterestIntegrationTest {
 
     // ===== helpers ===========================================================================================
 
-    private ResultActions save(String token, String body) throws Exception {
-        return mvc.perform(put("/api/interests")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token).contentType(MediaType.APPLICATION_JSON).content(body));
-    }
-
     private ResultActions linked(String token) throws Exception {
         return mvc.perform(post("/api/recommendations/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
     }
@@ -355,7 +285,9 @@ class InterestIntegrationTest {
         User student = User.newStudent(email, Instant.now());
         student.changePassword(passwordEncoder.encode("student-password"));
         users.save(student);
-        return token(email, "student-password");
+        String token = token(email, "student-password");
+        ids.put(token, student.getId());
+        return token;
     }
 
     private String token(String email, String password) throws Exception {

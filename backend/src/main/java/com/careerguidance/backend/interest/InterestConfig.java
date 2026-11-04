@@ -15,28 +15,22 @@ import com.careerguidance.backend.conversation.BackgroundWork;
 import com.careerguidance.backend.conversation.GenerationGuard;
 import com.careerguidance.backend.knowledge.KnowledgeBaseProperties;
 import com.careerguidance.backend.memory.MemoryStore;
+import com.careerguidance.backend.picture.CareerPictures;
+import com.careerguidance.backend.picture.StudentPicture;
+import com.careerguidance.backend.picture.WorkKinds;
 import com.careerguidance.backend.recommendation.InterestQuestionModel;
+import com.careerguidance.backend.recommendation.RecommendationService;
 
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The interest check's parts (Decisions 83, 89 and 95). The instrument, the unit groups' task lists and the occupations' interest
- * ratings are read once at start-up from the datasets folder, so a file that is missing or malformed stops the backend here and not
- * at a student's first press.
+ * The interest check's parts (Decisions 83, 89, 95 and 102). The question bank, the unit groups' task lists and the occupations'
+ * interest ratings are read once at start-up from the datasets folder, so a file that is missing or malformed stops the backend here
+ * and not at a student's first press. The Mini-IP's items are no longer served (R-6); its saved results are still read.
  */
 @Configuration
 @EnableConfigurationProperties(InterestProperties.class)
 class InterestConfig {
-
-    @Bean
-    InterestItems interestItems(KnowledgeBaseProperties datasets, JsonMapper json) {
-        return InterestItems.load(datasets.datasetsDir(), json);
-    }
-
-    @Bean
-    InterestAttribution interestAttribution(KnowledgeBaseProperties datasets, InterestItems instrument) {
-        return InterestAttribution.load(datasets.datasetsDir(), instrument.sourceId());
-    }
 
     @Bean
     OccupationInterests occupationInterests(KnowledgeBaseProperties datasets) {
@@ -54,6 +48,11 @@ class InterestConfig {
     }
 
     @Bean
+    InterestChecks interestChecks(JdbcTemplate jdbc, Clock clock, InterestResults results) {
+        return new InterestChecks(jdbc, clock, results);
+    }
+
+    @Bean
     InterestFacets interestFacets(JdbcTemplate jdbc, Clock clock) {
         return new InterestFacets(jdbc, clock);
     }
@@ -65,14 +64,24 @@ class InterestConfig {
         return new FacetLabels(facets, model, guard, background, screen, events);
     }
 
+    /** Decision 102, R-5 (item 6C.1): the platform's own question bank, checked against the kinds of work at start-up. */
     @Bean
-    InterestPilot interestPilot(JdbcTemplate jdbc, Clock clock, InterestProperties properties) {
-        return new InterestPilot(jdbc, clock, properties.pilot().enabled());
+    QuestionBank questionBank(KnowledgeBaseProperties datasets, JsonMapper json, WorkKinds kinds) {
+        return QuestionBank.load(datasets.datasetsDir(), json, kinds);
     }
 
     @Bean
-    InterestCheckService interestCheckService(InterestItems instrument, InterestResults results, InterestFacets facets,
-            MemoryStore memory, InterestPilot pilot, InterestProperties properties, PlatformTransactionManager transactions) {
-        return new InterestCheckService(instrument, results, facets, memory, pilot, properties, new TransactionTemplate(transactions));
+    CheckEngine checkEngine(WorkKinds kinds, QuestionBank bank, InterestProperties properties) {
+        return new CheckEngine(kinds, bank, properties.check().engine());
+    }
+
+    @Bean
+    AdaptiveCheck adaptiveCheck(CheckEngine engine, CareerPictures careers, StudentPicture picture, RecommendationService recommendations,
+            InputScreen screen, InterestQuestionModel model, GenerationGuard guard, InterestChecks checks, InterestFacets facets,
+            MemoryStore memory, JdbcTemplate jdbc, InterestProperties properties, PlatformTransactionManager transactions) {
+        return new AdaptiveCheck(engine, careers, picture, recommendations::setAside, screen,
+                new OwnWordsReader(model, guard, careers.kinds()),
+                new ScenarioWriter(model, guard, careers.kinds(), properties.check().maxTokens()), checks, facets, memory, jdbc,
+                new TransactionTemplate(transactions));
     }
 }

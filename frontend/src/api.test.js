@@ -335,15 +335,14 @@ describe('the answer as a stream of events (item B4)', () => {
 describe('the interest check and the stronger version (Decision 83)', () => {
   beforeEach(() => saveSession({ accessToken: 'abc', expiresAt: future, role: 'STUDENT' }, false))
 
-  it('reads the check, the result and the list through relative paths with the token, and sends only what the student gave (the answers, the questions, the kept lines and the pilot box)', async () => {
+  it('reads the result and the list through relative paths with the token, and sends only what the student gave (the questions asked, the answers and the kept lines)', async () => {
     fetchMock.mockImplementation(() => reply(200, {}))
-    const asked = [{ question: 'Which Tuesday?', choices: ['Fix', 'Plan'], choice: 0, ownWords: null }]
+    const asked = [{ id: 'Q00', choice: 1 }, { id: 'A060', answer: 'enjoy' }]
+    const lines = [{ kind: 'nature', direction: 'for', edited: false }, { text: 'Field work', edited: true }]
 
-    await api.getInterestCheck()
     await api.getInterestResult()
-    await api.saveInterestResult({ answers: [0, 1, 2] })
-    await api.saveInterestResult({ answers: [0, 1, 2], facets: [{ text: 'Likes fixing things', edited: false }], pilot: true })
-    await api.nextInterestQuestion({ answers: [0, 1, 2], asked, finish: true })
+    await api.saveInterestResult({ asked, lines })
+    await api.nextInterestQuestion({ asked, finish: true })
     await api.getInterestFacets()
     await api.keepInterestFacets(['Wants outdoor work'])
     await api.deleteInterestFacet(4)
@@ -353,11 +352,9 @@ describe('the interest check and the stronger version (Decision 83)', () => {
 
     const calls = fetchMock.mock.calls.map(([url, init]) => `${init.method ?? 'GET'} ${url}`)
     expect(calls).toEqual([
-      'GET /api/interests/check',
       'GET /api/interests',
       'PUT /api/interests',
-      'PUT /api/interests',
-      'POST /api/interests/questions',
+      'POST /api/interests/next',
       'GET /api/interests/facets',
       'POST /api/interests/facets',
       'DELETE /api/interests/facets/4',
@@ -365,16 +362,10 @@ describe('the interest check and the stronger version (Decision 83)', () => {
       'POST /api/recommendations/interests',
       'POST /api/conversations/12/interest-check',
     ])
-    // no say-back sends no facets at all, so the lines the student had stay as they were (Decision 95(c))
-    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({ answers: [0, 1, 2], pilot: false })
-    expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({
-      answers: [0, 1, 2],
-      facets: [{ text: 'Likes fixing things', edited: false }],
-      pilot: true,
-    })
-    expect(JSON.parse(fetchMock.mock.calls[4][1].body)).toEqual({ answers: [0, 1, 2], asked, finish: true })
-    expect(JSON.parse(fetchMock.mock.calls[6][1].body)).toEqual({ facets: ['Wants outdoor work'] })
-    expect(JSON.parse(fetchMock.mock.calls[10][1].body)).toEqual({ outcome: 'done' })
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ asked, lines })
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({ asked, finish: true })
+    expect(JSON.parse(fetchMock.mock.calls[4][1].body)).toEqual({ facets: ['Wants outdoor work'] })
+    expect(JSON.parse(fetchMock.mock.calls[8][1].body)).toEqual({ outcome: 'done' })
     expect(fetchMock.mock.calls.every(([, init]) => init.headers.Authorization === 'Bearer abc')).toBe(true)
   })
 

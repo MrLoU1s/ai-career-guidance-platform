@@ -88,7 +88,7 @@ describe('the dashboard suggested next step (item J2)', () => {
 
     expect(link).toHaveAttribute('href', '/interests')
     expect(link).toHaveTextContent(
-      "You'll see 30 work activities. For each, say how much you would like doing it. Then you'll get up to 8 short questions about the kinds of work your answers point to: tap the answer closest to you, or say it in your own words. It takes about ten minutes.",
+      "You'll get up to 16 short questions about kinds of work. Most describe one activity: say whether you'd enjoy it, or tap Not sure. A few ask you to choose between kinds of work. You can always answer in your own words instead. It takes about five minutes.",
     )
     expect(link).not.toHaveTextContent('There are no right or wrong answers')
   })

@@ -17,6 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.context.ApplicationEventPublisher;
 
 import com.careerguidance.backend.interest.InterestFacets;
+import com.careerguidance.backend.interest.InterestChecks;
 import com.careerguidance.backend.interest.InterestResults;
 import com.careerguidance.backend.interest.OccupationInterests;
 import com.careerguidance.backend.memory.Memory;
@@ -67,6 +68,7 @@ public class RecommendationService {
     private final TransactionTemplate tx;
     private final Clock clock;
     private final InterestResults interestResults;
+    private final InterestChecks interestChecks;
     private final OccupationInterests occupationInterests;
     private final InterestFacets interestFacets;
     private final MemoryStore memory;
@@ -76,7 +78,7 @@ public class RecommendationService {
     private final ApplicationEventPublisher events;
 
     public RecommendationService(StudentProfileRepository profiles, CareerRanking ranking, RouteNotes routeNotes,
-            JdbcTemplate jdbc, TransactionTemplate tx, Clock clock, InterestResults interestResults,
+            JdbcTemplate jdbc, TransactionTemplate tx, Clock clock, InterestResults interestResults, InterestChecks interestChecks,
             OccupationInterests occupationInterests, InterestFacets interestFacets, MemoryStore memory, ListReorder reorder,
             StudentPicture picture, CareerPictures careerPictures, ApplicationEventPublisher events) {
         this.profiles = profiles;
@@ -86,6 +88,7 @@ public class RecommendationService {
         this.tx = tx;
         this.clock = clock;
         this.interestResults = interestResults;
+        this.interestChecks = interestChecks;
         this.occupationInterests = occupationInterests;
         this.interestFacets = interestFacets;
         this.memory = memory;
@@ -261,7 +264,7 @@ public class RecommendationService {
      * The careers the student set aside (Decision 102(j), N-2): marked "Not for me", or ruled out by a kept decision. They stay out
      * of every list, until the student presses "Show again". None when memory is off, since marks and decisions live there.
      */
-    private Set<String> setAside(long userId) {
+    public Set<String> setAside(long userId) {
         Map<String, String> titles = new HashMap<>();
         jdbc.query("SELECT career_id, title FROM career_records WHERE status = 'active'",
                 rs -> {
@@ -504,7 +507,7 @@ public class RecommendationService {
         }
         // the subtitle says the list took in what the student kept only when a kept line is in the picture, not the check's totals
         boolean fromKeptLines = known.picture().work().stream().anyMatch(e -> e.source() == StudentPicture.Source.FACET);
-        return new InterestListView(interestResults.find(userId).map(InterestResults.Result::takenAt).orElse(null), fromKeptLines,
+        return new InterestListView(interestChecks.summary(userId).map(InterestChecks.Summary::takenAt).orElse(null), fromKeptLines,
                 List.copyOf(results));
     }
 

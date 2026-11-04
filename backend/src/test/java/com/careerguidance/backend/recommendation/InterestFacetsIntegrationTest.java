@@ -35,22 +35,23 @@ import com.careerguidance.backend.assistant.StudentContext;
 import com.careerguidance.backend.auth.AdministratorBootstrap;
 import com.careerguidance.backend.careers.CareersImporter;
 import com.careerguidance.backend.conversation.GenerationClient.ChatMessage;
-import com.careerguidance.backend.interest.InterestItems;
+import com.careerguidance.backend.interest.InterestFacets;
+import com.careerguidance.backend.interest.InterestResults;
+import com.careerguidance.backend.memory.MemoryStore;
 import com.careerguidance.backend.user.User;
 import com.careerguidance.backend.user.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 
 /**
- * Sprint 4A's done-when lines and privacy cases (v2 plan 6.10; Decision 95), through the real security filter chain and a real
- * PostgreSQL, with the model and the recommender stubbed (no test calls Fireworks: AGENTS.md section 8):
+ * Kept lines in the fused method kept for the freeze (Decisions 95 and 102(a); {@code fused-v2}), through the real security filter
+ * chain and a real PostgreSQL, with the model and the recommender stubbed (no test calls Fireworks: AGENTS.md section 8). Since Sprint
+ * 6C the lines a student keeps come from the adaptive check (its own test is {@code AdaptiveCheckIntegrationTest}); here a saved Mini-IP
+ * result and kept lines are set up as a student who took the old check has them:
  * <ul>
- * <li>a student goes from the check to kept facets, seen in the memory panel;</li>
- * <li>nothing is saved without a click: the questions write nothing, a check that ends without a say-back leaves the facets as they
- *     were, and only the facets sent on Finish are kept;</li>
- * <li>an own-words answer that suggests distress makes no model call;</li>
- * <li>with memory off the facets stay on the profile and no item is written;</li>
  * <li>another student never reads or deletes them; deleting the result or the account deletes them;</li>
- * <li>kept facets reach the student block and order "Careers linked to your interests".</li>
+ * <li>kept lines reach the student block and order "Careers linked to your interests"; an against line is never a reason; an
+ *     unlabelled line is neutral; the labelling job labels only what has no label;</li>
+ * <li>a set-aside career stays out of the interest list and the note list.</li>
  * </ul>
  */
 @SpringBootTest
@@ -83,14 +84,6 @@ class InterestFacetsIntegrationTest {
         }
     }
 
-    /** The first question contrasts people, things, ideas and data, so it has four choices (Decision 100(c)). */
-    private static final String QUESTION = "{\"done\": false, \"question\": "
-            + "{\"text\": \"Which Tuesday would you rather have?\", \"choices\": [\"Helping a classmate settle into campus\", "
-            + "\"Tracing why a network is slow\", \"Sketching an idea for a new app\", \"Sorting a club's accounts\"]}, \"facets\": []}";
-    private static final String FACETS = "{\"done\": true, \"question\": {\"text\": \"\", "
-            + "\"choices\": []}, \"facets\": [{\"text\": \"Prefers working out why systems fail to organising people\", \"from\": [1]}, "
-            + "{\"text\": \"Likes quiet, focused work with machines\", \"from\": [1]}]}";
-
     @Autowired
     private MockMvc mvc;
     @Autowired
@@ -104,7 +97,11 @@ class InterestFacetsIntegrationTest {
     @Autowired
     private CareersImporter importer;
     @Autowired
-    private InterestItems instrument;
+    private InterestResults results;
+    @Autowired
+    private InterestFacets facets;
+    @Autowired
+    private MemoryStore memory;
     @Autowired
     private StubModel model;
     @Autowired
@@ -129,43 +126,34 @@ class InterestFacetsIntegrationTest {
         recommender.reset();
         ranking.refresh();
         model.prompts.clear();
-        model.reply = QUESTION;
         amara = studentToken("amara@strathmore.edu");
         bola = studentToken("bola@strathmore.edu");
         amaraId = jdbc.queryForObject("SELECT user_id FROM users WHERE email = 'amara@strathmore.edu'", Long.class);
         jdbc.update("UPDATE users SET memory_enabled = true WHERE role = 'STUDENT'");
     }
 
-    /** Investigative and Conventional strongest. */
-    private List<Integer> analyst() {
-        int[] perType = {0, 4, 1, 1, 2, 3};
-        List<Integer> list = new ArrayList<>();
-        for (InterestItems.Item item : instrument.items()) {
-            list.add(perType[item.type().ordinal()]);
+    /** Investigative and Conventional strongest, as a saved Mini-IP result. */
+    private static final int[] ANALYST = {5, 20, 5, 5, 10, 15};
+
+    /** The first kept with its label; the second edited, so it has none (Decision 102(a)). */
+    private static final List<InterestFacets.Kept> KEPT = List.of(
+            new InterestFacets.Kept("Prefers working out why systems fail to organising people",
+                    new InterestFacets.Label(InterestFacets.Direction.FOR, InterestFacets.Strength.STRONG)),
+            new InterestFacets.Kept("Likes quiet work with machines and data", null));
+
+    /** A student who took the Mini-IP before Sprint 6C, with these lines kept from it (and their copies in memory). */
+    private void keep(long userId, List<InterestFacets.Kept> kept) {
+        results.save(userId, ANALYST, "mini-ip", "0-4");
+        if (kept != null) {
+            facets.replaceKept(userId, kept);
+            memory.keepInterests(userId, kept.stream().map(k -> new MemoryStore.KeptInterest(k.text(), k.label() == null)).toList(),
+                    MemoryStore.INTEREST_CHECK, true);
         }
-        return list;
     }
 
-    private static final String ONE_ASKED = "[{\"question\": \"Which Tuesday would you rather have?\", \"choices\": [\"Tracing why a "
-            + "network is slow\", \"Planning a school event\"], \"choice\": 0}]";
-
-    private ResultActions questions(String token, String asked, boolean finish) throws Exception {
-        return mvc.perform(post("/api/interests/questions").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"answers\": " + analyst() + ", \"asked\": " + asked + ", \"finish\": " + finish + "}"));
+    private long idOf(String email) {
+        return jdbc.queryForObject("SELECT user_id FROM users WHERE email = ?", Long.class, email);
     }
-
-    private ResultActions save(String token, String facets) throws Exception {
-        return mvc.perform(put("/api/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"answers\": " + analyst() + (facets == null ? "" : ", \"facets\": " + facets) + "}"));
-    }
-
-    /** The first in the model's words with the model's label; the second edited, so its label is not kept (Decision 102(a)). */
-    private static final String KEPT = "[{\"text\": \"Prefers working out why systems fail to organising people\", \"edited\": false, "
-            + "\"direction\": \"for\", \"strength\": \"strong\"}, "
-            + "{\"text\": \"Likes quiet work with machines and data\", \"edited\": true, \"direction\": \"against\", "
-            + "\"strength\": \"strong\"}]";
     private static final String LABEL_SECOND = "{\"labels\": [{\"number\": 1, \"direction\": \"for\", \"strength\": \"mild\"}]}";
 
     private long count(String table) {
@@ -173,82 +161,8 @@ class InterestFacetsIntegrationTest {
     }
 
     @Test
-    void aStudentGoesFromTheCheckToKeptFacetsSeenInTheMemoryPanel() throws Exception {
-        questions(amara, "[]", false).andExpect(status().isOk()).andExpect(jsonPath("$.next").value("question"))
-                .andExpect(jsonPath("$.question.number").value(1)).andExpect(jsonPath("$.question.choices.length()").value(4));
-
-        model.reply = FACETS;
-        questions(amara, ONE_ASKED, false).andExpect(status().isOk()).andExpect(jsonPath("$.next").value("facets"))
-                .andExpect(jsonPath("$.facets[0].from[0]").value(1)).andExpect(jsonPath("$.facets.length()").value(2));
-
-        save(amara, KEPT).andExpect(status().isOk()).andExpect(jsonPath("$.saved").value(true))
-                .andExpect(jsonPath("$.facets.length()").value(2)).andExpect(jsonPath("$.facets[0].source").value("check"));
-
-        String panel = mvc.perform(get("/api/memory").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)).andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        List<Map<String, Object>> interests = JsonPath.read(panel, "$.notes[?(@.kind == 'INTEREST')]");
-        assertThat(interests).extracting(item -> item.get("content")).containsExactlyInAnyOrder(
-                "Prefers working out why systems fail to organising people", "Likes quiet work with machines and data");
-        assertThat(interests).allSatisfy(item -> assertThat(item.get("status")).isEqualTo("KEPT"));
-        // the one the student changed counts as their own words
-        assertThat(interests).extracting(item -> item.get("source")).containsExactlyInAnyOrder("INFERRED", "STATED");
-    }
-
-    @Test
-    void theQuestionsWriteNothingAndTheModelIsSentNoNameOrEmail() throws Exception {
-        long results = count("interest_results");
-        long facets = count("interest_facets");
-        long items = count("student_facts");
-
-        questions(amara, "[]", false).andExpect(status().isOk());
-        model.reply = FACETS;
-        questions(amara, ONE_ASKED, true).andExpect(status().isOk());
-
-        assertThat(count("interest_results")).isEqualTo(results);
-        assertThat(count("interest_facets")).isEqualTo(facets);
-        assertThat(count("student_facts")).isEqualTo(items);
-        assertThat(model.prompts).hasSize(2);
-        String prompt = model.prompts.get(1).toString();
-        assertThat(prompt).doesNotContain("amara").contains("[careers]").contains(InterestQuestions.FINISH);
-    }
-
-    @Test
-    void anOwnWordsAnswerSuggestingDistressGetsTheFixedReplyAndNoModelCall() throws Exception {
-        String asked = "[{\"question\": \"Which Tuesday would you rather have?\", \"choices\": [\"a\", \"b\"], "
-                + "\"ownWords\": \"I want to kill myself\"}]";
-
-        questions(amara, asked, false).andExpect(status().isOk()).andExpect(jsonPath("$.next").value("distress"))
-                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("counselling service")));
-
-        assertThat(model.prompts).isEmpty();
-    }
-
-    @Test
-    void nothingIsSavedWithoutAClick() throws Exception {
-        save(amara, KEPT).andExpect(status().isOk());
-
-        // a check that ended without a say-back leaves the facets the student had
-        save(amara, null).andExpect(status().isOk()).andExpect(jsonPath("$.facets.length()").value(2));
-        // a say-back where the student kept none replaces them with none
-        save(amara, "[]").andExpect(status().isOk()).andExpect(jsonPath("$.facets.length()").value(0));
-        assertThat(count("interest_facets")).isZero();
-        // the earlier check's items are no longer current, not deleted behind the student's back
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM student_facts WHERE kind = 'INTEREST' AND status = 'RETIRED'", Long.class))
-                .isEqualTo(2);
-    }
-
-    @Test
-    void withMemoryOffTheFacetsStayOnTheProfileAndNoItemIsWritten() throws Exception {
-        jdbc.update("UPDATE users SET memory_enabled = false WHERE user_id = ?", amaraId);
-
-        save(amara, KEPT).andExpect(status().isOk()).andExpect(jsonPath("$.facets.length()").value(2));
-
-        assertThat(count("student_facts")).isZero();
-    }
-
-    @Test
     void anotherStudentNeverReadsOrDeletesTheFacetsAndDeletingTheResultOrTheAccountDeletesThem() throws Exception {
-        save(amara, KEPT).andExpect(status().isOk());
+        keep(amaraId, KEPT);
         long facetId = jdbc.queryForObject("SELECT min(facet_id) FROM interest_facets", Long.class);
 
         mvc.perform(get("/api/interests/facets").header(HttpHeaders.AUTHORIZATION, "Bearer " + bola)).andExpect(status().isOk())
@@ -260,14 +174,14 @@ class InterestFacetsIntegrationTest {
         mvc.perform(delete("/api/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)).andExpect(status().isNoContent());
         assertThat(count("interest_facets")).isZero();
 
-        save(amara, KEPT).andExpect(status().isOk());
+        keep(amaraId, KEPT);
         jdbc.update("DELETE FROM users WHERE user_id = ?", amaraId);
         assertThat(count("interest_facets")).isZero();
     }
 
     @Test
-    void aCardInAConversationAddsFacetsAfterThoseKeptUpToSix() throws Exception {
-        save(amara, KEPT).andExpect(status().isOk());
+    void aCardInAConversationAddsFacetsAfterThoseKept() throws Exception {
+        keep(amaraId, KEPT);
 
         mvc.perform(post("/api/interests/facets").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"facets\": [\"Wants work outdoors\", \"wants work outdoors\"]}"))
@@ -280,7 +194,7 @@ class InterestFacetsIntegrationTest {
 
     @Test
     void keptFacetsReachTheStudentBlockAndOrderTheListWithTheFacetThatLiftedEachCareer() throws Exception {
-        save(amara, KEPT).andExpect(status().isOk());
+        keep(amaraId, KEPT);
         model.reply = LABEL_SECOND;
         labels.label(amaraId);
 
@@ -305,8 +219,8 @@ class InterestFacetsIntegrationTest {
     }
 
     @Test
-    void aLineKeptInTheModelsWordsKeepsItsLabelAndAnEditedOneIsLabelledAgainFromTheStudentsWords() throws Exception {
-        save(amara, KEPT).andExpect(status().isOk());
+    void aLabelledLineKeepsItsLabelAndAnEditedOneIsLabelledByTheJobFromTheStudentsWords() throws Exception {
+        keep(amaraId, KEPT);
 
         assertThat(stored()).extracting(row -> row.get("direction")).containsExactly("for", null);
         assertThat(stored()).extracting(row -> row.get("strength")).containsExactly("strong", null);
@@ -345,9 +259,10 @@ class InterestFacetsIntegrationTest {
 
     @Test
     void anAgainstLineIsNeverAReasonIsShownAsAvoidedAndOnlyItsOwnOrderIsAsked() throws Exception {
-        save(amara, "[{\"text\": \"Prefers working out why systems fail to organising people\", \"edited\": false, "
-                + "\"direction\": \"for\", \"strength\": \"strong\"}, {\"text\": \"Would rather avoid record-keeping\", "
-                + "\"edited\": false, \"direction\": \"against\", \"strength\": \"strong\"}]").andExpect(status().isOk());
+        keep(amaraId, List.of(new InterestFacets.Kept("Prefers working out why systems fail to organising people",
+                new InterestFacets.Label(InterestFacets.Direction.FOR, InterestFacets.Strength.STRONG)),
+                new InterestFacets.Kept("Would rather avoid record-keeping",
+                        new InterestFacets.Label(InterestFacets.Direction.AGAINST, InterestFacets.Strength.STRONG))));
 
         assertThat(student.blockFor(amaraId)).contains("Would rather avoid record-keeping (would rather avoid)")
                 .contains("Kept about the work they enjoy or would rather avoid: ");
@@ -363,7 +278,7 @@ class InterestFacetsIntegrationTest {
 
     @Test
     void anUnlabelledLineIsNeutralNeverAskedForNorAReason() throws Exception {
-        save(amara, "[{\"text\": \"Would rather avoid record-keeping\", \"edited\": true}]").andExpect(status().isOk());
+        keep(amaraId, List.of(new InterestFacets.Kept("Would rather avoid record-keeping", null)));
 
         String list = mvc.perform(post("/api/recommendations/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.orderedByFacets").value(false)).andReturn().getResponse()
@@ -377,7 +292,7 @@ class InterestFacetsIntegrationTest {
 
     @Test
     void aCareerSetAsideStaysOutOfTheInterestListAndTheNoteListUntilShownAgain() throws Exception {
-        save(amara, null).andExpect(status().isOk());
+        keep(amaraId, null);
         String first = mvc.perform(post("/api/recommendations/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         List<String> before = JsonPath.read(first, "$.results[*].careerId");
@@ -390,7 +305,7 @@ class InterestFacetsIntegrationTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(JsonPath.<List<String>>read(again, "$.results[*].careerId")).doesNotContain(setAside).hasSameSizeAs(before);
         // another student's mark is not theirs
-        save(bola, null).andExpect(status().isOk());
+        keep(idOf("bola@strathmore.edu"), null);
         String hers = mvc.perform(post("/api/recommendations/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + bola))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(JsonPath.<List<String>>read(hers, "$.results[*].careerId")).contains(setAside);

@@ -112,34 +112,27 @@ app:
     import-retries: 10
     import-retry-wait: 30s
   interest:
-    # Decision 95 (v2 plan 6.10): the second part of the interest check is written by the language model, one question at a time,
-    # to separate the careers the Mini-IP points to (the rule file's recommender.diversity.pool, 25). It stops when the model
-    # says the picture is clear, at max-questions, or when the student presses Finish now; then it writes the facets.
-    questions:
-      max-questions: 8
-      # a facet is a few words about the work the student would enjoy; the table (V17) holds at most 6
-      max-facets: 6
-      # the candidates' KeSCO tasks the prompt carries for each career, and the characters of its description
-      tasks-per-career: 6
-      description-chars: 320
-      # the cap on what the model writes for one question or the facets
+    # Decision 102, R-5 (v2 plan 6.20, Sprint 6C): the adaptive interest check (CheckEngine). It opens with work with people, things,
+    # ideas or data, then asks the bank's activity whose kinds of work best tell apart the `lead` careers the answers point to (and
+    # `outside` more, the best of each KeSCO major group the lead misses, each counting `outside-weight`). From `min-questions` it may
+    # stop once the five leading careers have not changed for `stable-for` answers; then up to `max-scenarios` model-written scenarios
+    # contrast the closest careers. Never more than `max-questions` in all. The say-back offers at most `max-lines` lines.
+    # Set by simulation on the real career pictures (Decision 104).
+    check:
+      min-questions: 8
+      max-questions: 16
+      max-scenarios: 2
+      lead: 8
+      outside: 3
+      outside-weight: 0.25
+      stable-for: 3
+      max-lines: 8
+      # the cap on what the model writes for one scenario
       max-tokens: 900
-      # Decision 100(c): the careers the questions are written from. "fixed" is the list's own pool (the first 25 by correlation);
-      # "moving" starts broad (at most per-group of one KeSCO sub-major group, correlation at least floor, filled to minimum from
-      # below it) and is rebuilt after each tapped answer from all careers. Stays fixed until item 6.6's comparison (v2 plan 12).
-      pool: fixed
-      moving:
-        per-group: 8
-        floor: 0.3
-        minimum: 12
     # Decision 102(a): the job that labels kept lines with no direction and strength yet (FacetLabels).
     labels:
       every: 10m
       first: 1m
-    pilot:
-      # Decision 89(d), (i): when on, the end of the check offers a box that adds the answers, without the student's name or email,
-      # to the anonymous Strathmore pilot table. Off unless the researcher turns it on for a cohort (INTEREST_PILOT_ENABLED in .env).
-      enabled: ${APP_INTEREST_PILOT_ENABLED:false}
   recommender:
     # IR-03: the recommender service by its Compose name. What it ranks, and how, comes from curation-rules.json.
     base-url: ${APP_RECOMMENDER_BASE_URL:http://localhost:8000}

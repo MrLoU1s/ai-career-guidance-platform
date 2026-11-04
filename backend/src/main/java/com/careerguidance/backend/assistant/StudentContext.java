@@ -8,7 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import com.careerguidance.backend.interest.InterestFacets;
-import com.careerguidance.backend.interest.InterestResults;
+import com.careerguidance.backend.interest.InterestChecks;
 import com.careerguidance.backend.interest.InterestScoring;
 import com.careerguidance.backend.interest.InterestType;
 import com.careerguidance.backend.profile.CourseHistory;
@@ -68,10 +68,10 @@ public class StudentContext {
     private final ProfileService profiles;
     private final JdbcTemplate jdbc;
     private final AssistantProperties.StudentBlock settings;
-    private final InterestResults interestResults;
+    private final InterestChecks interestResults;
     private final InterestFacets facets;
 
-    public StudentContext(ProfileService profiles, JdbcTemplate jdbc, AssistantProperties settings, InterestResults interestResults,
+    public StudentContext(ProfileService profiles, JdbcTemplate jdbc, AssistantProperties settings, InterestChecks interestResults,
             InterestFacets facets) {
         this.profiles = profiles;
         this.jdbc = jdbc;
@@ -102,7 +102,8 @@ public class StudentContext {
             cvCareer = (String) review.get(0).get("title");
             cvNotShown = (String) review.get(0).get("not_shown");
         }
-        List<String> leaning = interestResults.find(userId).map(result -> leaning(result.scores())).orElse(List.of());
+        List<String> leaning = interestResults.summary(userId).map(result -> result.leaning().stream().map(InterestType::label).toList())
+                .orElse(List.of());
         return compose(profiles.view(userId), recommended, cvCareer, cvNotShown, leaning, facets.forPrompt(userId), settings.maxTokens());
     }
 

@@ -416,21 +416,20 @@ export const explainCareer = (careerId) =>
 export const recommendCloseToNote = () =>
   request('/recommendations/aspiration', { method: 'POST', read: true, timeoutMs: RECOMMEND_TIMEOUT_MS })
 
-// The interest check (Decisions 83 and 95). The check is the same for every student: 30 activities, five answers and the attribution
-// its licence asks for. A result is the caller's own: its six sums and the date, never an answer to an activity (the server keeps
-// none). `getInterestResult` is null when the student has none. `saveInterestResult` sends the 30 choices (0 to 4) in the order shown
-// and the facets the student kept from the say-back ([{text, edited}]); `facets` left out (null) means the check ended without a
-// say-back, and the facets the student had stay as they were. `{saved: false}` means a flat profile and nothing was kept.
-export const getInterestCheck = () => request('/interests/check')
+// The interest check (Decision 102, R-5; Sprint 6C): the platform's own adaptive check. A result is the caller's own: when it was
+// taken, the kinds of interest it leaned towards ({check: 'adaptive', leaning}), or for a result saved from the Mini-IP before Sprint
+// 6C its six scores too ({check: 'mini-ip', outOf, scores}); null when the student has none. The server keeps no answer.
 export const getInterestResult = () => request('/interests')
-export const saveInterestResult = ({ answers, facets = null, pilot = false }) =>
-  request('/interests', { method: 'PUT', body: { answers, ...(facets === null ? {} : { facets }), pilot } })
-// The second part of the check (Decision 95(a)): given the 30 choices, the questions asked so far with the student's answers
-// ([{question, choices, choice, ownWords}], choice the position from 0 or null) and whether the student pressed Finish now, the
-// model's next question {next: 'question', question: {number, of, text, choices}}, the facets to say back {next: 'facets', facets:
-// [{text, from: [question numbers]}]}, or {next: 'distress', message}. The server stores nothing. A model call, so the answer's wait.
-export const nextInterestQuestion = ({ answers, asked = [], finish = false }) =>
-  request('/interests/questions', { method: 'POST', body: { answers, asked, finish }, timeoutMs: ANSWER_TIMEOUT_MS })
+// The next question after the answers so far: `asked` is [{id, answer?, choice?, question?, choices?, ownWords?, read?}] (an
+// activity's answer is 'enjoy', 'unsure' or 'avoid'; the opener's and a scenario's choice is its position from 0, or answer 'unsure';
+// a scenario is sent back with its words and its tagged choices; `read` is what the server read the student's own words as). The
+// reply is {next: 'question', question: {id, type, number, of, text, choices, kinds}, read}, {next: 'sayback', lines, leaning, read},
+// or {next: 'distress', message}. The server stores nothing. A scenario or own words is a model call, so the answer's wait.
+export const nextInterestQuestion = ({ asked = [], finish = false }) =>
+  request('/interests/next', { method: 'POST', body: { asked, finish }, timeoutMs: ANSWER_TIMEOUT_MS })
+// Finish: every question answered and the lines kept ([{kind, direction, edited: false}] or [{text, edited: true}]). `{saved: false}`
+// means the answers gave nothing to keep, and nothing was saved.
+export const saveInterestResult = ({ asked, lines }) => request('/interests', { method: 'PUT', body: { asked, lines } })
 // The facets a student keeps (Decision 95(c)): listed, added from a card in a conversation, and deleted one at a time.
 export const getInterestFacets = () => request('/interests/facets')
 export const keepInterestFacets = (facets) => request('/interests/facets', { method: 'POST', body: { facets } })

@@ -55,10 +55,11 @@ public class User {
 
     /**
      * The current consent statement: 1 was version 1's (a model on the same server), 2 is version 2's (Decision 90), 3 adds memory
-     * version 2 (Decision 93(h)), 4 the interest check written by the model and the facets kept from it (Decision 95(g)). Raised in
-     * the same change as the statement's text, so an older account is asked again.
+     * version 2 (Decision 93(h)), 4 the interest check written by the model and the facets kept from it (Decision 95(g)), 5 the
+     * adaptive interest check and the stored picture of the work the student wants (Decision 102(m), item 6C.6). Raised in the same
+     * change as the statement's text, so an older account is asked again.
      */
-    public static final int CONSENT_VERSION = 4;
+    public static final int CONSENT_VERSION = 5;
 
     protected User() {
         // for JPA

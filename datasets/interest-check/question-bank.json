@@ -1,0 +1,156 @@
+{
+  "_about": [
+    "The interest check's question bank (Decision 102, R-5; v2 plan 6.20, item 6C.1): the platform's own activities, written for university students in Kenya by the agent (Opus 5.5) under Decision 90(m), with no wording taken from any instrument. It is not a published or validated instrument, and the thesis says so (Decision 102, costs).",
+    "Each activity names the kinds of work it tests, from work-kinds.json, the first the kind it mainly tests and the others (at most two) kinds it also involves. The check's code reads only these tags: an 'I'd enjoy it' adds to the student's want for the kinds, an 'I'd rather not' takes from it, 'Not sure' records nothing. The opener contrasts work with people, things, ideas and data, and every check asks it first.",
+    "Checked by the documentation repository's tools/question_bank.py --check (step 14 of grow_gate.py): the kinds exist, every kind is the main kind of at least three activities, every activity is short, plain and names no career, and every activity's kinds separate careers in the career pictures."
+  ],
+  "version": "1.0.0",
+  "answers": [
+    {"id": "enjoy", "label": "I'd enjoy it"},
+    {"id": "unsure", "label": "Not sure"},
+    {"id": "avoid", "label": "I'd rather not"}
+  ],
+  "opener": {
+    "id": "Q00",
+    "text": "It's your first week in a new job. Which would you most like to spend your days doing?",
+    "choices": [
+      {"group": "people", "text": "Talking with people and helping them sort things out", "kinds": ["public", "supporting", "teaching"]},
+      {"group": "things", "text": "Fixing, building or growing things with your hands", "kinds": ["hands", "builds", "nature"]},
+      {"group": "ideas", "text": "Working out new ideas, designs or explanations", "kinds": ["creating", "science", "engineering"]},
+      {"group": "data", "text": "Going through figures and records to see what they show", "kinds": ["data", "records", "computers"]}
+    ]
+  },
+  "activities": [
+    {"id": "A001", "text": "Survey a plot of land in a rural county before a road is built", "kinds": ["outdoors", "travel", "engineering"]},
+    {"id": "A002", "text": "Spend the day checking water points in villages across a sub-county", "kinds": ["outdoors", "travel", "community"]},
+    {"id": "A003", "text": "Guide visitors on a walk through a national park", "kinds": ["outdoors", "nature", "public"]},
+
+    {"id": "A004", "text": "Work at a desk in a quiet office for most of the day", "kinds": ["desk", "independence"]},
+    {"id": "A005", "text": "Sit at a computer all day checking a company's accounts", "kinds": ["desk", "data", "business"]},
+    {"id": "A006", "text": "Read research papers in a library and write short summaries of them", "kinds": ["desk", "writing"]},
+
+    {"id": "A007", "text": "Carry and stack sacks of maize at a busy depot", "kinds": ["physical", "hands"]},
+    {"id": "A008", "text": "Spend the whole day on your feet serving guests at a busy hotel", "kinds": ["physical", "public", "pressure"]},
+    {"id": "A009", "text": "Lead a morning fitness class for a group of adults", "kinds": ["physical", "teaching", "speaking"]},
+    {"id": "A010", "text": "Set up tents, chairs and a stage for a big wedding", "kinds": ["physical", "builds", "planning"]},
+
+    {"id": "A011", "text": "Sew a school uniform from cut cloth on a sewing machine", "kinds": ["hands", "creating", "machines"]},
+    {"id": "A012", "text": "Take a small blood sample from a patient's finger, carefully", "kinds": ["hands", "caring", "procedures"]},
+    {"id": "A013", "text": "Repair a cracked mobile phone screen at a busy stall", "kinds": ["hands", "builds", "public"]},
+    {"id": "A014", "text": "Carve an animal figure from a block of wood", "kinds": ["hands", "creating"]},
+
+    {"id": "A015", "text": "Repair a broken borehole pump so a village has water again", "kinds": ["builds", "hands", "community"]},
+    {"id": "A016", "text": "Wire the sockets and lights in a new house", "kinds": ["builds", "hands", "safety"]},
+    {"id": "A017", "text": "Service a matatu's engine at a garage", "kinds": ["builds", "machines", "hands"]},
+    {"id": "A018", "text": "Lay bricks for the walls of a new classroom block", "kinds": ["builds", "physical", "outdoors"]},
+
+    {"id": "A019", "text": "Drive a lorry carrying tea from Kericho to Mombasa", "kinds": ["machines", "travel"]},
+    {"id": "A020", "text": "Plough a large farm with a tractor", "kinds": ["machines", "outdoors", "nature"]},
+    {"id": "A021", "text": "Run the machines on the production line of a bottling plant", "kinds": ["machines", "procedures", "pressure"]},
+    {"id": "A022", "text": "Control a crane lifting containers at the port of Mombasa", "kinds": ["machines", "safety", "pressure"]},
+
+    {"id": "A023", "text": "Visit a different town each week to meet your company's customers", "kinds": ["travel", "persuading", "public"]},
+    {"id": "A024", "text": "Travel between counties to check on projects a charity funds", "kinds": ["travel", "community", "planning"]},
+    {"id": "A025", "text": "Fly to other countries to attend meetings for your company", "kinds": ["travel", "business", "speaking"]},
+
+    {"id": "A026", "text": "Serve customers at the counter of a busy bank branch", "kinds": ["public", "business", "procedures"]},
+    {"id": "A027", "text": "Answer people's questions about government services at a Huduma Centre", "kinds": ["public", "law", "records"]},
+    {"id": "A028", "text": "Welcome guests and check them in at a hotel in Naivasha", "kinds": ["public", "planning"]},
+    {"id": "A029", "text": "Help shoppers find what they need in a large supermarket", "kinds": ["public", "physical"]},
+
+    {"id": "A030", "text": "Look after patients on a hospital ward through the night", "kinds": ["caring", "pressure", "physical"]},
+    {"id": "A031", "text": "Check the health of babies and toddlers at a county clinic", "kinds": ["caring", "science", "community"]},
+    {"id": "A032", "text": "Help an elderly man do his daily exercises after a stroke", "kinds": ["caring", "supporting"]},
+    {"id": "A033", "text": "Clean and dress a wound on a patient's leg", "kinds": ["caring", "hands", "procedures"]},
+
+    {"id": "A034", "text": "Listen to a student worried about exams and help them cope", "kinds": ["supporting", "teaching"]},
+    {"id": "A035", "text": "Talk with a family that has lost its home in a flood", "kinds": ["supporting", "community"]},
+    {"id": "A036", "text": "Help someone recovering from alcohol addiction plan their week", "kinds": ["supporting", "caring", "planning"]},
+
+    {"id": "A037", "text": "Teach a class of Form Two students how to solve equations", "kinds": ["teaching", "speaking", "data"]},
+    {"id": "A038", "text": "Train new staff to use a shop's till and stock system", "kinds": ["teaching", "computers", "procedures"]},
+    {"id": "A039", "text": "Show farmers in a village a better way to store their harvest", "kinds": ["teaching", "nature", "community"]},
+    {"id": "A040", "text": "Mark students' work and write comments to help them improve", "kinds": ["teaching", "writing", "desk"]},
+
+    {"id": "A041", "text": "Organise a clean-up of a market with the local youth group", "kinds": ["community", "planning", "outdoors"]},
+    {"id": "A042", "text": "Find out why families in an estate have stopped using a clinic", "kinds": ["community", "science", "supporting"]},
+    {"id": "A043", "text": "Help a women's group set up a savings chama", "kinds": ["community", "business", "teaching"]},
+
+    {"id": "A044", "text": "Work out from sales figures which goods a shop should stock", "kinds": ["data", "business"]},
+    {"id": "A045", "text": "Build a spreadsheet tracking a county's rainfall over many years", "kinds": ["data", "computers", "nature"]},
+    {"id": "A046", "text": "Find patterns in survey answers from thousands of households", "kinds": ["data", "science", "computers"]},
+    {"id": "A047", "text": "Check a company's figures to find where money has gone missing", "kinds": ["data", "records", "business"]},
+
+    {"id": "A048", "text": "Write the code for an app that lets parents send school fees by M-Pesa", "kinds": ["computers", "engineering", "creating"]},
+    {"id": "A049", "text": "Set up the computer network for a new school", "kinds": ["computers", "builds", "engineering"]},
+    {"id": "A050", "text": "Fix an office's computers when they stop working", "kinds": ["computers", "builds"]},
+    {"id": "A051", "text": "Protect a bank's systems from hackers", "kinds": ["computers", "safety", "pressure"]},
+
+    {"id": "A052", "text": "Test water samples from Lake Victoria in a laboratory", "kinds": ["science", "nature", "procedures"]},
+    {"id": "A053", "text": "Run experiments to find a maize seed that survives drought", "kinds": ["science", "nature", "data"]},
+    {"id": "A054", "text": "Study how a disease spreads through a town", "kinds": ["science", "data", "caring"]},
+    {"id": "A055", "text": "Find out why a new medicine causes a side effect", "kinds": ["science", "caring", "desk"]},
+
+    {"id": "A056", "text": "Design a bridge to carry a road over a river", "kinds": ["engineering", "builds", "data"]},
+    {"id": "A057", "text": "Plan the solar power system for a county hospital", "kinds": ["engineering", "builds", "computers"]},
+    {"id": "A058", "text": "Design a machine that sorts coffee beans by size", "kinds": ["engineering", "machines", "creating"]},
+
+    {"id": "A059", "text": "Plant tree seedlings on a hillside with a community group", "kinds": ["nature", "outdoors", "community"]},
+    {"id": "A060", "text": "Look after dairy cows and check that they are healthy", "kinds": ["nature", "physical", "outdoors"]},
+    {"id": "A061", "text": "Track elephants in a conservancy to protect them from poachers", "kinds": ["nature", "outdoors", "safety"]},
+    {"id": "A062", "text": "Advise farmers on how to keep pests off their tomatoes", "kinds": ["nature", "teaching", "science"]},
+
+    {"id": "A063", "text": "Design a logo and posters for a new business", "kinds": ["creating", "computers", "business"]},
+    {"id": "A064", "text": "Compose and record a jingle for a radio advert", "kinds": ["creating", "persuading"]},
+    {"id": "A065", "text": "Design clothes from kitenge fabric for a fashion show", "kinds": ["creating", "hands"]},
+    {"id": "A066", "text": "Draw the plans for a family's new house", "kinds": ["creating", "engineering", "desk"]},
+
+    {"id": "A067", "text": "Write a news story about a county's new budget", "kinds": ["writing", "law", "pressure"]},
+    {"id": "A068", "text": "Edit a book carefully before it is printed", "kinds": ["writing", "procedures", "desk"]},
+    {"id": "A069", "text": "Write posts and short videos for a company's social media", "kinds": ["writing", "creating", "computers"]},
+
+    {"id": "A070", "text": "Present a project's results to a hall full of people", "kinds": ["speaking", "persuading"]},
+    {"id": "A071", "text": "Host a morning show on a radio station", "kinds": ["speaking", "writing", "pressure"]},
+    {"id": "A072", "text": "Speak to parents at a school's open day about a new programme", "kinds": ["speaking", "teaching", "community"]},
+
+    {"id": "A073", "text": "Sell insurance to small business owners around a town", "kinds": ["persuading", "business", "travel"]},
+    {"id": "A074", "text": "Persuade a supermarket chain to stock your company's juice", "kinds": ["persuading", "business"]},
+    {"id": "A075", "text": "Help two neighbours settle a quarrel over a land boundary", "kinds": ["persuading", "law", "supporting"]},
+
+    {"id": "A076", "text": "Lead a team of workers to finish a job on time", "kinds": ["leading", "planning", "pressure"]},
+    {"id": "A077", "text": "Chair the student council's meetings and set its goals for the year", "kinds": ["leading", "speaking", "planning"]},
+    {"id": "A078", "text": "Decide who in your team does which task each week", "kinds": ["leading", "planning"]},
+
+    {"id": "A079", "text": "Start and run your own small business in town", "kinds": ["business", "independence", "persuading"]},
+    {"id": "A080", "text": "Prepare next year's budget for a company", "kinds": ["business", "data", "planning"]},
+    {"id": "A081", "text": "Buy goods in bulk in Nairobi and resell them at a profit", "kinds": ["business", "persuading", "travel"]},
+
+    {"id": "A082", "text": "Read a new law and explain what it means for a company", "kinds": ["law", "writing", "desk"]},
+    {"id": "A083", "text": "Help write the rules for a county's markets", "kinds": ["law", "community", "writing"]},
+    {"id": "A084", "text": "Prepare the documents for a case in court", "kinds": ["law", "records", "writing"]},
+
+    {"id": "A085", "text": "Respond to fires and road accidents with an emergency team", "kinds": ["safety", "pressure", "physical"]},
+    {"id": "A086", "text": "Check that a factory follows the rules that keep its workers safe", "kinds": ["safety", "procedures", "law"]},
+    {"id": "A087", "text": "Guard the entrance of a bank and check who comes in", "kinds": ["safety", "public"]},
+
+    {"id": "A088", "text": "Follow a checklist to test each batch of milk at a dairy", "kinds": ["procedures", "science", "hands"]},
+    {"id": "A089", "text": "Process passport applications the same careful way every time", "kinds": ["procedures", "records", "law"]},
+    {"id": "A090", "text": "Check that every medicine in a pharmacy is stored correctly", "kinds": ["procedures", "caring", "records"]},
+
+    {"id": "A091", "text": "Keep a school's records of fees paid and owed up to date", "kinds": ["records", "data", "business"]},
+    {"id": "A092", "text": "File and look after patients' records at a clinic", "kinds": ["records", "procedures", "caring"]},
+    {"id": "A093", "text": "Type up the minutes of a meeting and send them out", "kinds": ["records", "writing", "desk"]},
+
+    {"id": "A094", "text": "Plan a conference for two hundred people, from the venue to the meals", "kinds": ["planning", "business", "public"]},
+    {"id": "A095", "text": "Draw up the weekly schedule for a fleet of delivery motorbikes", "kinds": ["planning", "travel", "data"]},
+    {"id": "A096", "text": "Organise how relief food reaches families after a drought", "kinds": ["planning", "community", "pressure"]},
+
+    {"id": "A097", "text": "Work on your own and decide each day what to do next", "kinds": ["independence", "planning"]},
+    {"id": "A098", "text": "Take on jobs from different clients and set your own hours", "kinds": ["independence", "business", "computers"]},
+    {"id": "A099", "text": "Carry out a research project on a question you chose yourself", "kinds": ["independence", "science"]},
+
+    {"id": "A100", "text": "Make quick decisions in a hospital's emergency room", "kinds": ["pressure", "caring", "safety"]},
+    {"id": "A101", "text": "Meet a tight deadline to get tomorrow's newspaper printed tonight", "kinds": ["pressure", "writing"]},
+    {"id": "A102", "text": "Calm upset customers on the phone when a mobile network goes down", "kinds": ["pressure", "public", "computers"]}
+  ]
+}

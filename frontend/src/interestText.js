@@ -1,23 +1,23 @@
-// The words of the interest check and of the places that show its result (Decisions 83 and 95). The sentences marked "Decision 83(g)" are
+// The words of the interest check and of the places that show its result (Decisions 83, 95 and 102). The sentences marked "Decision 83(g)" are
 // Opus's wording, approved by Muiyuro, and are used here word for word; the rest is short connective copy (Decision 52(a)), listed in
 // the decision entry of the build. Nothing here names a score, a percentage, a match or a fit: the check's result is a starting
 // point, and FR-04's non-outputs hold for the list it makes (Decision 81(a)).
 
 export const CHECK_HEADING = 'Interest check'
 
-// Decision 83(g)(2), as Decision 95(g) words it for the check whose second part the model writes: the introduction, in three
-// paragraphs. "Interest check." is the screen's heading above.
+// Decision 102, R-5 (Sprint 6C): the adaptive check's introduction, in three paragraphs, Opus 5.5's wording under Decision 90(m). It
+// replaces Decision 95(g)'s, which introduced the Mini-IP's 30 activities. "Interest check." is the screen's heading above.
 export const INTRO_PARAGRAPHS = [
-  "You'll see 30 work activities. For each, say how much you would like doing it. Then you'll get up to 8 short questions about the kinds of work your answers point to: tap the answer closest to you, or say it in your own words. It takes about ten minutes. There are no right or wrong answers, and you don't need training or experience: think only about whether you would enjoy it.",
-  'Your answers to the 30 activities are added up into six kinds of work interest. The result is a starting point for exploring, not a test of ability, and it decides nothing for you. It was developed in the United States and has not been tested with students in Kenya. The questions after it are written for you by the language model: they help you say what you enjoy, and they are not a test.',
-  'Your answers to the questions are sent to the language model as you go, with your profile and your six kinds of interest but never your name, and are not kept. At the end it says back in a few lines what it learned. If you finish, we keep your six scores, the date and only the lines you choose to keep, not your answer to any activity or question, so we can list careers linked to your interests. You can see or delete them on your Profile screen, and they are erased if you delete your account.',
+  "You'll get up to 16 short questions about kinds of work. Most describe one activity: say whether you'd enjoy it, or tap Not sure. A few ask you to choose between kinds of work. You can always answer in your own words instead. It takes about five minutes. There are no right or wrong answers, and you don't need training or experience: think only about whether you would enjoy it.",
+  'The questions start from what you have already told the platform, and each one is chosen to tell apart the careers your answers point to, so two students rarely get the same questions. They were written for this platform for students in Kenya. They are not a test of ability, they are not a published or tested instrument, and they decide nothing for you. Near the end the language model may write one or two questions that compare the closest careers.',
+  'For those questions the language model is sent only the closest careers, never your answers. If you answer in your own words, your words are sent to it, without your name, to be read as kinds of work, and are not kept. At the end you see what your answers say, line by line. If you finish, we keep the date, the kinds of interest your answers leaned towards and only the lines you choose to keep, not your answer to any question, so we can list careers for you. You can see or delete them on your Profile screen, and they are erased if you delete your account.',
 ]
 export const START = 'Start'
 export const NOT_NOW = 'Not now'
 
-// Decision 83(g)(2): a flat profile.
+// Answers that lean nowhere: nothing is saved.
 export const FLAT =
-  "Your answers came out level across all six kinds of work, so they don't point anywhere yet. That can happen when you're rushed or tired. You could take it again later, when you have five quiet minutes. Nothing was saved."
+  "Your answers didn't lean towards any kind of work, so they don't point anywhere yet. That can happen when you're rushed or tired, or tap Not sure a lot. You could take it again later. Nothing was saved."
 export const TAKE_AGAIN = 'Take it again'
 
 // Connective copy for the screen's own states.
@@ -27,32 +27,27 @@ export const BACK = 'Back'
 export const NEXT = 'Next'
 export const FINISH = 'Finish'
 
-/** The progress line of the item being shown (Decision 83(d)): "7 of 30". */
-export const progress = (position, total) => `${position} of ${total}`
-
-// Decision 95(a), (b): the second part of the check, written by the model, and the say-back. Opus 5.5's wording under Decision 90(m).
-
-// Before the first question. The bold words open the paragraph.
-export const PART2_HEADING = 'Part 2: a few questions.'
-export const PART2_LEAD =
-  'These questions are written for you by the language model, from the careers your answers point to and the tasks the Kenya Standard Classification of Occupations (KeSCO-2022) lists for them. Tap the answer closest to you, or say it in your own words. You can finish at any time.'
+// The questions.
 export const questionProgress = (n, of) => `Question ${n} of up to ${of}`
+export const ACTIVITY_LEAD = 'Would you enjoy this?'
+export const NOT_SURE = 'Not sure'
 export const OWN_WORDS_LABEL = 'Or say it in your own words (optional)'
-// Decision 100(c): a chosen answer clears on a second tap, in both parts.
+// Decision 100(c): a chosen answer clears on a second tap.
 export const CLEAR_HINT = 'Tap a chosen answer again to clear it.'
 export const MAX_OWN_WORDS = 300
 export const FINISH_NOW = 'Finish now'
 export const CONTINUE = 'Continue'
-export const WRITING = 'Writing the next question…'
+export const WRITING = 'Choosing the next question…'
 export const SAYING_BACK = 'Putting together what you said…'
 
-// The say-back: each line with the questions it came from; nothing is kept unless the student presses Keep.
-export const SAYBACK_HEADING = 'Here is what I learned'
+// The say-back: each line with the answers it came from; nothing is kept unless the student presses Keep (item 6C.4).
+export const SAYBACK_HEADING = 'Here is what your answers say'
 export const SAYBACK_LEAD =
-  'Keep the lines that sound like you, change any that are nearly right, and drop the rest. Only the lines you keep are saved.'
+  'Keep the lines that sound like you, flip any that say the opposite of what you meant, change the words of any that are nearly right, and drop the rest. Only the lines you keep are saved.'
 export const FROM_ANSWERS = 'From your answers to:'
 export const KEEP = 'Keep'
 export const EDIT = 'Edit'
+export const FLIP = 'Flip'
 export const DROP = 'Drop'
 export const KEPT = 'Kept'
 export const DROPPED = 'Dropped'
@@ -60,25 +55,26 @@ export const SAVE_EDIT = 'Keep this version'
 export const CANCEL_EDIT = 'Cancel'
 export const EDIT_LABEL = 'Your version of this line'
 export const MAX_FACET = 160
-export const NO_FACETS = 'There was not enough in your answers to say back. Your interest check result can still be saved.'
+export const STRONG = 'clearly'
+export const MILD = 'a little'
+/** The words a line is kept in when it is not edited: the server's own rule (CheckEngine.lineText), so a flip changes them. */
+export const lineText = (label, direction) => `${direction === 'against' ? 'Would rather avoid' : 'Would enjoy'}: ${label}`
+// The six kinds of interest as a summary (Decision 102(f)): no number.
+export const LEANING_HEADING = 'Your answers leaned most towards'
+export const NO_FACETS =
+  'There was not enough in your answers to say back yet. You can go back and answer a few more, or take the check again later.'
 export const QUESTIONS_UNAVAILABLE =
-  'The questions are not available just now. You can try again, or finish and save your interest check result without them.'
+  'The next question is not available just now. You can try again, or finish now with what you have answered.'
 export const TRY_AGAIN = 'Try again'
+// After an answer that suggested distress: going on leaves that answer out.
+export const LEAVE_OUT = 'Go on without that answer'
 
-// The pilot box, shown above Finish only while the server's pilot setting is on (Decision 89(e)(5)).
-export const PILOT_LABEL =
-  'Add my answers to the 30 activities, without my name or email, to the Strathmore pilot of this check. Once added they cannot be withdrawn, because they cannot be linked to me.'
-
-export const ALL_DONE = 'Press Finish to save your result and the lines you kept.'
+export const ALL_DONE = 'Press Finish to save the lines you kept and what your answers leaned towards.'
 
 // A card in a guided exploration that offers to keep one line about the work the student enjoys (Decision 95(f)).
 export const FACET_KEEP = 'Keep'
 export const FACET_KEPT = 'Kept on your profile.'
 export const FACET_DECLINED = 'Not kept.'
-
-// The attribution CC BY-ND 4.0 asks for is the server's, from the source register (Decision 83(a)); the licence is linked from the
-// words "CC BY-ND 4.0", as the licence asks ("link to the license"), and its address is the server's too: no address is compiled in.
-export const LICENCE_PHRASE = 'CC BY-ND 4.0'
 
 // The Profile screen's panel.
 export const PANEL_TITLE = 'Your interest check'
@@ -86,9 +82,15 @@ export const PANEL_EMPTY = 'You have not taken the interest check.'
 export const PANEL_TAKE = 'Take the interest check'
 export const PANEL_LOADING = 'Loading your interest check…'
 export const PANEL_DELETE = 'Delete my interest check result'
-export const PANEL_DELETE_WARNING = 'This deletes your six interest scores, the date and what you kept about the work you enjoy. The careers linked to your interests are not listed until you take the check again.'
+export const PANEL_DELETE_WARNING =
+  'This deletes your interest check result, the date and what you kept about the work you enjoy or would rather avoid. Careers linked to your interests then come only from the rest of your profile.'
+// Decision 102(f): the adaptive check keeps no number; a result saved from the Mini-IP before Sprint 6C still shows its six scores.
+export const PANEL_LEANED = 'Your answers leaned most towards:'
+export const PANEL_LEANED_NONE = 'Your answers did not lean towards one kind of interest more than another.'
+export const PANEL_MINI_IP =
+  'From the earlier version of the check, the O*NET Mini Interest Profiler. It counts only a little until you take the new check, which replaces it.'
 // Decision 95(c): the Profile panel also lists what the student kept, each line deletable on its own.
-export const PANEL_FACETS = 'What you kept about the work you enjoy'
+export const PANEL_FACETS = 'What you kept about the work you enjoy or would rather avoid'
 export const PANEL_FACET_DELETE = 'Delete'
 export const PANEL_FACETS_NOTE = 'A copy of each line is also in what the assistant remembers about you, when memory is on.'
 export const PANEL_DELETE_CONFIRM = 'Delete the result'

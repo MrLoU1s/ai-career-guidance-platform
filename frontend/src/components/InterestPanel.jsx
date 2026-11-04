@@ -12,7 +12,10 @@ import {
   PANEL_FACETS,
   PANEL_FACETS_NOTE,
   PANEL_FACET_DELETE,
+  PANEL_LEANED,
+  PANEL_LEANED_NONE,
   PANEL_LOADING,
+  PANEL_MINI_IP,
   PANEL_TAKE,
   PANEL_TITLE,
   TAKE_AGAIN,
@@ -51,8 +54,9 @@ function FacetList({ facets, busy, onDelete }) {
 }
 
 /**
- * The student's interest check result on the Profile screen (Decision 83(c), (g)(2); Decision 95(c)): the six scores, out of 20, and
- * the day they were taken, then what they kept about the work they enjoy, each line deletable on its own, with a link to take the
+ * The student's interest check result on the Profile screen (Decision 83(c), (g)(2); Decision 95(c); Decision 102(f)): what the
+ * adaptive check's answers leaned towards, with no number, or, for a result saved from the Mini-IP before Sprint 6C, its six scores out
+ * of 20 with a line saying it counts only a little until the new check replaces it; the day it was taken, then what they kept about the work they enjoy, each line deletable on its own, with a link to take the
  * check again and a control that deletes the result and the lines with it. The scores are the student's own and are shown to them here and nowhere else; the
  * lists the result makes show no score. Deleting asks once more on the panel itself, never in a browser dialog.
  */
@@ -134,19 +138,35 @@ export function InterestPanel() {
       {result.state === 'ready' && result.data !== null && (
         <>
           <p className="text-muted-ink">{takenOn(dayOf(result.data.takenAt))}</p>
-          <ul aria-label={PANEL_TITLE} className="flex flex-col gap-2">
-            {result.data.scores.map((score) => (
-              <li
-                key={score.type}
-                className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border-tint bg-tint px-4 py-2"
-              >
-                <span className="min-w-0 break-words">{score.label}</span>
-                <span className="font-semibold">
-                  {score.score} of {result.data.outOf}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {result.data.check === 'mini-ip' ? (
+            <>
+              <p className="text-muted-ink">{PANEL_MINI_IP}</p>
+              <ul aria-label={PANEL_TITLE} className="flex flex-col gap-2">
+                {result.data.scores.map((score) => (
+                  <li
+                    key={score.type}
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border-tint bg-tint px-4 py-2"
+                  >
+                    <span className="min-w-0 break-words">{score.label}</span>
+                    <span className="font-semibold">
+                      {score.score} of {result.data.outOf}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : result.data.leaning.length > 0 ? (
+            <div className="flex flex-col gap-2">
+              <p>{PANEL_LEANED}</p>
+              <ul aria-label={PANEL_TITLE} className="list-disc pl-6">
+                {result.data.leaning.map((kind) => (
+                  <li key={kind}>{kind}</li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p>{PANEL_LEANED_NONE}</p>
+          )}
           {/* Decision 95(c): what the student kept; the delete control below deletes it with the scores. */}
           <FacetList facets={facets} busy={busy} onDelete={removeFacet} />
           {!confirming && (
