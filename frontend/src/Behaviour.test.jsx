@@ -477,6 +477,29 @@ describe('a CV version, the record and an interview answer keep what was typed (
     await waitFor(() => expect(readDraft('cv.5')).toBeNull())
   }, 15000)
 
+  it('has no Save button, and sends what has not been sent yet before the CV is coached', async () => {
+    const order = []
+    open('/cv/versions/5', routes({
+      'GET /api/cv-versions/5': reply(200, version({ jobDescriptionId: 7, jobTitle: 'Analyst' })),
+      'PUT /api/cv-versions/5': () => {
+        order.push('save')
+        return reply(200, version())
+      },
+      'POST /api/cv-versions/5/coach': () => {
+        order.push('coach')
+        return reply(202, { coachingRunId: 41 })
+      },
+      'GET /api/cv-coaching/41': reply(200, { coachingRunId: 41, createdAt: at, status: 'RUNNING', career: null, jobTitle: null, parts: {} }),
+      'GET /api/careers': reply(200, []),
+    }))
+    const name = await screen.findByRole('textbox', { name: 'Name of this CV' })
+    expect(screen.queryByRole('button', { name: /^Save/ })).not.toBeInTheDocument()
+    await userEvent.type(name, ' 2')
+    // not yet saved by itself: the coaching asks for it first
+    await userEvent.click(screen.getByRole('button', { name: 'Coach this CV' }))
+    await waitFor(() => expect(order).toEqual(['save', 'coach']))
+  })
+
   it('puts back what was typed and not saved when the CV is opened again', async () => {
     writeDraft('cv.5', { name: 'Treasury, second try', jobId: '', profile: 'A statistician', chosen: [3], wording: {} })
     open('/cv/versions/5', routes())

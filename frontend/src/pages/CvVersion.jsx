@@ -222,9 +222,10 @@ export function CvVersion() {
     }
   })
 
-  // The CV saves itself a moment after the student stops changing it, through the same route as "Save this CV", with "Saved." in place
-  // and without reading the version again, so nothing typed meanwhile is overwritten. A CV with no name is not sent (the server would
-  // refuse it), and one the server refused is not sent again until it changes.
+  // The CV has no Save to forget (T-21; Muiyuro, 2026-11-05): it saves itself a moment after the student stops changing it, with "Saved."
+  // in place and without reading the version again, so nothing typed meanwhile is overwritten. A CV with no name is not sent (the server
+  // would refuse it), and one the server refused is not sent again until it changes. What acts on the stored CV (coaching it, its file,
+  // rewording a line) first sends what has not been sent yet, and stops with the reason if that is refused.
   const refused = useRef(null)
   const [autosaving, setAutosaving] = useState(false)
   const keep = useRef(null)
@@ -238,6 +239,7 @@ export function CvVersion() {
   })
   async function autosave() {
     const sent = shownSpec
+    let kept = false
     setAutosaving(true)
     setFailure(null)
     try {
@@ -254,15 +256,27 @@ export function CvVersion() {
         },
       }))
       refused.current = null
+      kept = true
       setStatus(T.SAVED)
     } catch (error) {
       refused.current = JSON.stringify(sent)
       setFailure(describe(error) ?? Object.values(error?.fieldErrors ?? {})[0] ?? null)
     } finally {
       setAutosaving(false)
+      // (the value is read by `flush` below)
+      lastKept.current = kept
     }
   }
   keep.current = autosave
+  const lastKept = useRef(true)
+  /** Sends what has not been sent yet before something acts on the stored CV; false (with the reason shown) when that is refused. */
+  async function flush() {
+    if (!unsaved || name.trim() === '') {
+      return true
+    }
+    await autosave()
+    return lastKept.current
+  }
 
   const byId = Object.fromEntries(all.map((entry) => [entry.id, entry]))
   const held = chosen
@@ -315,6 +329,10 @@ export function CvVersion() {
   async function reword(entry, line) {
     setRewrite({ entryId: entry?.id ?? null, line, state: 'loading' })
     try {
+      if (!(await flush())) {
+        setRewrite(null)
+        return
+      }
       const written = await rewriteCvLine(versionId, entry?.id ?? null, line)
       setRewrite({
         entryId: entry?.id ?? null,
@@ -374,6 +392,9 @@ export function CvVersion() {
     }
     setDownloading(true)
     try {
+      if (!(await flush())) {
+        return
+      }
       window.localStorage.setItem(DETAILS_KEY, JSON.stringify(details))
       const blob = await downloadCv(versionId, format, detailsBody(details))
       const url = URL.createObjectURL(blob)
@@ -398,6 +419,9 @@ export function CvVersion() {
   async function coach() {
     setFailure(null)
     try {
+      if (!(await flush())) {
+        return
+      }
       const started = await coachCvVersion(versionId)
       watch('coaching', started.coachingRunId)
       navigate(`/cv/${started.coachingRunId}`)
@@ -556,9 +580,6 @@ export function CvVersion() {
           )
         })}
         <div className="flex flex-wrap gap-2">
-          <PrimaryButton type="button" onClick={() => save()}>
-            {T.SAVE_VERSION}
-          </PrimaryButton>
           <button type="button" className={destructiveButtonClass} onClick={() => setDeleting(true)}>
             {T.DELETE_VERSION}
           </button>

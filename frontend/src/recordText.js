@@ -98,7 +98,6 @@ export const ENTRIES_HELP =
   'Tick the entries this CV holds, and move them up or down. The CV puts them under the standard headings.'
 export const MOVE_UP = 'Move up'
 export const MOVE_DOWN = 'Move down'
-export const SAVE_VERSION = 'Save this CV'
 export const SAVED = 'Saved.'
 export const DELETE_VERSION = 'Delete this CV'
 /** The sheet that asks before a whole CV goes (T-11): a CV is the student's own work, so it asks first. */
