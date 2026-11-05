@@ -21,7 +21,7 @@ export function SectionSwitch({ label, items, current }) {
                 to={item.to}
                 aria-current={chosen ? 'page' : undefined}
                 className={
-                  'flex min-h-11 items-center justify-center rounded-control border px-2 py-1 text-center wrap-break-word hyphens-none transition-colors ' +
+                  'flex min-h-11 items-center justify-center rounded-control border px-2 py-2 text-center wrap-break-word hyphens-none transition-colors ' +
                   'duration-(--duration-fast) ease-standard active:duration-0 ' +
                   (chosen ? 'border-edge bg-page font-semibold text-text' : 'border-transparent text-text active:bg-fill')
                 }

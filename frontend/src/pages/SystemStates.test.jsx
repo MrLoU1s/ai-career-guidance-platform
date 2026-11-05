@@ -42,7 +42,7 @@ describe('a screen that is loading has its heading and a skeleton, never a bare 
     expect(screen.getByRole('heading', { level: 1, name: 'Your profile' })).toBeInTheDocument()
     expect(screen.getAllByRole('status').some((status) => status.textContent === 'Loading your profile…')).toBe(true)
     held.resolve(reply(200, PROFILE))
-    expect(await screen.findByRole('region', { name: 'Declared skills' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Skills' })).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
   })
 
@@ -92,7 +92,7 @@ describe('a load that fails says why and has its own "Try again" (T-32)', () => 
     expect(await screen.findByText('Your profile could not be read.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Your profile' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByRole('region', { name: 'Declared skills' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Skills' })).toBeInTheDocument()
     expect(api.count('GET /api/profile')).toBe(2)
   })
 

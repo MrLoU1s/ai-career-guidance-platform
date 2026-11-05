@@ -4,7 +4,7 @@
 export const RECORD_HEADING = 'My record and CVs'
 export const RECORD_ENTRIES_HEADING = 'Your record'
 export const RECORD_INTRO = 'Keep what you have studied, done and built in one place, then make a CV from it for each job.'
-export const RECORD_LINK = 'My record and CV'
+export const RECORD_LINK = 'My record and CVs'
 
 export const KIND_LABELS = {
   education: 'Education',
@@ -141,8 +141,8 @@ export const refereeNumber = (n) => `Referee ${n}`
 export const REFEREE_NAME = 'Referee’s name'
 export const REFEREE_ROLE = 'Role and organisation'
 export const REFEREE_CONTACT = 'Phone or email'
-export const DOWNLOAD_PDF = 'Download PDF'
-export const DOWNLOAD_WORD = 'Download Word'
+export const DOWNLOAD_PDF = 'Download as PDF'
+export const DOWNLOAD_WORD = 'Download as Word'
 export const DOWNLOADING = 'Making the file…'
 export const FORGET_DETAILS = 'Forget these details on this device'
 export const FORGOTTEN = 'Forgotten on this device.'
@@ -154,7 +154,7 @@ export const COACH_BUTTON = 'Coach this CV'
 export const COACH_NEEDS_JOB = 'Choose a job description for this CV first, then save it.'
 
 // ---- coaching run and interview --------------------------------------------------------------------------------------------
-export const ADD_TO_CV = 'Add to my CV'
+export const ADD_TO_CV = 'Add to my record'
 export const ADDED_TO_CV = 'Added to your record'
 export const addedToVersion = (name) => `Added to your record and to “${name}”.`
 export const INCLUDE_PROJECTS = 'Include my projects'

@@ -62,6 +62,9 @@
   /* What the navigation chrome draws at (the tab bar's labels and icons, the top bar's title), added at 8C.4's look pass (§22): rem up to a
      cap in px, so the bars that stay on screen keep their size when the text is set to 200 % and the screen between them is not eaten. The
      content scales fully. Apple's tab bar does the same (it stops growing and offers the label in a large preview). */
+  /* Spacing is the contract's 4-point steps in px (§4.1): it does not grow with the text. At 200 % a card's padding had doubled and took
+     96 px of a 360 px screen. Text, icons (em) and the 44 px controls (min-h-11) still follow the text; margins and gaps do not. */
+  --spacing: 4px;
   --text-bar: min(0.8125rem, 14px);
   --text-bar--line-height: 1.25;
   --text-bar-title: min(1.0625rem, 20px);

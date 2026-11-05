@@ -425,7 +425,7 @@ describe('the profile keeps what was typed and saves the lists as they change (T
       'GET /api/profile': reply(200, EMPTY),
       'PUT /api/profile': (init) => reply(200, { ...EMPTY, declaredSkills: JSON.parse(init.body).declaredSkills }),
     })
-    const skills = await screen.findByRole('region', { name: 'Declared skills' })
+    const skills = await screen.findByRole('region', { name: 'Skills' })
     expect(within(skills).getByText('SQL')).toBeInTheDocument()
     await waitFor(() => expect(api.count('PUT /api/profile')).toBe(1), { timeout: AUTOSAVE_MS + 3000 })
     expect(api.bodyOf('PUT /api/profile').declaredSkills).toEqual(['SQL'])

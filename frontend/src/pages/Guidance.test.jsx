@@ -106,7 +106,7 @@ describe('the conversation list (Figure 4.11; Decision 53, D2)', () => {
     const open_ = await within(list).findByRole('link', { name: 'What goes in a CV?' })
     expect(open_).toHaveAttribute('href', '/assistant/2')
     expect(open_).toHaveAttribute('aria-current', 'page')
-    const untitled = within(list).getByRole('link', { name: /^Conversation of / })
+    const untitled = within(list).getByRole('link', { name: /^\d{1,2} [A-Z][a-z]{2,3} \d{4}/ })
     expect(untitled).toHaveAttribute('href', '/assistant/1')
     expect(untitled).not.toHaveAttribute('aria-current')
   })
@@ -532,7 +532,7 @@ describe('leaving and coming back while an answer is on its way', () => {
 
     // Back to the conversation itself: the progress is there again, and the answer arrives. The Profile screen also loads the
     // memory panel (item M3), so the shortened 400 ms "slow" mark may pass while away; either wording is the progress.
-    await userEvent.click(await screen.findByRole('link', { name: /Conversation of|What goes in a CV\?/ }))
+    await userEvent.click(await screen.findByRole('link', { name: /^\d{1,2} [A-Z][a-z]{2,3} \d{4}|What goes in a CV\?/ }))
     expect(await screen.findByText((text) => text === PROGRESS || text === SLOW)).toBeInTheDocument()
     gate.resolve(reply(200, answer))
     expect(await screen.findByText('Start with your contact details.')).toBeInTheDocument()

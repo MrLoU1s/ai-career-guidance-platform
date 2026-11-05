@@ -56,7 +56,7 @@ export function SegmentedControl({ label, options, value, onChange, kind = 'choi
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => move(event, index)}
             className={
-              'min-h-11 min-w-0 shrink grow basis-[5.5rem] rounded-control border px-2 py-1 text-center wrap-break-word hyphens-none transition-colors ' +
+              'min-h-11 min-w-0 shrink grow basis-[5.5rem] rounded-control border px-2 py-2 text-center wrap-break-word hyphens-none transition-colors ' +
               'duration-(--duration-fast) ease-standard active:duration-0 disabled:cursor-not-allowed disabled:opacity-40 ' +
               (chosen ? 'border-edge bg-page font-semibold text-text' : 'border-transparent text-text active:bg-fill')
             }

@@ -227,7 +227,7 @@ describe('My record and CV (FR-13)', () => {
     })
     await user.type(screen.getByLabelText('Your name'), 'Amina Otieno')
     await user.type(screen.getByLabelText('Email'), 'amina@example.com')
-    await user.click(screen.getByRole('button', { name: 'Download PDF' }))
+    await user.click(screen.getByRole('button', { name: 'Download as PDF' }))
     await waitFor(() => expect(body).not.toBeNull())
     expect(body).toEqual({
       name: 'Amina Otieno',

@@ -1,5 +1,6 @@
 import { CircleAlert, Compass } from 'lucide-react'
 import { Link } from 'react-router'
+import { PRODUCT_NAME } from '../routes.js'
 
 import { Button, buttonClass, fieldClass } from './controls.jsx'
 
@@ -44,7 +45,7 @@ export function Brand() {
   return (
     <span className="flex items-center gap-2 text-headline text-text">
       <Compass aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
-      Career Guidance Platform
+      {PRODUCT_NAME}
     </span>
   )
 }

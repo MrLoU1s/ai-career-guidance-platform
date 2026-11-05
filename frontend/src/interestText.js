@@ -49,7 +49,7 @@ export const SAYING_BACK = 'Putting together what you said…'
 export const SAYBACK_HEADING = 'Here is what your answers say'
 export const SAYBACK_LEAD =
   'Keep the lines that sound like you, flip any that say the opposite of what you meant, change the words of any that are nearly right, and drop the rest. Only the lines you keep are saved.'
-export const FROM_ANSWERS = 'From your answers to:'
+export const FROM_ANSWERS = 'You said this when asked:'
 export const KEEP = 'Keep'
 export const EDIT = 'Edit'
 export const FLIP = 'Flip'

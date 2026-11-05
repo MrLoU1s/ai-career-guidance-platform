@@ -32,7 +32,7 @@ const started = new Intl.DateTimeFormat('en-GB', {
 
 /** The title the server computed from the first question; a conversation with none yet is labelled by its start. */
 export function labelOf(conversation) {
-  return conversation.title ?? `Conversation of ${started.format(new Date(conversation.startedAt))}`
+  return conversation.title ?? started.format(new Date(conversation.startedAt))
 }
 
 const same = (a, b) => String(a ?? '') === String(b ?? '')

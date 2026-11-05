@@ -18,6 +18,8 @@ export const RESET_CONFIRMATION = 'If an account exists for that address, we hav
 
 // FR-11 step 1 / UC-11, screen S3: the response never depends on the address, so this screen never says
 // whether an account exists. Only a malformed address is refused, by field.
+const ENTER_EMAIL = 'Enter your email address'
+
 export function ForgotPassword() {
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
@@ -27,6 +29,12 @@ export function ForgotPassword() {
 
   async function submit(event) {
     event.preventDefault()
+    if (email.trim() === '') {
+      setError(null)
+      setFieldErrors({ email: ENTER_EMAIL })
+      document.getElementById('email')?.focus()
+      return
+    }
     setBusy(true)
     setError(null)
     setFieldErrors({})

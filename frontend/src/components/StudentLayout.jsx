@@ -11,10 +11,7 @@ import { IconButton, IconLink } from './controls.jsx'
 import { ErrorBoundary } from './ErrorBoundary.jsx'
 import { PlatformBanner } from './PlatformBanner.jsx'
 import { ShellContext } from './shell.jsx'
-import { ASSISTANT, SITE_NAME, TABS, pageFor, titleOf } from '../routes.js'
-
-/** The product's name, which heads the sidebar (design-system.md §5). Left open by Decision 113(g). */
-const PRODUCT_NAME = 'Career Guidance Platform'
+import { ASSISTANT, PRODUCT_NAME, SITE_NAME, TABS, pageFor, titleOf } from '../routes.js'
 
 /**
  * Moves focus to the new screen's heading after a navigation (T-17), unless the student has already put it somewhere that outlived the

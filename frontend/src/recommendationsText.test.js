@@ -25,7 +25,7 @@ describe('the words the Recommendations screen adds (FR-04 Not output)', () => {
     // Decision 102 (R-4, N-5): the list is scored from the work the student wants, with what they bring deciding between close ones.
     expect(text.SUBTITLE).toBe(
       'Ranked from the work you said you want (your interest check, your profile, what you kept and the careers you marked), with ' +
-        'what you already bring deciding between close ones. Careers you set aside are left out. Route preferences and the limits ' +
+        'what you already bring deciding between close ones. Careers you set aside are left out. The ways in you would take and the limits ' +
         'you kept add notes.',
     )
   })

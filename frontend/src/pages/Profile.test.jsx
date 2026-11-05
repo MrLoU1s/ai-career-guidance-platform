@@ -52,7 +52,7 @@ describe('the Profile screen (FR-02, UC-02; Figure 4.15)', () => {
   it('shows the four groups, the hints with the API caps, and the notice from the rule file', async () => {
     open(respond(200, EMPTY_PROFILE))
     expect(await screen.findByRole('heading', { name: 'Your profile' })).toBeInTheDocument()
-    for (const name of ['Declared skills', 'Interests', 'Course history', 'Personal constraints']) {
+    for (const name of ['Skills', 'Interests', 'Course history', 'Limits on your plans']) {
       expect(group(name)).toBeInTheDocument()
     }
     expect(screen.getByText(`One skill per entry, up to ${LIMITS.maxSkillLength} characters. Up to ${LIMITS.maxSkills} skills.`)).toBeInTheDocument()
@@ -67,8 +67,8 @@ describe('the Profile screen (FR-02, UC-02; Figure 4.15)', () => {
   it('shows what is saved: entries, the programme, and the ticks', async () => {
     open(respond(200, SAVED_PROFILE))
     await screen.findByRole('heading', { name: 'Your profile' })
-    expect(within(group('Declared skills')).getByText('SQL')).toBeInTheDocument()
-    expect(within(group('Declared skills')).getByText('Excel dashboards')).toBeInTheDocument()
+    expect(within(group('Skills')).getByText('SQL')).toBeInTheDocument()
+    expect(within(group('Skills')).getByText('Excel dashboards')).toBeInTheDocument()
     expect(within(group('Interests')).getByText('Working with numbers')).toBeInTheDocument()
     expect(screen.getByLabelText('Programme')).toHaveValue('BBIT')
     expect(within(group('Course history')).getByText('Databases')).toBeInTheDocument()
@@ -79,8 +79,8 @@ describe('the Profile screen (FR-02, UC-02; Figure 4.15)', () => {
   it('has only the two ticks for constraints: no text field for them and no grade or mark field anywhere', async () => {
     open(respond(200, EMPTY_PROFILE))
     await screen.findByRole('heading', { name: 'Your profile' })
-    expect(within(group('Personal constraints')).queryAllByRole('textbox')).toHaveLength(0)
-    expect(within(group('Personal constraints')).getAllByRole('checkbox')).toHaveLength(2)
+    expect(within(group('Limits on your plans')).queryAllByRole('textbox')).toHaveLength(0)
+    expect(within(group('Limits on your plans')).getAllByRole('checkbox')).toHaveLength(2)
     expect(screen.queryByLabelText(/grade|mark|score|gpa/i)).not.toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/\b(grades?|marks?|gpa)\b/i)
   })
@@ -88,20 +88,20 @@ describe('the Profile screen (FR-02, UC-02; Figure 4.15)', () => {
   it('adds entries with the button or Enter and ignores a blank one', async () => {
     open(respond(200, EMPTY_PROFILE))
     await screen.findByRole('heading', { name: 'Your profile' })
-    await addTo('Declared skills', 'Add a skill', 'Python basics')
-    await userEvent.type(within(group('Declared skills')).getByLabelText('Add a skill'), 'Report writing{Enter}')
-    await addTo('Declared skills', 'Add a skill', '   ')
-    const chips = within(group('Declared skills')).getAllByRole('listitem').map((item) => item.textContent)
+    await addTo('Skills', 'Add a skill', 'Python basics')
+    await userEvent.type(within(group('Skills')).getByLabelText('Add a skill'), 'Report writing{Enter}')
+    await addTo('Skills', 'Add a skill', '   ')
+    const chips = within(group('Skills')).getAllByRole('listitem').map((item) => item.textContent)
     expect(chips).toEqual(['Python basics', 'Report writing'])
-    expect(within(group('Declared skills')).getByLabelText('Add a skill')).toHaveValue('')
+    expect(within(group('Skills')).getByLabelText('Add a skill')).toHaveValue('')
   })
 
   it('removes an entry', async () => {
     open(respond(200, SAVED_PROFILE))
     await screen.findByRole('heading', { name: 'Your profile' })
     await userEvent.click(screen.getByRole('button', { name: 'Remove SQL' }))
-    expect(within(group('Declared skills')).queryByText('SQL')).not.toBeInTheDocument()
-    expect(within(group('Declared skills')).getByText('Excel dashboards')).toBeInTheDocument()
+    expect(within(group('Skills')).queryByText('SQL')).not.toBeInTheDocument()
+    expect(within(group('Skills')).getByText('Excel dashboards')).toBeInTheDocument()
   })
 
   it('has no Save button: the whole profile saves itself a moment after the last change, and says Saved under the section last changed', async () => {
@@ -111,7 +111,7 @@ describe('the Profile screen (FR-02, UC-02; Figure 4.15)', () => {
     )
     await screen.findByRole('heading', { name: 'Your profile' })
     expect(screen.queryByRole('button', { name: /^Save/ })).not.toBeInTheDocument()
-    await addTo('Declared skills', 'Add a skill', 'SQL')
+    await addTo('Skills', 'Add a skill', 'SQL')
     await userEvent.type(screen.getByLabelText('Programme'), 'BBIT')
     expect(within(group('Course history')).queryByText('Saved')).not.toBeInTheDocument()
     expect(await within(group('Course history')).findByText('Saved')).toBeInTheDocument()
@@ -136,7 +136,7 @@ describe('the Profile screen (FR-02, UC-02; Figure 4.15)', () => {
     const fetchMock = open(respond(200, EMPTY_PROFILE), respond(200, { ...EMPTY_PROFILE, personalConstraints: ['avoid-exam'] }))
     await screen.findByRole('heading', { name: 'Your profile' })
     await userEvent.click(screen.getByLabelText(ROUTE_PREFERENCES[1].label))
-    expect(await within(group('Personal constraints')).findByText('Saved')).toBeInTheDocument()
+    expect(await within(group('Limits on your plans')).findByText('Saved')).toBeInTheDocument()
     expect(bodyOf(fetchMock, 1)).toEqual({
       declaredSkills: [],
       interests: [],
@@ -182,24 +182,24 @@ describe('the Profile screen (FR-02, UC-02; Figure 4.15)', () => {
       problem([{ field: 'declaredSkills[1]', message: `at most ${LIMITS.maxSkillLength} characters` }]),
     )
     await screen.findByRole('heading', { name: 'Your profile' })
-    await addTo('Declared skills', 'Add a skill', 'SQL')
-    await userEvent.click(within(group('Declared skills')).getByLabelText('Add a skill'))
+    await addTo('Skills', 'Add a skill', 'SQL')
+    await userEvent.click(within(group('Skills')).getByLabelText('Add a skill'))
     await userEvent.paste(tooLong) // pasted, so both entries are in before the profile saves itself
-    await userEvent.click(within(group('Declared skills')).getByRole('button', { name: 'Add' }))
+    await userEvent.click(within(group('Skills')).getByRole('button', { name: 'Add' }))
     expect(await screen.findByText(`“${'x'.repeat(30)}…”: at most 30 characters`)).toBeInTheDocument()
     expect(screen.queryByText('Saved')).not.toBeInTheDocument()
-    expect(within(group('Declared skills')).getAllByRole('listitem')).toHaveLength(2) // nothing lost
+    expect(within(group('Skills')).getAllByRole('listitem')).toHaveLength(2) // nothing lost
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it.each([
-    ['declaredSkills', 'Declared skills', 'at most 8 entries'],
+    ['declaredSkills', 'Skills', 'at most 8 entries'],
     ['interests', 'Interests', 'at most 5 entries'],
     ['courseHistory.courses', 'Course history', 'at most 6 entries'],
   ])('shows the server\'s count message for %s under its own group only', async (field, groupName, message) => {
     open(respond(200, EMPTY_PROFILE), problem([{ field, message }]))
     await screen.findByRole('heading', { name: 'Your profile' })
-    await addTo('Declared skills', 'Add a skill', 'SQL')
+    await addTo('Skills', 'Add a skill', 'SQL')
     expect(await within(group(groupName)).findByText(message)).toBeInTheDocument()
     expect(screen.getAllByText(message)).toHaveLength(1)
   })
@@ -223,8 +223,8 @@ describe('the Profile screen (FR-02, UC-02; Figure 4.15)', () => {
       ]),
     )
     await screen.findByRole('heading', { name: 'Your profile' })
-    await addTo('Declared skills', 'Add a skill', 'SQL')
-    expect(await within(group('Declared skills')).findByText(/must not be empty/)).toBeInTheDocument()
+    await addTo('Skills', 'Add a skill', 'SQL')
+    expect(await within(group('Skills')).findByText(/must not be empty/)).toBeInTheDocument()
     expect(within(group('Interests')).getByText('at most 5 entries')).toBeInTheDocument()
     expect(within(group('Course history')).getByText(/at most 40 characters/)).toBeInTheDocument()
   })

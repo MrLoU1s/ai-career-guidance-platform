@@ -32,7 +32,12 @@ export const coachingRunPath = (coachingRunId) => `${CV}/${coachingRunId}`
 export const cvVersionPath = (versionId) => `${CV}/versions/${versionId}`
 export const interviewPath = (sessionId) => `${INTERVIEW}/${sessionId}`
 
-/** The name every page carries in its tab's title: "Careers · Career Guidance". */
+/**
+ * The product's name, written once for the screens (the brand line, the sidebar's head) and its short form, which every page carries in its
+ * tab's title ("Careers · Career Guidance"). Decision 113(g) left the choice of a name to the wording layer; it is Muiyuro's, so this
+ * is the one place to change it (the emails' name is the backend's `AccountMailer`, the page's own title is `index.html`).
+ */
+export const PRODUCT_NAME = 'Career Guidance Platform'
 export const SITE_NAME = 'Career Guidance'
 
 /**

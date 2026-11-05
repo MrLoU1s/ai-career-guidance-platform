@@ -6,7 +6,7 @@
 
 export const SUBTITLE =
   'Ranked from the work you said you want (your interest check, your profile, what you kept and the careers you marked), with what ' +
-  'you already bring deciding between close ones. Careers you set aside are left out. Route preferences and the limits you kept add notes.'
+  'you already bring deciding between close ones. Careers you set aside are left out. The ways in you would take and the limits you kept add notes.'
 
 // T-15 (Sprint 8C.4, layer 6): what the screen says at its head; the subtitle above stays whole behind "How this works"
 export const SUBTITLE_SHORT = 'Ranked from the work you said you want, with what you already bring deciding between close ones.'
@@ -64,7 +64,7 @@ export const TAKE_HEADING = 'What it would take'
 export const NOT_SHOWN_LABEL = 'Skills it asks for that your profile does not show yet'
 export const EXPLAIN_LOADING = 'Writing this from what you have told the platform…'
 export const EXPLAIN_SOURCE =
-  "Written by the language model from your profile, what you kept and the career's record. The entry route is shown above as recorded."
+  "Written by the platform’s AI from your profile, what you kept and the career's record. The entry route is shown above as recorded."
 
 // T-09 (Sprint 8C.4, layer 5): the lists after the top careers, one at a time behind a segmented control.
 export const MORE_LISTS = 'More careers'

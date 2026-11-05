@@ -8,7 +8,7 @@ import { Link } from 'react-router'
 // is eased; a busy control keeps its width and refuses a second press (T-25). Focus is the page's one ring (index.css), never restyled.
 
 const base =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 text-body font-semibold ' +
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 py-2 text-body font-semibold ' +
   'transition-colors duration-(--duration-fast) ease-standard active:duration-0 ' +
   'disabled:cursor-not-allowed disabled:opacity-40 aria-busy:cursor-progress'
 

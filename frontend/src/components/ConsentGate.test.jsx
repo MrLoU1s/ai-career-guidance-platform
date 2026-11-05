@@ -42,6 +42,14 @@ describe('the re-consent screen (Decision 90; v2 plan 6.3)', () => {
     expect(screen.getByRole('button', { name: 'Agree and continue' })).toBeEnabled()
   })
 
+  it('opens on what has changed, and calls the statement the full statement, not a thing "before you create an account" (T-16)', async () => {
+    open({ 'GET /api/account/consent': reply(200, { version: 7, agreed: false }) })
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'What has changed' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'The full statement' })).toBeInTheDocument()
+    expect(screen.queryByText('Before you create an account')).not.toBeInTheDocument()
+  })
+
   it('keeps "Agree and continue" enabled and, pressed with the box unticked, says so under it and records nothing (T-03)', async () => {
     open({ 'GET /api/account/consent': reply(200, { version: 2, agreed: false }) })
     await screen.findByRole('heading', { name: RECONSENT_TITLE })

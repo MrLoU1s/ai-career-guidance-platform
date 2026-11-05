@@ -284,7 +284,7 @@ export function Profile() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <EntryGroup
           id="skills"
-          title="Declared skills"
+          title="Skills"
           entries={draft.declaredSkills}
           onChange={(entries) => edit({ declaredSkills: entries }, 'declaredSkills')}
           addLabel="Add a skill"
@@ -351,10 +351,10 @@ export function Profile() {
         </EntryGroup>
         <section aria-labelledby="constraints-title" className="flex flex-col gap-4 rounded-card bg-grouped p-6">
           <h2 id="constraints-title" className="text-title-2">
-            Personal constraints
+            Limits on your plans
           </h2>
           <fieldset className="flex flex-col gap-2">
-            <legend className="sr-only">Route preferences</legend>
+            <legend className="sr-only">Ways in you would take</legend>
             {ROUTE_PREFERENCES.map((preference) => (
               <label key={preference.id} htmlFor={`preference-${preference.id}`} className={choiceRowClass}>
                 <Checkbox

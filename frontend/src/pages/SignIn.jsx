@@ -16,6 +16,8 @@ import { describe } from '../errors.js'
 import { deletionDate } from '../components/AccountDeletionPanel.jsx'
 import { Button, Checkbox, choiceRowClass } from '../components/controls.jsx'
 
+export const ENTER_EMAIL = 'Enter your email address'
+export const ENTER_PASSWORD = 'Enter your password'
 export const RESTORE_ACCOUNT = 'Restore my account'
 export const restoreQuestion = (date) => `This account is due to be deleted on ${date}. Restore it to sign in.`
 
@@ -38,6 +40,20 @@ export function SignIn() {
 
   async function submit(event) {
     event.preventDefault()
+    // an empty field is said beside it, in plain words, before anything is sent (T-16, W-03: not the validator's "must not be blank")
+    const missing = {}
+    if (email.trim() === '') {
+      missing.email = ENTER_EMAIL
+    }
+    if (password === '') {
+      missing.password = ENTER_PASSWORD
+    }
+    if (Object.keys(missing).length > 0) {
+      setError(null)
+      setFieldErrors(missing)
+      document.getElementById(missing.email ? 'email' : 'password')?.focus()
+      return
+    }
     setBusy(true)
     setError(null)
     setFieldErrors({})

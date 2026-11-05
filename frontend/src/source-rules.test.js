@@ -123,6 +123,21 @@ describe('source rules', () => {
     expect(found).toEqual([])
   })
 
+  // the wording table of Sprint 8C.4's last layer (design-system.md §9, §22): one name for a thing, no name from inside the system. The
+  // consent statement's own sentences are the version's text and keep the words they were agreed in.
+  it.each([
+    ['"Declared skills"', /Declared skills/],
+    ['"Personal constraints"', /Personal constraints/],
+    ['"Route preferences" as a name on a screen', /Route preferences/],
+    ['"Add to my CV" for what adds to the record', /'Add to my CV'/],
+    ['"Conversation of" as a conversation title', /`Conversation of/],
+    ['the validator’s "must not be blank"', /must not be blank/],
+    ['capitals set in CSS for a heading', /uppercase/],
+    ['"From your answers to"', /From your answers to/],
+  ])('keeps the words wording removed out of the screens: %s', (_name, pattern) => {
+    expect(scripts.filter((file) => pattern.test(file.text)).map((file) => file.name)).toEqual([])
+  })
+
   it.each([
     ['HTML from the model', /dangerouslySetInnerHTML/],
     ['transition-all', /\btransition-all\b/],

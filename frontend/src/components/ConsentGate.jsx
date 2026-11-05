@@ -10,11 +10,15 @@ import { MissingNote, useMissing } from './missing.jsx'
 import { Brand, ErrorMessage, PrimaryButton, cardClass, secondaryButtonClass } from './ui.jsx'
 
 export const RECONSENT_TITLE = 'The consent statement has changed'
-// Version 7 (Decision 112(b)): what changed is said in one sentence; the rest of the statement is as before.
+// Version 7 (Decision 112(b)): what changed is said in one sentence under "What has changed"; the rest of the statement is as before. The
+// card cannot say it per version a student missed: the server tells it only whether the student has agreed to the current one (T-16).
+export const RECONSENT_CHANGED_HEADING = 'What has changed'
+export const RECONSENT_CHANGED =
+  'You can now delete your account yourself. The statement says when a deleted account goes, and that copies of the database keep ' +
+  'its data for up to 30 days.'
 export const RECONSENT_INTRO =
-  'The statement below has changed: you can now delete your account yourself, and it says when a deleted account goes and ' +
-  'that copies of the database keep data for up to 30 days. Please read it and agree to continue. Your account and everything ' +
-  'saved in it are as you left them.'
+  'Read the statement below and agree to continue. Your account and everything saved in it are as you left them.'
+export const RECONSENT_STATEMENT_TITLE = 'The full statement'
 
 /**
  * Holds back the student screens until the signed-in student has agreed to the current consent statement (v2 plan 6.3).
@@ -66,11 +70,17 @@ export function ConsentGate({ children }) {
         <Brand />
         <form noValidate onSubmit={accept} className={cardClass}>
           <h1 className="text-title-1">{RECONSENT_TITLE}</h1>
+          <section aria-labelledby="reconsent-changed" className="flex flex-col gap-2">
+            <h2 id="reconsent-changed" className="text-title-2">
+              {RECONSENT_CHANGED_HEADING}
+            </h2>
+            <p>{RECONSENT_CHANGED}</p>
+          </section>
           <p>{RECONSENT_INTRO}</p>
           <div aria-live="polite">
             <ErrorMessage>{error}</ErrorMessage>
           </div>
-          <ConsentStatement id="reconsent-statement" titleId="reconsent-title" />
+          <ConsentStatement id="reconsent-statement" titleId="reconsent-title" title={RECONSENT_STATEMENT_TITLE} />
           <div className="flex flex-col gap-2">
             <label htmlFor="reconsent" className={choiceRowClass}>
               <Checkbox

@@ -29,6 +29,21 @@ async function signIn({ keep = false } = {}) {
 }
 
 describe('sign-in (FR-01; Figure 4.9)', () => {
+  it('says what is missing beside an empty field, in plain words, and sends nothing (T-16, W-03)', async () => {
+    const fetchMock = stubFetch(200, {})
+    render(
+      <MemoryRouter initialEntries={['/sign-in']}>
+        <App />
+      </MemoryRouter>,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByText('Enter your email address')).toBeInTheDocument()
+    expect(screen.getByText('Enter your password')).toBeInTheDocument()
+    expect(screen.getByLabelText('Email')).toHaveFocus()
+    expect(screen.queryByText(/must not be/)).not.toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('sends keepSignedIn and lands a student on the assistant, token in sessionStorage', async () => {
     const fetchMock = stubFetch(200, { accessToken: 't1', tokenType: 'Bearer', expiresAt: future, role: 'STUDENT' })
     await signIn()
