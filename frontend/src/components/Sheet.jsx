@@ -57,7 +57,7 @@ export function Sheet({ title, onClose, initialFocus = null, children }) {
   }
 
   return createPortal(
-    <div data-design="v2" className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" onKeyDown={onKeyDown}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" onKeyDown={onKeyDown}>
       <div
         aria-hidden="true"
         onClick={onClose}

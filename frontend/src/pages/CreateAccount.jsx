@@ -48,7 +48,7 @@ export function CreateAccount() {
     return (
       <PublicPage wide>
         <section className={cardClass}>
-          <h1 className="text-3xl">Check your email</h1>
+          <h1 className="text-title-1">Check your email</h1>
           <p role="status">{REGISTER_CONFIRMATION}</p>
           <ResendButton onResend={() => register(email, true)} />
           <TextLink to="/sign-in">Back to sign in</TextLink>
@@ -60,7 +60,7 @@ export function CreateAccount() {
   return (
     <PublicPage wide>
       <form noValidate onSubmit={submit} className={cardClass}>
-        <h1 className="text-3xl">Create an account</h1>
+        <h1 className="text-title-1">Create an account</h1>
         <div aria-live="polite">
           <ErrorMessage>{error}</ErrorMessage>
         </div>
@@ -93,7 +93,7 @@ export function CreateAccount() {
               aria-describedby={
                 fieldErrors.consentAccepted ? 'consent-statement consent-error' : 'consent-statement'
               }
-              className="mt-1 size-4 shrink-0 accent-primary"
+              className="mt-1 size-4 shrink-0 accent-action"
             />
             {CONSENT_CHECKBOX_LABEL}
           </label>

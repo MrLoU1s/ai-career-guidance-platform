@@ -2,6 +2,7 @@ import { LogOut, ShieldCheck } from 'lucide-react'
 
 import { useAuth } from '../auth/AuthContext.jsx'
 import { PublicPage, TextLink, cardClass } from '../components/ui.jsx'
+import { buttonClass } from '../components/controls.jsx'
 
 // The administrator's landing page (screen S5 as changed by Decision 55). Decision 54 gives the administrator
 // screens for the existing use cases UC-07 to UC-10. Accounts and Personal data (task 5.12) and the careers and
@@ -31,27 +32,27 @@ export function AdminHome() {
   return (
     <PublicPage wide>
       <section className={cardClass}>
-        <h1 className="flex items-center gap-2 text-3xl">
-          <ShieldCheck aria-hidden="true" className="size-8 text-primary" />
+        <h1 className="flex items-center gap-2 text-title-1">
+          <ShieldCheck aria-hidden="true" strokeWidth={1.75} className="size-[1em] shrink-0" />
           Signed in as an administrator
         </h1>
-        <p className="text-muted-ink">{ADMIN_INTRO}</p>
-        <ul className="flex flex-col divide-y divide-border-tint border-y border-border-tint">
+        <p className="text-text-secondary">{ADMIN_INTRO}</p>
+        <ul className="flex flex-col divide-y divide-separator border-y border-separator">
           {ADMIN_SECTIONS.map((section) => (
             <li key={section.title} className="flex flex-col gap-2 py-4">
-              <span className="font-heading text-xl">
+              <span className="text-headline">
                 <TextLink to={section.path}>{section.title}</TextLink>
               </span>
-              <span className="text-muted-ink">{section.description}</span>
+              <span className="text-text-secondary">{section.description}</span>
             </li>
           ))}
         </ul>
         <button
           type="button"
           onClick={() => signOut()}
-          className="flex items-center gap-2 self-start rounded-lg border border-primary px-4 py-2 text-ink transition duration-200 hover:bg-muted-bg"
+          className={buttonClass('secondary', 'self-start')}
         >
-          <LogOut aria-hidden="true" className="size-5 text-primary" />
+          <LogOut aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
           Sign out
         </button>
       </section>

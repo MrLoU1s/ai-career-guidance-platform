@@ -7,11 +7,12 @@ import { PicturePanel } from '../components/PicturePanel.jsx'
 import { MemoryPanel } from '../components/MemoryPanel.jsx'
 import { SessionsPanel } from '../components/SessionsPanel.jsx'
 import { AccountDeletionPanel } from '../components/AccountDeletionPanel.jsx'
-import { ErrorMessage, FieldError, PrimaryButton, inputClass } from '../components/ui.jsx'
+import { ErrorMessage, FieldError, PrimaryButton, inputClass, noteClass } from '../components/ui.jsx'
 import { ASPIRATION_CONSENT, ASPIRATION_HINT, ASPIRATION_TITLE } from '../aspiration.js'
 import { describe } from '../errors.js'
 import { PROFILE_LIMITS as LIMITS } from '../profileLimits.js'
 import { PROFILE_NOTICE, ROUTE_PREFERENCES } from '../routePreferences.js'
+import { buttonClass } from '../components/controls.jsx'
 
 const EMPTY = { declaredSkills: [], interests: [], programme: '', courses: [], personalConstraints: [], aspiration: '' }
 
@@ -129,19 +130,19 @@ export function Profile() {
 
   if (load === 'loading') {
     return (
-      <p role="status" className="text-muted-ink">
+      <p role="status" className="text-text-secondary">
         Loading your profile…
       </p>
     )
   }
   if (load === 'failed') {
     return (
-      <div className="flex max-w-xl flex-col items-start gap-4">
+      <div className="flex max-w-reading flex-col items-start gap-4">
         <ErrorMessage>{loadError}</ErrorMessage>
         <button
           type="button"
           onClick={fetchProfile}
-          className="rounded-lg border border-primary px-4 py-2 font-semibold text-ink transition duration-150 hover:bg-muted-bg"
+          className={buttonClass('secondary')}
         >
           Try again
         </button>
@@ -163,9 +164,9 @@ export function Profile() {
     <div className="flex flex-col gap-6">
       <form noValidate onSubmit={submit} className="flex flex-col gap-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex max-w-2xl flex-col gap-2">
-            <h1 className="text-3xl">Your profile</h1>
-            <p className="text-muted-ink">
+          <div className="flex max-w-content flex-col gap-2">
+            <h1 className="text-title-1">Your profile</h1>
+            <p className="text-text-secondary">
               Write these in your own words. Recommendations need at least a programme and one skill {'—'} less than
               that still saves.
             </p>
@@ -176,12 +177,12 @@ export function Profile() {
         </div>
         <div aria-live="polite" className="flex flex-col gap-2">
           <ErrorMessage>{error}</ErrorMessage>
-          {saved && <p role="status" className="rounded-lg bg-muted-bg px-4 py-2">Profile saved.</p>}
+          {saved && <p role="status" className={noteClass}>Profile saved.</p>}
           {elsewhere.map(([field, message]) => (
             <FieldError key={field}>{`${field}: ${message}`}</FieldError>
           ))}
         </div>
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <EntryGroup
             id="skills"
             title="Declared skills"
@@ -225,7 +226,7 @@ export function Profile() {
                 aria-describedby={`programme-hint${fieldErrors['courseHistory.programme'] ? ' programme-error' : ''}`}
                 className={inputClass}
               />
-              <p id="programme-hint" className="text-muted-ink">
+              <p id="programme-hint" className="text-text-secondary">
                 Programme needed for recommendations. Up to {LIMITS.maxProgrammeLength} characters.
               </p>
               <FieldError id="programme-error">{fieldErrors['courseHistory.programme']}</FieldError>
@@ -233,9 +234,9 @@ export function Profile() {
           </EntryGroup>
           <section
             aria-labelledby="constraints-title"
-            className="flex flex-col gap-4 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft"
+            className="flex flex-col gap-4 rounded-card bg-grouped p-6"
           >
-            <h2 id="constraints-title" className="text-xl">
+            <h2 id="constraints-title" className="text-title-2">
               Personal constraints
             </h2>
             <fieldset className="flex flex-col gap-2">
@@ -247,13 +248,13 @@ export function Profile() {
                     type="checkbox"
                     checked={draft.personalConstraints.includes(preference.id)}
                     onChange={(event) => togglePreference(preference.id, event.target.checked)}
-                    className="mt-1 size-4 shrink-0 accent-primary"
+                    className="mt-1 size-4 shrink-0 accent-action"
                   />
                   {preference.label}
                 </label>
               ))}
             </fieldset>
-            <p className="text-muted-ink">{PROFILE_NOTICE}</p>
+            <p className="text-text-secondary">{PROFILE_NOTICE}</p>
             <div aria-live="polite" className="flex flex-col gap-2">
               <FieldError>{preferences.list}</FieldError>
               {Object.entries(preferences.entries).map(([index, message]) => (
@@ -261,8 +262,8 @@ export function Profile() {
               ))}
             </div>
           </section>
-          <section className="flex flex-col gap-3 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft lg:col-span-2">
-            <h2 className="text-xl">
+          <section className="flex flex-col gap-3 rounded-card bg-grouped p-6 lg:col-span-2">
+            <h2 className="text-title-2">
               <label htmlFor="aspiration">{ASPIRATION_TITLE}</label>
             </h2>
             <textarea
@@ -274,10 +275,10 @@ export function Profile() {
               aria-describedby={`aspiration-hint aspiration-consent${aspirationError ? ' aspiration-error' : ''}`}
               className={inputClass}
             />
-            <p id="aspiration-hint" className="text-muted-ink">
+            <p id="aspiration-hint" className="text-text-secondary">
               {ASPIRATION_HINT} Up to {LIMITS.maxAspirationLength} characters; {draft.aspiration.length} so far.
             </p>
-            <p id="aspiration-consent" className="text-muted-ink">
+            <p id="aspiration-consent" className="text-text-secondary">
               {ASPIRATION_CONSENT}
             </p>
             <FieldError id="aspiration-error">{aspirationError}</FieldError>

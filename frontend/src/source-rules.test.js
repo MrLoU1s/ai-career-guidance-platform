@@ -1,8 +1,9 @@
 // Rules about the source itself, checked on every test run rather than by a one-off grep:
 // - nothing but src/api.js calls fetch (AGENTS.md section 8; the specification rule R1);
 // - no backend address is compiled in, and no third-party host is referenced (same origin; NFR-06);
-// - no raw colour class (design-system.md: semantic tokens only; never blue-600);
-// - no font but the contract's (Decision 115: the system font, else Inter) and, until 8C.4's tokens layer, Lexend and Source Sans 3;
+// - every design value is one of the contract's tokens (design-system.md, hard constraint 1; since 8C.4's tokens layer): no raw colour
+//   class or colour value, no font but the contract's, no type size, weight, radius, shadow, width, easing or duration outside its scale,
+//   no spacing outside its seven steps, the old tokens gone;
 // - nothing from the contract's banned list that a search can find (design-system.md §10).
 
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -15,19 +16,33 @@ function sourceFiles(dir = SRC) {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name)
     if (statSync(path).isDirectory()) {
-      return sourceFiles(path)
+      return name === 'node_modules' ? [] : sourceFiles(path)
     }
     return /\.(jsx?|css)$/.test(name) && !/\.test\.jsx?$/.test(name) ? [path] : []
   })
 }
 
+// every file with its comments taken out, so a rule is not tripped by the words of a comment ("no shadow", "Lexend left")
+const uncomment = (text) => text.replace(/\/\*[\s\S]*?\*\/|(?<![:'"`\\])\/\/.*$/gm, '')
 const files = sourceFiles().map((path) => ({
   name: relative(SRC, path).replaceAll('\\', '/'),
-  text: readFileSync(path, 'utf8'),
+  text: uncomment(readFileSync(path, 'utf8')),
 }))
+const scripts = files.filter((file) => !file.name.endsWith('.css'))
 
 const PALETTE =
   'slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose'
+
+// a utility, with any variants in front of it (hover:, lg:, in-[…]:), standing alone as a word of a class string
+const utility = (body) => new RegExp(`(?<![\\w-])(?:[\\w[\\].=-]+:)*${body}(?![\\w-])`)
+
+/** Each offending file with the first match in it, so a failure names what to change. */
+function offenders(list, pattern) {
+  return list.flatMap((file) => {
+    const match = file.text.match(pattern)
+    return match ? [`${file.name}: ${match[0]}`] : []
+  })
+}
 
 describe('source rules', () => {
   it('finds the source files', () => {
@@ -42,23 +57,70 @@ describe('source rules', () => {
   it('compiles in no absolute URL: no backend address, no font or script host', () => {
     // preview/ is the development-only preview of Sprint 8C.3 (App.jsx, behind import.meta.env.DEV): never in a production build, and
     // its web sources carry the addresses the search returned, as a stored answer does
-    const offenders = files
+    const found = files
       .filter((file) => !file.name.startsWith('preview/') && /https?:\/\//.test(file.text))
       .map((file) => file.name)
-    expect(offenders).toEqual([])
+    expect(found).toEqual([])
   })
 
-  it('uses no raw colour class', () => {
-    const pattern = new RegExp(`\\b(?:bg|text|border|ring|outline|fill|stroke|divide|from|to|via|shadow|accent)-(?:${PALETTE})-\\d{2,3}\\b`)
-    const offenders = files.filter((file) => pattern.test(file.text)).map((file) => file.name)
-    expect(offenders).toEqual([])
+  it('uses no raw colour class and no colour value outside the tokens in index.css', () => {
+    const palette = new RegExp(`\\b(?:bg|text|border|ring|outline|fill|stroke|divide|from|to|via|shadow|accent)-(?:${PALETTE})-\\d{2,3}\\b`)
+    expect(offenders(files, palette)).toEqual([])
+    expect(offenders(scripts, /(?<![\w/&])#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/)).toEqual([])
   })
 
-  it("names no font but the contract's (the system font, else Inter) and the two it replaces, and calls no font host", () => {
+  it('names none of the tokens the contract replaced (Decision 18: teal, amber, tint, ink and the rest)', () => {
+    const old = utility('(?:bg|text|border|ring|outline|divide|accent|fill|stroke|from|to|via|placeholder)-(?:primary|secondary|accent|on-accent|tint|ink|surface|muted-bg|muted-ink|border-tint|destructive)')
+    expect(offenders(scripts, old)).toEqual([])
+    expect(offenders(files, /--color-(?:primary|secondary|accent|on-accent|tint|ink|surface|muted-bg|muted-ink|border-tint|destructive)\b/)).toEqual([])
+    expect(offenders(files, /\bshadow-soft\b|\bfont-(?:heading|body)\b|data-design=/)).toEqual([])
+  })
+
+  it("names no font but the contract's (the system font, else Inter; two document faces), and calls no font host", () => {
     // Inter is named only where the contract puts it: the font stack in index.css and its self-hosted package in main.jsx
     const allowed = (text) => text.replaceAll('"Inter Variable"', '').replaceAll('@fontsource-variable/inter', '')
-    const offenders = files.filter((file) => /\bInter\b|googleapis|gstatic/.test(allowed(file.text))).map((file) => file.name)
-    expect(offenders).toEqual([])
+    expect(files.filter((file) => /\bInter\b|googleapis|gstatic/.test(allowed(file.text))).map((file) => file.name)).toEqual([])
+    expect(offenders(files, /Lexend|Source Sans|source-sans|@fontsource\/(?!variable)/i)).toEqual([])
+    // a face is chosen by token only: no inline font-family and no arbitrary font class
+    expect(offenders(scripts, /\bfontFamily\b|(?<![\w-])font-\[/)).toEqual([])
+  })
+
+  it.each([
+    ['a type size outside Apple\'s text styles', utility('text-(?:xs|sm|base|lg|\\d?xl)')],
+    ['a light, thin, medium or black weight', utility('font-(?:thin|extralight|light|medium|extrabold|black)')],
+    ['a radius outside control, card and full', utility('rounded(?:-(?:[tblrse]|tl|tr|bl|br|ss|se|es|ee))?(?:-(?:none|xs|sm|md|lg|xl|2xl|3xl|4xl))?')],
+    ['a shadow but the float shadow', utility('shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl|inner|\\[[^\\]]*\\]))?')],
+    ['a width outside reading, content and wide', utility('(?:max-w|min-w|w)-(?:3xs|2xs|xs|sm|md|lg|xl|[2-7]xl|prose)')],
+    ['an easing but standard and exit', utility('ease-(?:in|out|in-out|linear)')],
+    ['a duration in milliseconds (the two tokens, or 0 for a press)', utility('duration-(?!0(?![\\w-]))\\d+')],
+    ['a transition of every property', utility('transition')],
+    ['capitals or tracking set by hand', utility('(?:uppercase|lowercase|capitalize|tracking-[\\w[\\].-]+|leading-[\\w[\\].-]+)')],
+    ['a screen height in vh (min-h-dvh, T-19)', /(?<![\w-])(?:[\w[\].=-]+:)*(?:min-h|h|max-h)-screen(?![\w-])|\b\d+vh\b/],
+  ])('uses only the contract\'s tokens: no %s', (_name, pattern) => {
+    expect(offenders(scripts, pattern)).toEqual([])
+  })
+
+  it('spaces only by the seven steps of 4, 8, 12, 16, 24, 32 and 48 px (design-system.md §4.1)', () => {
+    const steps = /(?<![\w-])(?:[\w[\].=-]+:)*-?(?:p[xytblrse]?|m[xytblrse]?|gap(?:-[xy])?|space-[xy]|inset(?:-[xy])?|top|bottom|left|right|start|end|scroll-[mp][xytblrse]?)-(\d+(?:\.\d+)?|px|\[[^\]]*\])(?![\w-])/g
+    const allowed = new Set(['0', '1', '2', '3', '4', '6', '8', '12'])
+    const found = scripts.flatMap((file) =>
+      [...file.text.matchAll(steps)]
+        // a safe-area inset is the device's own value, not a step (design-system.md §5)
+        .filter(([, value]) => !allowed.has(value) && !/^\[env\(safe-area-inset-[a-z]+\)\]$/.test(value))
+        .map(([match]) => `${file.name}: ${match}`),
+    )
+    expect(found).toEqual([])
+  })
+
+  it('never sets red or a control edge on the pressed grey (design-system.md §2.3, rule 1: 4.4:1 and 3.0:1 there)', () => {
+    const strings = scripts.flatMap((file) =>
+      [...file.text.matchAll(/(['"`])((?:(?!\1)[^\\\n]|\\.)*)\1/g)].map(([, , body]) => ({ name: file.name, body })),
+    )
+    const found = strings
+      .filter(({ body }) => /(?<![\w-])(?:[\w-]+:)*(?:text|border)-(?:danger|edge)(?![\w-])/.test(body))
+      .filter(({ body }) => /(?<![\w-])(?:[\w-]+:)*bg-fill(?![\w-])/.test(body))
+      .map(({ name, body }) => `${name}: ${body}`)
+    expect(found).toEqual([])
   })
 
   it.each([
@@ -68,6 +130,7 @@ describe('source rules', () => {
     ['blur or a translucent bar', /\bbackdrop-blur|\bbackdrop-filter/],
     ['a gradient', /\bbg-(?:linear|radial|conic)-|\bbg-gradient-/],
     ['a sparkle icon', /\bSparkles?\b/],
+    ['dots as the only sign of thinking', /\banimate-(?:pulse|bounce|ping)\b/],
   ])('uses nothing from the banned list: %s', (_name, pattern) => {
     expect(files.filter((file) => pattern.test(file.text)).map((file) => file.name)).toEqual([])
   })

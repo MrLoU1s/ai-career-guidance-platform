@@ -30,7 +30,7 @@ import {
   MEMORY_UNAVAILABLE_KEPT,
   sourceLabel,
 } from '../memoryText.js'
-import { ErrorMessage, destructiveButtonClass, secondaryButtonClass } from './ui.jsx'
+import { ErrorMessage, destructiveButtonClass, inputClass, secondaryButtonClass } from './ui.jsx'
 
 /**
  * "What I remember about you" (v2 plan 6.9, item 3.5; Decision 93), on the Profile screen and linked from the chat as
@@ -103,7 +103,7 @@ export function MemoryPanel() {
   function row(note) {
     const isEditing = editing?.id === note.id
     return (
-      <li key={note.id} className="flex flex-col gap-2 rounded-xl border border-border-tint bg-tint px-4 py-2">
+      <li key={note.id} className="flex flex-col gap-2 py-3">
         {isEditing ? (
           <form
             className="flex flex-col gap-2"
@@ -112,7 +112,7 @@ export function MemoryPanel() {
               act(() => editNote(note.id, editing.text))
             }}
           >
-            <label htmlFor={`memory-edit-${note.id}`} className="text-sm text-muted-ink">
+            <label htmlFor={`memory-edit-${note.id}`} className="text-subhead text-text-secondary">
               {MEMORY_EDIT_LABEL}
             </label>
             <textarea
@@ -121,7 +121,7 @@ export function MemoryPanel() {
               maxLength={400}
               rows={2}
               onChange={(event) => setEditing({ id: note.id, text: event.target.value })}
-              className="w-full rounded-lg border border-border-tint bg-surface px-3 py-2"
+              className={inputClass}
             />
             <div className="flex flex-wrap gap-2">
               <button type="submit" disabled={busy || editing.text.trim() === ''} className={secondaryButtonClass}>
@@ -135,7 +135,7 @@ export function MemoryPanel() {
         ) : (
           <div className="flex min-w-0 flex-col">
             <span className="break-words">{note.content}</span>
-            <span className="text-sm text-muted-ink">{sourceLabel(note)}</span>
+            <span className="text-subhead text-text-secondary">{sourceLabel(note)}</span>
           </div>
         )}
         {!isEditing && (
@@ -176,14 +176,14 @@ export function MemoryPanel() {
       id="memory"
       ref={section}
       aria-labelledby="memory-title"
-      className="flex flex-col gap-4 rounded-2xl border border-border-tint bg-surface p-4 shadow-soft sm:p-6"
+      className="flex flex-col gap-4 rounded-card bg-grouped p-4 sm:p-6"
     >
-      <h2 id="memory-title" className="text-xl">
+      <h2 id="memory-title" className="text-title-2">
         {MEMORY_TITLE}
       </h2>
-      <p className="text-muted-ink">{MEMORY_INTRO}</p>
+      <p className="text-text-secondary">{MEMORY_INTRO}</p>
       {memory.state === 'loading' && (
-        <p role="status" className="text-muted-ink">
+        <p role="status" className="text-text-secondary">
           {MEMORY_LOADING}
         </p>
       )}
@@ -203,13 +203,13 @@ export function MemoryPanel() {
                 checked={memory.enabled}
                 disabled={busy}
                 onChange={(event) => toggle(event.target.checked)}
-                className="mt-1 size-4 shrink-0 accent-primary"
+                className="mt-1 size-4 shrink-0 accent-action"
               />
               {MEMORY_SWITCH}
             </label>
           )}
           {memory.available && confirming === 'off' && (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted-bg px-4 py-2">
+            <div className="flex flex-wrap items-center gap-2">
               <p className="grow">{MEMORY_OFF_WARNING}</p>
               <button type="button" disabled={busy} onClick={() => act(() => setMemorySwitch(false))} className={destructiveButtonClass}>
                 {MEMORY_OFF_CONFIRM}
@@ -220,13 +220,13 @@ export function MemoryPanel() {
             </div>
           )}
           {memory.available && memory.notes.length === 0 && (
-            <p className="text-muted-ink">{memory.enabled ? MEMORY_EMPTY : MEMORY_OFF_EMPTY}</p>
+            <p className="text-text-secondary">{memory.enabled ? MEMORY_EMPTY : MEMORY_OFF_EMPTY}</p>
           )}
           {pending.length > 0 && (
             <div className="flex flex-col gap-2">
-              <h3 className="text-lg">{MEMORY_PENDING_HEADING}</h3>
-              <p className="text-sm text-muted-ink">{MEMORY_PENDING_INTRO}</p>
-              <ul aria-label={MEMORY_PENDING_HEADING} className="flex flex-col gap-2">
+              <h3 className="text-title-3">{MEMORY_PENDING_HEADING}</h3>
+              <p className="text-subhead text-text-secondary">{MEMORY_PENDING_INTRO}</p>
+              <ul aria-label={MEMORY_PENDING_HEADING} className="flex flex-col divide-y divide-separator">
                 {pending.map(row)}
               </ul>
             </div>
@@ -236,8 +236,8 @@ export function MemoryPanel() {
             return (
               items.length > 0 && (
                 <div key={kind} className="flex flex-col gap-2">
-                  <h3 className="text-lg">{heading}</h3>
-                  <ul aria-label={heading} className="flex flex-col gap-2">
+                  <h3 className="text-title-3">{heading}</h3>
+                  <ul aria-label={heading} className="flex flex-col divide-y divide-separator">
                     {items.map(row)}
                   </ul>
                 </div>
@@ -246,9 +246,9 @@ export function MemoryPanel() {
           })}
           {retired.length > 0 && (
             <details className="flex flex-col gap-2">
-              <summary className="cursor-pointer text-lg">{MEMORY_RETIRED_HEADING}</summary>
-              <p className="text-sm text-muted-ink">{MEMORY_RETIRED_INTRO}</p>
-              <ul aria-label={MEMORY_RETIRED_HEADING} className="mt-2 flex flex-col gap-2">
+              <summary className="cursor-pointer text-headline">{MEMORY_RETIRED_HEADING}</summary>
+              <p className="text-subhead text-text-secondary">{MEMORY_RETIRED_INTRO}</p>
+              <ul aria-label={MEMORY_RETIRED_HEADING} className="mt-2 flex flex-col divide-y divide-separator">
                 {retired.map(row)}
               </ul>
             </details>
@@ -261,7 +261,7 @@ export function MemoryPanel() {
             </div>
           )}
           {confirming === 'clear' && (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted-bg px-4 py-2">
+            <div className="flex flex-wrap items-center gap-2">
               <p className="grow">{MEMORY_CLEAR_WARNING}</p>
               <button type="button" disabled={busy} onClick={() => act(clearNotes)} className={destructiveButtonClass}>
                 {MEMORY_CLEAR_CONFIRM}

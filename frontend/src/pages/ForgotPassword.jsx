@@ -44,7 +44,7 @@ export function ForgotPassword() {
     return (
       <PublicPage>
         <section className={cardClass}>
-          <h1 className="text-3xl">Check your email</h1>
+          <h1 className="text-title-1">Check your email</h1>
           <p role="status">{RESET_CONFIRMATION}</p>
           <ResendButton onResend={() => requestPasswordReset(email)} />
           <TextLink to="/sign-in">Back to sign in</TextLink>
@@ -57,8 +57,8 @@ export function ForgotPassword() {
     <PublicPage>
       <form noValidate onSubmit={submit} className={cardClass}>
         <div className="flex flex-col gap-2">
-          <h1 className="text-3xl">Reset your password</h1>
-          <p className="text-muted-ink">Enter your account's email address and we will send you a link.</p>
+          <h1 className="text-title-1">Reset your password</h1>
+          <p className="text-text-secondary">Enter your account's email address and we will send you a link.</p>
         </div>
         <div aria-live="polite">
           <ErrorMessage>{error}</ErrorMessage>

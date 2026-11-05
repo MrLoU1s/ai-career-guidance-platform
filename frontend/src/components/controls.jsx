@@ -12,14 +12,16 @@ const base =
 const KINDS = {
   // the view's one filled action
   primary: 'bg-action text-on-action active:bg-action-pressed',
-  // a quieter action: grouped fill, action label (5.1:1 on grouped)
-  secondary: 'bg-grouped text-action active:bg-fill',
+  // a quieter action: grouped fill, action label (5.1:1 on grouped); inside a grouped surface (a card) it takes the page's fill instead, so
+  // it keeps its shape wherever it sits (since 8C.4's tokens layer, which moved every older screen's buttons onto this one)
+  secondary: 'bg-grouped text-action active:bg-fill in-[.bg-grouped]:bg-page',
   // a secondary action on a grouped surface (a card): page fill, action label (5.6:1)
   'secondary-on-grouped': 'bg-page text-action active:bg-fill',
   // words only
   plain: 'bg-transparent text-action active:bg-fill',
-  // a destructive action's label (4.9:1 on grouped); the filled confirming button of a sheet comes with the primitives layer
-  destructive: 'bg-grouped text-danger active:bg-fill',
+  // a destructive action's label (4.9:1 on grouped); pressed, the red fill with a white label (5.4:1), because red on the pressed grey is
+  // 4.4:1 and red never sits on fill (design-system.md §2.3, rule 1). The filled confirming button of a sheet comes with the primitives layer
+  destructive: 'bg-grouped text-danger active:bg-danger active:text-on-action in-[.bg-grouped]:bg-page',
 }
 
 export function buttonClass(kind = 'secondary', extra = '') {

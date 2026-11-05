@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 import { continueAfterInterestCheck, nextInterestQuestion, saveInterestResult } from '../api.js'
-import { ErrorMessage, PrimaryButton, secondaryButtonClass } from '../components/ui.jsx'
+import { ErrorMessage, PrimaryButton, inputClass, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import {
   ACTIVITY_LEAD,
@@ -309,17 +309,17 @@ export function InterestCheck() {
     <div aria-live="polite">
       <ErrorMessage>{error}</ErrorMessage>
       {busy === 'question' && (
-        <p role="status" className="text-muted-ink">
+        <p role="status" className="text-text-secondary">
           {WRITING}
         </p>
       )}
       {busy === 'sayback' && (
-        <p role="status" className="text-muted-ink">
+        <p role="status" className="text-text-secondary">
           {SAYING_BACK}
         </p>
       )}
       {busy === 'saving' && (
-        <p role="status" className="text-muted-ink">
+        <p role="status" className="text-text-secondary">
           {SAVING}
         </p>
       )}
@@ -340,8 +340,8 @@ export function InterestCheck() {
         : [...pending.choices.map((label, i) => ({ value: i, label })), { value: 'unsure', label: NOT_SURE }]
 
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
-      <h1 className="text-3xl">{CHECK_HEADING}</h1>
+    <div className="flex max-w-content flex-col gap-6">
+      <h1 className="text-title-1">{CHECK_HEADING}</h1>
 
       {phase === 'intro' && (
         <section aria-label="Introduction" className="flex flex-col gap-4">
@@ -364,23 +364,23 @@ export function InterestCheck() {
       {phase === 'question' && pending !== null && (
         <form onSubmit={answer} aria-label="Question" className="flex flex-col gap-6">
           <div className="flex flex-col gap-2">
-            <p role="status" className="text-muted-ink">
+            <p role="status" className="text-text-secondary">
               {questionProgress(pending.number, pending.of)}
             </p>
-            <div aria-hidden="true" className="h-2 rounded-full bg-muted-bg">
-              <div className="h-2 rounded-full bg-primary" style={{ width: `${(pending.number / pending.of) * 100}%` }} />
+            <div aria-hidden="true" className="h-2 rounded-full bg-fill">
+              <div className="h-2 rounded-full bg-text-secondary" style={{ width: `${(pending.number / pending.of) * 100}%` }} />
             </div>
           </div>
           <fieldset className="flex flex-col gap-2" disabled={waiting} aria-describedby="clear-hint">
-            <legend ref={heading} tabIndex={-1} className="mb-4 rounded font-heading text-2xl font-semibold">
-              {pending.type === 'activity' && <span className="block text-base font-normal text-muted-ink">{ACTIVITY_LEAD}</span>}
+            <legend ref={heading} tabIndex={-1} className="mb-4 rounded-card text-title-2">
+              {pending.type === 'activity' && <span className="block text-body font-normal text-text-secondary">{ACTIVITY_LEAD}</span>}
               {pending.text}
             </legend>
             {options.map((option) => (
               <label
                 key={String(option.value)}
-                className={`flex cursor-pointer items-center gap-4 rounded-xl border px-4 py-2 transition duration-150 hover:bg-muted-bg ${
-                  picked === option.value ? 'border-primary bg-tint' : 'border-border-tint bg-surface'
+                className={`flex min-h-11 cursor-pointer items-center gap-4 rounded-card px-4 py-2 transition-colors duration-(--duration-fast) ease-standard ${
+                  picked === option.value ? 'bg-fill font-semibold' : 'bg-grouped active:bg-fill'
                 }`}
               >
                 <input
@@ -389,22 +389,22 @@ export function InterestCheck() {
                   checked={picked === option.value}
                   onChange={() => {}}
                   onClick={() => setPicked((current) => (current === option.value ? null : option.value))}
-                  className="size-4 shrink-0 accent-primary"
+                  className="size-4 shrink-0 accent-action"
                 />
                 {option.label}
               </label>
             ))}
-            <p id="clear-hint" className="text-muted-ink">
+            <p id="clear-hint" className="text-text-secondary">
               {CLEAR_HINT}
             </p>
             <label className="mt-2 flex flex-col gap-2">
-              <span className="text-muted-ink">{OWN_WORDS_LABEL}</span>
+              <span className="text-text-secondary">{OWN_WORDS_LABEL}</span>
               <textarea
                 value={ownWords}
                 maxLength={MAX_OWN_WORDS}
                 rows={2}
                 onChange={(event) => setOwnWords(event.target.value)}
-                className="rounded-xl border border-border-tint bg-surface px-4 py-2"
+                className={inputClass}
               />
             </label>
           </fieldset>
@@ -427,7 +427,7 @@ export function InterestCheck() {
       {phase === 'sayback' && (
         <section aria-label={SAYBACK_HEADING} className="flex flex-col gap-6">
           <div className="flex flex-col gap-2">
-            <h2 ref={heading} tabIndex={-1} className="rounded text-xl">
+            <h2 ref={heading} tabIndex={-1} className="rounded-card text-title-2">
               {SAYBACK_HEADING}
             </h2>
             {lines !== null && <p>{SAYBACK_LEAD}</p>}
@@ -438,28 +438,26 @@ export function InterestCheck() {
               {lines.map((line, position) => (
                 <li
                   key={line.kind}
-                  className={`flex flex-col gap-2 rounded-xl border px-4 py-4 ${
-                    line.status === 'kept' ? 'border-primary bg-tint' : 'border-border-tint bg-surface'
-                  }`}
+                  className={`flex flex-col gap-2 rounded-card px-4 py-4 ${line.status === 'kept' ? 'bg-fill' : 'bg-grouped'}`}
                 >
                   {editing === position ? (
                     <label className="flex flex-col gap-2">
-                      <span className="text-muted-ink">{EDIT_LABEL}</span>
+                      <span className="text-text-secondary">{EDIT_LABEL}</span>
                       <textarea
                         value={draft}
                         maxLength={MAX_FACET}
                         rows={2}
                         onChange={(event) => setDraft(event.target.value)}
-                        className="rounded-xl border border-border-tint bg-surface px-4 py-2"
+                        className={inputClass}
                       />
                     </label>
                   ) : (
-                    <p className={`font-semibold ${line.status === 'dropped' ? 'text-muted-ink line-through' : ''}`}>
+                    <p className={`font-semibold ${line.status === 'dropped' ? 'text-text-secondary line-through' : ''}`}>
                       {line.text}
-                      {!line.edited && <span className="font-normal text-muted-ink"> ({line.strength === 'strong' ? STRONG : MILD})</span>}
+                      {!line.edited && <span className="font-normal text-text-secondary"> ({line.strength === 'strong' ? STRONG : MILD})</span>}
                     </p>
                   )}
-                  <div className="text-sm text-muted-ink">
+                  <div className="text-subhead text-text-secondary">
                     <p>{FROM_ANSWERS}</p>
                     <ul className="list-disc pl-6">
                       {line.from
@@ -468,7 +466,7 @@ export function InterestCheck() {
                           const one = history[number - 1]
                           return (
                             <li key={number}>
-                              {one.question.text} <span className="text-ink">{said(one.entry, one.question)}</span>
+                              {one.question.text} <span className="text-text">{said(one.entry, one.question)}</span>
                             </li>
                           )
                         })}
@@ -531,7 +529,7 @@ export function InterestCheck() {
           )}
           {leaning.length > 0 && (
             <div className="flex flex-col gap-2">
-              <h3 className="text-lg">{LEANING_HEADING}</h3>
+              <h3 className="text-title-3">{LEANING_HEADING}</h3>
               <ul className="list-disc pl-6">
                 {leaning.map((kind) => (
                   <li key={kind}>{kind}</li>
@@ -555,7 +553,7 @@ export function InterestCheck() {
 
       {phase === 'distress' && (
         <section aria-label="Support" className="flex flex-col gap-6">
-          <p ref={heading} tabIndex={-1} role="alert" className="rounded">
+          <p ref={heading} tabIndex={-1} role="alert" className="rounded-card">
             {message}
           </p>
           {status}
@@ -572,7 +570,7 @@ export function InterestCheck() {
 
       {phase === 'done' && (
         <section aria-label="Finish" className="flex flex-col gap-6">
-          <p ref={heading} tabIndex={-1} className="rounded">
+          <p ref={heading} tabIndex={-1} className="rounded-card">
             {ALL_DONE}
           </p>
           {status}

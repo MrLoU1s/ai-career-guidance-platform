@@ -102,17 +102,17 @@ export function Dashboard() {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl">Welcome</h1>
-        <p className="text-muted-ink">{programme ? `${programme}. Choose where to continue.` : 'Choose where to continue.'}</p>
+        <h1 className="text-title-1">Welcome</h1>
+        <p className="text-text-secondary">{programme ? `${programme}. Choose where to continue.` : 'Choose where to continue.'}</p>
       </div>
       {startsFlow && (
-        <section aria-label="Suggested next step" className="flex flex-col gap-4 rounded-2xl border border-border-tint bg-tint p-6">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">Suggested next step</h2>
+        <section aria-label="Suggested next step" className="flex flex-col gap-4 rounded-card bg-grouped p-6">
+          <h2 className="text-subhead font-semibold text-text-secondary">Suggested next step</h2>
           <div className="flex flex-wrap items-center gap-4">
             <button type="button" onClick={begin} className={secondaryButtonClass}>
               {next.label}
             </button>
-            <Link to="/profile" className="rounded font-semibold text-ink underline underline-offset-4 transition duration-150 hover:bg-muted-bg">
+            <Link to="/profile" className="rounded-control font-semibold text-action underline underline-offset-4 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill">
               Fill in the form instead
             </Link>
           </div>
@@ -120,23 +120,23 @@ export function Dashboard() {
         </section>
       )}
       {suggestion !== null && (
-        <section aria-label="Suggested next step" className="flex flex-col gap-2 rounded-2xl border border-border-tint bg-tint p-6">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">Suggested next step</h2>
-          <Link {...suggestion} className="flex items-center gap-4 rounded-lg font-semibold text-ink underline underline-offset-4 transition duration-150 hover:bg-muted-bg">
+        <section aria-label="Suggested next step" className="flex flex-col gap-2 rounded-card bg-grouped p-6">
+          <h2 className="text-subhead font-semibold text-text-secondary">Suggested next step</h2>
+          <Link {...suggestion} className="flex items-center gap-4 rounded-control font-semibold text-action underline underline-offset-4 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill">
             <span className="grow">{next.label}</span>
-            <ChevronRight aria-hidden="true" className="size-6 shrink-0 text-primary" />
+            <ChevronRight aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0 text-text-secondary" />
           </Link>
         </section>
       )}
-      <ul className="flex flex-col divide-y divide-border-tint border-y border-border-tint">
+      <ul className="flex flex-col divide-y divide-separator border-y border-separator">
         {MODULES.map((module) => (
           <li key={module.title}>
             <Link
               to={module.path}
-              className="flex items-center gap-6 rounded-lg px-4 py-6 transition duration-200 hover:bg-surface"
+              className="flex items-center gap-6 rounded-control px-4 py-6 transition-colors duration-(--duration-fast) ease-standard hover:bg-grouped"
             >
               <ModuleBody module={module} />
-              <ChevronRight aria-hidden="true" className="size-6 shrink-0 text-primary" />
+              <ChevronRight aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0 text-text-secondary" />
             </Link>
           </li>
         ))}
@@ -145,10 +145,10 @@ export function Dashboard() {
         <Link
           to={INTEREST_CHECK.path}
           state={INTEREST_CHECK.state}
-          className="flex items-center gap-6 rounded-lg px-4 py-6 transition duration-200 hover:bg-surface"
+          className="flex items-center gap-6 rounded-control px-4 py-6 transition-colors duration-(--duration-fast) ease-standard hover:bg-grouped"
         >
           <ModuleBody module={INTEREST_CHECK} />
-          <ChevronRight aria-hidden="true" className="size-6 shrink-0 text-primary" />
+          <ChevronRight aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0 text-text-secondary" />
         </Link>
       </section>
     </div>
@@ -159,10 +159,10 @@ function ModuleBody({ module }) {
   const Icon = module.icon
   return (
     <>
-      <Icon aria-hidden="true" className="size-6 shrink-0 text-primary" />
+      <Icon aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0" />
       <span className="flex grow flex-col gap-2">
-        <span className="font-heading text-xl font-semibold text-ink">{module.title}</span>
-        <span className="text-muted-ink">{module.description}</span>
+        <span className="text-headline text-text">{module.title}</span>
+        <span className="text-text-secondary">{module.description}</span>
       </span>
     </>
   )

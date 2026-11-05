@@ -55,11 +55,11 @@ export function ConsentGate({ children }) {
     return children
   }
   return (
-    <main className="flex min-h-screen flex-col items-center px-4 py-16">
-      <div className="flex w-full max-w-xl flex-col gap-8">
+    <main className="flex min-h-dvh flex-col items-center px-4 py-12">
+      <div className="flex w-full max-w-reading flex-col gap-8">
         <Brand />
         <form noValidate onSubmit={accept} className={cardClass}>
-          <h1 className="text-3xl">{RECONSENT_TITLE}</h1>
+          <h1 className="text-title-1">{RECONSENT_TITLE}</h1>
           <p>{RECONSENT_INTRO}</p>
           <div aria-live="polite">
             <ErrorMessage>{error}</ErrorMessage>
@@ -72,7 +72,7 @@ export function ConsentGate({ children }) {
               checked={agreed}
               onChange={(event) => setAgreed(event.target.checked)}
               aria-describedby="reconsent-statement"
-              className="mt-1 size-4 shrink-0 accent-primary"
+              className="mt-1 size-4 shrink-0 accent-action"
             />
             {CONSENT_CHECKBOX_LABEL}
           </label>

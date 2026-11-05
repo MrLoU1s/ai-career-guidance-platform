@@ -15,6 +15,7 @@ import {
 } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import { deletionDate } from '../components/AccountDeletionPanel.jsx'
+import { buttonClass } from '../components/controls.jsx'
 
 export const RESTORE_ACCOUNT = 'Restore my account'
 export const restoreQuestion = (date) => `This account is due to be deleted on ${date}. Restore it to sign in.`
@@ -73,8 +74,8 @@ export function SignIn() {
     <PublicPage>
       <form noValidate onSubmit={submit} className={cardClass}>
         <div className="flex flex-col gap-2">
-          <h1 className="text-3xl">Sign in</h1>
-          <p className="text-muted-ink">Career guidance for Kenyan undergraduates.</p>
+          <h1 className="text-title-1">Sign in</h1>
+          <p className="text-text-secondary">Career guidance for Kenyan undergraduates.</p>
         </div>
         <Notice>{notice}</Notice>
         <div aria-live="polite">
@@ -83,10 +84,10 @@ export function SignIn() {
             <div className="flex flex-col gap-3">
               <p>{restoreQuestion(deletionDate(dueAt))}</p>
               <div className="flex flex-wrap gap-3">
-                <button type="button" onClick={restoreAndSignIn} disabled={busy} className="min-h-11 rounded-lg border px-4 py-2">
+                <button type="button" onClick={restoreAndSignIn} disabled={busy} className={buttonClass('secondary')}>
                   {RESTORE_ACCOUNT}
                 </button>
-                <button type="button" onClick={() => setDueAt(null)} disabled={busy} className="min-h-11 rounded-lg border px-4 py-2">
+                <button type="button" onClick={() => setDueAt(null)} disabled={busy} className={buttonClass('secondary')}>
                   Cancel
                 </button>
               </div>
@@ -127,13 +128,13 @@ export function SignIn() {
           />
           <FieldError id="password-error">{fieldErrors.password}</FieldError>
         </div>
-        <label htmlFor="keep-signed-in" className="flex items-center gap-2 text-muted-ink">
+        <label htmlFor="keep-signed-in" className="flex items-center gap-2 text-text-secondary">
           <input
             id="keep-signed-in"
             type="checkbox"
             checked={keepSignedIn}
             onChange={(event) => setKeepSignedIn(event.target.checked)}
-            className="size-4 accent-primary"
+            className="size-4 accent-action"
           />
           Keep me signed in
         </label>

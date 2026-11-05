@@ -6,9 +6,9 @@ export function ConsentStatement({ id = 'consent-statement', titleId = 'consent-
     <section
       id={id}
       aria-labelledby={titleId}
-      className="flex flex-col gap-2 rounded-lg border border-border-tint bg-tint p-4"
+      className="flex flex-col gap-2 rounded-card bg-page p-4"
     >
-      <h2 id={titleId} className="text-xl">
+      <h2 id={titleId} className="text-title-2">
         {CONSENT_TITLE}
       </h2>
       <p>{CONSENT_INTRO}</p>

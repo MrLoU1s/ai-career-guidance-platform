@@ -11,7 +11,7 @@ import {
   stateOf,
   studentAccounts,
 } from '../adminText.js'
-import { destructiveButtonClass, ErrorMessage, FieldError, cardClass, inputClass, secondaryButtonClass } from '../components/ui.jsx'
+import { ErrorMessage, FieldError, cardClass, destructiveButtonClass, inputClass, noteClass, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 
 // FR-10 / UC-10, screen AS3 (Decision 55, Part 4). Deleting is permanent and is behind a typed confirmation: for
@@ -115,24 +115,24 @@ export function AdminPersonalData() {
 
   return (
     <>
-      <h1 className="text-3xl">Personal data</h1>
-      <p className="text-muted-ink">
+      <h1 className="text-title-1">Personal data</h1>
+      <p className="text-text-secondary">
         Deleting is permanent. It removes the account and everything held for it, and does not touch the careers data
         or the knowledge base.
       </p>
 
       <section aria-labelledby="delete-one-title" className={cardClass}>
-        <h2 id="delete-one-title" className="text-2xl">
+        <h2 id="delete-one-title" className="text-title-2">
           Delete one person&rsquo;s data
         </h2>
         <div aria-live="polite" className="flex flex-col gap-2">
           {deleted && (
-            <p role="status" className="rounded-lg bg-muted-bg px-4 py-2 text-ink">
+            <p role="status" className={noteClass}>
               {deleted}
             </p>
           )}
           {lookupMessage && (
-            <p role="status" className="rounded-lg bg-muted-bg px-4 py-2 text-ink">
+            <p role="status" className={noteClass}>
               {lookupMessage}
             </p>
           )}
@@ -161,12 +161,12 @@ export function AdminPersonalData() {
         </form>
 
         {found && found.role === 'ADMINISTRATOR' && (
-          <p role="status" className="rounded-lg bg-muted-bg px-4 py-2 text-ink">
+          <p role="status" className={noteClass}>
             {ADMINISTRATOR_NOT_DELETABLE}
           </p>
         )}
         {found && found.role === 'STUDENT' && (
-          <div className="flex flex-col gap-4 rounded-lg border border-border-tint bg-tint p-4">
+          <div className="flex flex-col gap-4 border-t border-separator pt-4">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
               <dt className="font-semibold">Address</dt>
               <dd className="break-all">{found.email}</dd>
@@ -202,13 +202,13 @@ export function AdminPersonalData() {
       </section>
 
       <section aria-labelledby="delete-all-title" className={cardClass}>
-        <h2 id="delete-all-title" className="text-2xl">
+        <h2 id="delete-all-title" className="text-title-2">
           Delete all students&rsquo; data
         </h2>
         <div aria-live="polite" className="flex flex-col gap-2">
           <ErrorMessage>{purgeError}</ErrorMessage>
           {purged && (
-            <p role="status" className="rounded-lg bg-muted-bg px-4 py-2 text-ink">
+            <p role="status" className={noteClass}>
               {purged}
             </p>
           )}
@@ -221,12 +221,12 @@ export function AdminPersonalData() {
             </button>
           </div>
         )}
-        {!countError && students === null && <p className="text-muted-ink">Counting student accounts…</p>}
-        {students === 0 && <p className="text-muted-ink">There are no student accounts to delete.</p>}
+        {!countError && students === null && <p className="text-text-secondary">Counting student accounts…</p>}
+        {students === 0 && <p className="text-text-secondary">There are no student accounts to delete.</p>}
         {students > 0 && (
           <>
             <p>{studentAccounts(students)} will be deleted.</p>
-            <p className="text-muted-ink">
+            <p className="text-text-secondary">
               Everything held for {students === 1 ? 'it' : 'them'} goes too. Administrator accounts are not touched.
             </p>
             <div className="flex flex-col gap-2">

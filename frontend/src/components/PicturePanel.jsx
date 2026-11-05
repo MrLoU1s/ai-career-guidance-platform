@@ -26,12 +26,12 @@ import { ErrorMessage, secondaryButtonClass } from './ui.jsx'
 function WorkEntry({ entry, direction, busy, onChange, onRemove }) {
   const other = direction === 'for' ? 'against' : 'for'
   return (
-    <li className="flex flex-col gap-2 rounded-xl border border-border-tint bg-tint px-4 py-3">
+    <li className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-semibold">{entry.label}</span>
-        <span className="text-sm text-muted-ink">{entry.strength === 'strong' ? STRONG : MILD}</span>
+        <span className="text-subhead text-text-secondary">{entry.strength === 'strong' ? STRONG : MILD}</span>
       </div>
-      <p className="text-sm text-muted-ink">
+      <p className="text-subhead text-text-secondary">
         {sourceOf(entry.source, entry.origin)}
         {entry.words ? `: “${entry.words}”` : ''}
       </p>
@@ -61,8 +61,8 @@ function WorkList({ heading, entries, direction, busy, onChange, onRemove }) {
   }
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{heading}</h3>
-      <ul aria-label={heading} className="flex flex-col gap-2">
+      <h3 className="text-subhead font-semibold text-text-secondary">{heading}</h3>
+      <ul aria-label={heading} className="flex flex-col divide-y divide-separator">
         {entries.map((entry) => (
           <WorkEntry key={entry.id} entry={entry} direction={direction} busy={busy} onChange={onChange} onRemove={onRemove} />
         ))}
@@ -115,14 +115,14 @@ export function PicturePanel() {
     <section
       id="the-work-i-want"
       aria-labelledby="the-work-i-want-title"
-      className="flex flex-col gap-4 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft"
+      className="flex flex-col gap-4 rounded-card bg-grouped p-6"
     >
-      <h2 id="the-work-i-want-title" className="text-xl">
+      <h2 id="the-work-i-want-title" className="text-title-2">
         {PICTURE_TITLE}
       </h2>
-      <p className="text-muted-ink">{PICTURE_INTRO}</p>
+      <p className="text-text-secondary">{PICTURE_INTRO}</p>
       {picture.state === 'loading' && (
-        <p role="status" className="text-muted-ink">
+        <p role="status" className="text-text-secondary">
           {PICTURE_LOADING}
         </p>
       )}
@@ -134,12 +134,12 @@ export function PicturePanel() {
           <WorkList heading={AVOIDED_HEADING} entries={data.avoided} direction="against" busy={busy} onChange={change} onRemove={remove} />
           {data.brings.length > 0 && (
             <div className="flex flex-col gap-2">
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{BRINGS_HEADING}</h3>
-              <ul aria-label={BRINGS_HEADING} className="flex flex-col gap-2">
+              <h3 className="text-subhead font-semibold text-text-secondary">{BRINGS_HEADING}</h3>
+              <ul aria-label={BRINGS_HEADING} className="flex flex-col divide-y divide-separator">
                 {data.brings.map((fact) => (
                   <li
                     key={fact.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border-tint bg-tint px-4 py-2"
+                    className="flex flex-wrap items-center justify-between gap-4 py-3"
                   >
                     <span className="min-w-0 break-words">{fact.content}</span>
                     <button type="button" disabled={busy} onClick={() => remove(fact.id)} className={secondaryButtonClass}>

@@ -3,7 +3,7 @@ import { useParams } from 'react-router'
 
 import { getMessages } from '../api.js'
 import { Message } from '../components/Message.jsx'
-import { ErrorMessage, TextLink } from '../components/ui.jsx'
+import { ErrorMessage, TextLink, noteClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import { BACK_TO_LIST, SESSION_LOADING } from '../interviewText.js'
 
@@ -27,11 +27,11 @@ export function InterviewEarlier() {
   }, [conversationId])
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex max-w-content flex-col gap-4">
       <TextLink to="/interview">{BACK_TO_LIST}</TextLink>
-      <p className="rounded-xl bg-tint p-3">{EARLIER_NOTE}</p>
+      <p className={noteClass}>{EARLIER_NOTE}</p>
       {thread.state === 'loading' && (
-        <p role="status" className="text-muted-ink">
+        <p role="status" className="text-text-secondary">
           {SESSION_LOADING}
         </p>
       )}

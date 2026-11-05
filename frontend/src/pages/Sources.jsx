@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { getCredits } from '../api.js'
 import { ErrorMessage } from '../components/ui.jsx'
 import { describe } from '../errors.js'
+import { buttonClass } from '../components/controls.jsx'
 
 // Screen S10 (Decision 48(f); Decision 53, D3): the attribution text every credited source requires, one section for
 // each, as plain text. Every "Retrieved from:" line links here, which is how the licences' credit conditions are met.
@@ -29,13 +30,13 @@ export function Sources() {
   const back = () => (location.key === 'default' ? navigate('/guidance') : navigate(-1))
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex max-w-content flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl">Sources and credits</h1>
-        <p className="text-muted-ink">Answers are drawn from these sources. Each is credited as its licence requires.</p>
+        <h1 className="text-title-1">Sources and credits</h1>
+        <p className="text-text-secondary">Answers are drawn from these sources. Each is credited as its licence requires.</p>
       </div>
       {credits.state === 'loading' && (
-        <p role="status" className="text-muted-ink">
+        <p role="status" className="text-text-secondary">
           Loading the sources…
         </p>
       )}
@@ -45,17 +46,17 @@ export function Sources() {
           <button
             type="button"
             onClick={load}
-            className="rounded-lg border border-primary px-4 py-2 font-semibold text-ink transition duration-150 hover:bg-muted-bg"
+            className={buttonClass('secondary')}
           >
             Try again
           </button>
         </div>
       )}
       {credits.state === 'ready' && (
-        <ul className="flex flex-col divide-y divide-border-tint border-y border-border-tint">
+        <ul className="flex flex-col divide-y divide-separator border-y border-separator">
           {credits.items.map((credit) => (
             <li key={credit.sourceId} className="flex flex-col gap-2 py-6">
-              <h2 className="text-xl">{credit.name}</h2>
+              <h2 className="text-title-2">{credit.name}</h2>
               <p className="whitespace-pre-line break-words">{credit.attribution}</p>
             </li>
           ))}
@@ -64,7 +65,7 @@ export function Sources() {
       <button
         type="button"
         onClick={back}
-        className="self-start rounded font-semibold text-ink underline underline-offset-4 transition duration-150 hover:bg-muted-bg"
+        className="self-start rounded-control font-semibold text-text underline underline-offset-4 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill"
       >
         Back
       </button>

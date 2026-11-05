@@ -17,8 +17,8 @@ export const STUDENT_NAV = [
 ]
 
 const linkClass = ({ isActive }) =>
-  `block rounded-lg px-4 py-2 text-ink transition duration-200 hover:bg-muted-bg ${
-    isActive ? 'bg-muted-bg font-semibold shadow-[inset_0_-2px_0_var(--color-primary)]' : ''
+  `block whitespace-nowrap rounded-control px-4 py-2 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill ${
+    isActive ? 'bg-fill font-semibold text-action' : 'text-text'
   }`
 
 /** The shared header and navigation on every signed-in student screen (S6). */
@@ -35,15 +35,15 @@ export function StudentLayout() {
 
   return (
     <ConsentGate>
-      <div className="min-h-screen">
-        <header className="border-b border-border-tint bg-surface">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 lg:px-8">
-            <Link to="/dashboard" className="rounded-lg">
+      <div className="min-h-dvh">
+        <header className="border-b border-separator bg-page">
+          <div className="mx-auto flex max-w-wide flex-wrap items-center justify-between gap-4 px-4 py-4 lg:px-8">
+            <Link to="/dashboard" className="rounded-control">
               <Brand />
             </Link>
             <button
               type="button"
-              className="flex items-center gap-2 rounded-lg px-4 py-2 text-ink xl:hidden"
+              className="flex items-center gap-2 rounded-control px-4 py-2 text-text xl:hidden"
               aria-expanded={menuOpen}
               aria-controls="student-nav"
               onClick={() => {
@@ -51,7 +51,7 @@ export function StudentLayout() {
                 setMenuOpen((open) => !open)
               }}
             >
-              {menuOpen ? <X aria-hidden="true" className="size-5" /> : <Menu aria-hidden="true" className="size-5" />}
+              {menuOpen ? <X aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" /> : <Menu aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />}
               Menu
             </button>
             <nav
@@ -67,13 +67,13 @@ export function StudentLayout() {
                     </NavLink>
                   </li>
                 ))}
-                <li className="border-border-tint xl:ml-2 xl:border-l xl:pl-2">
+                <li className="border-separator xl:ml-2 xl:border-l xl:pl-2">
                   <button
                     type="button"
                     onClick={signOut}
-                    className="flex w-full items-center gap-2 rounded-lg px-4 py-2 text-ink transition duration-200 hover:bg-muted-bg"
+                    className="flex w-full items-center gap-2 whitespace-nowrap rounded-control px-4 py-2 text-text transition-colors duration-(--duration-fast) ease-standard hover:bg-fill"
                   >
-                    <LogOut aria-hidden="true" className="size-5 text-primary" />
+                    <LogOut aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
                     Sign out
                   </button>
                 </li>
@@ -81,7 +81,7 @@ export function StudentLayout() {
             </nav>
           </div>
         </header>
-        <main className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
+        <main className="mx-auto max-w-wide px-4 py-8 lg:px-8">
           <Outlet />
         </main>
       </div>

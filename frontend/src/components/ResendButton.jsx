@@ -48,7 +48,7 @@ export function ResendButton({ onResend, waitSeconds = RESEND_WAIT_SECONDS }) {
         {busy ? 'Sending…' : 'Send again'}
       </button>
       {remaining > 0 ? (
-        <p className="text-muted-ink" role="timer">
+        <p className="text-text-secondary" role="timer">
           You can send it again in {remaining} {remaining === 1 ? 'second' : 'seconds'}.
         </p>
       ) : null}

@@ -63,8 +63,8 @@ export function AdminDatasets() {
   return (
     <>
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl">Careers data and knowledge base</h1>
-        <p className="max-w-3xl text-muted-ink">{DATASETS_INTRO}</p>
+        <h1 className="text-title-1">Careers data and knowledge base</h1>
+        <p className="max-w-reading text-text-secondary">{DATASETS_INTRO}</p>
       </div>
 
       {loadError && (
@@ -75,7 +75,7 @@ export function AdminDatasets() {
           </button>
         </div>
       )}
-      {!loadError && status === null && <p className="text-muted-ink">Loading the versions…</p>}
+      {!loadError && status === null && <p className="text-text-secondary">Loading the versions…</p>}
       {status && (
         <div className="grid gap-6 lg:grid-cols-2">
           <Block
@@ -100,7 +100,7 @@ export function AdminDatasets() {
       )}
 
       <section aria-labelledby="import-title" className={cardClass}>
-        <h2 id="import-title" className="text-2xl">
+        <h2 id="import-title" className="text-title-2">
           Re-import
         </h2>
         <PrimaryButton type="button" onClick={reImport} disabled={running} className="self-start">
@@ -108,7 +108,7 @@ export function AdminDatasets() {
         </PrimaryButton>
         <div aria-live="polite" className="flex flex-col gap-4">
           {running && (
-            <p role="status" className="text-muted-ink">
+            <p role="status" className="text-text-secondary">
               {IMPORTING}
             </p>
           )}
@@ -124,11 +124,11 @@ export function AdminDatasets() {
 function Block({ title, rows }) {
   return (
     <section aria-label={title} className={cardClass}>
-      <h2 className="text-2xl">{title}</h2>
+      <h2 className="text-title-2">{title}</h2>
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
         {rows.map(([term, value]) => (
           <div key={term} className="contents">
-            <dt className="text-muted-ink">{term}</dt>
+            <dt className="text-text-secondary">{term}</dt>
             <dd className="font-semibold">{value}</dd>
           </div>
         ))}
@@ -174,7 +174,7 @@ function Report({ report }) {
       )}
       {report.errors.length > 0 && (
         <section aria-label="Errors">
-          <h3 className="pb-2 font-semibold uppercase tracking-wide text-muted-ink">Errors</h3>
+          <h3 className="pb-2 font-semibold text-text-secondary">Errors</h3>
           <ul className="flex flex-col gap-2">
             {report.errors.map((problem, index) => (
               <li key={index}>{finding(problem)}</li>
@@ -184,7 +184,7 @@ function Report({ report }) {
       )}
       {report.warnings.length > 0 && (
         <section aria-label="Warnings">
-          <h3 className="pb-2 font-semibold uppercase tracking-wide text-muted-ink">Warnings</h3>
+          <h3 className="pb-2 font-semibold text-text-secondary">Warnings</h3>
           <ul className="flex flex-col gap-2">
             {report.warnings.map((problem, index) => (
               <li key={index}>{finding(problem)}</li>
@@ -204,7 +204,7 @@ function finding({ part, record, field, message }) {
 function ReportList({ title, lines }) {
   return (
     <section aria-label={title}>
-      <h3 className="pb-2 font-semibold uppercase tracking-wide text-muted-ink">{title}</h3>
+      <h3 className="pb-2 font-semibold text-text-secondary">{title}</h3>
       <ul className="flex flex-col gap-2">
         {lines.filter(Boolean).map((line) => (
           <li key={line}>{line}</li>

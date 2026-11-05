@@ -34,16 +34,16 @@ export function KeepCard({ items = [] }) {
 
   const heading = keepHeading(items.length)
   return (
-    <section aria-label={heading} className="flex flex-col gap-2 rounded-2xl border border-border-tint bg-tint p-4">
+    <section aria-label={heading} className="flex flex-col gap-2 rounded-card bg-grouped p-4">
       <p className="font-semibold">{heading}</p>
-      <p className="text-sm text-muted-ink">{KEEP_INTRO}</p>
-      <ul className="flex flex-col gap-2">
+      <p className="text-subhead text-text-secondary">{KEEP_INTRO}</p>
+      <ul className="flex flex-col divide-y divide-separator">
         {items.map((item) => (
-          <li key={item.id} className="flex flex-col gap-2 rounded-xl bg-surface px-4 py-2">
+          <li key={item.id} className="flex flex-col gap-2 py-3">
             <span className="break-words">{item.content}</span>
-            {item.proposal !== 'ADD' && <span className="text-sm text-muted-ink">{sourceLabel({ ...item, pending: true })}</span>}
+            {item.proposal !== 'ADD' && <span className="text-subhead text-text-secondary">{sourceLabel({ ...item, pending: true })}</span>}
             {answers[item.id] ? (
-              <p aria-live="polite" className="text-sm text-muted-ink">
+              <p aria-live="polite" className="text-subhead text-text-secondary">
                 {answers[item.id] === 'kept' ? KEPT : NOT_KEPT}
               </p>
             ) : (

@@ -4,6 +4,7 @@
         --path cv-review --expect "CV review" [--width 375] [--wait 30] \\
         [--upload FILE [--career "Software Engineer"] --then-expect "Review of" --then-wait 400] \\
         [--script JS] [--screenshot OUT.png]
+    python -I scripts/width-probe.py --base http://localhost:<HTTP_PORT> --path sign-in --expect "Sign in" --signed-out
 
 Why it is written this way (gotchas T34 and T35, found 2026-10-10):
 - The window is a plain narrow one (device metrics with mobile=False), never mobile emulation applied to a blank tab,
@@ -177,6 +178,7 @@ def main():
     parser.add_argument("--then-wait", type=float, default=400)
     parser.add_argument("--script", help="JavaScript to run before measuring (the positive control)")
     parser.add_argument("--screenshot", help="write a PNG of the page here")
+    parser.add_argument("--signed-out", action="store_true", help="a signed-out screen (sign-in, create account): no token, no session")
     args = parser.parse_args()
 
     path = args.path
@@ -186,7 +188,7 @@ def main():
               "Give it without the leading slash.")
         return 2
     token = os.environ.get("PROBE_TOKEN", "")
-    if not token:
+    if not token and not args.signed_out:
         print("REFUSED: set PROBE_TOKEN to a signed-in student's token (never on the command line)")
         return 2
 
@@ -221,10 +223,13 @@ def main():
         base = args.base.rstrip("/")
         page.call("Page.navigate", url=f"{base}/sign-in")
         time.sleep(1.5)
+        if args.signed_out:
+            page.call("Page.navigate", url=f"{base}/{path}")
         expires = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 3600))
         session = json.dumps({"accessToken": token, "expiresAt": expires, "role": os.environ.get("PROBE_ROLE", "STUDENT")})
-        page.evaluate(f"sessionStorage.setItem({json.dumps(SESSION_KEY)}, {json.dumps(session)})")
-        page.call("Page.navigate", url=f"{base}/{path}")
+        if not args.signed_out:
+            page.evaluate(f"sessionStorage.setItem({json.dumps(SESSION_KEY)}, {json.dumps(session)})")
+            page.call("Page.navigate", url=f"{base}/{path}")
 
         if not page.wait_for_text(args.expect, args.wait):
             seen = page.evaluate("document.body ? document.body.innerText.slice(0, 200) : ''")

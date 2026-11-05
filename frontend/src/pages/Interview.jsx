@@ -11,7 +11,7 @@ import {
   listJobDescriptions,
   startInterview,
 } from '../api.js'
-import { ErrorMessage, PrimaryButton, inputClass, secondaryButtonClass } from '../components/ui.jsx'
+import { ErrorMessage, PrimaryButton, inputClass, rowClass, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import { INCLUDE_PROJECTS, INCLUDE_PROJECTS_HELP } from '../recordText.js'
 import {
@@ -56,7 +56,7 @@ const started = new Intl.DateTimeFormat('en-GB', {
   minute: '2-digit',
 })
 
-const panelClass = 'flex max-w-2xl flex-col gap-6 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft'
+const panelClass = 'flex max-w-content flex-col gap-6 rounded-card bg-grouped p-6'
 
 // FR-06 / UC-06, version 2 (Decision 99). The student chooses one of the active careers (no career, no session) and, if they wish,
 // one of the job descriptions they keep, which they may paste here as on CV coaching. Starting a session opens it at once; its
@@ -176,12 +176,12 @@ export function Interview() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex max-w-2xl flex-col gap-2">
-        <h1 className="flex items-center gap-2 text-3xl">
-          <ClipboardList aria-hidden="true" className="size-8 text-primary" />
+      <div className="flex max-w-content flex-col gap-2">
+        <h1 className="flex items-center gap-2 text-title-1">
+          <ClipboardList aria-hidden="true" strokeWidth={1.75} className="size-[1em] shrink-0" />
           {HEADING}
         </h1>
-        <p className="text-muted-ink">{INTRO}</p>
+        <p className="text-text-secondary">{INTRO}</p>
       </div>
 
       <form onSubmit={begin} className={panelClass}>
@@ -191,11 +191,11 @@ export function Interview() {
             {CAREER_LABEL}
           </label>
           {careers.state === 'loading' && (
-            <p role="status" className="text-muted-ink">
+            <p role="status" className="text-text-secondary">
               {LOADING_CAREERS}
             </p>
           )}
-          {careers.state === 'ready' && careers.items.length === 0 && <p className="text-muted-ink">{NO_CAREERS}</p>}
+          {careers.state === 'ready' && careers.items.length === 0 && <p className="text-text-secondary">{NO_CAREERS}</p>}
           <select
             id="career"
             value={careerId}
@@ -216,11 +216,11 @@ export function Interview() {
           <label htmlFor="job" className="font-semibold">
             {JOB_LABEL}
           </label>
-          <p id="job-help" className="text-sm text-muted-ink">
+          <p id="job-help" className="text-subhead text-text-secondary">
             {JOB_HELP}
           </p>
           {jobs.state === 'loading' && (
-            <p role="status" className="text-muted-ink">
+            <p role="status" className="text-text-secondary">
               {LOADING_JOBS}
             </p>
           )}
@@ -246,7 +246,7 @@ export function Interview() {
             </button>
           )}
           {adding && (
-            <div className="flex flex-col gap-2 rounded-xl border border-border-tint p-4">
+            <div className={`${rowClass} pt-4`}>
               <label htmlFor="job-title" className="font-semibold">
                 {JOB_TITLE_LABEL}
               </label>
@@ -284,7 +284,7 @@ export function Interview() {
                 value={kind.value}
                 checked={exampleKind === kind.value}
                 onChange={() => setExampleKind(kind.value)}
-                className="size-4 shrink-0 accent-primary"
+                className="size-4 shrink-0 accent-action"
               />
               {kind.label}
             </label>
@@ -298,11 +298,11 @@ export function Interview() {
               checked={includeProjects}
               onChange={(event) => setIncludeProjects(event.target.checked)}
               disabled={starting}
-              className="mt-1 size-4 shrink-0 accent-primary"
+              className="mt-1 size-4 shrink-0 accent-action"
             />
             <span>
               <span className="font-semibold">{INCLUDE_PROJECTS}</span>
-              <span className="block text-sm text-muted-ink">{INCLUDE_PROJECTS_HELP}</span>
+              <span className="block text-subhead text-text-secondary">{INCLUDE_PROJECTS_HELP}</span>
             </span>
           </label>
         )}
@@ -315,14 +315,14 @@ export function Interview() {
 
       {progress !== null && progress.sessions > 0 && (
         <section aria-label={PROGRESS_HEADING} className={panelClass}>
-          <h2 className="text-xl">{PROGRESS_HEADING}</h2>
+          <h2 className="text-title-2">{PROGRESS_HEADING}</h2>
           {progress.practised.length > 0 && (
             <div className="flex flex-col gap-1">
               <h3 className="font-semibold">{PRACTISED}</h3>
               <ul className="list-disc pl-6">
                 {progress.practised.map((item) => (
                   <li key={item.requirement}>
-                    {item.requirement} <span className="text-muted-ink">· {sessionsCount(item.sessions)}</span>
+                    {item.requirement} <span className="text-text-secondary">· {sessionsCount(item.sessions)}</span>
                   </li>
                 ))}
               </ul>
@@ -331,11 +331,11 @@ export function Interview() {
           {progress.returning.length > 0 && (
             <div className="flex flex-col gap-1">
               <h3 className="font-semibold">{RETURNING}</h3>
-              <p className="text-sm text-muted-ink">{RETURNING_HELP}</p>
+              <p className="text-subhead text-text-secondary">{RETURNING_HELP}</p>
               <ul className="list-disc pl-6">
                 {progress.returning.map((item) => (
                   <li key={item.requirement}>
-                    {item.requirement} <span className="text-muted-ink">· {sessionsCount(item.sessions)}</span>
+                    {item.requirement} <span className="text-text-secondary">· {sessionsCount(item.sessions)}</span>
                   </li>
                 ))}
               </ul>
@@ -344,39 +344,39 @@ export function Interview() {
         </section>
       )}
 
-      <section aria-label={PAST_SESSIONS} className="flex max-w-2xl flex-col gap-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{PAST_SESSIONS}</h2>
+      <section aria-label={PAST_SESSIONS} className="flex max-w-content flex-col gap-2">
+        <h2 className="text-subhead font-semibold text-text-secondary">{PAST_SESSIONS}</h2>
         {sessions.state === 'loading' && (
-          <p role="status" className="text-muted-ink">
+          <p role="status" className="text-text-secondary">
             {LOADING_SESSIONS}
           </p>
         )}
         {sessions.state === 'failed' && <ErrorMessage>{sessions.error}</ErrorMessage>}
         {sessions.state === 'ready' && sessions.items.length === 0 && sessions.earlier.length === 0 && (
-          <p className="text-muted-ink">{NO_SESSIONS}</p>
+          <p className="text-text-secondary">{NO_SESSIONS}</p>
         )}
         <ul className="flex flex-col gap-1">
           {sessions.items.map((session) => (
             <li key={session.interviewSessionId}>
               <Link
                 to={`/interview/${session.interviewSessionId}`}
-                className="block min-h-11 break-words rounded-lg px-4 py-2 transition duration-150 hover:bg-muted-bg"
+                className="block min-h-11 break-words rounded-control px-4 py-2 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill"
               >
                 {sessionLabel(session, started.format(new Date(session.createdAt)))}
-                <span className="text-muted-ink"> · {STATUS_TAG[session.status] ?? session.status}</span>
+                <span className="text-text-secondary"> · {STATUS_TAG[session.status] ?? session.status}</span>
               </Link>
             </li>
           ))}
         </ul>
         {sessions.earlier.length > 0 && (
           <>
-            <h3 className="mt-4 text-sm font-semibold text-muted-ink">{EARLIER_SESSIONS}</h3>
+            <h3 className="mt-4 text-subhead font-semibold text-text-secondary">{EARLIER_SESSIONS}</h3>
             <ul className="flex flex-col gap-1">
               {sessions.earlier.map((session) => (
                 <li key={session.conversationId}>
                   <Link
                     to={`/interview/earlier/${session.conversationId}`}
-                    className="block min-h-11 break-words rounded-lg px-4 py-2 transition duration-150 hover:bg-muted-bg"
+                    className="block min-h-11 break-words rounded-control px-4 py-2 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill"
                   >
                     {earlierLabel(session, started.format(new Date(session.startedAt)))}
                   </Link>

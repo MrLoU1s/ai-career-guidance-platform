@@ -1,41 +1,15 @@
 @import "tailwindcss";
 
 /*
- * Design tokens (Decision 18; design-system.md), defined once. The default palette is removed
- * (--color-*: initial), so Tailwind's own colour classes (the blue, gray or teal scales) do not exist in this build:
- * every colour in the app is one of the semantic tokens below.
+ * The contract's tokens (design-system.md §11; Decision 115), defined once. Every colour, type size, weight, radius, shadow, easing and
+ * width in the app is one of these. Tailwind's own values for each of those families are removed (`initial`), so a class outside the
+ * contract (blue-600, text-sm, rounded-lg, shadow-md, max-w-2xl) produces no CSS at all, and source-rules.test.js refuses it in the source.
  *
- * Contrast (WCAG 2.2, checked against these hex values): ink on surface is 9.5:1 and muted-ink 7.6:1,
- * so all body text uses them. Primary teal is 3.7:1 on white and white on accent amber is 3.2:1:
- * both pass for non-text (borders, icons, focus rings) and for large bold text, not for body text.
- * So teal marks state and edges, and the amber button's label is large and bold.
+ * Contrast (WCAG 2.2, computed from these hex values in contrast.test.js): on page, text 16.8:1, text-secondary 6.0:1, action 5.6:1,
+ * danger 5.4:1, white on action 5.6:1; edge 3.6:1 (a control's boundary needs 3:1); separator 1.5:1 is decoration only.
  */
 @theme {
   --color-*: initial;
-  --color-primary: #0d9488;
-  --color-secondary: #2dd4bf;
-  --color-accent: #d97706;
-  --color-on-accent: #ffffff;
-  --color-tint: #f0fdfa;
-  --color-ink: #134e4a;
-  --color-surface: #ffffff;
-  --color-muted-bg: #e8f1f4;
-  --color-muted-ink: #475569;
-  --color-border-tint: #5eead4;
-  --color-destructive: #dc2626;
-
-  --font-*: initial;
-  --font-heading: "Lexend", sans-serif;
-  --font-body: "Source Sans 3", sans-serif;
-
-  /* Soft shadow tinted toward ink, never black (design-system.md). */
-  --shadow-soft: 0 8px 24px rgb(19 78 74 / 0.08);
-
-  /*
-   * The contract of Sprint 8C (design-system.md, Decision 115), added beside the tokens above while the screens move to it one
-   * layer at a time; the old ones go at the tokens layer. Contrast on white: text 16.8:1, text-secondary 6.0:1, action 5.6:1
-   * (white on action 5.6:1), danger 5.4:1, edge 3.6:1 (a control's boundary); separator 1.5:1 is decoration only.
-   */
   --color-page: #ffffff;
   --color-grouped: #f5f5f7;
   --color-fill: #e8e8ed;
@@ -49,16 +23,31 @@
   --color-separator: #d2d2d7;
   --color-scrim: rgb(0 0 0 / 0.4);
 
+  /* The system font on Apple devices, Inter (self-hosted, main.jsx) everywhere else (§3.1). */
+  --font-*: initial;
   --font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable", sans-serif;
+  /* Two faces for documents shown inside the interface, never for the interface itself (added at 8C.4's tokens layer, §14): the CV's
+     preview in the face it is downloaded in (black Times New Roman, Sprint 7B), and the lines software reads from a CV (Sprint 7A).
+     Both are system fonts, so nothing is downloaded. */
+  --font-document: "Times New Roman", Times, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
+  /* Apple's text styles at iOS's sizes, in rem so text follows the browser's size setting (§3.2). A style with one weight carries it. */
+  --text-*: initial;
   --text-title-1: 1.75rem;
   --text-title-1--line-height: 2.125rem;
+  --text-title-1--font-weight: 700;
+  --text-title-1--letter-spacing: -0.01em;
   --text-title-2: 1.375rem;
   --text-title-2--line-height: 1.75rem;
+  --text-title-2--font-weight: 700;
+  --text-title-2--letter-spacing: -0.01em;
   --text-title-3: 1.25rem;
   --text-title-3--line-height: 1.5625rem;
+  --text-title-3--font-weight: 600;
   --text-headline: 1.0625rem;
   --text-headline--line-height: 1.375rem;
+  --text-headline--font-weight: 600;
   --text-body: 1.0625rem;
   --text-body--line-height: 1.375rem;
   --text-reading: 1.0625rem;
@@ -68,36 +57,38 @@
   --text-footnote: 0.8125rem;
   --text-footnote--line-height: 1.125rem;
 
+  /* 400, 600 and 700 only: no light or thin weight (§3.2). */
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --radius-*: initial;
   --radius-control: 0.5rem;
   --radius-card: 0.75rem;
+  --radius-full: 9999px;
 
+  /* Content has no shadow; only what floats over it (§4.3). */
+  --shadow-*: initial;
   --shadow-float: 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 8px 24px rgb(0 0 0 / 0.12);
 
+  --ease-*: initial;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  /* a bare `transition-colors` or `transition-opacity` takes the contract's values, never Tailwind's 150 ms */
+  --default-transition-duration: var(--duration-fast);
+  --default-transition-timing-function: var(--ease-standard);
 
+  --container-*: initial;
   --container-reading: 34em;
   --container-content: 45rem;
   --container-wide: 60rem;
 }
 
+/* Durations are read as `duration-(--duration-fast)`: Tailwind has no theme namespace for them, so they live here (§4.5). */
 :root {
   --duration-fast: 120ms;
   --duration-standard: 240ms;
-}
-
-/*
- * A region already rebuilt to the contract carries data-design="v2": the system font (or its free equivalent), the contract's text colour and
- * focus ring. The screens move inside it layer by layer, and at the tokens layer the attribute's rules become the body's.
- */
-[data-design="v2"] {
-  font-family: var(--font-sans);
-  color: var(--color-text);
-}
-
-[data-design="v2"] :focus-visible {
-  outline: 2px solid var(--color-action);
-  outline-offset: 2px;
 }
 
 /* A spinner turns; under reduced motion it stands still and its words carry the state (design-system.md §4.5). */
@@ -108,30 +99,45 @@
 }
 
 @layer base {
+  /* What 8C.3 gave a region marked data-design="v2" is the page's own since the tokens layer (§14). */
   body {
-    background-color: var(--color-tint);
-    color: var(--color-ink);
-    font-family: var(--font-body);
+    background-color: var(--color-page);
+    color: var(--color-text);
+    /* a native checkbox or radio is the action colour, never the system's own accent (Windows draws it orange) until the primitives
+       layer styles them (T-18) */
+    accent-color: var(--color-action);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
     font-weight: 400;
     -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    /* a word longer than its line (an email address at 200 % text) breaks rather than running off the side (T-27) */
+    overflow-wrap: break-word;
+    /* the page runs under the notch in landscape (viewport-fit=cover, index.html), so its content keeps out of it (§5, T-19) */
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
   }
 
+  /* A heading longer than its line, which happens to one long word at 200 % text ("Recommendations" at 56 px), breaks rather than
+     pushing the page wider (T-27; design-system.md §5); a hyphen where the browser knows the word. */
   h1,
   h2,
   h3 {
-    font-family: var(--font-heading);
-    font-weight: 600;
+    overflow-wrap: anywhere;
+    hyphens: auto;
   }
 
-  /* Placeholder text is text: Tailwind's default is the ink colour at half strength (2.6:1 on white). */
+  /* Placeholder text is text: the browser's default is the text colour at half strength. */
   ::placeholder {
-    color: var(--color-muted-ink);
+    color: var(--color-text-secondary);
     opacity: 1;
   }
 
-  /* One visible focus style for every interactive element (keyboard use). */
+  /* One visible focus style for every interactive element: a 2 px action outline, 2 px off the control (§7). */
   :focus-visible {
-    outline: 2px solid var(--color-primary);
+    outline: 2px solid var(--color-action);
     outline-offset: 2px;
   }
 

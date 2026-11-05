@@ -53,8 +53,8 @@ export function AccountDeletionPanel() {
   }
 
   return (
-    <section aria-labelledby="delete-account-title" className="flex flex-col gap-3 rounded-2xl border border-border-tint bg-surface p-6">
-      <h2 id="delete-account-title" className="text-xl">
+    <section aria-labelledby="delete-account-title" className="flex flex-col gap-3 rounded-card bg-grouped p-6">
+      <h2 id="delete-account-title" className="text-title-2">
         Delete your account
       </h2>
       <div aria-live="polite">

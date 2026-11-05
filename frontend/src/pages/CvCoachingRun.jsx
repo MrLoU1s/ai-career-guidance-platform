@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 
 import { addCoachingProject, getCoachingRun, startConversation } from '../api.js'
 import { ADDED_TO_CV, ADD_TO_CV, RECORD_LINK, addedToVersion } from '../recordText.js'
-import { ErrorMessage, TextLink, secondaryButtonClass } from '../components/ui.jsx'
+import { ErrorMessage, TextLink, noteClass, secondaryButtonClass } from '../components/ui.jsx'
 import {
   ANALYSIS_NOTE,
   BUILDS_ON,
@@ -58,7 +58,7 @@ import {
 } from '../coachingText.js'
 import { describe } from '../errors.js'
 
-const panelClass = 'flex flex-col gap-4 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft'
+const panelClass = 'flex flex-col gap-4 rounded-card bg-grouped p-6'
 
 // FR-13 rule 7: "Add to my CV" saves this project to the record as suggested (and to the job's CV when the run was for one), on the
 // press only.
@@ -149,29 +149,29 @@ export function CvCoachingRun() {
   const run = view.run
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-3xl">{HEADING}</h1>
+      <h1 className="text-title-1">{HEADING}</h1>
       <p>
         <TextLink to="/cv-coaching">{START_NEW}</TextLink>
       </p>
       {view.state === 'loading' && (
-        <p role="status" className="text-muted-ink">
+        <p role="status" className="text-text-secondary">
           {LOADING_RUN}
         </p>
       )}
       {view.state === 'failed' && <ErrorMessage>{view.error}</ErrorMessage>}
       {run && (
-        <section aria-labelledby="run-heading" className="flex max-w-3xl flex-col gap-6">
+        <section aria-labelledby="run-heading" className="flex max-w-content flex-col gap-6">
           <div className="flex flex-col gap-2">
-            <h2 id="run-heading" className="text-xl">
+            <h2 id="run-heading" className="text-title-2">
               {RUN_HEADING(formatWhen(run.createdAt))}
             </h2>
-            <p className="text-muted-ink">{RUN_FOR(run)}</p>
+            <p className="text-text-secondary">{RUN_FOR(run)}</p>
             {run.status === 'RUNNING' && (
-              <p role="status" className="rounded-lg bg-tint px-4 py-2">
+              <p role="status" className={noteClass}>
                 {RUNNING}
               </p>
             )}
-            {run.status === 'FAILED' && <p className="rounded-lg bg-tint px-4 py-2">{INTERRUPTED}</p>}
+            {run.status === 'FAILED' && <p className={noteClass}>{INTERRUPTED}</p>}
             {run.status !== 'RUNNING' && (
               <div className="flex flex-col items-start gap-2">
                 <button type="button" onClick={discuss} className={`${secondaryButtonClass} min-h-11`}>
@@ -184,7 +184,7 @@ export function CvCoachingRun() {
           {PART_ORDER.map((name) => (
             <Part key={name} name={name} part={run.parts[name]} run={run} />
           ))}
-          <p className="text-muted-ink">{OUTSIDE_KENYA}</p>
+          <p className="text-text-secondary">{OUTSIDE_KENYA}</p>
         </section>
       )}
     </div>
@@ -196,13 +196,13 @@ function Part({ name, part, run }) {
   const status = part?.status ?? 'pending'
   return (
     <section aria-labelledby={id} aria-busy={status === 'running'} className={panelClass}>
-      <h3 id={id} className="text-xl">
+      <h3 id={id} className="text-title-3">
         {PART_TITLES[name]}
       </h3>
-      {status === 'pending' && <p className="text-muted-ink">{PART_PENDING}</p>}
-      {status === 'running' && <p className="text-muted-ink">{PART_RUNNING}</p>}
-      {status === 'failed' && <p className="rounded-lg bg-tint px-4 py-2">{part.message}</p>}
-      {status === 'absent' && <p className="text-muted-ink">{SCREENING_ABSENT}</p>}
+      {status === 'pending' && <p className="text-text-secondary">{PART_PENDING}</p>}
+      {status === 'running' && <p className="text-text-secondary">{PART_RUNNING}</p>}
+      {status === 'failed' && <p className={noteClass}>{part.message}</p>}
+      {status === 'absent' && <p className="text-text-secondary">{SCREENING_ABSENT}</p>}
       {status === 'done' && <PartBody name={name} part={part} run={run} />}
     </section>
   )
@@ -215,15 +215,15 @@ function PartBody({ name, part, run }) {
     case 'requirements':
       return (
         <>
-          {part.from === 'career' && <p className="text-muted-ink">{FROM_CAREER}</p>}
+          {part.from === 'career' && <p className="text-text-secondary">{FROM_CAREER}</p>}
           <ul className="flex flex-col gap-3">
             {part.items.map((r) => (
               <li key={r.id} className="flex flex-col gap-1 break-words">
                 <span>
                   <span className="font-semibold">{r.text}</span>{' '}
-                  <span className="text-muted-ink">· {r.need === 'preferred' ? PREFERRED : REQUIRED}</span>
+                  <span className="text-text-secondary">· {r.need === 'preferred' ? PREFERRED : REQUIRED}</span>
                 </span>
-                {r.quote && <span className="text-muted-ink">{theJobSays(r.quote)}</span>}
+                {r.quote && <span className="text-text-secondary">{theJobSays(r.quote)}</span>}
               </li>
             ))}
           </ul>
@@ -236,10 +236,10 @@ function PartBody({ name, part, run }) {
             <li key={e.requirement} className="flex flex-col gap-1 break-words">
               <span>
                 <span className="font-semibold">{textOf(e.requirement)}</span>{' '}
-                <span className={e.status === 'missing' ? 'text-ink' : 'text-primary'}>· {STATUS_WORDS[e.status]}</span>
+                <span className={e.status === 'missing' ? 'text-text' : 'text-text-secondary'}>· {STATUS_WORDS[e.status]}</span>
               </span>
               {e.quotes.map((quote) => (
-                <span key={quote} className="text-muted-ink">
+                <span key={quote} className="text-text-secondary">
                   {yourLine(quote)}
                 </span>
               ))}
@@ -251,12 +251,12 @@ function PartBody({ name, part, run }) {
     case 'projects':
       return (
         <>
-          {part.items.length === 0 && <p className="text-muted-ink">{NO_GAPS}</p>}
+          {part.items.length === 0 && <p className="text-text-secondary">{NO_GAPS}</p>}
           <ul className="flex flex-col gap-6">
             {part.items.map((p, index) => (
               <li key={p.requirement} className="flex flex-col gap-2 break-words">
-                <h4 className="text-lg font-semibold">{p.title}</h4>
-                <p className="text-muted-ink">{PROJECT_FOR(textOf(p.requirement))}</p>
+                <h4 className="text-headline">{p.title}</h4>
+                <p className="text-text-secondary">{PROJECT_FOR(textOf(p.requirement))}</p>
                 {p.link && (
                   <p>
                     <span className="font-semibold">{BUILDS_ON}:</span> {p.link}
@@ -269,7 +269,7 @@ function PartBody({ name, part, run }) {
                     <span className="font-semibold">{STACK}:</span> {p.stack.join(', ')}
                   </p>
                 )}
-                <p className="text-muted-ink">{WEEKS(p.weeks)}</p>
+                <p className="text-text-secondary">{WEEKS(p.weeks)}</p>
                 <div>
                   <p className="font-semibold">{MILESTONES}</p>
                   <ol className="list-decimal pl-6">
@@ -286,7 +286,7 @@ function PartBody({ name, part, run }) {
                     <p>
                       <span className="font-semibold">{CV_LINE}:</span> {p.cvLine}
                     </p>
-                    <p role="note" className="rounded-lg bg-tint px-4 py-2">
+                    <p role="note" className={noteClass}>
                       {PROJECT_NOTICE}
                     </p>
                   </div>
@@ -295,10 +295,10 @@ function PartBody({ name, part, run }) {
                 {p.data && (
                   <p>
                     <span className="font-semibold">{DATA_FROM}:</span>{' '}
-                    <a href={p.data.url} target="_blank" rel="noreferrer noopener" className="text-primary underline">
+                    <a href={p.data.url} target="_blank" rel="noreferrer noopener" className="text-action underline underline-offset-4">
                       {p.data.name}
                     </a>{' '}
-                    <span className="text-muted-ink">({p.data.publisher})</span>
+                    <span className="text-text-secondary">({p.data.publisher})</span>
                   </p>
                 )}
               </li>
@@ -309,7 +309,7 @@ function PartBody({ name, part, run }) {
               <p>{CAREER_GAP(part.careerGap.career)}</p>
               <ul className="flex flex-wrap gap-2">
                 {part.careerGap.skills.map((skill) => (
-                  <li key={skill} className="rounded-full bg-muted-bg px-4 py-2 text-ink">
+                  <li key={skill} className="rounded-full bg-grouped px-4 py-2 text-text in-[.bg-grouped]:bg-page">
                     {skill}
                   </li>
                 ))}
@@ -321,26 +321,26 @@ function PartBody({ name, part, run }) {
     case 'rewrites':
       return (
         <>
-          {part.items.length === 0 && <p className="text-muted-ink">{NO_REWRITES}</p>}
+          {part.items.length === 0 && <p className="text-text-secondary">{NO_REWRITES}</p>}
           <ul className="flex flex-col gap-4">
             {part.items.map((w) => (
               <li key={w.original} className="flex flex-col gap-1 break-words">
-                <span className="text-muted-ink">
+                <span className="text-text-secondary">
                   {ORIGINAL}: {w.original}
                 </span>
                 <span>
                   <span className="font-semibold">{REWRITE}:</span> {w.rewrite}
                 </span>
-                {w.why && <span className="text-muted-ink">{w.why}</span>}
+                {w.why && <span className="text-text-secondary">{w.why}</span>}
                 {w.adds?.length > 0 && (
-                  <span role="note" className="rounded-lg bg-tint px-4 py-2">
+                  <span role="note" className={noteClass}>
                     {addsNote(w.adds)}
                   </span>
                 )}
               </li>
             ))}
           </ul>
-          {part.items.length > 0 && <p className="text-muted-ink">{PLACEHOLDER_NOTE}</p>}
+          {part.items.length > 0 && <p className="text-text-secondary">{PLACEHOLDER_NOTE}</p>}
         </>
       )
     case 'strongCv':
@@ -353,8 +353,8 @@ function PartBody({ name, part, run }) {
               </li>
             ))}
           </ul>
-          <div className="flex flex-col gap-1 text-muted-ink">
-            <p className="font-semibold text-ink">{SOURCES}</p>
+          <div className="flex flex-col gap-1 text-text-secondary">
+            <p className="font-semibold text-text">{SOURCES}</p>
             <ol className="flex flex-col gap-1">
               {part.sources.map((s) => (
                 <li key={s.documentId}>
@@ -369,7 +369,7 @@ function PartBody({ name, part, run }) {
     case 'analysis':
       return (
         <>
-          <p className="text-muted-ink">{ANALYSIS_NOTE}</p>
+          <p className="text-text-secondary">{ANALYSIS_NOTE}</p>
           <ul className="flex flex-col gap-2">
             {part.analysis.shows.map((statement) => (
               <li key={statement} className="break-words">
@@ -377,9 +377,9 @@ function PartBody({ name, part, run }) {
               </li>
             ))}
           </ul>
-          <h4 className="text-lg font-semibold">{LOOK_AT_TITLE}</h4>
+          <h4 className="text-headline">{LOOK_AT_TITLE}</h4>
           {part.analysis.lookAt.length === 0 ? (
-            <p className="text-muted-ink">{NOTHING_TO_LOOK_AT}</p>
+            <p className="text-text-secondary">{NOTHING_TO_LOOK_AT}</p>
           ) : (
             <ul className="flex flex-col gap-4">
               {part.analysis.lookAt.map((check, index) => (
@@ -394,31 +394,31 @@ function PartBody({ name, part, run }) {
     case 'screening':
       return (
         <>
-          <p className="text-muted-ink">{SCREENING_NOTE}</p>
+          <p className="text-text-secondary">{SCREENING_NOTE}</p>
           {part.findings.length === 0 ? (
-            <p className="text-muted-ink">{NOTHING_TO_FIX}</p>
+            <p className="text-text-secondary">{NOTHING_TO_FIX}</p>
           ) : (
             <ul className="flex flex-col gap-4">
               {part.findings.map((f) => (
                 <li key={f.kind} className="flex flex-col gap-1 break-words">
                   <span>{f.finding}</span>
                   {f.quotes.map((quote) => (
-                    <span key={quote} className="text-muted-ink">
+                    <span key={quote} className="text-text-secondary">
                       {yourLine(quote)}
                     </span>
                   ))}
                   <span>
                     <span className="font-semibold">{FIX}:</span> {f.fix}
                   </span>
-                  <span className="text-muted-ink">{fromGuidance(f.sources.map((s) => s.title))}</span>
+                  <span className="text-text-secondary">{fromGuidance(f.sources.map((s) => s.title))}</span>
                 </li>
               ))}
             </ul>
           )}
           <details className="flex flex-col gap-2">
             <summary className="min-h-11 cursor-pointer py-2 font-semibold">{ORDER_TITLE}</summary>
-            <p className="text-muted-ink">{ORDER_HELP}</p>
-            <ol className="flex flex-col gap-1 rounded-lg bg-muted-bg p-4 font-mono text-sm">
+            <p className="text-text-secondary">{ORDER_HELP}</p>
+            <ol className="flex flex-col gap-1 rounded-card bg-grouped p-4 font-mono text-subhead in-[.bg-grouped]:bg-page">
               {part.order.map((line, index) => (
                 <li key={index} className="break-words">
                   {line || '\u00a0'}

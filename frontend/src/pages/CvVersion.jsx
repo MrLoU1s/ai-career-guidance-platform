@@ -18,13 +18,14 @@ import {
   TextLink,
   destructiveButtonClass,
   inputClass,
+  rowClass,
   secondaryButtonClass,
 } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import * as T from '../recordText.js'
 import { EntrySummary } from '../components/EntrySummary.jsx'
 
-const panelClass = 'flex max-w-2xl flex-col gap-4 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft'
+const panelClass = 'flex max-w-content flex-col gap-4 rounded-card bg-grouped p-6'
 
 // Where the download's details are kept: this browser only (FR-13 rule 11; Decision 108(f)). Never sent anywhere but the file request.
 export const DETAILS_KEY = 'careerguidance.cvDetails'
@@ -73,13 +74,13 @@ const SECTIONS = [
 /** The CV as code will lay it out, with placeholders for the details typed at download. */
 function Preview({ profile, entries }) {
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border-tint bg-surface p-4" style={{ fontFamily: 'serif' }}>
-      <p className="text-lg font-semibold">{T.PREVIEW_NAME}</p>
-      <p className="text-sm">{T.PREVIEW_CONTACT}</p>
+    <div className="flex flex-col gap-2 rounded-card bg-page p-4 font-document">
+      <p className="text-title-3">{T.PREVIEW_NAME}</p>
+      <p className="text-subhead">{T.PREVIEW_CONTACT}</p>
       {profile?.trim() && (
         <>
-          <p className="mt-2 border-b border-ink font-semibold">Profile</p>
-          <p className="text-sm">{profile}</p>
+          <p className="mt-2 border-b border-text font-semibold">Profile</p>
+          <p className="text-subhead">{profile}</p>
         </>
       )}
       {SECTIONS.map(([heading, kind]) => {
@@ -89,9 +90,9 @@ function Preview({ profile, entries }) {
         }
         return (
           <div key={kind} className="flex flex-col gap-1">
-            <p className="mt-2 border-b border-ink font-semibold">{heading}</p>
+            <p className="mt-2 border-b border-text font-semibold">{heading}</p>
             {kind === 'skill' ? (
-              <p className="text-sm">{held.map((entry) => entry.title).join(', ')}</p>
+              <p className="text-subhead">{held.map((entry) => entry.title).join(', ')}</p>
             ) : (
               held.map((entry) => <EntrySummary key={entry.id} entry={entry} />)
             )}
@@ -308,7 +309,7 @@ export function CvVersion() {
   return (
     <div className="flex flex-col gap-6">
       <TextLink to="/cv-coaching/record">{T.BACK_TO_RECORD}</TextLink>
-      <h1 className="text-3xl">{name}</h1>
+      <h1 className="text-title-1">{name}</h1>
       <ErrorMessage>{failure}</ErrorMessage>
       <div aria-live="polite">{status && <p>{status}</p>}</div>
 
@@ -340,7 +341,7 @@ export function CvVersion() {
             value={profile}
             onChange={(e) => setProfile(e.target.value)}
           />
-          <span className="text-sm">{T.PROFILE_HELP}</span>
+          <span className="text-subhead">{T.PROFILE_HELP}</span>
         </label>
         {savedVersion?.version?.profile && (
           <button type="button" className={`${secondaryButtonClass} self-start`} onClick={() => reword(null, 0)}>
@@ -351,14 +352,14 @@ export function CvVersion() {
       </section>
 
       <section className={panelClass} aria-labelledby="version-entries">
-        <h2 id="version-entries" className="text-xl">
+        <h2 id="version-entries" className="text-title-2">
           {T.ENTRIES_HEADING}
         </h2>
-        <p className="text-sm">{T.ENTRIES_HELP}</p>
+        <p className="text-subhead">{T.ENTRIES_HELP}</p>
         {[...held, ...all.filter((entry) => !chosen.includes(entry.id))].map((entry) => {
           const included = chosen.includes(entry.id)
           return (
-            <div key={entry.id} className="flex flex-col gap-2 rounded-lg border border-border-tint p-3">
+            <div key={entry.id} className={rowClass}>
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={included} onChange={() => toggle(entry.id)} />
                 <span>
@@ -367,7 +368,7 @@ export function CvVersion() {
               </label>
               {included && (
                 <>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <button type="button" className={secondaryButtonClass} onClick={() => move(entry.id, -1)}>
                       {T.MOVE_UP}
                     </button>
@@ -376,7 +377,7 @@ export function CvVersion() {
                     </button>
                   </div>
                   {wording[String(entry.id)] && (
-                    <p className="text-sm">
+                    <p className="text-subhead">
                       {T.REWORDED}{' '}
                       <button type="button" className="underline" onClick={() => undoWording(entry)}>
                         {T.UNDO_WORDING}
@@ -386,10 +387,10 @@ export function CvVersion() {
                   {savedVersion?.version?.entries?.includes(entry.id) &&
                     entry.lines.map((line, index) => (
                       <div key={index} className="flex flex-col gap-1">
-                        <p className="text-sm">• {line}</p>
+                        <p className="text-subhead">• {line}</p>
                         <button
                           type="button"
-                          className={`${secondaryButtonClass} self-start text-sm`}
+                          className={`${secondaryButtonClass} self-start text-subhead`}
                           onClick={() => reword(entry, index)}
                         >
                           {rewrite?.entryId === entry.id && rewrite?.line === index && rewrite.state === 'loading'
@@ -417,15 +418,15 @@ export function CvVersion() {
       </section>
 
       <section className={panelClass} aria-labelledby="preview">
-        <h2 id="preview" className="text-xl">
+        <h2 id="preview" className="text-title-2">
           {T.PREVIEW_HEADING}
         </h2>
-        <p className="text-sm">{T.PREVIEW_HELP}</p>
+        <p className="text-subhead">{T.PREVIEW_HELP}</p>
         <Preview profile={profile} entries={held} />
       </section>
 
       <section className={panelClass} aria-labelledby="download">
-        <h2 id="download" className="text-xl">
+        <h2 id="download" className="text-title-2">
           {T.DOWNLOAD_HEADING}
         </h2>
         {notBuilt.length > 0 && (
@@ -437,7 +438,7 @@ export function CvVersion() {
             </p>
           </Notice>
         )}
-        <p className="text-sm">{T.DOWNLOAD_HELP}</p>
+        <p className="text-subhead">{T.DOWNLOAD_HELP}</p>
         <label className="flex flex-col gap-1">
           {T.DETAIL_NAME}
           <input className={inputClass} value={details.name} onChange={setDetail('name')} maxLength={100} autoComplete="name" />
@@ -492,7 +493,7 @@ export function CvVersion() {
           </label>
           {!details.onRequest &&
             details.referees.map((referee, index) => (
-              <div key={index} className="flex flex-col gap-2 rounded-lg border border-border-tint p-3">
+              <div key={index} className={rowClass}>
                 <input
                   className={inputClass}
                   aria-label={T.REFEREE_NAME}
@@ -535,16 +536,16 @@ export function CvVersion() {
       </section>
 
       <section className={panelClass} aria-labelledby="coach">
-        <h2 id="coach" className="text-xl">
+        <h2 id="coach" className="text-title-2">
           {T.COACH_HEADING}
         </h2>
-        <p className="text-sm">{T.COACH_HELP}</p>
+        <p className="text-subhead">{T.COACH_HELP}</p>
         {savedJob ? (
           <button type="button" className={`${secondaryButtonClass} self-start`} onClick={coach}>
             {T.COACH_BUTTON}
           </button>
         ) : (
-          <p className="text-sm">{T.COACH_NEEDS_JOB}</p>
+          <p className="text-subhead">{T.COACH_NEEDS_JOB}</p>
         )}
       </section>
     </div>
@@ -553,24 +554,24 @@ export function CvVersion() {
 
 function RewriteBox({ rewrite, onUse, onKeep }) {
   if (rewrite.state === 'loading') {
-    return <p className="text-sm">{T.REWORDING}</p>
+    return <p className="text-subhead">{T.REWORDING}</p>
   }
   if (rewrite.state === 'failed') {
     return <ErrorMessage>{rewrite.error}</ErrorMessage>
   }
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-primary p-3">
-      <p className="text-sm font-semibold">{T.REWRITE_LABEL}</p>
+    <div className="flex flex-col gap-2 border-y border-separator py-3">
+      <p className="text-subhead font-semibold">{T.REWRITE_LABEL}</p>
       <p>{rewrite.rewrite}</p>
       {rewrite.adds?.length > 0 && (
-        <p className="text-sm">
+        <p className="text-subhead">
           {T.REWRITE_ADDS}
           {rewrite.adds.join(', ')}
           {T.REWRITE_ADDS_AFTER}
         </p>
       )}
-      {rewrite.why && <p className="text-sm">{rewrite.why}</p>}
-      <div className="flex gap-2">
+      {rewrite.why && <p className="text-subhead">{rewrite.why}</p>}
+      <div className="flex flex-wrap gap-2">
         <button type="button" className={secondaryButtonClass} onClick={onUse}>
           {T.USE_REWRITE}
         </button>

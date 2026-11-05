@@ -47,7 +47,7 @@ import {
 import { describe } from '../errors.js'
 import { RECORD_LINK, RECORD_LINK_HELP } from '../recordText.js'
 
-const panelClass = 'flex max-w-2xl flex-col gap-6 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft'
+const panelClass = 'flex max-w-content flex-col gap-6 rounded-card bg-grouped p-6'
 
 // CV coaching (v2 plan 6.11; Decision 98). The student chooses their CV and what to coach it against: a career, a job description
 // they keep (pasted or uploaded), or both. Pressing the one button sends the CV as the raw request body, starts the run as a
@@ -184,12 +184,12 @@ export function CvCoaching() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex max-w-2xl flex-col gap-2">
-        <h1 className="text-3xl">{HEADING}</h1>
-        <p className="text-muted-ink">{INTRO}</p>
+      <div className="flex max-w-content flex-col gap-2">
+        <h1 className="text-title-1">{HEADING}</h1>
+        <p className="text-text-secondary">{INTRO}</p>
         <p>
           <TextLink to="/cv-coaching/record">{RECORD_LINK}</TextLink>
-          <span className="text-muted-ink"> {RECORD_LINK_HELP}</span>
+          <span className="text-text-secondary"> {RECORD_LINK_HELP}</span>
         </p>
       </div>
 
@@ -211,20 +211,20 @@ export function CvCoaching() {
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             className="peer sr-only"
           />
-          <div className="flex flex-wrap items-center gap-4 rounded-lg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
+          <div className="flex flex-wrap items-center gap-4 rounded-card peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-action">
             <span
               aria-hidden="true"
               onClick={() => !starting && fileInput.current?.click()}
               className={`${secondaryButtonClass} flex min-h-11 items-center gap-2`}
             >
-              <FileText className="size-5 text-primary" />
+              <FileText aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
               {CHOOSE_FILE}
             </span>
-            <span className="min-w-0 break-words text-muted-ink">
+            <span className="min-w-0 break-words text-text-secondary">
               {file === null ? NO_FILE : `${file.name} · ${formatSize(file.size)}`}
             </span>
           </div>
-          <p id="cv-file-help" className="text-muted-ink">
+          <p id="cv-file-help" className="text-text-secondary">
             {FILE_HELP}
           </p>
         </div>
@@ -249,21 +249,21 @@ export function CvCoaching() {
             ))}
           </select>
           {careers.state === 'loading' && (
-            <p role="status" className="text-muted-ink">
+            <p role="status" className="text-text-secondary">
               {LOADING_CAREERS}
             </p>
           )}
           {careers.state === 'failed' && <ErrorMessage>{careers.error}</ErrorMessage>}
-          <p id="cv-career-help" className="text-muted-ink">
+          <p id="cv-career-help" className="text-text-secondary">
             {CAREER_HELP}
           </p>
         </div>
 
         <fieldset className="flex flex-col gap-4">
           <legend className="font-semibold">{JOB_HEADING}</legend>
-          <p className="text-muted-ink">{JOB_HELP}</p>
+          <p className="text-text-secondary">{JOB_HELP}</p>
           {jobs.state === 'loading' && (
-            <p role="status" className="text-muted-ink">
+            <p role="status" className="text-text-secondary">
               {LOADING_JOBS}
             </p>
           )}
@@ -293,7 +293,7 @@ export function CvCoaching() {
                   aria-label={deleteJobLabel(job)}
                   className={`${secondaryButtonClass} flex min-h-11 items-center gap-2`}
                 >
-                  <Trash2 aria-hidden="true" className="size-4" />
+                  <Trash2 aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
                   {DELETE_JOB}
                 </button>
               </li>
@@ -358,17 +358,17 @@ export function CvCoaching() {
         </div>
       </form>
 
-      <section aria-labelledby="past-runs-heading" className="flex max-w-2xl flex-col gap-3">
-        <h2 id="past-runs-heading" className="text-xl">
+      <section aria-labelledby="past-runs-heading" className="flex max-w-content flex-col gap-3">
+        <h2 id="past-runs-heading" className="text-title-2">
           {PAST_RUNS}
         </h2>
         {past.state === 'loading' && (
-          <p role="status" className="text-muted-ink">
+          <p role="status" className="text-text-secondary">
             {LOADING_PAST_RUNS}
           </p>
         )}
         {past.state === 'failed' && <ErrorMessage>{past.error}</ErrorMessage>}
-        {past.state === 'ready' && past.items.length === 0 && <p className="text-muted-ink">{NO_PAST_RUNS}</p>}
+        {past.state === 'ready' && past.items.length === 0 && <p className="text-text-secondary">{NO_PAST_RUNS}</p>}
         {past.items.length > 0 && (
           <ul className="flex flex-col gap-2">
             {past.items.map((run) => (

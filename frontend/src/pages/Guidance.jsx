@@ -44,6 +44,7 @@ import {
   STOP,
   STOPPING,
 } from '../chat/copy.js'
+import { buttonClass } from '../components/controls.jsx'
 
 /** A question can be at most this long (AskRequest.MAX_LENGTH, 2000 characters). */
 const MAX_QUESTION_LENGTH = 2000
@@ -480,15 +481,15 @@ export function Guidance() {
       <aside aria-label="Conversations" className="flex flex-col gap-6 lg:col-span-1">
         <Link
           to="/guidance"
-          className="flex items-center justify-center gap-2 rounded-lg border border-primary bg-surface px-4 py-2 font-semibold text-ink transition duration-150 hover:bg-muted-bg"
+          className={buttonClass('secondary')}
         >
-          <Plus aria-hidden="true" className="size-5 text-primary" />
+          <Plus aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
           New conversation
         </Link>
         <div className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">Your conversations</h2>
+          <h2 className="text-subhead font-semibold text-text-secondary">Your conversations</h2>
           {list.state === 'failed' && <ErrorMessage>{list.error}</ErrorMessage>}
-          {list.state === 'ready' && list.items.length === 0 && <p className="text-muted-ink">{NO_CONVERSATIONS}</p>}
+          {list.state === 'ready' && list.items.length === 0 && <p className="text-text-secondary">{NO_CONVERSATIONS}</p>}
           <ul className="flex flex-col gap-1">
             {list.items.map((conversation) => {
               const active = same(conversation.conversationId, conversationId)
@@ -497,8 +498,8 @@ export function Guidance() {
                   <Link
                     to={`/guidance/${conversation.conversationId}`}
                     aria-current={active ? 'page' : undefined}
-                    className={`block break-words rounded-lg px-4 py-2 transition duration-150 hover:bg-muted-bg ${
-                      active ? 'bg-muted-bg font-semibold shadow-[inset_4px_0_0_var(--color-primary)]' : ''
+                    className={`block break-words rounded-control px-4 py-2 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill ${
+                      active ? 'bg-fill font-semibold' : ''
                     }`}
                   >
                     {labelOf(conversation)}
@@ -513,7 +514,7 @@ export function Guidance() {
 
       <section aria-label="Conversation" className="flex flex-col gap-6 lg:col-span-3">
         {view === 'loading' && (
-          <p role="status" className="text-muted-ink">
+          <p role="status" className="text-text-secondary">
             Loading the conversation…
           </p>
         )}
@@ -530,7 +531,7 @@ export function Guidance() {
                     setName(current?.title ?? '')
                     setManaging('rename')
                   }}
-                  className="min-h-11 rounded-lg border px-4 py-2 disabled:opacity-60"
+                  className={buttonClass('secondary')}
                 >
                   {RENAME}
                 </button>
@@ -538,7 +539,7 @@ export function Guidance() {
                   type="button"
                   disabled={pending !== null}
                   onClick={() => setManaging('delete')}
-                  className="min-h-11 rounded-lg border px-4 py-2 disabled:opacity-60"
+                  className={buttonClass('destructive')}
                 >
                   {DELETE_CONVERSATION}
                 </button>
@@ -556,10 +557,10 @@ export function Guidance() {
                     className={inputClass}
                   />
                 </label>
-                <button type="submit" className="min-h-11 rounded-lg border px-4 py-2">
+                <button type="submit" className={buttonClass('secondary')}>
                   {SAVE_NAME}
                 </button>
-                <button type="button" onClick={() => setManaging(null)} className="min-h-11 rounded-lg border px-4 py-2">
+                <button type="button" onClick={() => setManaging(null)} className={buttonClass('secondary')}>
                   {CANCEL}
                 </button>
               </form>
@@ -568,10 +569,10 @@ export function Guidance() {
               <div className="flex flex-col gap-2">
                 <p>{DELETE_CONFIRM}</p>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={confirmDelete} className="min-h-11 rounded-lg border px-4 py-2">
+                  <button type="button" onClick={confirmDelete} className={buttonClass('destructive')}>
                     {DELETE}
                   </button>
-                  <button type="button" onClick={() => setManaging(null)} className="min-h-11 rounded-lg border px-4 py-2">
+                  <button type="button" onClick={() => setManaging(null)} className={buttonClass('secondary')}>
                     {CANCEL}
                   </button>
                 </div>
@@ -581,12 +582,12 @@ export function Guidance() {
         )}
         {view === 'ready' && (
           <>
-            {!hasMessages && welcome && <p className="text-lg">{welcome}</p>}
+            {!hasMessages && welcome && <p>{welcome}</p>}
             {!hasMessages && <KeepCard items={suggested} />}
-            {!hasMessages && <p className="text-muted-ink">{EMPTY_THREAD}</p>}
+            {!hasMessages && <p className="text-text-secondary">{EMPTY_THREAD}</p>}
             {!hasMessages && starters.length > 0 && (
               <div className="flex flex-col gap-2">
-                <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{STARTERS_HEADING}</h2>
+                <h2 className="text-subhead font-semibold text-text-secondary">{STARTERS_HEADING}</h2>
                 <ul aria-label={STARTERS_HEADING} className="flex flex-wrap gap-2">
                   {starters.map((question) => (
                     <li key={question}>
@@ -597,7 +598,7 @@ export function Guidance() {
                           setText(question)
                           document.getElementById('question')?.focus()
                         }}
-                        className="rounded-full border border-primary bg-surface px-4 py-1 text-left text-ink transition duration-150 hover:bg-muted-bg"
+                        className="min-h-11 rounded-full bg-grouped px-4 py-2 text-left text-action transition-colors duration-(--duration-fast) ease-standard hover:bg-fill"
                       >
                         {question}
                       </button>
@@ -669,7 +670,6 @@ export function Guidance() {
             {!atBottom && hasMessages && (
               <button
                 type="button"
-                data-design="v2"
                 onClick={() => {
                   following.current = true
                   bottom.current?.scrollIntoView?.({ block: 'end' })
@@ -688,7 +688,7 @@ export function Guidance() {
             <div aria-live="polite">
               <ErrorMessage>{alert}</ErrorMessage>
             </div>
-            {pending !== null && !showingPending && <p className="text-muted-ink">{OTHER_CONVERSATION}</p>}
+            {pending !== null && !showingPending && <p className="text-text-secondary">{OTHER_CONVERSATION}</p>}
             <div className="flex items-end gap-4">
               <div className="flex grow flex-col gap-2">
                 <label htmlFor="question" className="sr-only">
@@ -717,7 +717,6 @@ export function Guidance() {
               {showingPending ? (
                 <button
                   type="button"
-                  data-design="v2"
                   onClick={stop}
                   disabled={pending.stopping}
                   aria-label={pending.stopping ? STOPPING : STOP}
@@ -729,7 +728,6 @@ export function Guidance() {
               ) : (
                 <button
                   type="submit"
-                  data-design="v2"
                   disabled={!canSend}
                   aria-label="Send"
                   title="Send"

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
 
+import { buttonClass } from './controls.jsx'
 import { FieldError, inputClass } from './ui.jsx'
 
 /** A short look at an entry, so an error can say which one it is about without repeating a long text. */
@@ -34,9 +35,9 @@ export function EntryGroup({ id, title, entries, onChange, addLabel, hint, error
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className="flex flex-col gap-4 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft"
+      className="flex flex-col gap-4 rounded-card bg-grouped p-6"
     >
-      <h2 id={`${id}-title`} className="text-xl">
+      <h2 id={`${id}-title`} className="text-title-2">
         {title}
       </h2>
       {children}
@@ -45,8 +46,8 @@ export function EntryGroup({ id, title, entries, onChange, addLabel, hint, error
           {entries.map((entry, index) => (
             <li
               key={`${index}-${entry}`}
-              className={`flex items-center gap-2 rounded-lg border bg-tint py-1 pl-4 pr-2 ${
-                entryErrors?.[index] ? 'border-destructive' : 'border-primary'
+              className={`flex items-center gap-2 rounded-full bg-page py-1 pr-2 pl-4 ${
+                entryErrors?.[index] ? 'border border-danger' : ''
               }`}
             >
               <span className="break-all">{entry}</span>
@@ -54,9 +55,9 @@ export function EntryGroup({ id, title, entries, onChange, addLabel, hint, error
                 type="button"
                 aria-label={`Remove ${entry}`}
                 onClick={() => onChange(entries.filter((_, i) => i !== index))}
-                className="rounded p-1 transition duration-150 hover:bg-muted-bg"
+                className="rounded-control p-1 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill"
               >
-                <X aria-hidden="true" className="size-4" />
+                <X aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
               </button>
             </li>
           ))}
@@ -85,12 +86,12 @@ export function EntryGroup({ id, title, entries, onChange, addLabel, hint, error
         <button
           type="button"
           onClick={add}
-          className="shrink-0 rounded-lg border border-primary px-4 py-2 font-semibold text-ink transition duration-150 hover:bg-muted-bg"
+          className={buttonClass('secondary', 'shrink-0')}
         >
           Add
         </button>
       </div>
-      <p id={`${id}-hint`} className="text-muted-ink">
+      <p id={`${id}-hint`} className="text-text-secondary">
         {hint}
       </p>
       <div aria-live="polite" className="flex flex-col gap-2">

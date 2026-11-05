@@ -165,7 +165,7 @@ function CopyAnswer({ content }) {
 function WebBand() {
   return (
     <div className="flex items-start gap-3 rounded-card bg-grouped px-4 py-3">
-      <Globe aria-hidden="true" strokeWidth={1.75} className="mt-0.5 size-[1.25em] shrink-0 text-text-secondary" />
+      <Globe aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0 text-text-secondary" />
       <p className="flex flex-col">
         <span className="text-subhead font-semibold">{WEB_BAND}</span>
         <span className="text-subhead text-text-secondary">{WEB_BAND_NOTE}</span>
@@ -461,13 +461,13 @@ export function FailedTurn({ question = null, message, onRetry, disabled = false
   return (
     <>
       {question && <Message sender="STUDENT" content={question} pending />}
-      <li data-design="v2" data-turn="answer" className="flex">
+      <li data-turn="answer" className="flex">
         <article aria-labelledby={labelId} className="flex w-full max-w-reading flex-col gap-3">
           <h3 id={labelId} className="sr-only">
             {ASSISTANT_SAID}
           </h3>
           <p role="alert" className="flex items-start gap-2 text-subhead text-danger">
-            <CircleAlert aria-hidden="true" strokeWidth={1.75} className="mt-0.5 size-[1.25em] shrink-0" />
+            <CircleAlert aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0" />
             <span className="flex flex-col">
               <span className="font-semibold">{NOT_ANSWERED}</span>
               {message && message !== NOT_ANSWERED && message !== NO_ANSWER && <span>{message}</span>}
@@ -538,7 +538,7 @@ export function Message({
   if (student) {
     const canEdit = messageId !== undefined && onEdit !== undefined && !pending
     return (
-      <li data-design="v2" data-turn="question" className="flex flex-col items-end gap-1">
+      <li data-turn="question" className="flex flex-col items-end gap-1">
         <article aria-labelledby={labelId} className={editing ? 'w-full' : 'max-w-[85%] lg:max-w-[75%]'}>
           <h3 id={labelId} className="sr-only">
             {YOU_SAID}
@@ -655,7 +655,7 @@ export function Message({
   const working = pending && shown === ''
 
   return (
-    <li data-design="v2" data-turn="answer" className="flex">
+    <li data-turn="answer" className="flex">
       <article aria-labelledby={labelId} className="flex w-full max-w-reading min-w-0 flex-col gap-4 text-reading">
         <h3 id={labelId} className="sr-only">
           {ASSISTANT_SAID}

@@ -39,7 +39,7 @@ function State({ id, title, note, children }) {
 
 export default function TurnPreview() {
   return (
-    <main data-design="v2" className="min-h-dvh bg-page">
+    <main className="min-h-dvh bg-page">
       <div className="mx-auto flex max-w-content flex-col gap-12 px-4 py-8 md:px-6">
         <header className="flex flex-col gap-2">
           <h1 className="text-title-1 font-bold">The assistant’s turn</h1>

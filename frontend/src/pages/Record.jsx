@@ -20,13 +20,14 @@ import {
   TextLink,
   destructiveButtonClass,
   inputClass,
+  rowClass,
   secondaryButtonClass,
 } from '../components/ui.jsx'
 import { EntrySummary } from '../components/EntrySummary.jsx'
 import { describe } from '../errors.js'
 import * as T from '../recordText.js'
 
-const panelClass = 'flex max-w-2xl flex-col gap-4 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft'
+const panelClass = 'flex max-w-content flex-col gap-4 rounded-card bg-grouped p-6'
 const EMPTY_FORM = {
   kind: 'project',
   title: '',
@@ -75,7 +76,7 @@ function Field({ id, label, help, children }) {
       <label htmlFor={id}>{label}</label>
       {children({ id, 'aria-describedby': help ? `${id}-help` : undefined })}
       {help && (
-        <span id={`${id}-help`} className="text-sm">
+        <span id={`${id}-help`} className="text-subhead">
           {help}
         </span>
       )}
@@ -108,7 +109,7 @@ function EntryForm({ initial, heading, onSave, onCancel }) {
 
   return (
     <form onSubmit={save} className="flex flex-col gap-3" aria-label={heading}>
-      <h3 className="text-lg">{heading}</h3>
+      <h3 className="text-title-3">{heading}</h3>
       <Field id={`${base}-kind`} label={T.FIELD_KIND}>
         {(props) => (
           <select {...props} className={inputClass} value={form.kind} onChange={set('kind')}>
@@ -320,13 +321,13 @@ export function Record() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl">{T.RECORD_HEADING}</h1>
-        <p className="max-w-2xl">{T.RECORD_INTRO}</p>
+        <h1 className="text-title-1">{T.RECORD_HEADING}</h1>
+        <p className="max-w-reading">{T.RECORD_INTRO}</p>
       </div>
       <ErrorMessage>{failure}</ErrorMessage>
 
       <section className={panelClass} aria-labelledby="from-cv">
-        <h2 id="from-cv" className="text-xl">
+        <h2 id="from-cv" className="text-title-2">
           {T.FROM_CV_HEADING}
         </h2>
         <p>{T.FROM_CV_HELP}</p>
@@ -349,16 +350,16 @@ export function Record() {
         <ErrorMessage>{proposed.error}</ErrorMessage>
         {proposed.state === 'ready' && (
           <div className="flex flex-col gap-3">
-            <h3 className="text-lg">{T.PROPOSED_HEADING}</h3>
-            <p className="text-sm">{T.PROPOSED_HELP}</p>
+            <h3 className="text-title-3">{T.PROPOSED_HEADING}</h3>
+            <p className="text-subhead">{T.PROPOSED_HELP}</p>
             {proposed.items.map((item, index) => (
-              <div key={index} className="flex flex-col gap-2 rounded-lg border border-border-tint p-3">
-                <p className="text-sm">{T.KIND_OPTIONS[item.kind]}</p>
+              <div key={index} className={rowClass}>
+                <p className="text-subhead">{T.KIND_OPTIONS[item.kind]}</p>
                 <EntrySummary entry={item} />
                 {keptProposed[index] === 'kept' ? (
                   <p>{T.KEPT}</p>
                 ) : keptProposed[index] === 'skipped' ? null : (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <button type="button" className={secondaryButtonClass} onClick={() => keepProposed(index)}>
                       {T.KEEP}
                     </button>
@@ -383,7 +384,7 @@ export function Record() {
       </section>
 
       <section className={panelClass} aria-labelledby="talk">
-        <h2 id="talk" className="text-xl">
+        <h2 id="talk" className="text-title-2">
           {T.CONVERSATION_HEADING}
         </h2>
         <p>{T.CONVERSATION_HELP}</p>
@@ -393,7 +394,7 @@ export function Record() {
       </section>
 
       <section className={panelClass} aria-labelledby="entries">
-        <h2 id="entries" className="text-xl">
+        <h2 id="entries" className="text-title-2">
           {T.RECORD_HEADING}
         </h2>
         <ErrorMessage>{record.error}</ErrorMessage>
@@ -402,7 +403,7 @@ export function Record() {
           .filter(([, entries]) => entries.length > 0)
           .map(([kind, entries]) => (
             <div key={kind} className="flex flex-col gap-3">
-              <h3 className="text-lg">{T.KIND_LABELS[kind]}</h3>
+              <h3 className="text-title-3">{T.KIND_LABELS[kind]}</h3>
               {entries.map((entry) =>
                 editing === entry.id ? (
                   <EntryForm
@@ -417,10 +418,10 @@ export function Record() {
                     onCancel={() => setEditing(null)}
                   />
                 ) : (
-                  <div key={entry.id} className="flex flex-col gap-2 rounded-lg border border-border-tint p-3">
+                  <div key={entry.id} className={rowClass}>
                     <EntrySummary entry={entry} />
                     {entry.kind === 'project' && (
-                      <label className="flex flex-col gap-1 text-sm">
+                      <label className="flex flex-col gap-1 text-subhead">
                         {T.FIELD_STATUS}
                         <select
                           className={inputClass}
@@ -435,7 +436,7 @@ export function Record() {
                         </select>
                       </label>
                     )}
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <button type="button" className={secondaryButtonClass} onClick={() => setEditing(entry.id)}>
                         {T.EDIT}
                       </button>
@@ -459,12 +460,12 @@ export function Record() {
 
       {record.stories.length > 0 && (
         <section className={panelClass} aria-labelledby="stories">
-          <h2 id="stories" className="text-xl">
+          <h2 id="stories" className="text-title-2">
             {T.STORIES_HEADING}
           </h2>
           <p>{T.STORIES_HELP}</p>
           {record.stories.map((story) => (
-            <div key={story.memoryId} className="flex flex-col gap-2 rounded-lg border border-border-tint p-3">
+            <div key={story.memoryId} className={rowClass}>
               <p>{story.text}</p>
               <button
                 type="button"
@@ -479,7 +480,7 @@ export function Record() {
       )}
 
       <section className={panelClass} aria-labelledby="versions">
-        <h2 id="versions" className="text-xl">
+        <h2 id="versions" className="text-title-2">
           {T.VERSIONS_HEADING}
         </h2>
         <p>{T.VERSIONS_HELP}</p>
@@ -504,7 +505,7 @@ export function Record() {
               maxLength={80}
               required
             />
-            <span className="text-sm">{T.VERSION_NAME_HELP}</span>
+            <span className="text-subhead">{T.VERSION_NAME_HELP}</span>
           </label>
           <label className="flex flex-col gap-1">
             {T.VERSION_JOB}

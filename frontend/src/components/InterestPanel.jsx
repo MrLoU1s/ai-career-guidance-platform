@@ -22,10 +22,10 @@ import {
   dayOf,
   takenOn,
 } from '../interestText.js'
+import { buttonClass } from './controls.jsx'
 import { ErrorMessage, destructiveButtonClass, secondaryButtonClass } from './ui.jsx'
 
-const linkClass =
-  'rounded-lg border border-primary px-4 py-2 text-ink transition duration-200 hover:bg-muted-bg'
+const linkClass = buttonClass('secondary')
 
 /** What the student kept about the work they enjoy (Decision 95(c)), each line with its own delete; nothing when there is none. */
 function FacetList({ facets, busy, onDelete }) {
@@ -34,12 +34,12 @@ function FacetList({ facets, busy, onDelete }) {
   }
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{PANEL_FACETS}</h3>
-      <ul aria-label={PANEL_FACETS} className="flex flex-col gap-2">
+      <h3 className="text-subhead font-semibold text-text-secondary">{PANEL_FACETS}</h3>
+      <ul aria-label={PANEL_FACETS} className="flex flex-col divide-y divide-separator">
         {facets.map((facet) => (
           <li
             key={facet.id}
-            className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border-tint bg-tint px-4 py-2"
+            className="flex flex-wrap items-center justify-between gap-4 py-3"
           >
             <span className="min-w-0 break-words">{facet.content}</span>
             <button type="button" disabled={busy} onClick={() => onDelete(facet.id)} className={secondaryButtonClass}>
@@ -48,7 +48,7 @@ function FacetList({ facets, busy, onDelete }) {
           </li>
         ))}
       </ul>
-      <p className="text-sm text-muted-ink">{PANEL_FACETS_NOTE}</p>
+      <p className="text-subhead text-text-secondary">{PANEL_FACETS_NOTE}</p>
     </div>
   )
 }
@@ -114,19 +114,19 @@ export function InterestPanel() {
     <section
       id="interest-check"
       aria-labelledby="interest-check-title"
-      className="flex flex-col gap-4 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft"
+      className="flex flex-col gap-4 rounded-card bg-grouped p-6"
     >
-      <h2 id="interest-check-title" className="text-xl">
+      <h2 id="interest-check-title" className="text-title-2">
         {PANEL_TITLE}
       </h2>
       {result.state === 'loading' && (
-        <p role="status" className="text-muted-ink">
+        <p role="status" className="text-text-secondary">
           {PANEL_LOADING}
         </p>
       )}
       {result.state === 'ready' && result.data === null && (
         <>
-          <p className="text-muted-ink">{PANEL_EMPTY}</p>
+          <p className="text-text-secondary">{PANEL_EMPTY}</p>
           <FacetList facets={facets} busy={busy} onDelete={removeFacet} />
           <div>
             <Link to="/interests" state={state} className={linkClass}>
@@ -137,15 +137,15 @@ export function InterestPanel() {
       )}
       {result.state === 'ready' && result.data !== null && (
         <>
-          <p className="text-muted-ink">{takenOn(dayOf(result.data.takenAt))}</p>
+          <p className="text-text-secondary">{takenOn(dayOf(result.data.takenAt))}</p>
           {result.data.check === 'mini-ip' ? (
             <>
-              <p className="text-muted-ink">{PANEL_MINI_IP}</p>
-              <ul aria-label={PANEL_TITLE} className="flex flex-col gap-2">
+              <p className="text-text-secondary">{PANEL_MINI_IP}</p>
+              <ul aria-label={PANEL_TITLE} className="flex flex-col divide-y divide-separator">
                 {result.data.scores.map((score) => (
                   <li
                     key={score.type}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border-tint bg-tint px-4 py-2"
+                    className="flex flex-wrap items-center justify-between gap-4 py-3"
                   >
                     <span className="min-w-0 break-words">{score.label}</span>
                     <span className="font-semibold">
@@ -180,7 +180,7 @@ export function InterestPanel() {
             </div>
           )}
           {confirming && (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted-bg px-4 py-2">
+            <div className="flex flex-wrap items-center gap-2">
               <p className="grow">{PANEL_DELETE_WARNING}</p>
               <button type="button" disabled={busy} onClick={remove} className={destructiveButtonClass}>
                 {PANEL_DELETE_CONFIRM}

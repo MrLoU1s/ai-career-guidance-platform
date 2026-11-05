@@ -8,13 +8,14 @@ import {
   PrimaryButton,
   cardClass,
   inputClass,
+  noteClass,
   secondaryButtonClass,
 } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 
 /** A cell that, below the `md` breakpoint, becomes a "label ... value" line; its label is its `data-label`. */
 const STACKED_CELL =
-  'max-md:flex max-md:justify-between max-md:gap-4 max-md:py-1 max-md:before:content-[attr(data-label)] max-md:before:text-muted-ink'
+  'max-md:flex max-md:justify-between max-md:gap-4 max-md:py-1 max-md:before:content-[attr(data-label)] max-md:before:text-text-secondary'
 
 const consentDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -91,14 +92,14 @@ export function AdminAccounts() {
 
   return (
     <>
-      <h1 className="text-3xl">Accounts</h1>
+      <h1 className="text-title-1">Accounts</h1>
 
       <form noValidate onSubmit={create} className={cardClass}>
-        <h2 className="text-2xl">Create a student account</h2>
+        <h2 className="text-title-2">Create a student account</h2>
         <div aria-live="polite" className="flex flex-col gap-2">
           <ErrorMessage>{createError}</ErrorMessage>
           {created && (
-            <p role="status" className="rounded-lg bg-muted-bg px-4 py-2 text-ink">
+            <p role="status" className={noteClass}>
               {created}
             </p>
           )}
@@ -129,7 +130,7 @@ export function AdminAccounts() {
               onChange={(event) => setConfirmed(event.target.checked)}
               aria-invalid={Boolean(fieldErrors.consentConfirmed)}
               aria-describedby={fieldErrors.consentConfirmed ? 'new-account-consent-error' : undefined}
-              className="mt-1 size-4 shrink-0 accent-primary"
+              className="mt-1 size-4 shrink-0 accent-action"
             />
             {CONSENT_CONFIRMATION_LABEL}
           </label>
@@ -141,7 +142,7 @@ export function AdminAccounts() {
       </form>
 
       <section aria-labelledby="accounts-list-title" className={cardClass}>
-        <h2 id="accounts-list-title" className="text-2xl">
+        <h2 id="accounts-list-title" className="text-title-2">
           Everyone who can sign in
         </h2>
         <div aria-live="polite">
@@ -155,8 +156,8 @@ export function AdminAccounts() {
             </button>
           </div>
         )}
-        {!loadError && data === null && <p className="text-muted-ink">Loading accounts…</p>}
-        {data && data.accounts.length === 0 && <p className="text-muted-ink">There are no accounts yet.</p>}
+        {!loadError && data === null && <p className="text-text-secondary">Loading accounts…</p>}
+        {data && data.accounts.length === 0 && <p className="text-text-secondary">There are no accounts yet.</p>}
         {data && data.accounts.length > 0 && (
           // From the `md` breakpoint up this is a table. Below it each row stacks as a labelled block (the email, then
           // Role, State and Consent recorded as "label ... value" lines, then the button), so a phone reads every
@@ -165,12 +166,12 @@ export function AdminAccounts() {
           // visually hidden "Action" heading (absolutely positioned) inside this scroller, so a window narrower than
           // the table scrolls the table instead of widening the page.
           <div className="relative overflow-x-auto">
-            <table role="table" className="w-full border-collapse text-left md:min-w-[36rem] max-md:block">
-              <caption className="pb-3 text-left text-muted-ink max-md:block">
+            <table role="table" className="w-full border-collapse text-left md:min-w-reading max-md:block">
+              <caption className="pb-3 text-left text-text-secondary max-md:block">
                 Showing {data.shown} of {data.total} accounts.
               </caption>
               <thead role="rowgroup" className="max-md:sr-only">
-                <tr role="row" className="border-b border-border-tint">
+                <tr role="row" className="border-b border-separator">
                   <th role="columnheader" scope="col" className="py-2 pr-4 font-semibold">
                     Email
                   </th>
@@ -190,7 +191,7 @@ export function AdminAccounts() {
               </thead>
               <tbody role="rowgroup" className="max-md:block">
                 {data.accounts.map((account) => (
-                  <tr key={account.id} role="row" className="border-b border-border-tint max-md:block max-md:py-3">
+                  <tr key={account.id} role="row" className="border-b border-separator max-md:block max-md:py-3">
                     <td role="cell" className="py-3 pr-4 break-all max-md:block max-md:py-1 max-md:font-semibold">
                       {account.email}
                     </td>

@@ -111,7 +111,7 @@ export function SetPassword() {
     return (
       <PublicPage>
         <section className={cardClass}>
-          <h1 className="text-3xl">Set your password</h1>
+          <h1 className="text-title-1">Set your password</h1>
           <ErrorMessage>{invalidMessage}</ErrorMessage>
           <TextLink to="/forgot-password">Forgot password?</TextLink>
           <TextLink to="/sign-in">Back to sign in</TextLink>
@@ -123,7 +123,7 @@ export function SetPassword() {
   return (
     <PublicPage>
       <form noValidate onSubmit={submit} className={cardClass}>
-        <h1 className="text-3xl">Set your password</h1>
+        <h1 className="text-title-1">Set your password</h1>
         <div aria-live="polite">
           <ErrorMessage>{error}</ErrorMessage>
         </div>
@@ -186,7 +186,7 @@ function PasswordField({ id, label, toggleName, autoComplete, value, onChange, o
           onBlur={onBlur}
           aria-invalid={invalid}
           aria-describedby={describedBy}
-          className={`${inputClass} pr-14`}
+          className={`${inputClass} pr-12`}
         />
         <button
           type="button"
@@ -194,9 +194,9 @@ function PasswordField({ id, label, toggleName, autoComplete, value, onChange, o
           aria-label={shown ? `Hide ${toggleName}` : `Show ${toggleName}`}
           aria-pressed={shown}
           aria-controls={id}
-          className="absolute inset-y-0 right-0 flex min-h-11 min-w-11 items-center justify-center rounded-r-lg text-muted-ink hover:text-ink"
+          className="absolute inset-y-0 right-0 flex min-h-11 min-w-11 items-center justify-center rounded-r-control text-text-secondary hover:text-text"
         >
-          {shown ? <EyeOff aria-hidden="true" className="size-5" /> : <Eye aria-hidden="true" className="size-5" />}
+          {shown ? <EyeOff aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" /> : <Eye aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />}
         </button>
       </div>
       {children}
@@ -205,9 +205,9 @@ function PasswordField({ id, label, toggleName, autoComplete, value, onChange, o
 }
 
 const METER_STYLE = {
-  weak: { filled: 1, bar: 'bg-destructive' },
-  medium: { filled: 2, bar: 'bg-accent' },
-  strong: { filled: 3, bar: 'bg-primary' },
+  weak: { filled: 1 },
+  medium: { filled: 2 },
+  strong: { filled: 3 },
 }
 
 /** The rule as a checklist that ticks as each part is met, and the meter; both worked out here, nothing sent. */
@@ -222,12 +222,12 @@ function Checklist({ password }) {
             {[1, 2, 3].map((segment) => (
               <span
                 key={segment}
-                className={`h-1.5 flex-1 rounded-full ${segment <= style.filled ? style.bar : 'bg-muted-bg'}`}
+                className={`h-1.5 flex-1 rounded-full ${segment <= style.filled ? 'bg-text-secondary' : 'bg-fill'}`}
               />
             ))}
           </div>
-          <p className="text-muted-ink" aria-live="polite">
-            Strength: <span className="font-semibold text-ink">{STRENGTH_LABEL[level]}</span>
+          <p className="text-text-secondary" aria-live="polite">
+            Strength: <span className="font-semibold text-text">{STRENGTH_LABEL[level]}</span>
           </p>
         </div>
       )}
@@ -235,11 +235,11 @@ function Checklist({ password }) {
         {RULES.map((rule) => {
           const met = rule.met(password)
           return (
-            <li key={rule.id} className={`flex items-center gap-2 ${met ? 'text-ink' : 'text-muted-ink'}`}>
+            <li key={rule.id} className={`flex items-center gap-2 ${met ? 'text-text' : 'text-text-secondary'}`}>
               {met ? (
-                <Check aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                <Check aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0" />
               ) : (
-                <Circle aria-hidden="true" className="size-4 shrink-0" />
+                <Circle aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0" />
               )}
               <span>
                 {rule.label}
@@ -249,8 +249,8 @@ function Checklist({ password }) {
           )
         })}
       </ul>
-      {!fitsBytes(password) && <p className="text-destructive">{TOO_LONG_MESSAGE}</p>}
-      <p className="text-muted-ink">{SERVER_ALSO_REFUSES}</p>
+      {!fitsBytes(password) && <p className="text-danger">{TOO_LONG_MESSAGE}</p>}
+      <p className="text-text-secondary">{SERVER_ALSO_REFUSES}</p>
     </div>
   )
 }

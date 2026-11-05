@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 
 import { explainCareer, markCareer, recommend, recommendCloseToNote, recommendLinkedToInterests } from '../api.js'
 import { CLOSE_HEADING, CLOSE_LOADING, CLOSE_NONE, CLOSE_SUBTITLE } from '../aspiration.js'
-import { ErrorMessage, Notice, TextLink, primaryActionClass } from '../components/ui.jsx'
+import { ErrorMessage, Notice, TextLink, noteClass, primaryActionClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import {
   LIST_HEADING,
@@ -47,6 +47,7 @@ import {
   heading,
   setAsideNow,
 } from '../recommendationsText.js'
+import { buttonClass } from '../components/controls.jsx'
 
 // FR-04 / UC-04, screen S10 (Figure 4.12). Opening the screen is the request: the server ranks everything the student confirmed,
 // stores the result and sends back the careers in rank order. Each card shows the career's own fields and any route
@@ -202,20 +203,20 @@ export function Recommendations() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex max-w-2xl flex-col gap-2">
-          <h1 className="text-3xl">
+        <div className="flex max-w-content flex-col gap-2">
+          <h1 className="text-title-1">
             {view.state === 'ready' ? heading(view.results.length) : HEADING_WHILE_WAITING}
           </h1>
-          <p className="text-muted-ink">{SUBTITLE}</p>
+          <p className="text-text-secondary">{SUBTITLE}</p>
         </div>
         <Link to="/profile" className={`${primaryActionClass} flex items-center gap-2`}>
-          <SquarePen aria-hidden="true" className="size-5" />
+          <SquarePen aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
           {EDIT_PROFILE}
         </Link>
       </div>
 
       {view.state === 'loading' && (
-        <p role="status" className="text-muted-ink">
+        <p role="status" className="text-text-secondary">
           {LOADING}
         </p>
       )}
@@ -235,7 +236,7 @@ export function Recommendations() {
       )}
       {markError && <ErrorMessage>{markError}</ErrorMessage>}
       {justSetAside && (
-        <p role="status" className="text-muted-ink">
+        <p role="status" className="text-text-secondary">
           {setAsideNow(justSetAside)}
         </p>
       )}
@@ -243,11 +244,11 @@ export function Recommendations() {
       {/* Decision 94 option 7: one career from an area of work the list does not reach; no word about how well it suits. */}
       {view.state === 'ready' && different && (
         <section aria-labelledby="different-heading" className="flex flex-col gap-4">
-          <div className="flex max-w-2xl flex-col gap-2">
-            <h2 id="different-heading" className="text-2xl">
+          <div className="flex max-w-content flex-col gap-2">
+            <h2 id="different-heading" className="text-title-2">
               {DIFFERENT_HEADING}
             </h2>
-            <p className="text-muted-ink">{DIFFERENT_SUBTITLE}</p>
+            <p className="text-text-secondary">{DIFFERENT_SUBTITLE}</p>
           </div>
           <ol aria-label={DIFFERENT_HEADING} className="flex flex-col gap-4">
             <CareerCard career={different} position={1} prefix="different" level="h3" isOpen={open.has('different-1')}
@@ -260,10 +261,10 @@ export function Recommendations() {
       {/* The careers the student marked "Not for me": left out of the list, and each can be brought back. */}
       {view.state === 'ready' && setAside.length > 0 && (
         <section aria-labelledby="set-aside-heading" className="flex flex-col gap-2">
-          <h2 id="set-aside-heading" className="text-2xl">
+          <h2 id="set-aside-heading" className="text-title-2">
             {SET_ASIDE_HEADING}
           </h2>
-          <p className="text-muted-ink">{SET_ASIDE_HELP}</p>
+          <p className="text-text-secondary">{SET_ASIDE_HELP}</p>
           <ul aria-label={SET_ASIDE_HEADING} className="flex flex-col gap-2">
             {setAside.map((career) => (
               <li key={career.careerId} className="flex flex-wrap items-center gap-4">
@@ -281,13 +282,13 @@ export function Recommendations() {
       {/* Decision 83: the third list, after the first. A student who has not taken the check is invited to; nothing else is said. */}
       {view.state === 'ready' && linked.state !== 'idle' && (
         <section aria-labelledby="linked-heading" className="flex flex-col gap-4">
-          <div className="flex max-w-2xl flex-col gap-2">
-            <h2 id="linked-heading" className="text-2xl">
+          <div className="flex max-w-content flex-col gap-2">
+            <h2 id="linked-heading" className="text-title-2">
               {LIST_HEADING}
             </h2>
             {linked.state === 'ready' && (
               <div className="flex flex-wrap items-center gap-4">
-                <p className="text-muted-ink">{listSubtitle(dayOf(linked.takenAt), linked.ordered)}</p>
+                <p className="text-text-secondary">{listSubtitle(dayOf(linked.takenAt), linked.ordered)}</p>
                 <Link to="/interests" state={{ back: '/recommendations', done: '/recommendations' }} className={retakeClass}>
                   {TAKE_AGAIN}
                 </Link>
@@ -295,7 +296,7 @@ export function Recommendations() {
             )}
             {linked.state === 'none' && (
               <div className="flex flex-wrap items-center gap-4">
-                <p className="text-muted-ink">{LIST_INVITATION}</p>
+                <p className="text-text-secondary">{LIST_INVITATION}</p>
                 <Link to="/interests" state={{ back: '/recommendations', done: '/recommendations' }} className={retakeClass}>
                   {PANEL_TAKE}
                 </Link>
@@ -303,12 +304,12 @@ export function Recommendations() {
             )}
           </div>
           {linked.state === 'loading' && (
-            <p role="status" className="text-muted-ink">
+            <p role="status" className="text-text-secondary">
               {LIST_LOADING}
             </p>
           )}
           {linked.state === 'failed' && <ErrorMessage>{linked.error}</ErrorMessage>}
-          {linked.state === 'ready' && linkedHere.length === 0 && <p className="text-muted-ink">{LIST_NONE}</p>}
+          {linked.state === 'ready' && linkedHere.length === 0 && <p className="text-text-secondary">{LIST_NONE}</p>}
           {linked.state === 'ready' && linkedHere.length > 0 && (
             <ol aria-label={LIST_HEADING} className="flex flex-col gap-4">
               {linkedHere.map((career, index) => (
@@ -323,19 +324,19 @@ export function Recommendations() {
       {/* Decision 73: only for a student who kept a note; a student with none sees nothing here, not an empty heading. */}
       {view.state === 'ready' && close.state !== 'idle' && close.state !== 'none' && (
         <section aria-labelledby="close-heading" className="flex flex-col gap-4">
-          <div className="flex max-w-2xl flex-col gap-2">
-            <h2 id="close-heading" className="text-2xl">
+          <div className="flex max-w-content flex-col gap-2">
+            <h2 id="close-heading" className="text-title-2">
               {CLOSE_HEADING}
             </h2>
-            <p className="text-muted-ink">{CLOSE_SUBTITLE}</p>
+            <p className="text-text-secondary">{CLOSE_SUBTITLE}</p>
           </div>
           {close.state === 'loading' && (
-            <p role="status" className="text-muted-ink">
+            <p role="status" className="text-text-secondary">
               {CLOSE_LOADING}
             </p>
           )}
           {close.state === 'failed' && <ErrorMessage>{close.error}</ErrorMessage>}
-          {close.state === 'ready' && closer.length === 0 && <p className="text-muted-ink">{CLOSE_NONE}</p>}
+          {close.state === 'ready' && closer.length === 0 && <p className="text-text-secondary">{CLOSE_NONE}</p>}
           {close.state === 'ready' && closer.length > 0 && (
             <ol aria-label={CLOSE_HEADING} className="flex flex-col gap-4">
               {closer.map((career, index) => (
@@ -350,11 +351,9 @@ export function Recommendations() {
   )
 }
 
-const retakeClass = 'rounded-lg border border-primary px-4 py-2 text-ink transition duration-200 hover:bg-muted-bg'
+const retakeClass = buttonClass('secondary')
 // At least 44 px tall, as every tap target on a phone (v2 plan 6.13).
-const markClass =
-  'min-h-11 rounded-lg border border-primary px-4 py-2 text-ink transition duration-200 hover:bg-muted-bg aria-pressed:bg-tint ' +
-  'disabled:cursor-wait disabled:opacity-60'
+const markClass = buttonClass('secondary', 'aria-pressed:bg-fill')
 
 // Decision 94 option 6: the two parts written on a tap, once; the skills not shown and the route come from the record, not the model.
 function CareerExplanation({ career }) {
@@ -382,28 +381,28 @@ function CareerExplanation({ career }) {
   return (
     <div className="flex flex-col gap-2">
       <button type="button" onClick={show} aria-expanded={state.state === 'ready'} aria-controls={regionId}
-        className="min-h-11 self-start py-2 text-left font-semibold text-primary underline-offset-4 hover:underline">
+        className="min-h-11 self-start py-2 text-left font-semibold text-action underline-offset-4 hover:underline">
         {WHY_HEADING}
       </button>
       <div id={regionId}>
         {state.state === 'loading' && (
-          <p role="status" className="text-muted-ink">
+          <p role="status" className="text-text-secondary">
             {EXPLAIN_LOADING}
           </p>
         )}
         {state.state === 'failed' && <ErrorMessage>{state.error}</ErrorMessage>}
         {state.state === 'ready' && state.body && (
-          <div className="flex flex-col gap-3 rounded-lg bg-tint px-4 py-3">
+          <div className={`flex flex-col gap-3 ${noteClass}`}>
             <p>{state.body.why}</p>
             <h4 className="font-semibold">{TAKE_HEADING}</h4>
             <p>{state.body.whatItTakes}</p>
             {state.body.skillsNotShown.length > 0 && (
               <div className="flex flex-col gap-2">
-                <p className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{NOT_SHOWN_LABEL}</p>
+                <p className="text-subhead font-semibold text-text-secondary">{NOT_SHOWN_LABEL}</p>
                 <SkillChips skills={state.body.skillsNotShown} label={NOT_SHOWN_LABEL} />
               </div>
             )}
-            <p className="text-sm text-muted-ink">{EXPLAIN_SOURCE}</p>
+            <p className="text-subhead text-text-secondary">{EXPLAIN_SOURCE}</p>
           </div>
         )}
       </div>
@@ -415,7 +414,7 @@ function CareerExplanation({ career }) {
 function CareerMarks({ career, mark, onMark, saving }) {
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{MARKS_LABEL}</p>
+      <p className="text-subhead font-semibold text-text-secondary">{MARKS_LABEL}</p>
       <div className="flex flex-wrap gap-4">
         <button type="button" aria-pressed={mark === 'interested'} className={markClass} disabled={saving}
           onClick={() => onMark(career, mark === 'interested' ? null : 'interested')}>
@@ -425,7 +424,7 @@ function CareerMarks({ career, mark, onMark, saving }) {
           {NOT_FOR_ME}
         </button>
       </div>
-      <p className="text-sm text-muted-ink">{MARKS_HELP}</p>
+      <p className="text-subhead text-text-secondary">{MARKS_HELP}</p>
     </div>
   )
 }
@@ -434,7 +433,7 @@ function SkillChips({ skills, label }) {
   return (
     <ul aria-label={label} className="flex flex-wrap gap-2">
       {skills.map((skill) => (
-        <li key={skill} className="rounded-full bg-muted-bg px-4 py-2 text-ink">
+        <li key={skill} className="rounded-full bg-grouped px-4 py-2 text-text in-[.bg-grouped]:bg-page">
           {skill}
         </li>
       ))}
@@ -451,62 +450,65 @@ function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onT
   const Chevron = isOpen ? ChevronUp : ChevronDown
 
   return (
-    <li className="rounded-2xl border border-border-tint bg-surface shadow-soft">
-      <Level className="text-xl">
+    <li className="rounded-card bg-grouped">
+      <Level className="text-headline">
         <button
           type="button"
           id={toggleId}
           aria-expanded={isOpen}
           aria-controls={detailsId}
           onClick={() => onToggle(`${prefix}-${position}`)}
-          className="flex w-full flex-col gap-4 rounded-2xl px-6 py-4 text-left transition duration-150 hover:bg-muted-bg"
+          className="flex w-full flex-col gap-4 rounded-card px-6 py-4 text-left transition-colors duration-(--duration-fast) ease-standard hover:bg-fill"
         >
-          {/* A fixed row, so the chevron stays at the right edge however long the title or industry is. */}
-          <span className="flex w-full items-center gap-4">
+          {/* A fixed row, so the chevron stays at the right edge however long the title or industry is; the skills sit in the title's
+              column, so they line up under it with no indent of their own. */}
+          <span className="flex w-full items-start gap-4">
             <span
               aria-hidden="true"
-              className={`flex size-10 shrink-0 items-center justify-center rounded-full text-ink ${isOpen ? 'bg-secondary' : 'bg-muted-bg'}`}
+              className={`flex size-10 shrink-0 items-center justify-center rounded-full text-text ${isOpen ? 'bg-fill' : 'bg-page'}`}
             >
               {position}
             </span>
-            <span className="flex min-w-0 grow flex-col">
-              <span>{career.title}</span>
-              <span className="font-body text-base font-normal text-muted-ink">{career.industry}</span>
-            </span>
-            <Chevron aria-hidden="true" className="size-6 shrink-0 text-primary" />
-          </span>
-          {/* A closed card shows its skills under its title, as drawn; an open one shows them in its body. */}
-          {!isOpen && (
-            <span className="flex flex-wrap gap-2 pl-14 font-body text-base font-normal">
-              {career.requiredSkills.map((skill) => (
-                <span key={skill} className="rounded-full bg-muted-bg px-4 py-2 text-ink">
-                  {skill}
+            <span className="flex min-w-0 grow flex-col gap-4">
+              <span className="flex flex-col">
+                <span>{career.title}</span>
+                <span className="text-body font-normal text-text-secondary">{career.industry}</span>
+              </span>
+              {/* A closed card shows its skills under its title, as drawn; an open one shows them in its body. */}
+              {!isOpen && (
+                <span className="flex flex-wrap gap-2 text-body font-normal">
+                  {career.requiredSkills.map((skill) => (
+                    <span key={skill} className="rounded-full bg-page px-4 py-2 text-text">
+                      {skill}
+                    </span>
+                  ))}
                 </span>
-              ))}
+              )}
             </span>
-          )}
+            <Chevron aria-hidden="true" strokeWidth={1.75} className="mt-3 size-[1.25em] shrink-0 text-text-secondary" />
+          </span>
         </button>
       </Level>
 
       {/* Decision 83(g)(5): the reason a career is on the interest list, built by rule; visible whether the card is open or not. */}
-      {career.reason && <p className="px-6 pb-4 text-muted-ink">{career.reason}</p>}
+      {career.reason && <p className="px-6 pb-4 text-text-secondary">{career.reason}</p>}
 
       {isOpen && (
         <div id={detailsId} role="region" aria-labelledby={toggleId} className="flex flex-col gap-4 px-6 pb-6">
           <p>{career.description}</p>
           <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{SKILLS_LABEL}</h3>
+            <h3 className="text-subhead font-semibold text-text-secondary">{SKILLS_LABEL}</h3>
             <SkillChips skills={career.requiredSkills} label={SKILLS_LABEL} />
           </div>
           {career.knowledge?.length > 0 && (
             <div className="flex flex-col gap-2">
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{KNOWLEDGE_LABEL}</h3>
+              <h3 className="text-subhead font-semibold text-text-secondary">{KNOWLEDGE_LABEL}</h3>
               <SkillChips skills={career.knowledge} label={KNOWLEDGE_LABEL} />
             </div>
           )}
           {career.activities?.length > 0 && (
             <div className="flex flex-col gap-2">
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{ACTIVITIES_LABEL}</h3>
+              <h3 className="text-subhead font-semibold text-text-secondary">{ACTIVITIES_LABEL}</h3>
               <ul aria-label={ACTIVITIES_LABEL} className="list-disc pl-6">
                 {career.activities.map((activity) => (
                   <li key={activity}>{activity}</li>
@@ -516,22 +518,22 @@ function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onT
           )}
           {career.tools?.length > 0 && (
             <div className="flex flex-col gap-2">
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{TOOLS_LABEL}</h3>
+              <h3 className="text-subhead font-semibold text-text-secondary">{TOOLS_LABEL}</h3>
               <SkillChips skills={career.tools} label={TOOLS_LABEL} />
             </div>
           )}
           <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">{ROUTES_LABEL}</h3>
+            <h3 className="text-subhead font-semibold text-text-secondary">{ROUTES_LABEL}</h3>
             <p>{career.entryRoutes}</p>
           </div>
           {career.routeNotes.map((note) => (
-            <p key={note} className="rounded-lg border-l-4 border-primary bg-tint px-4 py-2">
+            <p key={note} className={noteClass}>
               {note}
             </p>
           ))}
           {explainable && <CareerExplanation career={career} />}
           {marking && onMark && <CareerMarks career={career} mark={mark} onMark={onMark} saving={saving} />}
-          <div className="flex flex-wrap items-start justify-between gap-4 border-t border-border-tint pt-4">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-t border-separator pt-4">
             <div className="flex flex-wrap items-start gap-6">
               {/* Interview practice opens with this career chosen (G-c point 7, acceptance test 2): the career travels in router
                   state, not in the address, and the screen checks it against the active careers when it loads. */}

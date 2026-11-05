@@ -8,9 +8,9 @@ export function EntrySummary({ entry }) {
         {entry.title}
         {entry.organisation ? `, ${entry.organisation}` : ''}
       </p>
-      {dates && <p className="text-sm">{dates}</p>}
+      {dates && <p className="text-subhead">{dates}</p>}
       {(entry.lines ?? []).length > 0 && (
-        <ul className="list-disc pl-5 text-sm">
+        <ul className="list-disc pl-6 text-subhead">
           {entry.lines.map((line, index) => (
             <li key={index}>{line}</li>
           ))}

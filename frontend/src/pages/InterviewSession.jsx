@@ -3,7 +3,7 @@ import { SendHorizontal } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 
 import { actInInterview, getInterview, strengthenAnswer } from '../api.js'
-import { ErrorMessage, PrimaryButton, TextLink, inputClass, secondaryButtonClass } from '../components/ui.jsx'
+import { ErrorMessage, PrimaryButton, TextLink, inputClass, noteClass, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import { PROJECT_NOT_BUILT, PROJECT_QUESTION } from '../recordText.js'
 import {
@@ -57,7 +57,7 @@ import {
   youSaid,
 } from '../interviewText.js'
 
-const panelClass = 'flex flex-col gap-3 rounded-2xl border border-border-tint bg-surface p-4 shadow-soft sm:p-6'
+const panelClass = 'flex flex-col gap-3 rounded-card bg-grouped p-4 sm:p-6'
 
 // FR-06 / UC-06, version 2 (Decision 99). One practice session. While it is being prepared the screen reads it every few seconds;
 // leaving and coming back loses nothing. Then each question is shown in turn, with the requirement it tests and how the field
@@ -187,24 +187,24 @@ export function InterviewSession() {
   const canSend = ready && busy === null && text.trim() !== '' && text.length <= max
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex max-w-content flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <Link to="/interview" className="flex min-h-11 w-fit items-center rounded font-semibold text-ink underline underline-offset-4 hover:bg-muted-bg">
+        <Link to="/interview" className="flex min-h-11 w-fit items-center rounded-control font-semibold text-text underline underline-offset-4 hover:bg-fill">
           {BACK_TO_LIST}
         </Link>
         {session !== null && (
           <>
-            <h1 className="text-3xl">{sessionHeading(session.career.title)}</h1>
-            {session.jobTitle && <p className="text-muted-ink">{forJob(session.jobTitle)}</p>}
+            <h1 className="text-title-1">{sessionHeading(session.career.title)}</h1>
+            {session.jobTitle && <p className="text-text-secondary">{forJob(session.jobTitle)}</p>}
             {ready && currentQuestion !== null && (
-              <p className="text-muted-ink">{progressLine(currentQuestion.number, session.planned)}</p>
+              <p className="text-text-secondary">{progressLine(currentQuestion.number, session.planned)}</p>
             )}
           </>
         )}
       </div>
 
       {view.state === 'loading' && (
-        <p role="status" className="text-muted-ink">
+        <p role="status" className="text-text-secondary">
           {SESSION_LOADING}
         </p>
       )}
@@ -213,7 +213,7 @@ export function InterviewSession() {
       {session?.status === 'PREPARING' && (
         <div className={panelClass} role="status">
           <p className="font-semibold">{PREPARING_STAGES[session.stage] ?? PREPARING_STAGES.requirements}</p>
-          <p className="text-muted-ink">{PREPARING_NOTE}</p>
+          <p className="text-text-secondary">{PREPARING_NOTE}</p>
         </div>
       )}
       {session?.status === 'FAILED' && (
@@ -256,7 +256,7 @@ export function InterviewSession() {
             <ErrorMessage>{alert}</ErrorMessage>
           </div>
           {followUp !== null && (
-            <p className="rounded-xl border-l-4 border-primary bg-tint p-3">
+            <p className={noteClass}>
               <span className="font-semibold">{followUpLabel(followUp.kind)}: </span>
               {followUp.text}
             </p>
@@ -275,12 +275,12 @@ export function InterviewSession() {
             onChange={(event) => setText(event.target.value)}
             className={`${inputClass} resize-y`}
           />
-          <p id="answer-count" className="text-sm text-muted-ink">
+          <p id="answer-count" className="text-subhead text-text-secondary">
             {charactersLeft(text.length, max)}
           </p>
           <div className="flex flex-wrap gap-3">
             <PrimaryButton type="submit" disabled={!canSend} className="flex min-h-11 items-center gap-2">
-              <SendHorizontal aria-hidden="true" className="size-5" />
+              <SendHorizontal aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
               {busy === 'answer' ? SENDING : SEND_ANSWER}
             </PrimaryButton>
             <button
@@ -305,37 +305,37 @@ export function InterviewSession() {
 
 function QuestionCard({ question, planned, current }) {
   return (
-    <div className={`${panelClass} ${current ? 'border-primary' : ''}`}>
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-ink">
+    <div className={panelClass}>
+      <h2 className="text-subhead font-semibold text-text-secondary">
         {questionHeading(question.number, planned, question.formatName)}
       </h2>
-      <p className="text-lg">{question.text}</p>
+      <p className="text-title-3">{question.text}</p>
       {question.project && (
-        <div className="flex flex-col gap-1 text-sm">
-          <p className="text-muted-ink">
+        <div className="flex flex-col gap-1 text-subhead">
+          <p className="text-text-secondary">
             {PROJECT_QUESTION}
             {question.project.title}
           </p>
           {question.project.status !== 'built' && (
-            <p role="note" className="rounded-lg bg-tint px-4 py-2">
+            <p role="note" className={noteClass}>
               {PROJECT_NOT_BUILT}
             </p>
           )}
         </div>
       )}
       {question.requirement && (
-        <p className="text-sm text-muted-ink">
+        <p className="text-subhead text-text-secondary">
           {TESTS}: {question.requirement}
           {question.requirementQuote ? `. ${theJobSays(question.requirementQuote)}` : ''}
         </p>
       )}
       {current && question.drawOn?.length > 0 && (
-        <div className="flex flex-col gap-1 rounded-xl bg-tint p-3">
+        <div className={`flex flex-col gap-1 ${noteClass}`}>
           <p className="font-semibold">{DRAW_ON}</p>
           <ul className="flex flex-col gap-1">
             {question.drawOn.map((item) => (
               <li key={`${item.from}-${item.text}`}>
-                <span className="text-sm text-muted-ink">{DRAW_FROM[item.from] ?? item.from}: </span>
+                <span className="text-subhead text-text-secondary">{DRAW_FROM[item.from] ?? item.from}: </span>
                 {item.text}
               </li>
             ))}
@@ -343,7 +343,7 @@ function QuestionCard({ question, planned, current }) {
         </div>
       )}
       {question.formatSources?.length > 0 && (
-        <p className="text-xs text-muted-ink">
+        <p className="text-footnote text-text-secondary">
           {HOW_FIELD}:{' '}
           {question.formatSources.map((source, i) => (
             <span key={source.url}>
@@ -365,7 +365,7 @@ function SourceList({ ids, sources }) {
     return null
   }
   return (
-    <span className="text-sm text-muted-ink">
+    <span className="text-subhead text-text-secondary">
       {' '}
       ({SOURCE_PREFIX}{' '}
       {named.map((source, i) => (
@@ -390,19 +390,19 @@ function Turn({ turn, sources, onStronger, strengthening, disabled }) {
   return (
     <div className="flex flex-col gap-3">
       {turn.followUp && (
-        <p className="text-sm text-muted-ink">
+        <p className="text-subhead text-text-secondary">
           {followUpLabel('dig')}: {turn.followUp}
         </p>
       )}
-      {turn.kind === 'skip' && <p className="text-muted-ink">{SKIPPED}</p>}
-      {turn.kind === 'moved-on' && <p className="text-muted-ink">{MOVED_ON}</p>}
+      {turn.kind === 'skip' && <p className="text-text-secondary">{SKIPPED}</p>}
+      {turn.kind === 'moved-on' && <p className="text-text-secondary">{MOVED_ON}</p>}
       {(turn.kind === 'answer' || turn.kind === 'distress') && (
-        <div className="ml-auto max-w-[90%] whitespace-pre-wrap break-words rounded-2xl bg-muted-bg p-4">
+        <div className="ml-auto max-w-[85%] whitespace-pre-wrap break-words rounded-card bg-grouped px-4 py-3 in-[.bg-grouped]:bg-page lg:max-w-[75%]">
           <p className="sr-only">{YOUR_ANSWER}</p>
           {turn.text}
         </div>
       )}
-      {turn.kind === 'distress' && <p className="rounded-2xl border border-border-tint bg-tint p-4">{turn.reply}</p>}
+      {turn.kind === 'distress' && <p className={noteClass}>{turn.reply}</p>}
       {feedback && (
         <div className={panelClass}>
           {feedback.covered.length > 0 && (
@@ -412,7 +412,7 @@ function Turn({ turn, sources, onStronger, strengthening, disabled }) {
                 {feedback.covered.map((point) => (
                   <li key={point.point}>
                     {point.text}
-                    <span className="block text-sm text-muted-ink">{youSaid(point.quote)}</span>
+                    <span className="block text-subhead text-text-secondary">{youSaid(point.quote)}</span>
                   </li>
                 ))}
               </ul>
@@ -444,7 +444,7 @@ function Turn({ turn, sources, onStronger, strengthening, disabled }) {
           {feedback.method && (
             <div>
               <h3 className="font-semibold">{methodHeading(feedback.method.label)}</h3>
-              {feedback.method.parts?.length > 0 && <p className="text-sm text-muted-ink">{feedback.method.parts.join(' · ')}</p>}
+              {feedback.method.parts?.length > 0 && <p className="text-subhead text-text-secondary">{feedback.method.parts.join(' · ')}</p>}
               <p>{feedback.method.note}</p>
             </div>
           )}
@@ -455,15 +455,15 @@ function Turn({ turn, sources, onStronger, strengthening, disabled }) {
             </div>
           )}
           {feedback.illustration && (
-            <details className="rounded-xl bg-tint p-3">
+            <details className={noteClass}>
               <summary className="min-h-11 cursor-pointer font-semibold">{exampleHeading(feedback.illustration.method)}</summary>
               <p className="mt-2">{feedback.illustration.text}</p>
-              <p className="mt-1 text-sm text-muted-ink">{EXAMPLE_NOTE}</p>
+              <p className="mt-1 text-subhead text-text-secondary">{EXAMPLE_NOTE}</p>
             </details>
           )}
-          {feedback.wordingDropped && <p className="text-sm text-muted-ink">{WORDING_DROPPED}</p>}
+          {feedback.wordingDropped && <p className="text-subhead text-text-secondary">{WORDING_DROPPED}</p>}
           {turn.stronger?.text && (
-            <div className="rounded-xl bg-tint p-3">
+            <div className={noteClass}>
               <h3 className="font-semibold">{turn.stronger.heading}</h3>
               <p className="whitespace-pre-wrap">{turn.stronger.text}</p>
               {/* Decision 100(e): a version that goes beyond the answer says so, in the server's words */}
@@ -472,10 +472,10 @@ function Turn({ turn, sources, onStronger, strengthening, disabled }) {
                   {turn.stronger.notice}
                 </p>
               )}
-              <p className="mt-1 text-sm text-muted-ink">{PLACEHOLDER_NOTE}</p>
+              <p className="mt-1 text-subhead text-text-secondary">{PLACEHOLDER_NOTE}</p>
             </div>
           )}
-          {turn.stronger?.refused && <p className="text-muted-ink">{turn.stronger.refused}</p>}
+          {turn.stronger?.refused && <p className="text-text-secondary">{turn.stronger.refused}</p>}
           {turn.canStrengthen && (
             <button type="button" className={`${secondaryButtonClass} min-h-11 w-fit`} onClick={onStronger} disabled={disabled}>
               {strengthening ? STRONGER_WORKING : STRONGER}
@@ -491,13 +491,13 @@ function Report({ report, sources, alert }) {
   return (
     <section aria-label={REPORT_HEADING} className={panelClass}>
       <ErrorMessage>{alert}</ErrorMessage>
-      <h2 className="text-xl">{REPORT_HEADING}</h2>
+      <h2 className="text-title-2">{REPORT_HEADING}</h2>
       <p>{FINISHED_NOTE}</p>
       <ol className="flex list-decimal flex-col gap-3 pl-6">
         {report.questions.map((row) => (
           <li key={row.question}>
             <p className="font-semibold">{row.text}</p>
-            {!row.answered && <p className="text-muted-ink">{REPORT_NOT_ANSWERED}</p>}
+            {!row.answered && <p className="text-text-secondary">{REPORT_NOT_ANSWERED}</p>}
             {row.answered && row.covered.length > 0 && (
               <p>
                 {COVERED}: {row.covered.map((point) => point.text).join('; ')}
@@ -516,7 +516,7 @@ function Report({ report, sources, alert }) {
               </p>
             )}
             {row.answered && row.strong && (
-              <p className="text-muted-ink">
+              <p className="text-text-secondary">
                 {STRONG}: {row.strong}
               </p>
             )}

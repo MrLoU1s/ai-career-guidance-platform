@@ -32,12 +32,12 @@ export function SessionsPanel() {
   return (
     <section
       aria-labelledby="sessions-title"
-      className="flex flex-col gap-3 rounded-2xl border border-border-tint bg-surface p-6 shadow-soft"
+      className="flex flex-col gap-3 rounded-card bg-grouped p-6"
     >
-      <h2 id="sessions-title" className="text-xl">
+      <h2 id="sessions-title" className="text-title-2">
         Signed-in devices
       </h2>
-      <p className="text-muted-ink">
+      <p className="text-text-secondary">
         You can be signed in on more than one device at once, such as your phone and a laptop. If you signed in on a
         device that is not yours, or lost one, sign out everywhere.
       </p>
