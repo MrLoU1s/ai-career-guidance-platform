@@ -22,6 +22,7 @@ import {
   secondaryButtonClass,
 } from '../components/ui.jsx'
 import { Checkbox, Radio, Select, choiceRowClass } from '../components/controls.jsx'
+import { ConfirmSheet } from '../components/Sheet.jsx'
 import { describe } from '../errors.js'
 import * as T from '../recordText.js'
 import { EntrySummary } from '../components/EntrySummary.jsx'
@@ -289,13 +290,11 @@ export function CvVersion() {
     }
   }
 
+  // a whole CV asks first, in a sheet (T-11); a failure is said inside the sheet, which stays open
+  const [deleting, setDeleting] = useState(false)
   async function remove() {
-    try {
-      await deleteCvVersion(versionId)
-      navigate('/cv-coaching/record')
-    } catch (error) {
-      setFailure(describe(error))
-    }
+    await deleteCvVersion(versionId)
+    navigate('/cv-coaching/record')
   }
 
   if (loaded.state === 'loading') {
@@ -412,9 +411,14 @@ export function CvVersion() {
           <PrimaryButton type="button" onClick={() => save()}>
             {T.SAVE_VERSION}
           </PrimaryButton>
-          <button type="button" className={destructiveButtonClass} onClick={remove}>
+          <button type="button" className={destructiveButtonClass} onClick={() => setDeleting(true)}>
             {T.DELETE_VERSION}
           </button>
+          {deleting && (
+            <ConfirmSheet title={T.DELETE_VERSION_TITLE} confirm={T.DELETE_VERSION} onConfirm={remove} onClose={() => setDeleting(false)}>
+              <p>{T.DELETE_VERSION_WARNING}</p>
+            </ConfirmSheet>
+          )}
         </div>
       </section>
 

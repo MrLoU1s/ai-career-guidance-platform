@@ -373,7 +373,7 @@ describe('"Coach my CV for this career" (G-b point 3 and acceptance test 8; RS1;
     await user.click(within(actuary).getByRole('link', { name: REVIEW_MY_CV }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'CV coaching' })).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByLabelText('Career (optional)')).toHaveValue('C020'))
+    await waitFor(() => expect(screen.getByLabelText('Career (optional)')).toHaveTextContent('Actuary'))
     // Nothing was reviewed: no write of any kind except the recommendation that opened the first screen.
     expect(api.calls.filter((call) => call.startsWith('POST') && !READS.includes(call))).toEqual([])
   })
@@ -387,7 +387,7 @@ describe('"Coach my CV for this career" (G-b point 3 and acceptance test 8; RS1;
     await screen.findByRole('heading', { level: 1, name: 'CV coaching' })
 
     await waitFor(() => expect(screen.getByTestId('location-state')).toHaveTextContent('null'))
-    expect(screen.getByLabelText('Career (optional)')).toHaveValue('C010')
+    expect(screen.getByLabelText('Career (optional)')).toHaveTextContent('Accountant')
     expect(api.calls.some((call) => /C010/.test(call))).toBe(false)
   })
 
@@ -398,8 +398,8 @@ describe('"Coach my CV for this career" (G-b point 3 and acceptance test 8; RS1;
 
     await user.click(within(details).getByRole('link', { name: REVIEW_MY_CV }))
 
-    await screen.findByRole('option', { name: 'Actuary' })
-    expect(screen.getByLabelText('Career (optional)')).toHaveValue('')
+    await waitFor(() => expect(screen.getByLabelText('Career (optional)')).toBeEnabled())
+    expect(screen.getByLabelText('Career (optional)')).toHaveTextContent('No career')
   })
 })
 
@@ -422,7 +422,7 @@ describe('"Practise an interview" (UC-04 link; G-c point 7 and acceptance test 2
     await user.click(within(actuary).getByRole('link', { name: PRACTISE_AN_INTERVIEW }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Interview practice' })).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByLabelText('Career to practise for')).toHaveValue('C020'))
+    await waitFor(() => expect(screen.getByLabelText('Career to practise for')).toHaveTextContent('Actuary'))
     // Only choosing happened: no session was started, and the career is neither in the address nor left in the history entry.
     expect(api.calls.filter((call) => call.startsWith('POST') && !READS.includes(call))).toEqual([])
     await waitFor(() => expect(screen.getByTestId('location-state')).toHaveTextContent('null'))
@@ -436,8 +436,8 @@ describe('"Practise an interview" (UC-04 link; G-c point 7 and acceptance test 2
 
     await user.click(within(details).getByRole('link', { name: PRACTISE_AN_INTERVIEW }))
 
-    await screen.findByRole('option', { name: 'Actuary' })
-    expect(screen.getByLabelText('Career to practise for')).toHaveValue('')
+    await waitFor(() => expect(screen.getByLabelText('Career to practise for')).toBeEnabled())
+    expect(screen.getByLabelText('Career to practise for')).not.toHaveTextContent(/Actuary|Accountant/)
     // nothing is chosen, so Start practice says so when pressed and starts nothing (T-03)
     await user.click(screen.getByRole('button', { name: 'Start practice' }))
     expect(screen.getByText('Choose a career first.')).toBeInTheDocument()

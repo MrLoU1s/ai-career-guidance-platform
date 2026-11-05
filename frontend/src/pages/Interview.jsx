@@ -11,6 +11,7 @@ import {
   listJobDescriptions,
   startInterview,
 } from '../api.js'
+import { CareerPicker } from '../components/CareerPicker.jsx'
 import { Button, Checkbox, Radio, Select, choiceRowClass } from '../components/controls.jsx'
 import { MissingNote, useMissing } from '../components/missing.jsx'
 import { ErrorMessage, PrimaryButton, inputClass, rowClass, secondaryButtonClass } from '../components/ui.jsx'
@@ -194,7 +195,7 @@ export function Interview() {
       <form onSubmit={begin} className={panelClass}>
         <ErrorMessage>{alert ?? careers.error}</ErrorMessage>
         <div className="flex flex-col gap-2">
-          <label htmlFor="career" className="font-semibold">
+          <label id="career-label" htmlFor="career" className="font-semibold">
             {CAREER_LABEL}
           </label>
           {careers.state === 'loading' && (
@@ -203,20 +204,16 @@ export function Interview() {
             </p>
           )}
           {careers.state === 'ready' && careers.items.length === 0 && <p className="text-text-secondary">{NO_CAREERS}</p>}
-          <Select
+          <CareerPicker
             id="career"
+            labelId="career-label"
+            careers={careers.items}
             value={careerId}
+            onChange={setCareerId}
+            placeholder={CHOOSE_CAREER}
             disabled={starting || careers.state !== 'ready'}
             {...toStart.field('career')}
-            onChange={(event) => setCareerId(event.target.value)}
-          >
-            <option value="">{CHOOSE_CAREER}</option>
-            {careers.items.map((career) => (
-              <option key={career.careerId} value={career.careerId}>
-                {career.title}
-              </option>
-            ))}
-          </Select>
+          />
           <MissingNote need={toStart} field="career" />
         </div>
 

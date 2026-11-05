@@ -70,6 +70,8 @@ export const SAVING = 'Saving…'
 export const CANCEL = 'Cancel'
 export const EDIT = 'Edit'
 export const DELETE = 'Delete'
+/** The undo notice's words after an entry of the record is deleted (T-11). */
+export const ENTRY_DELETED = 'Entry deleted.'
 
 export const STORIES_HEADING = 'Stories you kept'
 export const STORIES_HELP =
@@ -97,6 +99,10 @@ export const MOVE_DOWN = 'Move down'
 export const SAVE_VERSION = 'Save this CV'
 export const SAVED = 'Saved.'
 export const DELETE_VERSION = 'Delete this CV'
+/** The sheet that asks before a whole CV goes (T-11): a CV is the student's own work, so it asks first. */
+export const DELETE_VERSION_TITLE = 'Delete this CV?'
+export const DELETE_VERSION_WARNING =
+  'This CV is deleted and cannot be brought back. Your record and its entries stay, and so do your other CVs.'
 
 export const REWORD = 'Suggest a new wording'
 export const REWORDING = 'Writing…'

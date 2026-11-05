@@ -1,10 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
 import { saveSession } from '../auth/session.js'
-import { PICTURE_EMPTY, PICTURE_READING } from '../pictureText.js'
+import { PICTURE_EMPTY, PICTURE_READING, REMOVED } from '../pictureText.js'
 import { reply, stubApi } from '../test/helpers.js'
 import { PicturePanel } from './PicturePanel.jsx'
 
@@ -26,11 +26,12 @@ const PICTURE = {
 function open(routes) {
   saveSession({ accessToken: 't', expiresAt: future, role: 'STUDENT' }, false)
   const api = stubApi(routes)
-  render(
+  const view = render(
     <MemoryRouter>
       <PicturePanel />
     </MemoryRouter>,
   )
+  api.unmount = view.unmount
   return api
 }
 
@@ -59,7 +60,11 @@ describe('"The work I want" on the Profile screen (Decision 102(c), R-3)', () =>
     expect(api.calls).toContain('PUT /api/picture/7')
     const removes = await screen.findAllByRole('button', { name: 'Remove' })
     await user.click(removes[removes.length - 1])
-    expect(api.calls).toContain('DELETE /api/picture/9')
+    // T-11: it goes at once with Undo; the request is held until the notice closes or the student leaves the screen
+    expect(screen.getByRole('status')).toHaveTextContent(REMOVED)
+    expect(api.calls).not.toContain('DELETE /api/picture/9')
+    api.unmount()
+    await waitFor(() => expect(api.calls).toContain('DELETE /api/picture/9'))
     expect(api.unexpected).toEqual([])
   })
 

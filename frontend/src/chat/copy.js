@@ -76,13 +76,16 @@ export const STOP = 'Stop'
 export const STOPPING = 'Stopping…'
 export const STOPPED = 'Stopped'
 
-// Decision 112(f): a conversation can be renamed and deleted. Deleting asks first, in the page, never in a browser dialog.
+// Decision 112(f): a conversation can be renamed and deleted, from its More menu (8C.4's composites layer; the top bar's title menu and
+// each history row's at the shell layer). Renaming is a small sheet; deleting asks first in a sheet, never in a browser dialog (T-11).
+export const CONVERSATION_MORE = 'More for this conversation'
 export const RENAME = 'Rename'
+export const RENAME_TITLE = 'Rename conversation'
 export const CONVERSATION_NAME = 'Conversation name'
 export const SAVE_NAME = 'Save name'
 export const DELETE_CONVERSATION = 'Delete conversation'
-export const DELETE_CONFIRM = 'Delete this conversation? Its messages are deleted and cannot be brought back. What you kept from it stays.'
-export const DELETE = 'Delete'
+export const DELETE_TITLE = 'Delete this conversation?'
+export const DELETE_CONFIRM = 'Its messages are deleted and cannot be brought back. What you kept from it stays.'
 
 // Sprint 8C.3: the assistant's turn as the contract draws it (design-system.md §8; Decision 115). Each turn is labelled for screen
 // readers; the sources are chips that open a sheet; the state of an interrupted answer is said in the thread, under its question.

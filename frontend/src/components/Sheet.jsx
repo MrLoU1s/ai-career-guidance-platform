@@ -1,60 +1,27 @@
-import { useEffect, useId, useRef } from 'react'
+import { useCallback, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
-import { IconButton } from './controls.jsx'
+import { FALLBACK_MESSAGE, describe } from '../errors.js'
+import { Button, IconButton } from './controls.jsx'
+import { useModal } from './modal.js'
+import { ErrorMessage } from './ui.jsx'
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+/** The words of every confirming sheet's second button (design-system.md §6.1: a confirmation is always words). */
+export const CANCEL = 'Cancel'
 
 /**
  * A sheet (design-system.md §7; `sheets.md › Best practices`): supplementary content over the screen, one at a time. On a phone it rises
  * from the bottom and stops at about six tenths of the screen, its content scrolling inside; from 1024 px it is a centred panel. It is
- * modal: focus moves in (to `initialFocus` when given, else the sheet's heading), stays in while it is open, Escape and the Close button
- * and the scrim close it, and focus returns to what opened it. The page behind does not scroll while it is open.
+ * modal (`useModal`): focus moves in (to `initialFocus` when given, else the sheet's heading), stays in while it is open, Escape and the
+ * Close button and the scrim close it, and focus returns to what opened it (or to `returnFocus()`). The page behind does not scroll.
+ * `footer` is a row pinned under the scrolling content (a confirmation's buttons), so the actions never scroll out of reach.
  */
-export function Sheet({ title, onClose, initialFocus = null, children }) {
+export function Sheet({ title, onClose, initialFocus = null, returnFocus = null, footer = null, children }) {
   const panel = useRef(null)
   const heading = useRef(null)
   const titleId = useId()
-  const opener = useRef(typeof document === 'undefined' ? null : document.activeElement)
-
-  useEffect(() => {
-    const target = initialFocus?.() ?? heading.current
-    target?.focus()
-    target?.scrollIntoView?.({ block: 'nearest' })
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const returnTo = opener.current
-    return () => {
-      document.body.style.overflow = overflow
-      returnTo?.focus?.()
-    }
-  }, [initialFocus])
-
-  function onKeyDown(event) {
-    if (event.key === 'Escape') {
-      event.stopPropagation()
-      onClose()
-      return
-    }
-    if (event.key !== 'Tab') {
-      return
-    }
-    const items = [...panel.current.querySelectorAll(FOCUSABLE)]
-    if (items.length === 0) {
-      event.preventDefault()
-      return
-    }
-    const first = items[0]
-    const last = items[items.length - 1]
-    if (event.shiftKey && (document.activeElement === first || !panel.current.contains(document.activeElement))) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault()
-      first.focus()
-    }
-  }
+  const onKeyDown = useModal({ panel, fallback: heading, initialFocus, returnFocus, onClose })
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" onKeyDown={onKeyDown}>
@@ -81,8 +48,59 @@ export function Sheet({ title, onClose, initialFocus = null, children }) {
           <IconButton label="Close" icon={X} onClick={onClose} />
         </header>
         <div className="overflow-y-auto overscroll-contain px-4 py-4">{children}</div>
+        {footer && <div className="border-t border-separator px-4 py-3">{footer}</div>}
       </section>
     </div>,
     document.body,
+  )
+}
+
+/**
+ * The sheet that asks before something whole goes for good (T-11, Decision 111(a)(6); design-system.md §17): a whole CV, ending a
+ * practice, a conversation, everything remembered. It names what goes (`children`), then the action in words on the red confirming
+ * button (`confirm`, never "OK") and "Cancel" (`action-sheets.md › Best practices`: "provide a Cancel button that lets people reject an
+ * action that might destroy data"). Focus starts on Cancel, the safe choice, so Enter pressed by habit destroys nothing. Pressed, the
+ * red button is busy until `onConfirm` settles; a failure is said inside the sheet, which stays open so the student can try again or
+ * cancel. On success the caller closes it (usually by navigating away or reloading what it shows).
+ */
+export function ConfirmSheet({ title, confirm, onConfirm, onClose, returnFocus = null, children }) {
+  const [failure, setFailure] = useState(null)
+  const cancelId = useId()
+  const focusCancel = useCallback(() => document.getElementById(cancelId), [cancelId])
+
+  async function press() {
+    setFailure(null)
+    try {
+      await onConfirm()
+    } catch (error) {
+      setFailure(describe(error) ?? FALLBACK_MESSAGE)
+    }
+  }
+
+  return (
+    <Sheet
+      title={title}
+      onClose={onClose}
+      initialFocus={focusCancel}
+      returnFocus={returnFocus}
+      footer={
+        // Cancel first in the reading order; on a phone the red button stands above it, from 1024 px Cancel sits on its left
+        <div className="flex flex-col-reverse gap-2 lg:flex-row lg:justify-end">
+          <Button id={cancelId} onClick={onClose} className="w-full lg:w-auto">
+            {CANCEL}
+          </Button>
+          <Button kind="destructive-confirm" onClick={press} className="w-full lg:w-auto">
+            {confirm}
+          </Button>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        {children}
+        <div aria-live="polite">
+          <ErrorMessage>{failure}</ErrorMessage>
+        </div>
+      </div>
+    </Sheet>
   )
 }

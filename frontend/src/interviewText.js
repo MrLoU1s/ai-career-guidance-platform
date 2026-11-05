@@ -107,6 +107,10 @@ export const SENDING = 'Reading your answer…'
 export const SKIP = 'Skip this question'
 export const MOVE_ON = 'Move on to the next question'
 export const END = 'End the practice'
+/** The sheet that asks before a practice ends (T-11): ending is final, so it asks first, in words that say what happens. */
+export const END_TITLE = 'End the practice?'
+export const END_WARNING =
+  'The questions you have not reached are left out, and you get your report on the ones you answered. A finished practice cannot be taken up again.'
 export const charactersLeft = (length, max) => `${length.toLocaleString('en-GB')} of ${max.toLocaleString('en-GB')} characters`
 
 // The end (I6).

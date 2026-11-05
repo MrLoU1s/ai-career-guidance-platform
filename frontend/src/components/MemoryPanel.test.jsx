@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
@@ -7,6 +7,8 @@ import { saveSession } from '../auth/session.js'
 import {
   MEMORY_CLEAR,
   MEMORY_CLEAR_CONFIRM,
+  MEMORY_CLEAR_TITLE,
+  MEMORY_DELETED,
   MEMORY_OFF_CONFIRM,
   MEMORY_NEEDS_TEXT,
   MEMORY_SWITCH,
@@ -14,6 +16,7 @@ import {
   MEMORY_UNAVAILABLE_KEPT,
 } from '../memoryText.js'
 import { reply, stubApi } from '../test/helpers.js'
+import { UNDO } from './UndoNotice.jsx'
 import { MemoryPanel } from './MemoryPanel.jsx'
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
@@ -36,11 +39,12 @@ const NOTES = {
 function open(routes) {
   saveSession({ accessToken: 't', expiresAt: future, role: 'STUDENT' }, false)
   const api = stubApi(routes)
-  render(
+  const view = render(
     <MemoryRouter>
       <MemoryPanel />
     </MemoryRouter>,
   )
+  api.unmount = view.unmount
   return api
 }
 
@@ -88,10 +92,21 @@ describe('the "What I remember about you" panel (v2 plan 6.9, item 3.5; Decision
     expect(await screen.findByText('I want to work in Mombasa')).toBeInTheDocument()
     expect(screen.getByText('Suggested from a conversation. Not used until you keep it.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Keep' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Delete: I want to work in Mombasa' }))
-
     expect(api.count('POST /api/memory/2/keep')).toBe(1)
-    expect(api.count('DELETE /api/memory/1')).toBe(1)
+
+    // T-11: one item goes at once with Undo, and nothing is sent while it can be brought back
+    await userEvent.click(screen.getByRole('button', { name: 'Delete: I want to work in Mombasa' }))
+    expect(screen.queryByText('I want to work in Mombasa')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(MEMORY_DELETED)
+    await userEvent.click(screen.getByRole('button', { name: UNDO }))
+    expect(await screen.findByText('I want to work in Mombasa')).toBeInTheDocument()
+    expect(api.count('DELETE /api/memory/1')).toBe(0)
+
+    // deleted again, and the student leaves the screen: the request is sent then
+    await userEvent.click(screen.getByRole('button', { name: 'Delete: I want to work in Mombasa' }))
+    expect(api.count('DELETE /api/memory/1')).toBe(0)
+    api.unmount()
+    await waitFor(() => expect(api.count('DELETE /api/memory/1')).toBe(1))
     expect(api.unexpected).toEqual([])
   })
 
@@ -145,10 +160,12 @@ describe('the "What I remember about you" panel (v2 plan 6.9, item 3.5; Decision
     expect(screen.queryByRole('switch', { name: MEMORY_SWITCH })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Delete: I want to work in Mombasa' }))
     await userEvent.click(await screen.findByRole('button', { name: MEMORY_CLEAR }))
+    expect(screen.getByRole('dialog', { name: MEMORY_CLEAR_TITLE })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: MEMORY_CLEAR_CONFIRM }))
 
-    expect(api.count('DELETE /api/memory/1')).toBe(1)
-    expect(api.count('DELETE /api/memory')).toBe(1)
+    // the one held back is sent first, then everything goes (T-11)
+    await waitFor(() => expect(api.count('DELETE /api/memory')).toBe(1))
+    expect(api.calls.filter((call) => call.startsWith('DELETE'))).toEqual(['DELETE /api/memory/1', 'DELETE /api/memory'])
     expect(api.unexpected).toEqual([])
   })
 })

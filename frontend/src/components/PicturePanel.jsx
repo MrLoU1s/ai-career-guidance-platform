@@ -16,11 +16,13 @@ import {
   PICTURE_READING,
   PICTURE_TITLE,
   REMOVE,
+  REMOVED,
   STRONG,
   WANTED_HEADING,
   sourceOf,
 } from '../pictureText.js'
-import { ErrorMessage, secondaryButtonClass } from './ui.jsx'
+import { ErrorMessage, destructiveButtonClass, secondaryButtonClass } from './ui.jsx'
+import { UndoNotice, useUndo } from './UndoNotice.jsx'
 
 /** One kind of work in the picture, with what it came from and the controls that change or remove it. */
 function WorkEntry({ entry, direction, busy, onChange, onRemove }) {
@@ -47,7 +49,7 @@ function WorkEntry({ entry, direction, busy, onChange, onRemove }) {
         >
           {entry.strength === 'strong' ? MAKE_MILD : MAKE_STRONG}
         </button>
-        <button type="button" disabled={busy} className={secondaryButtonClass} onClick={() => onRemove(entry.id)}>
+        <button type="button" disabled={busy} className={destructiveButtonClass} onClick={() => onRemove(entry.id)}>
           {REMOVE}
         </button>
       </div>
@@ -81,6 +83,8 @@ export function PicturePanel() {
   const [picture, setPicture] = useState({ state: 'loading', data: null })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  // an entry removed goes at once and can be brought back for five seconds (T-11)
+  const undo = useUndo({ returnFocus: () => document.getElementById('the-work-i-want-title') })
 
   const load = useCallback(() => {
     getPicture()
@@ -107,8 +111,17 @@ export function PicturePanel() {
   }
 
   const change = (entry, direction, strength) => act(() => changePictureEntry(entry.id, direction, strength))
-  const remove = (id) => act(() => removePictureEntry(id))
-  const data = picture.data
+  function remove(id) {
+    setError(null)
+    undo.remove({ key: id, words: REMOVED, commit: () => removePictureEntry(id), onFailed: (failure) => setError(describe(failure)) })
+  }
+  const shown = (entries) => entries.filter((entry) => !undo.hides(entry.id))
+  const data = picture.data && {
+    ...picture.data,
+    wanted: shown(picture.data.wanted),
+    avoided: shown(picture.data.avoided),
+    brings: shown(picture.data.brings),
+  }
   const empty = data && data.wanted.length === 0 && data.avoided.length === 0 && data.brings.length === 0
 
   return (
@@ -117,7 +130,7 @@ export function PicturePanel() {
       aria-labelledby="the-work-i-want-title"
       className="flex flex-col gap-4 rounded-card bg-grouped p-6"
     >
-      <h2 id="the-work-i-want-title" className="text-title-2">
+      <h2 id="the-work-i-want-title" tabIndex={-1} className="text-title-2">
         {PICTURE_TITLE}
       </h2>
       <p className="text-text-secondary">{PICTURE_INTRO}</p>
@@ -142,7 +155,7 @@ export function PicturePanel() {
                     className="flex flex-wrap items-center justify-between gap-4 py-3"
                   >
                     <span className="min-w-0 break-words">{fact.content}</span>
-                    <button type="button" disabled={busy} onClick={() => remove(fact.id)} className={secondaryButtonClass}>
+                    <button type="button" disabled={busy} onClick={() => remove(fact.id)} className={destructiveButtonClass}>
                       {REMOVE}
                     </button>
                   </li>
@@ -153,6 +166,7 @@ export function PicturePanel() {
         </>
       )}
       <ErrorMessage>{error}</ErrorMessage>
+      <UndoNotice undo={undo} />
     </section>
   )
 }

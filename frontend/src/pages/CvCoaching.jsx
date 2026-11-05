@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { FileText, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Trash2 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router'
 
 import {
@@ -11,18 +11,21 @@ import {
   startCoaching,
   uploadJobDescription,
 } from '../api.js'
-import { Button, Radio, Select, choiceRowClass } from '../components/controls.jsx'
+import { CareerPicker } from '../components/CareerPicker.jsx'
+import { Button, IconButton, Radio, choiceRowClass } from '../components/controls.jsx'
+import { FileUpload } from '../components/FileUpload.jsx'
 import { MissingNote, useMissing } from '../components/missing.jsx'
-import { ErrorMessage, PrimaryButton, TextLink, inputClass, secondaryButtonClass } from '../components/ui.jsx'
+import { ErrorMessage, FieldError, PrimaryButton, TextLink, inputClass } from '../components/ui.jsx'
+import { UndoNotice, useUndo } from '../components/UndoNotice.jsx'
 import {
   CAREER_HELP,
   CAREER_LABEL,
   CHOOSE_FILE,
-  DELETE_JOB,
   FILE_HELP,
   FILE_LABEL,
   HEADING,
   INTRO,
+  JOB_DELETED,
   JOB_HEADING,
   JOB_HELP,
   JOB_TEXT_LABEL,
@@ -35,7 +38,6 @@ import {
   NEEDS_FILE,
   NEEDS_JOB_TEXT,
   NEEDS_TARGET,
-  NO_FILE,
   NO_JOB,
   NO_PAST_RUNS,
   NO_TARGET_CAREER,
@@ -44,7 +46,6 @@ import {
   TOO_LARGE,
   UPLOAD_JOB,
   deleteJobLabel,
-  formatSize,
   jobOption,
   pastRunLabel,
 } from '../coachingText.js'
@@ -72,11 +73,14 @@ export function CvCoaching() {
   const [jobText, setJobText] = useState('')
   const [jobError, setJobError] = useState(null)
   const [keeping, setKeeping] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [past, setPast] = useState({ state: 'loading', items: [], error: null })
   const [failure, setFailure] = useState(null)
   const [starting, setStarting] = useState(false)
-  const fileInput = useRef(null)
-  const jobFileInput = useRef(null)
+  // a deleted job description goes at once and can be brought back for five seconds (T-11)
+  const undo = useUndo({ returnFocus: () => document.getElementById('job-legend') })
+  // a file the server would refuse is said beside the field as soon as it is chosen, and never sent (K-12, T-14)
+  const tooLarge = file !== null && file.size > MAX_FILE_BYTES
   // what each press needs, said beside its field when pressed without it (T-03)
   const toStart = useMissing([
     { field: 'cv-file', missing: file === null, say: NEEDS_FILE },
@@ -136,38 +140,33 @@ export function CvCoaching() {
     }
   }
 
-  async function uploadJob(event) {
-    const chosen = event.target.files?.[0]
-    event.target.value = ''
-    if (!chosen) {
-      return
-    }
+  async function uploadJob(chosen) {
     setJobError(null)
     if (chosen.size > MAX_FILE_BYTES) {
       setJobError(TOO_LARGE)
       return
     }
-    setKeeping(true)
+    setUploading(true)
     try {
       added(await uploadJobDescription(chosen, jobTitle.trim() || null))
     } catch (error) {
       setJobError(describe(error))
     } finally {
-      setKeeping(false)
+      setUploading(false)
     }
   }
 
-  async function removeJob(job) {
+  function removeJob(job) {
     setJobError(null)
-    try {
-      await deleteJobDescription(job.jobDescriptionId)
-      setJobs((current) => ({ ...current, items: current.items.filter((j) => j.jobDescriptionId !== job.jobDescriptionId) }))
-      if (jobId === String(job.jobDescriptionId)) {
-        setJobId('')
-      }
-    } catch (error) {
-      setJobError(describe(error))
+    if (jobId === String(job.jobDescriptionId)) {
+      setJobId('')
     }
+    undo.remove({
+      key: job.jobDescriptionId,
+      words: JOB_DELETED,
+      commit: () => deleteJobDescription(job.jobDescriptionId),
+      onFailed: (error) => setJobError(describe(error)),
+    })
   }
 
   async function onSubmit(event) {
@@ -175,9 +174,9 @@ export function CvCoaching() {
     if (starting || toStart.check()) {
       return
     }
-    // A file the server would refuse is not sent at all (the same 5 MB, the server's own words). The file stays chosen.
-    if (file.size > MAX_FILE_BYTES) {
-      setFailure(TOO_LARGE)
+    // A file the server would refuse is not sent at all (the same 5 MB, the server's own words, already said beside the field).
+    if (tooLarge) {
+      document.getElementById('cv-file')?.focus()
       return
     }
     setFailure(null)
@@ -206,57 +205,42 @@ export function CvCoaching() {
         <ErrorMessage>{failure}</ErrorMessage>
 
         <div className="flex flex-col gap-2">
-          <label htmlFor="cv-file" className="font-semibold">
+          <label id="cv-file-label" htmlFor="cv-file" className="font-semibold">
             {FILE_LABEL}
           </label>
-          {/* The real input is visually hidden but stays in the tab order, so the keyboard opens the file picker. */}
-          <input
-            ref={fileInput}
+          <FileUpload
             id="cv-file"
-            type="file"
+            labelId="cv-file-label"
             accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            {...toStart.field('cv-file', 'cv-file-help')}
+            file={file}
+            onChange={setFile}
+            chooseLabel={CHOOSE_FILE}
             disabled={starting}
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-            className="peer sr-only"
+            {...toStart.field('cv-file', tooLarge ? 'cv-file-too-large cv-file-help' : 'cv-file-help')}
+            aria-invalid={tooLarge || toStart.field('cv-file')['aria-invalid']}
           />
-          <div className="flex flex-wrap items-center gap-4 rounded-card peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-action">
-            <span
-              aria-hidden="true"
-              onClick={() => !starting && fileInput.current?.click()}
-              className={`${secondaryButtonClass} flex min-h-11 items-center gap-2`}
-            >
-              <FileText aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
-              {CHOOSE_FILE}
-            </span>
-            <span className="min-w-0 break-words text-text-secondary">
-              {file === null ? NO_FILE : `${file.name} · ${formatSize(file.size)}`}
-            </span>
-          </div>
           <MissingNote need={toStart} field="cv-file" />
+          <FieldError id="cv-file-too-large">{tooLarge ? TOO_LARGE : null}</FieldError>
           <p id="cv-file-help" className="text-text-secondary">
             {FILE_HELP}
           </p>
         </div>
 
         <div className="flex flex-col gap-2">
-          <label htmlFor="cv-career" className="font-semibold">
+          <label id="cv-career-label" htmlFor="cv-career" className="font-semibold">
             {CAREER_LABEL}
           </label>
-          <Select
+          <CareerPicker
             id="cv-career"
+            labelId="cv-career-label"
+            careers={careers.items}
             value={careerId}
+            onChange={setCareerId}
+            placeholder={NO_TARGET_CAREER}
+            noneLabel={NO_TARGET_CAREER}
             disabled={starting || careers.state === 'loading'}
             {...toStart.field('cv-career', 'cv-career-help')}
-            onChange={(event) => setCareerId(event.target.value)}
-          >
-            <option value="">{NO_TARGET_CAREER}</option>
-            {careers.items.map((career) => (
-              <option key={career.careerId} value={career.careerId}>
-                {career.title}
-              </option>
-            ))}
-          </Select>
+          />
           <MissingNote need={toStart} field="cv-career" />
           {careers.state === 'loading' && (
             <p role="status" className="text-text-secondary">
@@ -270,7 +254,9 @@ export function CvCoaching() {
         </div>
 
         <fieldset className="flex flex-col gap-4">
-          <legend className="font-semibold">{JOB_HEADING}</legend>
+          <legend id="job-legend" tabIndex={-1} className="font-semibold">
+            {JOB_HEADING}
+          </legend>
           <p className="text-text-secondary">{JOB_HELP}</p>
           {jobs.state === 'loading' && (
             <p role="status" className="text-text-secondary">
@@ -285,7 +271,7 @@ export function CvCoaching() {
                 {NO_JOB}
               </label>
             </li>
-            {jobs.items.map((job) => (
+            {jobs.items.filter((job) => !undo.hides(job.jobDescriptionId)).map((job) => (
               <li key={job.jobDescriptionId} className="flex flex-wrap items-center justify-between gap-2">
                 <label className={choiceRowClass}>
                   <Radio
@@ -296,15 +282,7 @@ export function CvCoaching() {
                   />
                   {jobOption(job)}
                 </label>
-                <button
-                  type="button"
-                  onClick={() => removeJob(job)}
-                  aria-label={deleteJobLabel(job)}
-                  className={`${secondaryButtonClass} flex min-h-11 items-center gap-2`}
-                >
-                  <Trash2 aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
-                  {DELETE_JOB}
-                </button>
+                <IconButton label={deleteJobLabel(job)} icon={Trash2} destructive onClick={() => removeJob(job)} />
               </li>
             ))}
           </ul>
@@ -333,26 +311,17 @@ export function CvCoaching() {
             />
             <MissingNote need={toKeep} field="job-text" />
             <div className="flex flex-wrap gap-4">
-              <Button busy={keeping} onClick={keepPasted}>
+              <Button busy={keeping} disabled={uploading} onClick={keepPasted}>
                 {KEEP_JOB}
               </Button>
-              <input
-                ref={jobFileInput}
+              <FileUpload
                 id="job-file"
-                type="file"
                 accept=".pdf,.docx,.txt,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                 onChange={uploadJob}
-                className="sr-only"
-                aria-label={UPLOAD_JOB}
-              />
-              <button
-                type="button"
+                busy={uploading}
                 disabled={keeping}
-                onClick={() => jobFileInput.current?.click()}
-                className={`${secondaryButtonClass} min-h-11`}
-              >
-                {UPLOAD_JOB}
-              </button>
+                chooseLabel={UPLOAD_JOB}
+              />
             </div>
           </div>
         </fieldset>
@@ -385,6 +354,7 @@ export function CvCoaching() {
           </ul>
         )}
       </section>
+      <UndoNotice undo={undo} />
     </div>
   )
 }

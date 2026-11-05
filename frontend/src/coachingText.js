@@ -11,7 +11,6 @@ export const FILE_LABEL = 'Your CV'
 export const FILE_HELP =
   'A text-based PDF or Word (.docx) file, up to 5 MB, 8 pages and 3,000 words. Scanned CVs cannot be read. Only the text is kept, never the file.'
 export const CHOOSE_FILE = 'Choose a file'
-export const NO_FILE = 'No file chosen'
 
 export const CAREER_LABEL = 'Career (optional)'
 export const NO_TARGET_CAREER = 'No career'
@@ -26,7 +25,8 @@ export const JOB_TITLE_LABEL = 'Name it (optional)'
 export const JOB_TEXT_LABEL = 'Paste the job description'
 export const KEEP_JOB = 'Keep this job description'
 export const UPLOAD_JOB = 'Upload a job description'
-export const DELETE_JOB = 'Delete'
+/** The undo notice's words after a job description is deleted (T-11). */
+export const JOB_DELETED = 'Job description deleted.'
 export const LOADING_JOBS = 'Loading your job descriptions…'
 export const jobOption = (job) => `${job.title} · ${job.words} words`
 export const deleteJobLabel = (job) => `Delete the job description ${job.title}`
@@ -135,14 +135,6 @@ const when = new Intl.DateTimeFormat('en-GB', {
 /** "10 Oct 2026, 09:41", in the reader's own time zone. */
 export const formatWhen = (instant) => when.format(new Date(instant))
 export const pastRunLabel = (run) => [formatWhen(run.createdAt), run.jobTitle, run.career?.title].filter(Boolean).join(' · ')
-
-/** The chosen file's size as the student reads it: "812 KB", "1.2 MB". */
-export function formatSize(bytes) {
-  if (bytes < 1024 * 1024) {
-    return `${Math.max(1, Math.round(bytes / 1024))} KB`
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
 
 /** How often a running run is read again. */
 export const RUN_POLL_MS = 2500

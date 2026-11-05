@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
 import * as text from '../coachingText.js'
-import { deferred, reply, stubApi } from '../test/helpers.js'
+import { chooseCareer, deferred, fileInputOf, reply, stubApi } from '../test/helpers.js'
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
 const at = '2026-10-28T10:00:00Z'
@@ -43,7 +43,7 @@ describe('CV coaching: starting a run (Decision 98)', () => {
   it('keeps "Coach my CV" enabled and, pressed with no CV, says so beside the file and sends nothing (T-03)', async () => {
     const user = userEvent.setup()
     open('/cv-coaching', { 'GET /api/job-descriptions': reply(200, []) })
-    await screen.findByRole('option', { name: 'Actuary' })
+    await waitFor(() => expect(screen.getByLabelText(text.CAREER_LABEL)).toBeEnabled())
 
     const submit = screen.getByRole('button', { name: text.SUBMIT })
     expect(submit).toBeEnabled()
@@ -54,14 +54,14 @@ describe('CV coaching: starting a run (Decision 98)', () => {
     expect(screen.getByLabelText(text.FILE_LABEL)).toHaveAttribute('aria-invalid', 'true')
     expect(api.calls.filter((c) => c.startsWith('POST'))).toEqual([])
 
-    await user.upload(screen.getByLabelText(text.FILE_LABEL), cvFile())
+    await user.upload(fileInputOf('cv-file'), cvFile())
     expect(screen.queryByText(text.NEEDS_FILE)).not.toBeInTheDocument()
   })
 
   it('keeps "Keep this job description" enabled and, pressed with an empty box, says so beside it (T-03)', async () => {
     const user = userEvent.setup()
     open('/cv-coaching', { 'GET /api/job-descriptions': reply(200, []) })
-    await screen.findByRole('option', { name: 'Actuary' })
+    await waitFor(() => expect(screen.getByLabelText(text.CAREER_LABEL)).toBeEnabled())
 
     await user.click(screen.getByRole('button', { name: text.KEEP_JOB }))
 
@@ -73,9 +73,9 @@ describe('CV coaching: starting a run (Decision 98)', () => {
   it('needs a career or a job description, and says so without sending anything', async () => {
     const user = userEvent.setup()
     open('/cv-coaching', { 'GET /api/job-descriptions': reply(200, []) })
-    await screen.findByRole('option', { name: 'Actuary' })
+    await waitFor(() => expect(screen.getByLabelText(text.CAREER_LABEL)).toBeEnabled())
 
-    await user.upload(screen.getByLabelText(text.FILE_LABEL), cvFile())
+    await user.upload(fileInputOf('cv-file'), cvFile())
     await user.click(screen.getByRole('button', { name: text.SUBMIT }))
 
     expect(await screen.findByText(text.NEEDS_TARGET)).toBeInTheDocument()
@@ -89,10 +89,10 @@ describe('CV coaching: starting a run (Decision 98)', () => {
       'GET /api/cv-coaching/11': reply(200, { coachingRunId: 11, createdAt: at, status: 'RUNNING', career: CAREERS[0],
         jobTitle: JOB.title, parts: {} }),
     })
-    await screen.findByRole('option', { name: 'Actuary' })
+    await waitFor(() => expect(screen.getByLabelText(text.CAREER_LABEL)).toBeEnabled())
 
-    await user.upload(screen.getByLabelText(text.FILE_LABEL), cvFile())
-    await user.selectOptions(screen.getByLabelText(text.CAREER_LABEL), 'C014')
+    await user.upload(fileInputOf('cv-file'), cvFile())
+    await chooseCareer(user, text.CAREER_LABEL, 'Actuary')
     await user.click(screen.getByRole('radio', { name: text.jobOption(JOB) }))
     await user.click(screen.getByRole('button', { name: text.SUBMIT }))
 
@@ -118,6 +118,23 @@ describe('CV coaching: starting a run (Decision 98)', () => {
 
     await user.click(screen.getByRole('button', { name: text.deleteJobLabel(JOB) }))
     await waitFor(() => expect(screen.queryByRole('radio', { name: text.jobOption(JOB) })).not.toBeInTheDocument())
+  })
+
+  it('says beside the file, as soon as it is chosen, that a file over 5 MB cannot be read, and sends nothing (K-12, T-14)', async () => {
+    const user = userEvent.setup()
+    open('/cv-coaching')
+    await waitFor(() => expect(screen.getByLabelText(text.CAREER_LABEL)).toBeEnabled())
+    const big = new File(['x'], 'big-cv.pdf', { type: 'application/pdf' })
+    Object.defineProperty(big, 'size', { value: text.MAX_FILE_BYTES + 1 })
+
+    await user.upload(fileInputOf('cv-file'), big)
+    expect(screen.getByText(text.TOO_LARGE)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Your CV/ })).toHaveAttribute('aria-invalid', 'true')
+    await chooseCareer(user, text.CAREER_LABEL, 'Actuary')
+    await user.click(screen.getByRole('button', { name: text.SUBMIT }))
+    expect(screen.getByRole('button', { name: /^Your CV/ })).toHaveFocus()
+    // only the picker's request for the recommended careers was made; nothing was sent
+    expect(api.calls.filter((c) => c.startsWith('POST'))).toEqual(['POST /api/recommendations'])
   })
 })
 

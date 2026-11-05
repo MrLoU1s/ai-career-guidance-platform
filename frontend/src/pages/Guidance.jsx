@@ -28,10 +28,11 @@ import { applyChange } from '../chat/profileChange.js'
 import {
   ANSWER_READY,
   CANCEL,
+  CONVERSATION_MORE,
   CONVERSATION_NAME,
-  DELETE,
   DELETE_CONFIRM,
   DELETE_CONVERSATION,
+  DELETE_TITLE,
   EMPTY_THREAD,
   JUMP_TO_LATEST,
   NO_CONVERSATIONS,
@@ -39,12 +40,15 @@ import {
   PLACEHOLDER_FIRST,
   PLACEHOLDER_FOLLOW_UP,
   RENAME,
+  RENAME_TITLE,
   SAVE_NAME,
   STARTERS_HEADING,
   STOP,
   STOPPING,
 } from '../chat/copy.js'
-import { ActionChip, buttonClass } from '../components/controls.jsx'
+import { ActionChip, Button, buttonClass } from '../components/controls.jsx'
+import { OverflowMenu } from '../components/OverflowMenu.jsx'
+import { ConfirmSheet, Sheet } from '../components/Sheet.jsx'
 
 /** A question can be at most this long (AskRequest.MAX_LENGTH, 2000 characters). */
 const MAX_QUESTION_LENGTH = 2000
@@ -70,7 +74,7 @@ const same = (a, b) => String(a ?? '') === String(b ?? '')
 // the stored message at the end; the step the stream reports says what the assistant is doing, so the screen no longer polls for
 // it. Follow-up questions arrive as buttons that send their words. Since Sprint 8B (E3; Decision 100(i)) the student can edit any
 // message they sent, regenerate the latest answer, switch between versions with the arrows and stop an answer being written; and
-// rename or delete a conversation (Decision 112(f)). Plain controls: Sprint 8C styles them. There is no copy control.
+// rename or delete a conversation from its More menu (Decision 112(f); renaming in a sheet, deleting asked first in one, T-11).
 export function Guidance() {
   const { conversationId: param } = useParams()
   const conversationId = param ?? null
@@ -97,6 +101,7 @@ export function Guidance() {
   // Rename and delete (Decision 112(f)): which of the two is open, the name being typed, and a count that reloads the list.
   const [managing, setManaging] = useState(null)
   const [name, setName] = useState('')
+  const [renameError, setRenameError] = useState(null)
   const [listVersion, setListVersion] = useState(0)
   // A question that got no answer (T-08): kept in the thread with its reason and "Try again", until it is asked again, answered after
   // all (read again when the browser is back online), or the student moves to another conversation.
@@ -431,25 +436,23 @@ export function Guidance() {
   const saveName = useCallback(
     async (event) => {
       event?.preventDefault()
+      setRenameError(null)
       try {
         await renameConversation(conversationId, name.trim())
         setManaging(null)
         setListVersion((current) => current + 1)
       } catch (error) {
-        setAlert(describe(error) ?? Object.values(error?.fieldErrors ?? {})[0])
+        setRenameError(describe(error) ?? Object.values(error?.fieldErrors ?? {})[0])
       }
     },
     [conversationId, name],
   )
+  // the sheet says a failure itself and stays open (T-11)
   const confirmDelete = useCallback(async () => {
-    try {
-      await deleteConversation(conversationId)
-      setManaging(null)
-      setListVersion((current) => current + 1)
-      navigate('/guidance', { replace: true })
-    } catch (error) {
-      setAlert(describe(error))
-    }
+    await deleteConversation(conversationId)
+    setManaging(null)
+    setListVersion((current) => current + 1)
+    navigate('/guidance', { replace: true })
   }, [conversationId, navigate])
 
   // A button that begins a flow opens a new conversation that starts in it, with the assistant's first message already there.
@@ -521,34 +524,41 @@ export function Guidance() {
         {view === 'notfound' && <ErrorMessage>{thread.error}</ErrorMessage>}
         {view === 'failed' && <ErrorMessage>{thread.error}</ErrorMessage>}
         {view === 'ready' && conversationId !== null && (
-          <div className="flex flex-col gap-2">
-            {managing === null && (
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={pending !== null}
-                  onClick={() => {
+          <div className="flex justify-end">
+            <OverflowMenu
+              label={CONVERSATION_MORE}
+              disabled={pending !== null}
+              items={[
+                {
+                  label: RENAME,
+                  onSelect: () => {
                     setName(current?.title ?? '')
                     setManaging('rename')
-                  }}
-                  className={buttonClass('secondary')}
-                >
-                  {RENAME}
-                </button>
-                <button
-                  type="button"
-                  disabled={pending !== null}
-                  onClick={() => setManaging('delete')}
-                  className={buttonClass('destructive')}
-                >
-                  {DELETE_CONVERSATION}
-                </button>
-              </div>
-            )}
+                  },
+                },
+                { label: DELETE_CONVERSATION, destructive: true, onSelect: () => setManaging('delete') },
+              ]}
+            />
             {managing === 'rename' && (
-              <form onSubmit={saveName} className="flex flex-wrap items-end gap-2">
-                <label htmlFor="conversation-name" className="flex flex-col gap-1">
-                  {CONVERSATION_NAME}
+              <Sheet
+                title={RENAME_TITLE}
+                onClose={() => setManaging(null)}
+                initialFocus={() => document.getElementById('conversation-name')}
+                footer={
+                  <div className="flex flex-col-reverse gap-2 lg:flex-row lg:justify-end">
+                    <Button onClick={() => setManaging(null)} className="w-full lg:w-auto">
+                      {CANCEL}
+                    </Button>
+                    <Button kind="primary" type="submit" form="conversation-name-form" className="w-full lg:w-auto">
+                      {SAVE_NAME}
+                    </Button>
+                  </div>
+                }
+              >
+                <form id="conversation-name-form" onSubmit={saveName} className="flex flex-col gap-1">
+                  <label htmlFor="conversation-name" className="font-semibold">
+                    {CONVERSATION_NAME}
+                  </label>
                   <input
                     id="conversation-name"
                     value={name}
@@ -556,27 +566,16 @@ export function Guidance() {
                     onChange={(event) => setName(event.target.value)}
                     className={inputClass}
                   />
-                </label>
-                <button type="submit" className={buttonClass('secondary')}>
-                  {SAVE_NAME}
-                </button>
-                <button type="button" onClick={() => setManaging(null)} className={buttonClass('secondary')}>
-                  {CANCEL}
-                </button>
-              </form>
+                  <div aria-live="polite">
+                    <ErrorMessage>{renameError}</ErrorMessage>
+                  </div>
+                </form>
+              </Sheet>
             )}
             {managing === 'delete' && (
-              <div className="flex flex-col gap-2">
+              <ConfirmSheet title={DELETE_TITLE} confirm={DELETE_CONVERSATION} onConfirm={confirmDelete} onClose={() => setManaging(null)}>
                 <p>{DELETE_CONFIRM}</p>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={confirmDelete} className={buttonClass('destructive')}>
-                    {DELETE}
-                  </button>
-                  <button type="button" onClick={() => setManaging(null)} className={buttonClass('secondary')}>
-                    {CANCEL}
-                  </button>
-                </div>
-              </div>
+              </ConfirmSheet>
             )}
           </div>
         )}

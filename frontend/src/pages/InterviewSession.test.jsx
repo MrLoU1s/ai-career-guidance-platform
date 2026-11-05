@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
+import { END, END_TITLE, END_WARNING } from '../interviewText.js'
 import { reply, stubApi } from '../test/helpers.js'
 
 // The preparation is read again often in the tests, so they need not wait two and a half seconds.
@@ -188,5 +189,29 @@ describe('A practice session, version 2 (FR-06; Decision 99)', { timeout: 30_000
     expect(within(report).getByText(/One story you told is waiting for you to keep/)).toBeInTheDocument()
     expect(screen.queryByLabelText('Your answer')).not.toBeInTheDocument()
     await waitFor(() => expect(document.body.textContent).not.toMatch(/score|readiness|\bready\b|%/i))
+  })
+
+
+  it('asks in a sheet before the practice ends, and ends it only on the red button (T-11)', async () => {
+    const user = userEvent.setup()
+    let sent = null
+    open({
+      'GET /api/interviews/9': reply(200, ready()),
+      'POST /api/interviews/9/turns': (init) => {
+        sent = JSON.parse(init.body)
+        return reply(200, ready({ status: 'FINISHED', current: undefined, report: { questions: [], answered: 0, practised: [], toWorkOn: [], storiesOffered: 0 } }))
+      },
+    })
+    await user.click(await screen.findByRole('button', { name: END }))
+    const sheet = screen.getByRole('dialog', { name: END_TITLE })
+    expect(within(sheet).getByText(END_WARNING)).toBeInTheDocument()
+    expect(within(sheet).getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    await user.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+    expect(sent).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: END }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: END }))
+    await waitFor(() => expect(sent).toMatchObject({ action: 'end' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
-import { reply, stubApi } from '../test/helpers.js'
+import { chooseCareer, reply, stubApi } from '../test/helpers.js'
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
 const at = '2026-10-28T10:00:00Z'
@@ -53,7 +53,7 @@ describe('Interview practice, version 2: starting a session (FR-06; Decision 99)
       'GET /api/interviews/9': reply(200, PREPARING),
     })
     const start = await screen.findByRole('button', { name: 'Start practice' })
-    await screen.findByRole('option', { name: 'Software Engineer' })
+    await waitFor(() => expect(screen.getByLabelText('Career to practise for')).toBeEnabled())
     // T-03: the button stays enabled; pressed with no career, it says so beside the career, moves focus there and sends nothing
     expect(start).toBeEnabled()
     await user.click(start)
@@ -61,7 +61,7 @@ describe('Interview practice, version 2: starting a session (FR-06; Decision 99)
     expect(screen.getByLabelText('Career to practise for')).toHaveFocus()
     expect(screen.getByLabelText('Career to practise for')).toHaveAttribute('aria-invalid', 'true')
     expect(api.calls.filter((c) => c.startsWith('POST'))).toEqual([])
-    await user.selectOptions(screen.getByLabelText('Career to practise for'), 'C001')
+    await chooseCareer(user, 'Career to practise for', 'Software Engineer')
     expect(screen.queryByText('Choose a career first.')).not.toBeInTheDocument()
     await screen.findByRole('option', { name: 'Junior Developer · 120 words' })
     await user.selectOptions(screen.getByLabelText('Job description (optional)'), '4')

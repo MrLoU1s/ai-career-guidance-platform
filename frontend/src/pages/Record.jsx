@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import {
@@ -25,6 +25,8 @@ import {
 } from '../components/ui.jsx'
 import { Button, Select } from '../components/controls.jsx'
 import { EntrySummary } from '../components/EntrySummary.jsx'
+import { FileUpload } from '../components/FileUpload.jsx'
+import { UndoNotice, useUndo } from '../components/UndoNotice.jsx'
 import { describe } from '../errors.js'
 import * as T from '../recordText.js'
 
@@ -203,7 +205,8 @@ export function Record() {
   const [failure, setFailure] = useState(null)
   const [versionName, setVersionName] = useState('')
   const [versionJob, setVersionJob] = useState('')
-  const fileInput = useRef(null)
+  // a deleted entry goes at once and can be brought back for five seconds (T-11)
+  const undo = useUndo({ returnFocus: () => document.getElementById('entries') })
 
   async function load() {
     try {
@@ -239,12 +242,7 @@ export function Record() {
     await load()
   }
 
-  async function chooseCv(event) {
-    const chosen = event.target.files?.[0]
-    event.target.value = ''
-    if (!chosen) {
-      return
-    }
+  async function chooseCv(chosen) {
     if (chosen.size > MAX_FILE_BYTES) {
       setProposed({ state: 'failed', items: [], error: TOO_LARGE })
       return
@@ -290,14 +288,14 @@ export function Record() {
     }
   }
 
-  async function remove(entry) {
+  function remove(entry) {
     setFailure(null)
-    try {
-      await deleteRecordEntry(entry.id)
-      await load()
-    } catch (error) {
-      setFailure(describe(error))
-    }
+    undo.remove({
+      key: entry.id,
+      words: T.ENTRY_DELETED,
+      commit: () => deleteRecordEntry(entry.id),
+      onFailed: (error) => setFailure(describe(error)),
+    })
   }
 
   async function makeVersion(event) {
@@ -317,7 +315,8 @@ export function Record() {
     }
   }
 
-  const byKind = Object.keys(T.KIND_LABELS).map((kind) => [kind, record.entries.filter((entry) => entry.kind === kind)])
+  const shown = record.entries.filter((entry) => !undo.hides(entry.id))
+  const byKind = Object.keys(T.KIND_LABELS).map((kind) => [kind, shown.filter((entry) => entry.kind === kind)])
 
   return (
     <div className="flex flex-col gap-6">
@@ -332,22 +331,14 @@ export function Record() {
           {T.FROM_CV_HEADING}
         </h2>
         <p>{T.FROM_CV_HELP}</p>
-        <input
-          ref={fileInput}
-          type="file"
+        <FileUpload
+          id="from-cv-file"
           accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-          className="hidden"
           onChange={chooseCv}
-          aria-label={T.FROM_CV_BUTTON}
+          busy={proposed.state === 'loading'}
+          busyLabel={T.SPLITTING}
+          chooseLabel={T.FROM_CV_BUTTON}
         />
-        <button
-          type="button"
-          className={`${secondaryButtonClass} self-start`}
-          disabled={proposed.state === 'loading'}
-          onClick={() => fileInput.current?.click()}
-        >
-          {proposed.state === 'loading' ? T.SPLITTING : T.FROM_CV_BUTTON}
-        </button>
         <ErrorMessage>{proposed.error}</ErrorMessage>
         {proposed.state === 'ready' && (
           <div className="flex flex-col gap-3">
@@ -394,11 +385,11 @@ export function Record() {
       </section>
 
       <section className={panelClass} aria-labelledby="entries">
-        <h2 id="entries" className="text-title-2">
+        <h2 id="entries" tabIndex={-1} className="text-title-2">
           {T.RECORD_HEADING}
         </h2>
         <ErrorMessage>{record.error}</ErrorMessage>
-        {record.state === 'ready' && record.entries.length === 0 && <p>{T.EMPTY_RECORD}</p>}
+        {record.state === 'ready' && shown.length === 0 && <p>{T.EMPTY_RECORD}</p>}
         {byKind
           .filter(([, entries]) => entries.length > 0)
           .map(([kind, entries]) => (
@@ -522,6 +513,7 @@ export function Record() {
           </PrimaryButton>
         </form>
       </section>
+      <UndoNotice undo={undo} />
     </div>
   )
 }

@@ -5,7 +5,15 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
-import { PANEL_DELETE_WARNING, PANEL_EMPTY, PANEL_FACETS, PANEL_LEANED, PANEL_MINI_IP } from '../interestText.js'
+import {
+  PANEL_DELETE_TITLE,
+  PANEL_DELETE_WARNING,
+  PANEL_EMPTY,
+  PANEL_FACETS,
+  PANEL_FACET_DELETED,
+  PANEL_LEANED,
+  PANEL_MINI_IP,
+} from '../interestText.js'
 import { reply, stubApi } from '../test/helpers.js'
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
@@ -127,8 +135,11 @@ describe('the interest check on the Profile screen (Decision 83(c), (g)(2))', ()
 
     await userEvent.click(within(kept).getAllByRole('button', { name: 'Delete' })[0])
 
+    // T-11: the line goes at once, with Undo, and nothing is sent while it can be brought back
     await waitFor(() => expect(within(kept).getAllByRole('listitem')).toHaveLength(1))
     expect(within(kept).getByText('Wants outdoor, hands-on work with animals')).toBeInTheDocument()
+    expect(screen.getByText(PANEL_FACET_DELETED)).toBeInTheDocument()
+    expect(api.count('DELETE /api/interests/facets/4')).toBe(0)
   })
 
   it('shows no heading when the student kept nothing', async () => {
@@ -145,10 +156,12 @@ describe('the interest check on the Profile screen (Decision 83(c), (g)(2))', ()
     const section = await panel()
     await userEvent.click(await within(section).findByRole('button', { name: 'Delete my interest check result' }))
 
-    expect(within(section).getByText(PANEL_DELETE_WARNING)).toHaveTextContent('what you kept about the work you enjoy')
+    expect(within(screen.getByRole('dialog', { name: PANEL_DELETE_TITLE })).getByText(PANEL_DELETE_WARNING)).toHaveTextContent(
+      'what you kept about the work you enjoy',
+    )
   })
 
-  it('deletes the result only after a second press on the panel, and then shows none', async () => {
+  it('deletes the result only after it is confirmed in a sheet, and then shows none (T-11)', async () => {
     let held = RESULT
     open({
       'GET /api/interests': () => (held === null ? reply(204) : reply(200, held)),
@@ -161,23 +174,24 @@ describe('the interest check on the Profile screen (Decision 83(c), (g)(2))', ()
     await userEvent.click(await within(section).findByRole('button', { name: 'Delete my interest check result' }))
 
     // asked once more, and nothing is deleted yet
-    expect(within(section).getByText(PANEL_DELETE_WARNING)).toBeInTheDocument()
+    const sheet = screen.getByRole('dialog', { name: PANEL_DELETE_TITLE })
+    expect(within(sheet).getByText(PANEL_DELETE_WARNING)).toBeInTheDocument()
     expect(api.count('DELETE /api/interests')).toBe(0)
 
-    await userEvent.click(within(section).getByRole('button', { name: 'Delete the result' }))
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Delete the result' }))
 
     expect(await within(section).findByText(PANEL_EMPTY)).toBeInTheDocument()
     expect(api.count('DELETE /api/interests')).toBe(1)
   })
 
-  it('keeps the result when the student presses Keep it', async () => {
+  it('keeps the result when the student presses Cancel', async () => {
     open({ 'GET /api/interests': reply(200, RESULT) })
     const section = await panel()
     await userEvent.click(await within(section).findByRole('button', { name: 'Delete my interest check result' }))
 
-    await userEvent.click(within(section).getByRole('button', { name: 'Keep it' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
 
-    expect(within(section).queryByText(PANEL_DELETE_WARNING)).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(within(section).getByText('Taken on 22 October 2026')).toBeInTheDocument()
     expect(api.count('DELETE /api/interests')).toBe(0)
   })
@@ -189,9 +203,11 @@ describe('the interest check on the Profile screen (Decision 83(c), (g)(2))', ()
     })
     const section = await panel()
     await userEvent.click(await within(section).findByRole('button', { name: 'Delete my interest check result' }))
-    await userEvent.click(within(section).getByRole('button', { name: 'Delete the result' }))
+    const sheet = screen.getByRole('dialog')
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Delete the result' }))
 
-    expect(await within(section).findByText('The result could not be deleted. Please try again.')).toBeInTheDocument()
+    // said inside the sheet, which stays open to try again or cancel
+    expect(await within(sheet).findByText('The result could not be deleted. Please try again.')).toBeInTheDocument()
     // and the result is still there
     expect(within(section).getByText('Taken on 22 October 2026')).toBeInTheDocument()
   })

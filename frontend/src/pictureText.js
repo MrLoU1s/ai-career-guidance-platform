@@ -20,6 +20,8 @@ export const FLIP_TO_WANT = 'I want this'
 export const MAKE_STRONG = 'Strongly'
 export const MAKE_MILD = 'Only a little'
 export const REMOVE = 'Remove'
+/** The undo notice's words after an entry is removed (T-11). */
+export const REMOVED = 'Removed from the work you want.'
 
 /** Where an entry came from, in words. */
 export function sourceOf(source, origin) {

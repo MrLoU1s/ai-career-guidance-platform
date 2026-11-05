@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
 import { arrivedIn } from '../chat/ChatContext.jsx'
-import { DELETE_CONFIRM, STEP_COPY, STOPPED } from '../chat/copy.js'
+import { DELETE_CONFIRM, DELETE_TITLE, STEP_COPY, STOPPED } from '../chat/copy.js'
 import { deferred, eventStream, frame, reply, stubApi } from '../test/helpers.js'
 
 // Sprint 8B (E3; Decision 100(i); e3-conversation-branches-plan.md §5.14, §5.17): editing, regenerating, the version arrows and
@@ -236,8 +236,11 @@ describe('rename and delete a conversation (Decision 112(f))', () => {
       },
     })
     await screen.findByText('Start.')
-    await userEvent.click(screen.getByRole('button', { name: 'Rename' }))
+    // from the conversation's More menu, in a small sheet (8C.4's composites layer)
+    await userEvent.click(screen.getByRole('button', { name: 'More for this conversation' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Rename' }))
     const name = screen.getByLabelText('Conversation name')
+    expect(name).toHaveFocus()
     expect(name).toHaveValue('What goes in a CV?')
     await userEvent.clear(name)
     await userEvent.type(name, 'My CV')
@@ -246,7 +249,7 @@ describe('rename and delete a conversation (Decision 112(f))', () => {
     expect(await screen.findByRole('link', { name: 'My CV' })).toBeInTheDocument()
   })
 
-  it('asks first in the page, deletes on Delete, and goes back to a new conversation', async () => {
+  it('asks first in a sheet, deletes on Delete conversation, and goes back to a new conversation (T-11)', async () => {
     let gone = false
     open('/guidance/2', {
       'GET /api/conversations': () => reply(200, gone ? [] : [conversation(2)]),
@@ -257,12 +260,20 @@ describe('rename and delete a conversation (Decision 112(f))', () => {
       },
     })
     await screen.findByText('Start.')
-    await userEvent.click(screen.getByRole('button', { name: 'Delete conversation' }))
-    expect(screen.getByText(DELETE_CONFIRM)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    const more = screen.getByRole('button', { name: 'More for this conversation' })
+    await userEvent.click(more)
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete conversation' }))
+    const sheet = screen.getByRole('dialog', { name: DELETE_TITLE })
+    expect(within(sheet).getByText(DELETE_CONFIRM)).toBeInTheDocument()
+    // Cancel is where focus starts, so Enter pressed by habit deletes nothing; it closes and focus returns to the menu's button
+    expect(within(sheet).getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(more).toHaveFocus()
     expect(api.count('DELETE /api/conversations/2')).toBe(0)
-    await userEvent.click(screen.getByRole('button', { name: 'Delete conversation' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await userEvent.click(more)
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete conversation' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete conversation' }))
     await waitFor(() => expect(api.count('DELETE /api/conversations/2')).toBe(1))
     await waitFor(() => expect(screen.queryByText('Start.')).not.toBeInTheDocument())
   })

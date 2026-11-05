@@ -88,6 +88,8 @@ export const PANEL_EMPTY = 'You have not taken the interest check.'
 export const PANEL_TAKE = 'Take the interest check'
 export const PANEL_LOADING = 'Loading your interest check…'
 export const PANEL_DELETE = 'Delete my interest check result'
+/** The sheet's title before the whole result goes (T-11). */
+export const PANEL_DELETE_TITLE = 'Delete your interest check result?'
 export const PANEL_DELETE_WARNING =
   'This deletes your interest check result, the date and what you kept about the work you enjoy or would rather avoid. Careers linked to your interests then come only from the rest of your profile.'
 // Decision 102(f): the adaptive check keeps no number; a result saved from the Mini-IP before Sprint 6C still shows its six scores.
@@ -98,9 +100,10 @@ export const PANEL_MINI_IP =
 // Decision 95(c): the Profile panel also lists what the student kept, each line deletable on its own.
 export const PANEL_FACETS = 'What you kept about the work you enjoy or would rather avoid'
 export const PANEL_FACET_DELETE = 'Delete'
+/** The undo notice's words after one kept line is deleted (T-11). */
+export const PANEL_FACET_DELETED = 'Line deleted.'
 export const PANEL_FACETS_NOTE = 'A copy of each line is also in what the assistant remembers about you, when memory is on.'
 export const PANEL_DELETE_CONFIRM = 'Delete the result'
-export const PANEL_CANCEL = 'Keep it'
 
 /** "Taken on 22 October 2026" for the panel. */
 export const takenOn = (date) => `Taken on ${date}`

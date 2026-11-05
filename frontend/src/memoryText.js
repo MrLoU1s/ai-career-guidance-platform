@@ -14,12 +14,16 @@ export const MEMORY_SWITCH = 'Remember things between conversations'
 export const MEMORY_OFF_WARNING =
   'Switching memory off deletes everything listed here, and the summaries of your conversations used to greet you.'
 export const MEMORY_OFF_CONFIRM = 'Switch off and delete'
+/** The sheet's title before memory is switched off, which deletes it (T-11). */
+export const MEMORY_OFF_TITLE = 'Switch memory off?'
 export const MEMORY_CANCEL = 'Cancel'
 export const MEMORY_EMPTY =
   'Nothing yet. The assistant notes the careers you look at, the CVs you review and the interviews you practise for, ' +
   'anything you ask it to remember, and, after a conversation, suggests things worth keeping.'
 export const MEMORY_OFF_EMPTY = 'Memory is off. Switch it on and the assistant will start remembering.'
 export const MEMORY_DELETE = 'Delete'
+/** The undo notice's words after one item is deleted (T-11). */
+export const MEMORY_DELETED = 'Deleted from what I remember.'
 export const MEMORY_KEEP = 'Keep'
 export const MEMORY_EDIT = 'Edit'
 export const MEMORY_SAVE = 'Save'
@@ -29,6 +33,8 @@ export const MEMORY_NEEDS_TEXT = 'Write the words first, or cancel.'
 export const MEMORY_CLEAR = 'Delete everything'
 export const MEMORY_CLEAR_WARNING = 'This deletes everything listed here and the summaries used to greet you. It cannot be undone.'
 export const MEMORY_CLEAR_CONFIRM = 'Delete it all'
+/** The sheet's title before everything remembered is deleted (T-11). */
+export const MEMORY_CLEAR_TITLE = 'Delete everything I remember?'
 export const MEMORY_LOADING = 'Loading what I remember…'
 
 export const MEMORY_PENDING_HEADING = 'Suggested from your conversations'

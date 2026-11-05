@@ -117,7 +117,7 @@ describe('the conversation list (Figure 4.11; Decision 53, D2)', () => {
     expect(api.count('GET /api/conversations/answer-status')).toBe(0)
   })
 
-  it('offers "New conversation", Rename and Delete for the open one, Edit under a message the student sent, the sources, Copy and the vote', async () => {
+  it('offers "New conversation", the conversation’s More menu (Rename, Delete), Edit under a message the student sent, the sources, Copy and the vote', async () => {
     open('/guidance/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [ask, answer]),
@@ -130,8 +130,7 @@ describe('the conversation list (Figure 4.11; Decision 53, D2)', () => {
     // Decision 112(f) and E3 (Decision 100(i)); the turn of Sprint 8C.3 (design-system.md §8.2): the sources as chips, then the action
     // row's icons (Copy, the vote); no Regenerate under an answer the server does not mark as one that can be written again
     expect(buttons).toEqual([
-      'Rename',
-      'Delete conversation',
+      'More for this conversation',
       'Edit',
       'Source 1: What a CV is for',
       'Source 2: The STAR method',

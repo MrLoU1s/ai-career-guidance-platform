@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
-import { reply, stubApi } from '../test/helpers.js'
+import { fileInputOf, reply, stubApi } from '../test/helpers.js'
 import { DETAILS_KEY, detailsBody } from './CvVersion.jsx'
-import { NOTICE } from '../recordText.js'
+import { DELETE_VERSION, DELETE_VERSION_TITLE, DELETE_VERSION_WARNING, ENTRY_DELETED, NOTICE, RECORD_HEADING } from '../recordText.js'
+import { UNDO } from '../components/UndoNotice.jsx'
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
 const at = '2026-11-04T10:00:00Z'
@@ -92,7 +93,8 @@ describe('My record and CV (FR-13)', () => {
         return reply(201, { ...kept, id: 9 })
       },
     })
-    const input = await screen.findByLabelText('Choose a CV to divide')
+    await screen.findByRole('button', { name: 'Choose a CV to divide' })
+    const input = fileInputOf('from-cv-file')
     await user.upload(input, new File(['%PDF-1.4'], 'cv.pdf', { type: 'application/pdf' }))
     await screen.findByText('Entries found in your CV')
     expect(screen.getByText('Data intern, KNBS')).toBeInTheDocument()
@@ -115,7 +117,8 @@ describe('My record and CV (FR-13)', () => {
       }),
       'POST /api/record/entries': () => new Promise((resolve) => (answer = resolve)),
     })
-    await user.upload(await screen.findByLabelText('Choose a CV to divide'), new File(['%PDF-1.4'], 'cv.pdf', { type: 'application/pdf' }))
+    await screen.findByRole('button', { name: 'Choose a CV to divide' })
+    await user.upload(fileInputOf('from-cv-file'), new File(['%PDF-1.4'], 'cv.pdf', { type: 'application/pdf' }))
     await screen.findByText('Entries found in your CV')
 
     const keep = screen.getByRole('button', { name: 'Keep' })
@@ -222,5 +225,47 @@ describe('My record and CV (FR-13)', () => {
       referees: [],
     })
     expect(detailsBody({ ...base, onRequest: false }).referees).toEqual([['Dr K', 'Lecturer']])
+  })
+
+
+  it('deletes an entry at once with Undo, and sends the request only when the student leaves the screen (T-11)', async () => {
+    const user = userEvent.setup()
+    const view = open('/cv-coaching/record', { 'DELETE /api/record/entries/3': reply(204) })
+    const entries = await screen.findByRole('region', { name: RECORD_HEADING })
+    await within(entries).findByText(/BSc Statistics/)
+
+    await user.click(within(entries).getAllByRole('button', { name: 'Delete' })[0])
+    expect(within(entries).queryByText(/BSc Statistics/)).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(ENTRY_DELETED)
+    await user.click(screen.getByRole('button', { name: UNDO }))
+    expect(within(entries).getByText(/BSc Statistics/)).toBeInTheDocument()
+    expect(api.count('DELETE /api/record/entries/3')).toBe(0)
+
+    await user.click(within(entries).getAllByRole('button', { name: 'Delete' })[0])
+    view.unmount()
+    await waitFor(() => expect(api.count('DELETE /api/record/entries/3')).toBe(1))
+  })
+
+  it('asks in a sheet before a whole CV is deleted, and deletes it only on the red button (T-11)', async () => {
+    const user = userEvent.setup()
+    open('/cv-coaching/cv/5', {
+      'GET /api/cv-versions/5': reply(200, {
+        version: { id: 5, name: 'CV for Treasury trainee', jobDescriptionId: null, jobTitle: null, profile: null, entries: [3],
+          wording: {}, createdAt: at, updatedAt: at },
+        entries: [EDUCATION],
+        notBuilt: [],
+      }),
+      'DELETE /api/cv-versions/5': reply(204),
+    })
+    await user.click(await screen.findByRole('button', { name: DELETE_VERSION }))
+    const sheet = screen.getByRole('dialog', { name: DELETE_VERSION_TITLE })
+    expect(within(sheet).getByText(DELETE_VERSION_WARNING)).toBeInTheDocument()
+    await user.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+    expect(api.count('DELETE /api/cv-versions/5')).toBe(0)
+
+    await user.click(screen.getByRole('button', { name: DELETE_VERSION }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: DELETE_VERSION }))
+    await waitFor(() => expect(api.count('DELETE /api/cv-versions/5')).toBe(1))
+    expect(await screen.findByRole('heading', { level: 1, name: RECORD_HEADING })).toBeInTheDocument()
   })
 })

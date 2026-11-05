@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router'
 
 import { actInInterview, getInterview, strengthenAnswer } from '../api.js'
 import { MissingNote, useMissing } from '../components/missing.jsx'
+import { ConfirmSheet } from '../components/Sheet.jsx'
 import { ErrorMessage, PrimaryButton, TextLink, inputClass, noteClass, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import { PROJECT_NOT_BUILT, PROJECT_QUESTION } from '../recordText.js'
@@ -16,6 +17,8 @@ import {
   DRAW_FROM,
   DRAW_ON,
   END,
+  END_TITLE,
+  END_WARNING,
   EXAMPLE_NOTE,
   FINISHED_NOTE,
   FOLLOW_UP_LABEL,
@@ -74,6 +77,8 @@ export function InterviewSession() {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(null)
   const [alert, setAlert] = useState(null)
+  // ending is final, so it asks first in a sheet (T-11)
+  const [ending, setEnding] = useState(false)
   // "Send answer" says what it needs when pressed with the box empty (T-03)
   const toSend = useMissing([{ field: 'answer', missing: text.trim() === '', say: NEEDS_ANSWER }])
   const bottom = useRef(null)
@@ -295,7 +300,7 @@ export function InterviewSession() {
             >
               {followUp !== null ? MOVE_ON : SKIP}
             </button>
-            <button type="button" className={`${secondaryButtonClass} min-h-11`} disabled={busy !== null} onClick={() => move('end')}>
+            <button type="button" className={`${secondaryButtonClass} min-h-11`} disabled={busy !== null} onClick={() => setEnding(true)}>
               {END}
             </button>
           </div>
@@ -303,6 +308,20 @@ export function InterviewSession() {
       )}
 
       {session?.status === 'FINISHED' && session.report && <Report report={session.report} sources={sources} alert={alert} />}
+      {ending && (
+        <ConfirmSheet
+          title={END_TITLE}
+          confirm={END}
+          onClose={() => setEnding(false)}
+          onConfirm={async () => {
+            // the move says any failure on the page itself, under the sheet, which then closes either way
+            await move('end')
+            setEnding(false)
+          }}
+        >
+          <p>{END_WARNING}</p>
+        </ConfirmSheet>
+      )}
     </div>
   )
 }

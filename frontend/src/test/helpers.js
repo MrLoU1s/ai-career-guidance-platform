@@ -1,3 +1,4 @@
+import { screen, within } from '@testing-library/react'
 import { vi } from 'vitest'
 
 /** A Response like the backend's: JSON, or problem+json for an error, or empty when no body is given. */
@@ -116,6 +117,9 @@ export function stubApi(given) {
     // The student shell's consent check (Decision 90): a test that is not about consent gets a student who has agreed.
     'GET /api/account/consent': reply(200, AGREED),
     'POST /api/recommendations/interests': reply(409, { status: 409, detail: NO_INTEREST_CHECK }),
+    // The career picker (T-14) puts the student's recommended careers first, asked for when it first opens; a test that is not about
+    // them gets a profile too thin to rank, so the picker lists every career without them.
+    'POST /api/recommendations': reply(422, { status: 422, detail: 'Add to your profile first.' }),
     ...given,
   }
   const used = {}
@@ -154,3 +158,16 @@ export function stubApi(given) {
     },
   }
 }
+
+/**
+ * Chooses a career in the searchable career picker (T-14): opens it by its label, then presses the career's row in the sheet. The
+ * user is userEvent's; the label is the words of the field's label.
+ */
+export async function chooseCareer(user, label, title) {
+  await user.click(screen.getByLabelText(label))
+  const sheet = await screen.findByRole('dialog')
+  await user.click((await within(sheet).findAllByRole('button', { name: title }))[0])
+}
+
+/** The hidden file input behind the upload control (T-14) whose button has this id: `user.upload` sends a file through it. */
+export const fileInputOf = (id) => document.getElementById(`${id}-input`)

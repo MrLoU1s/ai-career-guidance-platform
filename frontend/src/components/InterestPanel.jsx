@@ -4,14 +4,15 @@ import { Link } from 'react-router'
 import { deleteInterestFacet, deleteInterestResult, getInterestFacets, getInterestResult } from '../api.js'
 import { describe } from '../errors.js'
 import {
-  PANEL_CANCEL,
   PANEL_DELETE,
   PANEL_DELETE_CONFIRM,
+  PANEL_DELETE_TITLE,
   PANEL_DELETE_WARNING,
   PANEL_EMPTY,
   PANEL_FACETS,
   PANEL_FACETS_NOTE,
   PANEL_FACET_DELETE,
+  PANEL_FACET_DELETED,
   PANEL_LEANED,
   PANEL_LEANED_NONE,
   PANEL_LOADING,
@@ -23,12 +24,14 @@ import {
   takenOn,
 } from '../interestText.js'
 import { buttonClass } from './controls.jsx'
-import { ErrorMessage, destructiveButtonClass, secondaryButtonClass } from './ui.jsx'
+import { ConfirmSheet } from './Sheet.jsx'
+import { ErrorMessage, destructiveButtonClass } from './ui.jsx'
+import { UndoNotice, useUndo } from './UndoNotice.jsx'
 
 const linkClass = buttonClass('secondary')
 
 /** What the student kept about the work they enjoy (Decision 95(c)), each line with its own delete; nothing when there is none. */
-function FacetList({ facets, busy, onDelete }) {
+function FacetList({ facets, onDelete }) {
   if (facets.length === 0) {
     return null
   }
@@ -42,7 +45,7 @@ function FacetList({ facets, busy, onDelete }) {
             className="flex flex-wrap items-center justify-between gap-4 py-3"
           >
             <span className="min-w-0 break-words">{facet.content}</span>
-            <button type="button" disabled={busy} onClick={() => onDelete(facet.id)} className={secondaryButtonClass}>
+            <button type="button" onClick={() => onDelete(facet.id)} className={destructiveButtonClass}>
               {PANEL_FACET_DELETE}
             </button>
           </li>
@@ -58,14 +61,16 @@ function FacetList({ facets, busy, onDelete }) {
  * adaptive check's answers leaned towards, with no number, or, for a result saved from the Mini-IP before Sprint 6C, its six scores out
  * of 20 with a line saying it counts only a little until the new check replaces it; the day it was taken, then what they kept about the work they enjoy, each line deletable on its own, with a link to take the
  * check again and a control that deletes the result and the lines with it. The scores are the student's own and are shown to them here and nowhere else; the
- * lists the result makes show no score. Deleting asks once more on the panel itself, never in a browser dialog.
+ * lists the result makes show no score. Deleting the result asks first in a sheet, never in a browser dialog; one kept line goes at once
+ * with five seconds to undo it (T-11).
  */
 export function InterestPanel() {
   const [result, setResult] = useState({ state: 'loading', data: null })
   const [facets, setFacets] = useState([])
   const [confirming, setConfirming] = useState(false)
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  // one kept line deleted goes at once and can be brought back for five seconds (T-11)
+  const undo = useUndo({ returnFocus: () => document.getElementById('interest-check-title') })
 
   const load = useCallback(() => {
     Promise.all([getInterestResult(), getInterestFacets()])
@@ -81,32 +86,24 @@ export function InterestPanel() {
 
   useEffect(load, [load])
 
+  // the sheet says a failure itself and stays open; a line held back is sent first, so the two requests go in order
   async function remove() {
-    setBusy(true)
-    setError(null)
-    try {
-      await deleteInterestResult()
-      setConfirming(false)
-      load()
-    } catch (failure) {
-      setError(describe(failure))
-    } finally {
-      setBusy(false)
-    }
+    await undo.flush()
+    await deleteInterestResult()
+    setConfirming(false)
+    load()
   }
 
-  async function removeFacet(id) {
-    setBusy(true)
+  function removeFacet(id) {
     setError(null)
-    try {
-      await deleteInterestFacet(id)
-      setFacets((current) => current.filter((facet) => facet.id !== id))
-    } catch (failure) {
-      setError(describe(failure))
-    } finally {
-      setBusy(false)
-    }
+    undo.remove({
+      key: id,
+      words: PANEL_FACET_DELETED,
+      commit: () => deleteInterestFacet(id),
+      onFailed: (failure) => setError(describe(failure)),
+    })
   }
+  const shownFacets = facets.filter((facet) => !undo.hides(facet.id))
 
   const state = { back: '/profile', done: '/profile' }
 
@@ -116,7 +113,7 @@ export function InterestPanel() {
       aria-labelledby="interest-check-title"
       className="flex flex-col gap-4 rounded-card bg-grouped p-6"
     >
-      <h2 id="interest-check-title" className="text-title-2">
+      <h2 id="interest-check-title" tabIndex={-1} className="text-title-2">
         {PANEL_TITLE}
       </h2>
       {result.state === 'loading' && (
@@ -127,7 +124,7 @@ export function InterestPanel() {
       {result.state === 'ready' && result.data === null && (
         <>
           <p className="text-text-secondary">{PANEL_EMPTY}</p>
-          <FacetList facets={facets} busy={busy} onDelete={removeFacet} />
+          <FacetList facets={shownFacets} onDelete={removeFacet} />
           <div>
             <Link to="/interests" state={state} className={linkClass}>
               {PANEL_TAKE}
@@ -168,33 +165,32 @@ export function InterestPanel() {
             <p>{PANEL_LEANED_NONE}</p>
           )}
           {/* Decision 95(c): what the student kept; the delete control below deletes it with the scores. */}
-          <FacetList facets={facets} busy={busy} onDelete={removeFacet} />
-          {!confirming && (
-            <div className="flex flex-wrap items-center gap-4">
-              <Link to="/interests" state={state} className={linkClass}>
-                {TAKE_AGAIN}
-              </Link>
-              <button type="button" disabled={busy} onClick={() => setConfirming(true)} className={destructiveButtonClass}>
-                {PANEL_DELETE}
-              </button>
-            </div>
-          )}
+          <FacetList facets={shownFacets} onDelete={removeFacet} />
+          <div className="flex flex-wrap items-center gap-4">
+            <Link to="/interests" state={state} className={linkClass}>
+              {TAKE_AGAIN}
+            </Link>
+            <button type="button" onClick={() => setConfirming(true)} className={destructiveButtonClass}>
+              {PANEL_DELETE}
+            </button>
+          </div>
           {confirming && (
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="grow">{PANEL_DELETE_WARNING}</p>
-              <button type="button" disabled={busy} onClick={remove} className={destructiveButtonClass}>
-                {PANEL_DELETE_CONFIRM}
-              </button>
-              <button type="button" disabled={busy} onClick={() => setConfirming(false)} className={secondaryButtonClass}>
-                {PANEL_CANCEL}
-              </button>
-            </div>
+            <ConfirmSheet
+              title={PANEL_DELETE_TITLE}
+              confirm={PANEL_DELETE_CONFIRM}
+              onConfirm={remove}
+              onClose={() => setConfirming(false)}
+              returnFocus={() => document.getElementById('interest-check-title')}
+            >
+              <p>{PANEL_DELETE_WARNING}</p>
+            </ConfirmSheet>
           )}
         </>
       )}
       <div aria-live="polite">
         <ErrorMessage>{error}</ErrorMessage>
       </div>
+      <UndoNotice undo={undo} />
     </section>
   )
 }
