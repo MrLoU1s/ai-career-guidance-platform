@@ -36,6 +36,23 @@ describe('text contrast (design-system.md checklist: at least 4.5:1)', () => {
     ['muted-ink', 'tint', 'hints on the page'],
     ['muted-ink', 'muted-bg', 'the pending question'],
     ['destructive', 'surface', 'error text, which sits on white'],
+    // the contract of Sprint 8C (design-system.md §2.1, Decision 115)
+    ['text', 'page', 'all primary text'],
+    ['text', 'grouped', "the student's turn, cards, chips"],
+    ['text', 'fill', 'a pressed row'],
+    ['text-secondary', 'page', 'secondary text, placeholders and quiet icons'],
+    ['text-secondary', 'grouped', 'secondary text in a card'],
+    ['text-secondary', 'fill', 'secondary text on a pressed row'],
+    ['action', 'page', 'links, text buttons, citation chips'],
+    ['action', 'grouped', 'a secondary button, a chip'],
+    ['action', 'fill', 'a pressed secondary button'],
+    ['on-action', 'action', 'the primary button'],
+    ['on-action', 'action-pressed', 'the primary button while pressed'],
+    ['on-action', 'danger', 'a destructive confirmation'],
+    ['on-action', 'text', 'Stop'],
+    ['on-action', 'text-secondary', 'Stop while pressed'],
+    ['danger', 'page', 'an error, and a destructive action'],
+    ['danger', 'grouped', 'a destructive button'],
   ])('%s on %s is at least 4.5:1 (%s)', (foreground, background) => {
     expect(contrast(token(foreground), token(background))).toBeGreaterThanOrEqual(4.5)
   })
@@ -48,13 +65,32 @@ describe('text contrast (design-system.md checklist: at least 4.5:1)', () => {
   })
 
   it('never fades text with opacity or sets error text on a translucent tint', () => {
-    const components = ['components/ui.jsx', 'components/Message.jsx', 'components/AnswerProgress.jsx', 'components/EntryGroup.jsx']
+    const components = [
+      'components/ui.jsx',
+      'components/Message.jsx',
+      'components/AnswerProgress.jsx',
+      'components/EntryGroup.jsx',
+      'components/controls.jsx',
+      'components/Sheet.jsx',
+      'components/Cards.jsx',
+      'pages/Guidance.jsx',
+    ]
     for (const file of components) {
       const source = readFileSync(join(import.meta.dirname, file), 'utf8')
       expect(source, file).not.toMatch(/bg-destructive\/\d+/)
       expect(source, file).not.toMatch(/\btext-[a-z-]+\/\d+/)
-      expect(source, file).not.toMatch(/\bopacity-(?!60\b)\d+/) // 60% is the disabled button, which WCAG exempts
+      // only a disabled control is faded (WCAG exempts it): 60 % before Sprint 8C, 40 % in the contract (design-system.md §7)
+      // (an element entering from nothing starts at 0 under `starting:`: a motion state, not faded text)
+      expect(source, file).not.toMatch(/(?<!disabled:|starting:)\bopacity-\d+/)
+      expect(source, file).not.toMatch(/disabled:opacity-(?!40\b|60\b)\d+/)
     }
+  })
+
+  it("draws every control's edge at 3:1 or more against the surfaces it sits on, and the focus ring too (design-system.md §2.3)", () => {
+    for (const surface of ['page', 'grouped']) {
+      expect(contrast(token('edge'), token(surface))).toBeGreaterThanOrEqual(3)
+    }
+    expect(contrast(token('action'), token('page'))).toBeGreaterThanOrEqual(3)
   })
 
   it('the amber button label is the only text below 4.5:1, and it is large and bold (3:1 applies)', () => {

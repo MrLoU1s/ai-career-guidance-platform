@@ -58,8 +58,10 @@ describe('the triage in the conversation (Decision 83(g)(1))', () => {
   it('shows the four choices in the server\'s words and the line below them', async () => {
     open({ 'GET /api/conversations/9/messages': reply(200, [triage]) })
 
-    const next = await screen.findByRole('list', { name: 'Next steps' })
-    expect(within(next).getAllByRole('button').map((b) => b.textContent)).toEqual([
+    // the choices that say their own words are rows (design-system.md §8.2, item 8); the one that opens a screen is a next step
+    const replies = await screen.findByRole('list', { name: 'Suggested replies' })
+    const next = screen.getByRole('list', { name: 'Next steps' })
+    expect(within(replies).getAllByRole('button').map((b) => b.textContent)).toEqual([
       "I'm not sure how this platform works",
       'I know roughly what I want, but not the next step',
       'I feel stuck or unsure of myself',

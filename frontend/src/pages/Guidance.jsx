@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Plus, SendHorizontal } from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus, Square } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
 import {
@@ -17,22 +17,23 @@ import {
   startConversation,
   switchVersion,
 } from '../api.js'
-import { AnswerProgress } from '../components/AnswerProgress.jsx'
 import { KeepCard } from '../components/KeepCard.jsx'
-import { Message } from '../components/Message.jsx'
-import { ErrorMessage, PrimaryButton, TextLink, inputClass } from '../components/ui.jsx'
+import { FailedTurn, Message } from '../components/Message.jsx'
+import { ErrorMessage, TextLink, inputClass } from '../components/ui.jsx'
 import { MEMORY_LINK } from '../memoryText.js'
 import { describe } from '../errors.js'
-import { useChat } from '../chat/ChatContext.jsx'
+import { arrivedIn, useChat } from '../chat/ChatContext.jsx'
 import { FLOWS } from '../chat/flows.js'
 import { applyChange } from '../chat/profileChange.js'
 import {
+  ANSWER_READY,
   CANCEL,
   CONVERSATION_NAME,
   DELETE,
   DELETE_CONFIRM,
   DELETE_CONVERSATION,
   EMPTY_THREAD,
+  JUMP_TO_LATEST,
   NO_CONVERSATIONS,
   OTHER_CONVERSATION,
   PLACEHOLDER_FIRST,
@@ -40,7 +41,6 @@ import {
   RENAME,
   SAVE_NAME,
   STARTERS_HEADING,
-  STEP_COPY,
   STOP,
   STOPPING,
 } from '../chat/copy.js'
@@ -97,8 +97,39 @@ export function Guidance() {
   const [managing, setManaging] = useState(null)
   const [name, setName] = useState('')
   const [listVersion, setListVersion] = useState(0)
+  // A question that got no answer (T-08): kept in the thread with its reason and "Try again", until it is asked again, answered after
+  // all (read again when the browser is back online), or the student moves to another conversation.
+  const [failedTurn, setFailedTurn] = useState(null)
+  // "Answer ready" in a polite live region when an answer is stored (T-17); the words themselves are not read out as they stream.
+  const [announce, setAnnounce] = useState('')
+  // Scrolling follows the answer only while the student is at the bottom (T-06; design-system.md §8.4).
+  const [atBottom, setAtBottom] = useState(true)
+  const following = useRef(true)
+  const openedAt = useRef(null)
+  const wasPending = useRef(false)
 
-  const showingPending = pending !== null && same(pending.conversationId, conversationId)
+  // A question asked in a new conversation is shown here from the press, while the address moves to the conversation it created.
+  // `askedHere` is this screen's own: a student who leaves and opens a new, empty assistant is told the question is elsewhere instead.
+  const askedHere = useRef(false)
+  if (conversationId !== null) {
+    askedHere.current = false
+  }
+  const showingPending =
+    pending !== null && (same(pending.conversationId, conversationId) || (conversationId === null && askedHere.current && pending.fromNew))
+  // When an answer has been written, the stored conversation is read again; until it arrives the finished words stay drawn where they
+  // are (T-06), so the thread never empties for a moment and the page never collapses under the student's eyes.
+  const [settling, setSettling] = useState(null)
+  // Held in the render that sees the answer end, not in an effect, so that no frame is ever drawn without it (React's pattern for state
+  // that follows a change: react.dev, "storing information from previous renders").
+  const [previousPending, setPreviousPending] = useState(pending)
+  if (pending !== previousPending) {
+    setPreviousPending(pending)
+    if (pending === null && previousPending !== null && failure === null) {
+      const newestId = thread.messages.reduce((highest, message) => Math.max(highest, Number(message.messageId) || 0), 0)
+      setSettling({ ...previousPending, newestId })
+    }
+  }
+  const drawn = showingPending ? pending : settling !== null && same(settling.conversationId, conversationId) ? settling : null
 
   useEffect(() => {
     if (location.state?.draft !== undefined) {
@@ -130,7 +161,13 @@ export function Guidance() {
     }
     let current = true
     getMessages(conversationId)
-      .then((messages) => current && setThread({ state: 'ready', messages, error: null }))
+      .then((messages) => {
+        if (current) {
+          setThread({ state: 'ready', messages, error: null })
+          // a read that began before the answer was stored does not hold it yet: the finished words stay until one does
+          setSettling((held) => (held !== null && arrivedIn(messages, { anchor: held.anchor, newestId: held.newestId }) ? null : held))
+        }
+      })
       .catch((error) => {
         if (current) {
           const gone = error.status === 404
@@ -164,15 +201,11 @@ export function Guidance() {
     }
   }, [conversationId])
 
-  // A question that got no answer comes back into the box, with the reason above it (G-e point 6).
+  // A question that got no answer stays in the thread under its question, with the reason and "Try again" (T-08), in one place only:
+  // never also above the box.
   useEffect(() => {
     if (failure !== null && same(failure.conversationId, conversationId)) {
-      // A button's words are not the student's to edit: a failed "Tell me more" shows the reason and leaves the box alone, and so
-      // does a failed edit or regeneration, whose words belong to a message already shown, not to a new question.
-      if (!failure.more && failure.editOf == null && failure.regenerateOf == null) {
-        setText(failure.question)
-      }
-      setAlert(failure.message)
+      setFailedTurn(failure)
       clearFailure()
     }
   }, [failure, conversationId, clearFailure])
@@ -180,11 +213,76 @@ export function Guidance() {
   useEffect(() => {
     setAlert(null)
     setManaging(null)
+    setFailedTurn(null)
   }, [conversationId])
 
+  // Back online (T-08): the stored conversation is read again, and an answer the server finished meanwhile replaces the failed turn.
   useEffect(() => {
-    bottom.current?.scrollIntoView?.({ block: 'end' })
-  }, [thread.messages.length, showingPending])
+    if (failedTurn === null || conversationId === null) {
+      return undefined
+    }
+    const reread = () =>
+      getMessages(conversationId)
+        .then((messages) => {
+          if (arrivedIn(messages, failedTurn.known)) {
+            setThread({ state: 'ready', messages, error: null })
+            setFailedTurn(null)
+          }
+        })
+        .catch(() => {})
+    window.addEventListener('online', reread)
+    return () => window.removeEventListener('online', reread)
+  }, [failedTurn, conversationId])
+
+  // Whether the student is at the bottom of the page: only then does the view follow the words (T-06).
+  useEffect(() => {
+    const measure = () => {
+      // the end of the thread, not of the page: what lies below it (the box) is not the conversation
+      const end = bottom.current?.getBoundingClientRect().bottom ?? 0
+      const near = end - window.innerHeight < 96
+      following.current = near
+      setAtBottom(near)
+    }
+    window.addEventListener('scroll', measure, { passive: true })
+    return () => window.removeEventListener('scroll', measure)
+  }, [])
+
+  // While this conversation's answer is written: the student's own question takes them to the bottom once, then the view follows the
+  // words only while they stay there. Nothing moves when the answer is stored; "Answer ready" is announced instead.
+  const streamed = showingPending ? pending.text : null
+  useEffect(() => {
+    if (showingPending && !wasPending.current) {
+      following.current = true
+      // a conversation asked in is already open where the student is: its answer arriving is not a reason to move the view
+      openedAt.current = conversationId
+      setAnnounce('')
+      bottom.current?.scrollIntoView?.({ block: 'end' })
+    }
+    if (!showingPending && wasPending.current && pending === null && failure === null) {
+      setAnnounce(ANSWER_READY)
+    }
+    wasPending.current = showingPending
+  }, [showingPending, pending, failure, conversationId])
+  useEffect(() => {
+    if (streamed !== null && following.current) {
+      bottom.current?.scrollIntoView?.({ block: 'end' })
+    }
+  }, [streamed])
+
+  // A conversation opened (or reopened) lands at the start of its last answer, not on its last line.
+  useEffect(() => {
+    if (showingPending) {
+      // a conversation created by the question being answered is already where the student is
+      openedAt.current = conversationId
+      return
+    }
+    if (thread.state !== 'ready' || settling !== null || conversationId === null || same(openedAt.current, conversationId)) {
+      return
+    }
+    openedAt.current = conversationId
+    const answers = document.querySelectorAll('[data-turn="answer"]')
+    answers[answers.length - 1]?.scrollIntoView?.({ block: 'start' })
+  }, [thread.state, showingPending, settling, conversationId])
 
   const canSend = text.trim() !== '' && pending === null && thread.state === 'ready'
   // Where the next question sits (E3 plan §5.14): after the last message shown, and newer than any the screen knows.
@@ -199,7 +297,9 @@ export function Guidance() {
         return
       }
       setAlert(null)
+      setFailedTurn(null)
       setText('')
+      askedHere.current = conversationId === null
       send({ conversationId, question, known: { anchor: lastId, newestId } })
     },
     [text, pending, send, conversationId, lastId, newestId],
@@ -291,6 +391,24 @@ export function Guidance() {
     [pending, send, conversationId, thread.messages, newestId],
   )
 
+  // "Try again" (T-08): the same question, asked again from the same place, as it was first asked.
+  const retry = useCallback(() => {
+    if (pending !== null || failedTurn === null) {
+      return
+    }
+    const again = failedTurn
+    setFailedTurn(null)
+    send({
+      conversationId,
+      question: again.question,
+      known: again.known ?? { anchor: lastId, newestId },
+      more: again.more,
+      rewrite: again.rewrite,
+      editOf: again.editOf,
+      regenerateOf: again.regenerateOf,
+    })
+  }, [pending, failedTurn, send, conversationId, lastId, newestId])
+
   // E3: the arrows show the branch under another version, as the student left it; the server answers with the path then shown.
   const switchTo = useCallback(
     async (messageId) => {
@@ -349,16 +467,16 @@ export function Guidance() {
     [navigate],
   )
 
-  const hasMessages = thread.messages.length > 0 || showingPending
+  const hasMessages = thread.messages.length > 0 || drawn !== null
   // While an edit or a regeneration is answered, the conversation is shown up to the place it is asked from (E3 plan §5.17).
-  const anchorAt = showingPending && pending.branching ? thread.messages.findIndex((message) => same(message.messageId, pending.anchor)) : -1
-  const shownMessages = showingPending && pending.branching ? thread.messages.slice(0, anchorAt + 1) : thread.messages
+  const anchorAt = drawn !== null && drawn.branching ? thread.messages.findIndex((message) => same(message.messageId, drawn.anchor)) : -1
+  const shownMessages = drawn !== null && drawn.branching ? thread.messages.slice(0, anchorAt + 1) : thread.messages
   const current = list.items.find((item) => same(item.conversationId, conversationId))
   // A conversation created by this very question is shown at once, not after a needless "loading".
-  const view = thread.state === 'loading' && showingPending ? 'ready' : thread.state
+  const view = thread.state === 'loading' && drawn !== null ? 'ready' : thread.state
 
   return (
-    <div className="grid gap-6 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
       <aside aria-label="Conversations" className="flex flex-col gap-6 lg:col-span-1">
         <Link
           to="/guidance"
@@ -523,21 +641,45 @@ export function Guidance() {
                   moreDisabled={pending !== null}
                 />
               ))}
-              {showingPending && pending.showQuestion && <Message sender="STUDENT" content={pending.question} pending />}
-              {showingPending && pending.text === '' && (
-                <AnswerProgress startedAt={pending.startedAt} step={pending.step} />
+              {drawn !== null && drawn.showQuestion && <Message sender="STUDENT" content={drawn.question} pending />}
+              {drawn !== null && (
+                // The answer as it is written, in its final style; the stored message takes its place at the end (T-06).
+                <Message
+                  sender="ASSISTANT"
+                  content={drawn.text}
+                  step={drawn.step}
+                  recovering={drawn.recovering}
+                  expectSources={drawn.step === 'searching' || drawn.step === 'searching-web' || drawn.text.includes('[')}
+                  pending
+                />
               )}
-              {showingPending && pending.text !== '' && (
-                <>
-                  {/* The answer as it is written: plain text, shown as sent, and replaced by the stored message at the end. */}
-                  <Message sender="ASSISTANT" content={pending.text} pending />
-                  <li className="sr-only" role="status">
-                    {STEP_COPY.writing}
-                  </li>
-                </>
+              {!showingPending && failedTurn !== null && (
+                <FailedTurn
+                  question={failedTurn.more || failedTurn.regenerateOf != null ? null : failedTurn.question}
+                  message={failedTurn.message}
+                  onRetry={retry}
+                  disabled={pending !== null}
+                />
               )}
             </ul>
             <div ref={bottom} />
+            <p role="status" className="sr-only">
+              {announce}
+            </p>
+            {!atBottom && hasMessages && (
+              <button
+                type="button"
+                data-design="v2"
+                onClick={() => {
+                  following.current = true
+                  bottom.current?.scrollIntoView?.({ block: 'end' })
+                }}
+                className="fixed bottom-4 left-1/2 z-40 inline-flex min-h-11 -translate-x-1/2 items-center gap-2 rounded-full bg-page px-4 text-subhead font-semibold text-action shadow-float active:bg-fill"
+              >
+                <ArrowDown aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
+                {JUMP_TO_LATEST}
+              </button>
+            )}
           </>
         )}
 
@@ -570,21 +712,31 @@ export function Guidance() {
                   className={`${inputClass} resize-y`}
                 />
               </div>
+              {/* Send and Stop in one place, as icons (design-system.md §6.1): Stop takes Send's place while this conversation's answer is
+                  written (E3 plan §6), and the stream ends with what it wrote. The composer itself is rebuilt at 8C.4's conversation layer. */}
               {showingPending ? (
-                // Stop in place of Send while this conversation's answer is written (E3 plan §6); the stream ends with what it wrote
                 <button
                   type="button"
+                  data-design="v2"
                   onClick={stop}
                   disabled={pending.stopping}
-                  className="min-h-11 rounded-lg border px-4 py-2 disabled:opacity-60"
+                  aria-label={pending.stopping ? STOPPING : STOP}
+                  title={pending.stopping ? STOPPING : STOP}
+                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-text text-on-action active:bg-text-secondary disabled:opacity-40"
                 >
-                  {pending.stopping ? STOPPING : STOP}
+                  <Square aria-hidden="true" strokeWidth={1.75} fill="currentColor" className="size-[0.875em]" />
                 </button>
               ) : (
-                <PrimaryButton type="submit" disabled={!canSend} className="flex items-center gap-2">
-                  <SendHorizontal aria-hidden="true" className="size-5" />
-                  Send
-                </PrimaryButton>
+                <button
+                  type="submit"
+                  data-design="v2"
+                  disabled={!canSend}
+                  aria-label="Send"
+                  title="Send"
+                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-action text-on-action active:bg-action-pressed disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ArrowUp aria-hidden="true" strokeWidth={2} className="size-[1.25em]" />
+                </button>
               )}
             </div>
           </form>

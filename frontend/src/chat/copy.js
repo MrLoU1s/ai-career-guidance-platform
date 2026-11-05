@@ -27,9 +27,12 @@ export const STEP_COPY = {
   queued: NEXT_IN_LINE,
   writing: 'Writing your answer…',
 }
-// The list under an answer that used the web tier (v2 plan 6.6): each page cited, with its site and the day it was read.
-export const WEB_SOURCES = 'From the web:'
-export const WEB_READ = 'read'
+// The web tier (v2 plan 6.6): the band drawn where the server's own "From the web" line stands (design-system.md §8.2), and the
+// web pages in the sources sheet, each with its site and the day it was read.
+export const WEB_BAND = 'From the web'
+export const WEB_BAND_NOTE = 'Not from the platform’s checked sources'
+export const WEB_SOURCES = 'From the web'
+export const WEB_READ = 'Read on'
 
 // When the request itself, and not the server, ended without an answer (a timeout, after the thread was re-read).
 export const NO_ANSWER = 'No answer arrived. Please try again.'
@@ -62,12 +65,13 @@ export const CONFIRM_DECLINED = 'Nothing was changed.'
 // controls: Sprint 8C styles them. Every earlier version is kept and can be switched back to.
 export const EDIT = 'Edit'
 export const EDIT_LABEL = 'Edit your message'
-export const SAVE_EDIT = 'Save and ask'
+export const SAVE_EDIT = 'Send'
+export const SEND_EDIT_LABEL = 'Send the edited question'
 export const CANCEL = 'Cancel'
 export const REGENERATE = 'Regenerate'
 export const PREVIOUS_VERSION = 'Previous version'
 export const NEXT_VERSION = 'Next version'
-export const versionOf = (index, count) => `${index} / ${count}`
+export const versionOf = (index, count) => `${index} of ${count}`
 export const STOP = 'Stop'
 export const STOPPING = 'Stopping…'
 export const STOPPED = 'Stopped'
@@ -79,3 +83,22 @@ export const SAVE_NAME = 'Save name'
 export const DELETE_CONVERSATION = 'Delete conversation'
 export const DELETE_CONFIRM = 'Delete this conversation? Its messages are deleted and cannot be brought back. What you kept from it stays.'
 export const DELETE = 'Delete'
+
+// Sprint 8C.3: the assistant's turn as the contract draws it (design-system.md §8; Decision 115). Each turn is labelled for screen
+// readers; the sources are chips that open a sheet; the state of an interrupted answer is said in the thread, under its question.
+export const YOU_SAID = 'You said'
+export const ASSISTANT_SAID = 'The assistant said'
+export const SOURCES = 'Sources'
+export const SOURCES_SHEET = 'Sources for this answer'
+export const FROM_KNOWLEDGE_BASE = 'The platform’s knowledge base'
+export const CREDITS = 'Sources and credits'
+export const sourceLabel = (position, title) => `Source ${position}: ${title}`
+export const webLabel = (number, site) => `Web source W${number}: ${site}`
+export const COPY = 'Copy the answer'
+export const COPIED = 'Copied'
+export const RECOVERING = 'Connection lost. Trying again…'
+export const NOT_ANSWERED = 'Couldn’t get the answer.'
+export const TRY_AGAIN = 'Try again'
+export const ANSWER_READY = 'Answer ready'
+export const JUMP_TO_LATEST = 'Jump to latest'
+export const VERSIONS = 'Versions'

@@ -109,8 +109,12 @@ export function ChatProvider({ children }) {
         text: '',
         anchor: known.anchor ?? null,
         branching: editOf != null || regenerateOf != null,
+        // asked from the empty assistant: the conversation is created by this question, and its screen shows it from the press
+        fromNew: conversationId == null,
         showQuestion: regenerateOf == null,
         stopping: false,
+        // true while a broken or stalled stream is followed by reading the stored answer (T-08): the screen says so in the thread
+        recovering: false,
       }
       setPending(asking)
       const handlers = {
@@ -151,6 +155,9 @@ export function ChatProvider({ children }) {
         // A stall is a connection that stopped carrying the answer, not a server that failed: the answer is looked for until the
         // server has certainly given up. After a timeout or a lost connection one look is enough, as before.
         const where = { anchor: known.anchor ?? null, newestId: known.newestId ?? 0 }
+        if (id != null && ['stalled', 'timeout', 'network'].includes(error?.kind)) {
+          setPending((current) => (current === null ? null : { ...current, recovering: true }))
+        }
         const stored =
           id == null
             ? false
@@ -168,6 +175,8 @@ export function ChatProvider({ children }) {
             rewrite,
             editOf,
             regenerateOf,
+            // where it was asked, so that "Try again" asks from the same place and a re-read can tell whether it was answered after all
+            known: where,
           })
         }
       }

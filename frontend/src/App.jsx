@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 
 import { AuthProvider } from './auth/AuthContext.jsx'
@@ -26,6 +27,10 @@ import { Record } from './pages/Record.jsx'
 import { SetPassword } from './pages/SetPassword.jsx'
 import { SignIn } from './pages/SignIn.jsx'
 import { Sources } from './pages/Sources.jsx'
+
+// Sprint 8C.3's preview of the assistant's turn (Decision 114(f)): development builds only. In a production build import.meta.env.DEV
+// is false, so the route and the dynamic import are both dropped and the preview's code never ships.
+const TurnPreview = import.meta.env.DEV ? lazy(() => import('./preview/TurnPreview.jsx')) : null
 
 // The routes of the frontend screen specification (rule R5). Interview Practice is FR-06, built on the assistant engine as
 // item G3 of task 5.13 (Decision 64; Decision 69(c)): a start-and-list screen and one screen for a session. Accounts and
@@ -61,6 +66,16 @@ export function App() {
                 </SignedOutOnly>
               }
             />
+            {TurnPreview !== null && (
+              <Route
+                path="/_preview/turn"
+                element={
+                  <Suspense fallback={null}>
+                    <TurnPreview />
+                  </Suspense>
+                }
+              />
+            )}
             {/* Open to anyone: the emailed link's token decides what happens (FR-11, FR-12). */}
             <Route path="/set-password" element={<SetPassword />} />
             <Route

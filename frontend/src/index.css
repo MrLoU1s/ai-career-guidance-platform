@@ -30,6 +30,81 @@
 
   /* Soft shadow tinted toward ink, never black (design-system.md). */
   --shadow-soft: 0 8px 24px rgb(19 78 74 / 0.08);
+
+  /*
+   * The contract of Sprint 8C (design-system.md, Decision 115), added beside the tokens above while the screens move to it one
+   * layer at a time; the old ones go at the tokens layer. Contrast on white: text 16.8:1, text-secondary 6.0:1, action 5.6:1
+   * (white on action 5.6:1), danger 5.4:1, edge 3.6:1 (a control's boundary); separator 1.5:1 is decoration only.
+   */
+  --color-page: #ffffff;
+  --color-grouped: #f5f5f7;
+  --color-fill: #e8e8ed;
+  --color-text: #1d1d1f;
+  --color-text-secondary: #636366;
+  --color-action: #0066cc;
+  --color-action-pressed: #00519f;
+  --color-on-action: #ffffff;
+  --color-danger: #d70015;
+  --color-edge: #86868b;
+  --color-separator: #d2d2d7;
+  --color-scrim: rgb(0 0 0 / 0.4);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable", sans-serif;
+
+  --text-title-1: 1.75rem;
+  --text-title-1--line-height: 2.125rem;
+  --text-title-2: 1.375rem;
+  --text-title-2--line-height: 1.75rem;
+  --text-title-3: 1.25rem;
+  --text-title-3--line-height: 1.5625rem;
+  --text-headline: 1.0625rem;
+  --text-headline--line-height: 1.375rem;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.375rem;
+  --text-reading: 1.0625rem;
+  --text-reading--line-height: 1.625rem;
+  --text-subhead: 0.9375rem;
+  --text-subhead--line-height: 1.25rem;
+  --text-footnote: 0.8125rem;
+  --text-footnote--line-height: 1.125rem;
+
+  --radius-control: 0.5rem;
+  --radius-card: 0.75rem;
+
+  --shadow-float: 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 8px 24px rgb(0 0 0 / 0.12);
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --container-reading: 34em;
+  --container-content: 45rem;
+  --container-wide: 60rem;
+}
+
+:root {
+  --duration-fast: 120ms;
+  --duration-standard: 240ms;
+}
+
+/*
+ * A region already rebuilt to the contract carries data-design="v2": the system font (or its free equivalent), the contract's text colour and
+ * focus ring. The screens move inside it layer by layer, and at the tokens layer the attribute's rules become the body's.
+ */
+[data-design="v2"] {
+  font-family: var(--font-sans);
+  color: var(--color-text);
+}
+
+[data-design="v2"] :focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+/* A spinner turns; under reduced motion it stands still and its words carry the state (design-system.md §4.5). */
+@keyframes spin-turn {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @layer base {

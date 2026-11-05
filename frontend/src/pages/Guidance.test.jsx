@@ -8,7 +8,7 @@ import { saveSession } from '../auth/session.js'
 import {
   EMPTY_THREAD,
   NEXT_IN_LINE,
-  NO_ANSWER,
+  NOT_ANSWERED,
   NO_CONVERSATIONS,
   OTHER_CONVERSATION,
   PLACEHOLDER_FIRST,
@@ -17,6 +17,7 @@ import {
   SLOW,
   STARTERS_HEADING,
   STEP_COPY,
+  TRY_AGAIN,
 } from '../chat/copy.js'
 import { NETWORK_MESSAGE } from '../errors.js'
 import { deferred, eventStream, frame, reply, stubApi } from '../test/helpers.js'
@@ -116,23 +117,34 @@ describe('the conversation list (Figure 4.11; Decision 53, D2)', () => {
     expect(api.count('GET /api/conversations/answer-status')).toBe(0)
   })
 
-  it('offers "New conversation", Rename and Delete for the open one, Edit under a message the student sent, the vote, and no copy control', async () => {
+  it('offers "New conversation", Rename and Delete for the open one, Edit under a message the student sent, the sources, Copy and the vote', async () => {
     open('/guidance/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [ask, answer]),
     })
     await screen.findByText('Start with your contact details.')
     expect(screen.getByRole('link', { name: 'New conversation' })).toHaveAttribute('href', '/guidance')
-    const buttons = within(screen.getByRole('main')).getAllByRole('button').map((button) => button.textContent)
-    // Decision 112(f) and E3 (Decision 100(i)): plain controls, which Sprint 8C styles; no Regenerate under an answer the server
-    // does not mark as one that can be written again
-    expect(buttons).toEqual(['Rename', 'Delete conversation', 'Edit', 'Helpful', 'Not helpful', 'Send'])
-    expect(screen.queryByText(/copy|thumbs/i)).not.toBeInTheDocument()
+    const buttons = within(screen.getByRole('main'))
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent)
+    // Decision 112(f) and E3 (Decision 100(i)); the turn of Sprint 8C.3 (design-system.md §8.2): the sources as chips, then the action
+    // row's icons (Copy, the vote); no Regenerate under an answer the server does not mark as one that can be written again
+    expect(buttons).toEqual([
+      'Rename',
+      'Delete conversation',
+      'Edit',
+      'Source 1: What a CV is for',
+      'Source 2: The STAR method',
+      'Copy the answer',
+      'Helpful',
+      'Not helpful',
+      'Send',
+    ])
   })
 })
 
 describe('the thread (FR-03; Figure 4.11)', () => {
-  it('shows the question and the answer as paragraphs, with the "Retrieved from:" line and the credits link', async () => {
+  it('shows the question and the answer as paragraphs, with the numbered sources and the credits link', async () => {
     open('/guidance/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [ask, answer]),
@@ -141,11 +153,11 @@ describe('the thread (FR-03; Figure 4.11)', () => {
     expect(screen.getByText('Then list your experience.')).toBeInTheDocument()
     expect(within(thread()).getByText('What goes in a CV?')).toBeInTheDocument()
 
-    const line = screen.getByText('Retrieved from:').closest('p')
-    expect(line).toHaveTextContent('[1] What a CV is for; [2] The STAR method')
+    const line = within(thread()).getByRole('heading', { name: 'Sources' }).parentElement
+    expect(within(line).getAllByRole('button').map((chip) => chip.textContent)).toEqual(['1What a CV is for', '2The STAR method'])
     const credits = within(line).getByRole('link', { name: 'Sources and credits' })
     expect(credits).toHaveAttribute('href', '/sources')
-    // The source names stay plain text: only the credits link is a link (Decision 53, D3).
+    // The source names are chips that open the sources sheet: only the credits link is a link (Decision 53, D3).
     expect(within(line).getAllByRole('link')).toHaveLength(1)
     expect(box()).toHaveAttribute('placeholder', PLACEHOLDER_FOLLOW_UP)
   })
@@ -199,7 +211,7 @@ describe('the thread (FR-03; Figure 4.11)', () => {
     expect(screen.queryByRole('group', { name: 'Was this helpful?' })).not.toBeInTheDocument()
   })
 
-  it('shows the not-covered reply as a normal reply, with no "Retrieved from:" line and no credits link', async () => {
+  it('shows the not-covered reply as a normal reply, with no sources and no credits link', async () => {
     open('/guidance/3', {
       'GET /api/conversations': reply(200, [conversation(3, 'What is the capital of France?')]),
       'GET /api/conversations/3/messages': reply(200, [
@@ -208,7 +220,7 @@ describe('the thread (FR-03; Figure 4.11)', () => {
       ]),
     })
     expect(await screen.findByText(notCovered.content)).toBeInTheDocument()
-    expect(screen.queryByText('Retrieved from:')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Sources' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Sources and credits' })).not.toBeInTheDocument()
   })
 
@@ -221,6 +233,26 @@ describe('the thread (FR-03; Figure 4.11)', () => {
     const paragraph = await screen.findByText(hostile)
     expect(paragraph.querySelector('b, img, a')).toBeNull()
     expect(thread().querySelectorAll('a, img, script')).toHaveLength(0)
+  })
+
+  // Decision 111(b): lists, bold and headings are read from the text by the application's own code and drawn as plain elements; HTML,
+  // markdown links and addresses written by the model stay text, inside a list item or a heading as anywhere else
+  it('draws lists, bold and headings from the text as plain elements, and still builds nothing from markup or a written link', async () => {
+    const formatted =
+      '## What to include\n\n- **Contact details** at the top <b>x</b>\n- A link [click](https://evil.example/) <img src=x onerror="alert(1)">\n\n1. Education\n2. Experience'
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2)]),
+      'GET /api/conversations/2/messages': reply(200, [ask, { ...answer, content: formatted, retrievedFrom: [] }]),
+    })
+    expect(await screen.findByRole('heading', { name: 'What to include' })).toBeInTheDocument()
+    const lists = within(thread()).getAllByRole('list').filter((list) => list.tagName === 'UL' || list.tagName === 'OL')
+    const bullets = lists.find((list) => list.tagName === 'UL' && list.textContent.includes('Contact details'))
+    expect(within(bullets).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(bullets).getByText('Contact details').tagName).toBe('STRONG')
+    expect(within(bullets).getByText(/at the top <b>x<\/b>/)).toBeInTheDocument()
+    const numbered = lists.find((list) => list.tagName === 'OL')
+    expect(within(numbered).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Education', 'Experience'])
+    expect(thread().querySelectorAll('a, img, script, b')).toHaveLength(0)
   })
 
   it('says when the conversation does not exist, in place of the thread, with the list still usable', async () => {
@@ -255,12 +287,12 @@ describe('asking (NFR-10, NFR-11; Decision 35(e); Decision 53, D4)', () => {
     expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled()
     expect(box()).toBeDisabled()
     expect(box()).toHaveValue('')
-    expect(screen.getByRole('status')).not.toHaveTextContent(/\d\s*%/)
+    expect(within(thread()).getByRole('status')).not.toHaveTextContent(/\d\s*%/)
 
     gate.resolve(reply(200, answer))
     expect(await screen.findByText('Start with your contact details.')).toBeInTheDocument()
     expect(screen.queryByText(PROGRESS)).not.toBeInTheDocument()
-    expect(screen.getByText('Retrieved from:')).toBeInTheDocument()
+    expect(within(thread()).getByRole('heading', { name: 'Sources' })).toBeInTheDocument()
     expect(box()).toBeEnabled()
     expect(send()).toBeDisabled() // nothing typed yet
 
@@ -316,7 +348,7 @@ describe('an answer that cannot be produced (FR-03 exceptions; NFR-11)', () => {
     ['a full queue', 503, 'The careers assistant is busy. Please try again in a moment.'],
     ['no answer can be produced', 503, 'An answer could not be produced right now. Please try again.'],
     ['a server fault', 500, 'Something went wrong. Please try again.'],
-  ])('shows the server\'s own words for %s, puts the question back and stores nothing', async (_case, status, detail) => {
+  ])('shows the server\'s own words for %s under the question kept in the thread, with Try again, and stores nothing', async (_case, status, detail) => {
     open('/guidance/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [ask, answer]),
@@ -325,16 +357,18 @@ describe('an answer that cannot be produced (FR-03 exceptions; NFR-11)', () => {
     await screen.findByText('Start with your contact details.')
     await userEvent.type(box(), 'Another question{Enter}')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(detail)
-    expect(box()).toHaveValue('Another question')
+    // one error, in the thread, under the question it belongs to (T-08): not also above the box
+    expect(await screen.findAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByRole('alert')).toHaveTextContent(detail)
+    expect(within(thread()).getByText('Another question')).toBeInTheDocument()
+    expect(within(thread()).getByRole('button', { name: TRY_AGAIN })).toBeEnabled()
+    expect(box()).toHaveValue('')
     expect(box()).toBeEnabled()
-    expect(within(thread()).queryByText('Another question')).not.toBeInTheDocument()
     expect(screen.queryByText(PROGRESS)).not.toBeInTheDocument()
-    expect(within(thread()).getAllByRole('listitem')).toHaveLength(2) // still the two stored messages
     expect(api.count('POST /api/conversations/2/messages')).toBe(1) // never re-sent by itself
   })
 
-  it('lets the student ask again after a failure, and the second try can succeed', async () => {
+  it('asks the same question again on Try again, and the second try can succeed', async () => {
     open('/guidance/2', {
       'GET /api/conversations': reply(200, [conversation(2)]),
       'GET /api/conversations/2/messages': [reply(200, [ask, answer]), reply(200, [ask, answer]), reply(200, [ask, answer, { ...ask, messageId: 5, content: 'Try again' }, { ...answer, messageId: 6, content: 'Second time lucky.', retrievedFrom: [] }])],
@@ -346,9 +380,10 @@ describe('an answer that cannot be produced (FR-03 exceptions; NFR-11)', () => {
     await screen.findByText('Start with your contact details.')
     await userEvent.type(box(), 'Try again{Enter}')
     await screen.findByRole('alert')
-    await userEvent.click(send())
+    await userEvent.click(within(thread()).getByRole('button', { name: TRY_AGAIN }))
     expect(await screen.findByText('Second time lucky.')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(api.bodyOf('POST /api/conversations/2/messages', 1)).toEqual({ question: 'Try again' })
   })
 
   it('reads the thread again after a lost connection and shows the answer if it was stored after all', async () => {
@@ -368,8 +403,8 @@ describe('an answer that cannot be produced (FR-03 exceptions; NFR-11)', () => {
 
   it.each([
     ['a lost connection', () => Promise.reject(new TypeError('Failed to fetch')), NETWORK_MESSAGE],
-    ['a request that timed out', () => Promise.reject(Object.assign(new Error('aborted'), { name: 'AbortError' })), NO_ANSWER],
-  ])('says so plainly after %s when nothing was stored, and puts the question back', async (_case, failing, message) => {
+    ['a request that timed out', () => Promise.reject(Object.assign(new Error('aborted'), { name: 'AbortError' })), NOT_ANSWERED],
+  ])('says so plainly after %s when nothing was stored, under the question kept in the thread', async (_case, failing, message) => {
     open('/guidance/2', {
       'GET /api/conversations': reply(200, [conversation(2)]),
       'GET /api/conversations/2/messages': reply(200, [ask, answer]),
@@ -378,8 +413,9 @@ describe('an answer that cannot be produced (FR-03 exceptions; NFR-11)', () => {
     await screen.findByText('Start with your contact details.')
     await userEvent.type(box(), 'Lost one{Enter}')
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
-    expect(box()).toHaveValue('Lost one')
-    expect(within(thread()).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(thread()).getByText('Lost one')).toBeInTheDocument()
+    expect(within(thread()).getByRole('button', { name: TRY_AGAIN })).toBeInTheDocument()
+    expect(box()).toHaveValue('')
   })
 
   it('returns to sign-in, with no failure message, if the session ended while the answer was coming', async () => {
@@ -465,11 +501,42 @@ describe('the answer as it is written (item B4)', () => {
 
     // the stored message replaces what was streamed: its paragraphs and its sources, and not the partial text
     expect(await within(thread()).findByText('Then list your experience.')).toBeInTheDocument()
-    expect(within(thread()).getByText('[1] What a CV is for')).toBeInTheDocument()
-    expect(within(thread()).getByText('[2] The STAR method')).toBeInTheDocument()
+    expect(within(thread()).getByRole('button', { name: 'Source 1: What a CV is for' })).toBeInTheDocument()
+    expect(within(thread()).getByRole('button', { name: 'Source 2: The STAR method' })).toBeInTheDocument()
     expect(within(thread()).queryByText('Start with your contact details.')).toBeInTheDocument()
     await waitFor(() => expect(box()).not.toBeDisabled())
     expect(screen.queryByText(/^Start with your contact$/)).not.toBeInTheDocument()
+  })
+
+  // T-06 (design-system.md §8.4): when the answer is done, the stored conversation is read again; until it arrives the finished words
+  // stay where they are, so the thread never empties for a moment and the page under the student never collapses
+  it('keeps the finished words drawn until the stored conversation has been read again, then shows the stored message', async () => {
+    const sse = eventStream()
+    const reread = deferred()
+    let answered = false
+    open('/guidance', {
+      'GET /api/conversations': () => reply(200, answered ? [conversation(7, 'What goes in a CV?')] : []),
+      'POST /api/conversations': () => reply(201, { conversationId: 7, startedAt: at }),
+      'GET /api/conversations/7/messages': () => (answered ? reread.promise : reply(200, [])),
+      'POST /api/conversations/7/messages': () => ({ status: 200, stream: sse.stream }),
+    })
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Your question'), 'What goes in a CV?')
+    await user.click(send())
+    sse.send(frame('delta', { text: 'Start with your contact details.' }))
+    expect(await within(thread()).findByText('Start with your contact details.')).toBeInTheDocument()
+
+    answered = true
+    sse.send(frame('done', answer))
+    sse.close()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument())
+    // the stream is over and the read is still on its way: the question and the words have not left the thread
+    expect(within(thread()).getByText('What goes in a CV?')).toBeInTheDocument()
+    expect(within(thread()).getByText('Start with your contact details.')).toBeInTheDocument()
+
+    reread.resolve(reply(200, [ask, answer]))
+    expect(await within(thread()).findByText('Then list your experience.')).toBeInTheDocument()
+    expect(within(thread()).getAllByText('What goes in a CV?')).toHaveLength(1)
   })
 
   it('reads the stored answer when the stream goes silent, with no reload and no apology (ledger V-31)', async () => {
@@ -499,7 +566,7 @@ describe('the answer as it is written (item B4)', () => {
     }
   })
 
-  it("puts the question back in the box, with the server's words, when the model fails after the answer began", async () => {
+  it("keeps the question in the thread, with the server's words and Try again, when the model fails after the answer began", async () => {
     const sse = eventStream()
     open('/guidance/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
@@ -519,7 +586,8 @@ describe('the answer as it is written (item B4)', () => {
     sse.close()
 
     expect(await screen.findByText('An answer could not be produced right now. Please try again.')).toBeInTheDocument()
-    expect(box()).toHaveValue('Try this')
+    expect(within(thread()).getByText('Try this')).toBeInTheDocument()
+    expect(within(thread()).getByRole('button', { name: TRY_AGAIN })).toBeInTheDocument()
     expect(screen.queryByText('Half an ans')).not.toBeInTheDocument()
   })
 })
@@ -656,44 +724,55 @@ describe('the passage markers in an answer (item T1; Decision 66(f))', () => {
     })
   }
 
-  it('shows each checked marker as the position of its document in the numbered sources line, as a link to that entry', async () => {
-    openCited()
-    await screen.findByText('Retrieved from:')
+  const markersIn = (paragraph) =>
+    within(paragraph)
+      .getAllByRole('button')
+      .map((chip) => chip.textContent)
 
-    const first = within(thread()).getAllByRole('link', { name: 'Source 1: What a CV is for' })
-    expect(first.map((link) => link.textContent)).toEqual(['[1]', '[1]', '[1]'])
-    expect(first[0]).toHaveAttribute('href', '#message-2-source-1')
-    expect(within(thread()).getByRole('link', { name: 'Source 2: The STAR method' })).toHaveTextContent('[2]')
-    // [2][1] shows both; the two passages of one document ([4][6]) show one number; the unchecked [9] stays as the text has it
-    const paragraph = within(thread()).getByText(/Start with your contact details/)
-    expect(paragraph).toHaveTextContent('Start with your contact details [1]. Then the STAR method [2][1]. Made up [9].')
-    expect(within(thread()).getByText(/Two from one document/)).toHaveTextContent('Two from one document [1].')
-    // the sources line stays plain text but for the credits link
-    const line = screen.getByText('Retrieved from:').closest('p')
+  it('shows each checked marker as the position of its document among the numbered sources, as a chip that opens it', async () => {
+    openCited()
+    await screen.findByRole('heading', { name: 'Sources' })
+
+    const paragraph = within(thread()).getByText(/^Start with your contact/)
+    // [2][1] shows both; the unchecked [9] stays as the text has it
+    expect(markersIn(paragraph)).toEqual(['1', '2', '1'])
+    expect(paragraph).toHaveTextContent('Start with your contact details1. Then the STAR method21. Made up [9].')
+    expect(within(paragraph).getAllByRole('button', { name: 'Source 1: What a CV is for' })).toHaveLength(2)
+    expect(within(paragraph).getByRole('button', { name: 'Source 2: The STAR method' })).toHaveTextContent('2')
+    // the two passages of one document ([4][6]) show one number
+    expect(within(thread()).getByText(/^Two from one/)).toHaveTextContent('Two from one document1.')
+    // the sources row's chips open the sheet; the only link in it is the credits
+    const line = within(thread()).getByRole('heading', { name: 'Sources' }).parentElement
     expect(within(line).getAllByRole('link')).toHaveLength(1)
   })
 
-  it('takes the keyboard to the entry a marker points at', async () => {
+  it('opens the sources sheet at the entry a marker points at, with the keyboard there, and gives it back on Escape (K-05)', async () => {
     openCited()
     const user = userEvent.setup()
-    await screen.findByText('Retrieved from:')
+    await screen.findByRole('heading', { name: 'Sources' })
+    const marker = within(within(thread()).getByText(/^Start with your contact/)).getByRole('button', { name: 'Source 2: The STAR method' })
 
-    await user.click(within(thread()).getByRole('link', { name: 'Source 2: The STAR method' }))
+    await user.click(marker)
 
+    const sheet = screen.getByRole('dialog', { name: 'Sources for this answer' })
     expect(document.activeElement).toHaveAttribute('id', 'message-2-source-2')
-    expect(document.activeElement).toHaveTextContent('[2] The STAR method')
+    expect(document.activeElement).toHaveTextContent('The STAR method')
+    expect(within(sheet).getByRole('link', { name: 'Sources and credits' })).toHaveAttribute('href', '/sources')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(document.activeElement).toBe(marker)
   })
 
   it('leaves the text alone for an answer stored before markers, and builds no link from markup in the text', async () => {
     openCited({ ...cited, content: 'An old answer [1]. <a href="https://evil.example/">x</a> [click](https://evil.example/)', citations: undefined })
-    await screen.findByText('Retrieved from:')
+    await screen.findByRole('heading', { name: 'Sources' })
 
     expect(within(thread()).getByText(/An old answer \[1\]/)).toBeInTheDocument()
     expect(thread().querySelectorAll('a[href*="evil"], a[href^="#"]')).toHaveLength(0)
     expect(thread().querySelector('p img, p script')).toBeNull()
   })
 
-  it('hides the raw markers while the answer is being written, and shows them as links when the stored message arrives', async () => {
+  it('hides the raw markers while the answer is being written, and shows them as chips when the stored message arrives', async () => {
     const sse = eventStream()
     let answered = false
     open('/guidance', {
@@ -719,7 +798,8 @@ describe('the passage markers in an answer (item T1; Decision 66(f))', () => {
     answered = true
     sse.send(frame('done', { ...cited, messageId: 2 }))
     sse.close()
-    expect(await within(thread()).findAllByRole('link', { name: 'Source 1: What a CV is for' })).toHaveLength(3)
+    // two in the first paragraph, one in the second, and the sources row's own chip
+    expect(await within(thread()).findAllByRole('button', { name: 'Source 1: What a CV is for' })).toHaveLength(4)
   })
 })
 
@@ -774,22 +854,32 @@ describe('follow-up questions and web sources (Decision 92)', () => {
     expect(screen.queryByRole('button', { name: 'Tell me more' })).not.toBeInTheDocument()
   })
 
-  it('lists the web pages an answer cites, each with its site, a link to the page and the day it was read', async () => {
+  it('draws the web band where the server put "From the web", and lists each web page with its site, its link and the day it was read', async () => {
     open('/guidance/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [ask, webAnswer]),
     })
+    const user = userEvent.setup()
 
-    const page = await screen.findByRole('link', { name: 'Cluster weights' })
+    // the band, once, in place of the server's line (design-system.md §8.2, item 1)
+    expect(await screen.findByText('From the web')).toBeInTheDocument()
+    expect(within(thread()).getByText('Not from the platform’s checked sources')).toBeInTheDocument()
+    expect(within(thread()).getAllByText(/From the web/)).toHaveLength(1)
+    // the marker and the sources row's chip both open the sheet at the page
+    const chips = within(thread()).getAllByRole('button', { name: 'Web source W1: KUCCPS' })
+    expect(chips.map((chip) => chip.textContent)).toEqual(['W1', 'W1KUCCPS'])
+    await user.click(chips[0])
+    const page = within(screen.getByRole('dialog', { name: 'Sources for this answer' })).getByRole('link', { name: 'Cluster weights' })
 
     expect(page).toHaveAttribute('href', 'https://www.kuccps.net/weights')
     expect(page).toHaveAttribute('target', '_blank')
     expect(page).toHaveAttribute('rel', 'noopener noreferrer nofollow')
-    expect(screen.getByText('From the web:')).toBeInTheDocument()
-    expect(screen.getByText(/read 27 October 2026/)).toBeInTheDocument()
-    // the marker is a link to its entry; no "Retrieved from" line, since no document was cited
-    expect(screen.getByRole('link', { name: 'Web source W1: KUCCPS' })).toHaveAttribute('href', '#message-2-web-1')
-    expect(screen.queryByText('Retrieved from:')).not.toBeInTheDocument()
+    expect(screen.getByText(/Read on 27 October 2026/)).toBeInTheDocument()
+    expect(document.activeElement).toHaveAttribute('id', 'message-2-web-1')
+    await user.keyboard('{Escape}')
+    // only web pages were cited: the sources row holds the web chip and no document
+    const line = within(thread()).getByRole('heading', { name: 'Sources' }).parentElement
+    expect(within(line).getAllByRole('button').map((chip) => chip.getAttribute('aria-label'))).toEqual(['Web source W1: KUCCPS'])
     expect(screen.getByRole('group', { name: 'Was this helpful?' })).toBeInTheDocument()
   })
 

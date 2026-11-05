@@ -8,6 +8,9 @@ import { BrowserRouter } from 'react-router'
 import '@fontsource/lexend/600.css'
 import '@fontsource/source-sans-3/400.css'
 import '@fontsource/source-sans-3/600.css'
+// The contract's font (Decision 115): the system font on Apple devices, its free equivalent elsewhere. One variable file for every weight, fetched
+// only where -apple-system does not match, so an Apple device never downloads it.
+import '@fontsource-variable/inter'
 import './index.css'
 
 import { App } from './App.jsx'

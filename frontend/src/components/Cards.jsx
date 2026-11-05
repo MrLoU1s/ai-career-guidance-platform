@@ -26,11 +26,14 @@ import {
 import { describe } from '../errors.js'
 import { FACET_DECLINED, FACET_KEEP, FACET_KEPT } from '../interestText.js'
 import { REMEMBERED, REMEMBER_BUTTON, REMEMBER_DECLINED, RULES_IN, RULES_OUT } from '../memoryText.js'
-import { ErrorMessage, TextLink, secondaryButtonClass } from './ui.jsx'
+import { Link } from 'react-router'
+
+import { Button } from './controls.jsx'
 import { EntrySummary } from './EntrySummary.jsx'
 import { KIND_OPTIONS, STATUS_BUTTON, STATUS_LABELS } from '../recordText.js'
 
-// Cards under an answer (item A3): data the server built from its own records, drawn here in the design system's tokens and
+// Cards under an answer (item A3): data the server built from its own records, drawn in the contract's tokens (design-system.md §8.2,
+// item 4: the measure's full width, a grouped surface, no edge or shadow) and
 // never as prose. A recommendation card shows what the Recommendations screen shows and no more: no score, percentage, label
 // or reason for the match (FR-04's non-outputs hold in chat). A card of a type this version does not know shows nothing.
 
@@ -52,13 +55,23 @@ const OFFERS = [
 
 const list = (value) => (Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [])
 
-const heading = 'text-sm font-semibold uppercase tracking-wide text-muted-ink'
+const heading = 'text-footnote font-semibold text-text-secondary'
+// A link inside a card: the action colour, with a 44 px target (design-system.md §2.3, §5).
+const cardLink = 'inline-flex min-h-11 items-center self-start text-subhead font-semibold text-action underline-offset-4 hover:underline'
+
+function CardLink({ to, state, children }) {
+  return (
+    <Link to={to} state={state} className={cardLink}>
+      {children}
+    </Link>
+  )
+}
 
 function Chips({ items }) {
   return (
     <ul className="flex flex-wrap gap-2">
       {items.map((item) => (
-        <li key={item} className="rounded-full bg-muted-bg px-4 py-1 text-ink">
+        <li key={item} className="max-w-full rounded-full bg-page px-3 py-1 text-subhead text-text-secondary wrap-anywhere">
           {item}
         </li>
       ))}
@@ -99,7 +112,7 @@ function CareerBody({ career }) {
       )}
       {activities.length > 0 && (
         <Labelled label={CARD_ACTIVITIES}>
-          <ul className="list-disc pl-6">
+          <ul className="flex list-disc flex-col gap-1 pl-6">
             {activities.map((activity) => (
               <li key={activity}>{activity}</li>
             ))}
@@ -117,7 +130,7 @@ function CareerBody({ career }) {
         </Labelled>
       )}
       {notes.map((note) => (
-        <p key={note} className="rounded-lg border-l-4 border-primary bg-tint px-4 py-2">
+        <p key={note} className="rounded-control bg-page px-4 py-2">
           {note}
         </p>
       ))}
@@ -127,7 +140,7 @@ function CareerBody({ career }) {
         </Labelled>
       )}
       {career.source?.title && (
-        <p className="text-muted-ink">
+        <p className="text-subhead text-text-secondary">
           {CARD_SOURCE}: {career.source.title}
         </p>
       )}
@@ -135,7 +148,7 @@ function CareerBody({ career }) {
   )
 }
 
-const cardFrame = 'flex flex-col gap-4 rounded-2xl border border-border-tint bg-tint p-4'
+const cardFrame = 'flex flex-col gap-4 rounded-card bg-grouped p-4 text-body'
 
 function RecommendationsCard({ items }) {
   const careers = Array.isArray(items) ? items : []
@@ -144,22 +157,22 @@ function RecommendationsCard({ items }) {
       <h3 className={heading}>{CARD_RECOMMENDED}</h3>
       <ol className="flex flex-col gap-2">
         {careers.map((career) => (
-          <li key={career.careerId} className="rounded-xl border border-border-tint bg-surface">
+          <li key={career.careerId} className="rounded-control bg-page">
             <details>
-              <summary className="flex cursor-pointer items-center gap-4 rounded-xl px-4 py-2 transition duration-150 hover:bg-muted-bg">
-                <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted-bg">
+              <summary className="flex min-h-11 cursor-pointer items-center gap-4 rounded-control px-4 py-2 active:bg-fill">
+                <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-grouped text-subhead font-semibold tabular-nums">
                   {career.rank}
                 </span>
                 <span className="flex min-w-0 grow flex-col">
                   <span className="font-semibold">{career.title}</span>
-                  <span className="text-muted-ink">{career.industry}</span>
+                  <span className="text-subhead text-text-secondary">{career.industry}</span>
                 </span>
               </summary>
               <div className="flex flex-col gap-4 px-4 pb-4 pt-2">
                 <CareerBody career={career} />
-                <TextLink to="/cv-coaching" state={{ careerId: career.careerId }}>
+                <CardLink to="/cv-coaching" state={{ careerId: career.careerId }}>
                   {CARD_REVIEW_CV}
-                </TextLink>
+                </CardLink>
               </div>
             </details>
           </li>
@@ -172,12 +185,14 @@ function RecommendationsCard({ items }) {
 function FactsCard({ card }) {
   return (
     <section aria-label={card.title} className={cardFrame}>
-      <h3 className="text-xl">{card.title}</h3>
-      {card.industry && <p className="text-muted-ink">{card.industry}</p>}
+      <div className="flex flex-col">
+        <h3 className="text-title-3 font-semibold">{card.title}</h3>
+        {card.industry && <p className="text-subhead text-text-secondary">{card.industry}</p>}
+      </div>
       <CareerBody career={card} />
-      <TextLink to="/cv-coaching" state={{ careerId: card.careerId }}>
+      <CardLink to="/cv-coaching" state={{ careerId: card.careerId }}>
         {CARD_REVIEW_CV}
-      </TextLink>
+      </CardLink>
     </section>
   )
 }
@@ -189,9 +204,9 @@ function ComparisonCard({ careers }) {
       <h3 className={heading}>{CARD_COMPARISON}</h3>
       <div className="grid gap-4 md:grid-cols-2">
         {both.map((career) => (
-          <article key={career.careerId} aria-label={career.title} className="flex flex-col gap-4 rounded-xl border border-border-tint bg-surface p-4">
-            <h4 className="text-lg font-semibold">{career.title}</h4>
-            {career.industry && <p className="text-muted-ink">{career.industry}</p>}
+          <article key={career.careerId} aria-label={career.title} className="flex flex-col gap-4 rounded-control bg-page p-4">
+            <h4 className="text-headline font-semibold">{career.title}</h4>
+            {career.industry && <p className="text-subhead text-text-secondary">{career.industry}</p>}
             <CareerBody career={career} />
           </article>
         ))}
@@ -222,7 +237,7 @@ function LastReviewCard({ card }) {
         </Labelled>
       )}
       {card.coachingRunId !== undefined && (
-        <TextLink to={`/cv-coaching/${card.coachingRunId}`}>{CARD_OPEN_REVIEW}</TextLink>
+        <CardLink to={`/cv-coaching/${card.coachingRunId}`}>{CARD_OPEN_REVIEW}</CardLink>
       )}
     </section>
   )
@@ -251,22 +266,22 @@ function ConfirmCard({ card, onConfirm }) {
   const facet = card.action === 'KEEP_FACET'
   return (
     <section aria-label={card.prompt} className={cardFrame}>
-      <p className="font-semibold">{card.prompt}</p>
+      <p className="text-headline font-semibold">{card.prompt}</p>
       {remember && card.rulesOut?.length > 0 && (
-        <p className="text-sm">{RULES_OUT}{card.rulesOut.map((career) => career.title).join(', ')}</p>
+        <p className="text-subhead">{RULES_OUT}{card.rulesOut.map((career) => career.title).join(', ')}</p>
       )}
       {card.action === 'ADD_RECORD_ENTRY' && card.entry && (
-        <div className="text-sm">
+        <div className="text-subhead">
           <p>{KIND_OPTIONS[card.entry.kind] ?? card.entry.kind}{card.entry.status ? ` · ${STATUS_LABELS[card.entry.status]}` : ''}</p>
           <EntrySummary entry={card.entry} />
         </div>
       )}
       {remember && card.rulesIn?.length > 0 && (
-        <p className="text-sm">{RULES_IN}{card.rulesIn.map((career) => career.title).join(', ')}</p>
+        <p className="text-subhead">{RULES_IN}{card.rulesIn.map((career) => career.title).join(', ')}</p>
       )}
       {!done && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={add} disabled={state.status === 'saving' || !onConfirm} className={secondaryButtonClass}>
+          <Button kind="secondary-on-grouped" onClick={add} busy={state.status === 'saving'} disabled={!onConfirm}>
             {state.status === 'saving'
               ? CONFIRM_SAVING
               : remember
@@ -276,22 +291,21 @@ function ConfirmCard({ card, onConfirm }) {
                   : card.action === 'SET_PROJECT_STATUS'
                     ? STATUS_BUTTON
                     : CONFIRM_ADD}
-          </button>
-          <button
-            type="button"
-            onClick={() => setState({ status: 'declined', error: null })}
-            disabled={state.status === 'saving'}
-            className={secondaryButtonClass}
-          >
+          </Button>
+          <Button kind="secondary-on-grouped" onClick={() => setState({ status: 'declined', error: null })} disabled={state.status === 'saving'}>
             {CONFIRM_NO}
-          </button>
+          </Button>
         </div>
       )}
-      <div aria-live="polite">
+      <div aria-live="polite" className="text-subhead">
         {state.status === 'added' && <p>{remember ? REMEMBERED : facet ? FACET_KEPT : CONFIRM_ADDED}</p>}
         {state.status === 'already' && <p>{CONFIRM_ALREADY}</p>}
         {state.status === 'declined' && <p>{remember ? REMEMBER_DECLINED : facet ? FACET_DECLINED : CONFIRM_DECLINED}</p>}
-        <ErrorMessage>{state.error}</ErrorMessage>
+        {state.error && (
+          <p role="alert" className="text-danger">
+            {state.error}
+          </p>
+        )}
       </div>
     </section>
   )

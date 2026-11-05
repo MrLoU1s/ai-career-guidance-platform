@@ -90,7 +90,7 @@ describe('the stall fallback, by parent (E3 plan §5.14; K-20)', () => {
       const box = screen.getByLabelText('Edit your message')
       await user.clear(box)
       await user.type(box, 'How long should a CV be?')
-      await user.click(screen.getByRole('button', { name: 'Save and ask' }))
+      await user.click(screen.getByRole('button', { name: 'Send the edited question' }))
       expect(api.bodyOf('POST /api/conversations/2/messages')).toEqual({ question: 'How long should a CV be?', editOf: 1 })
       sse.send(frame('status', { step: 'writing' }))
       expect(await screen.findByText(STEP_COPY.writing)).toBeInTheDocument()
@@ -144,7 +144,7 @@ describe('edit, regenerate, versions and Stop (E3 plan §5.17)', () => {
 
     gate.resolve(reply(200, answer(6, 'No photo.', 5)))
     expect(await within(thread()).findByText('No photo.')).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Version 2 / 2' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Version 2 of 2' })).toBeInTheDocument()
   })
 
   it('switches versions with the arrows and shows the path the server returns', async () => {
@@ -165,7 +165,7 @@ describe('edit, regenerate, versions and Stop (E3 plan §5.17)', () => {
     expect(api.bodyOf('PUT /api/conversations/2/head')).toEqual({ messageId: 1 })
     expect(await within(thread()).findByText('Original answer.')).toBeInTheDocument()
     expect(within(thread()).queryByText('Edited answer.')).not.toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Version 1 / 2' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Version 1 of 2' })).toBeInTheDocument()
   })
 
   it('offers Regenerate under the latest answer only, and regenerates it as a stream', async () => {
