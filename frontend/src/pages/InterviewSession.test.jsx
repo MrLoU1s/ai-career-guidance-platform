@@ -187,6 +187,12 @@ describe('A practice session, version 2 (FR-06; Decision 99)', { timeout: 30_000
     const report = await screen.findByRole('region', { name: 'Your session' })
     expect(within(report).getByText('To work on next time')).toBeInTheDocument()
     expect(within(report).getByText(/One story you told is waiting for you to keep/)).toBeInTheDocument()
+    // in sections (T-09): a count of answered questions, what to work on, then each question closed on a count of its points
+    expect(within(report).getByText('1 of 1 question answered')).toBeInTheDocument()
+    expect(within(report).getByRole('heading', { name: 'Question by question' })).toBeInTheDocument()
+    const row = within(report).getByRole('heading', { level: 4, name: Q1.text })
+    expect(row.closest('details')).not.toHaveAttribute('open')
+    expect(within(report).getByText(`${FEEDBACK.covered.length} ${FEEDBACK.covered.length === 1 ? 'point' : 'points'} covered, ${FEEDBACK.missed.length} to add`)).toBeInTheDocument()
     expect(screen.queryByLabelText('Your answer')).not.toBeInTheDocument()
     await waitFor(() => expect(document.body.textContent).not.toMatch(/score|readiness|\bready\b|%/i))
   })

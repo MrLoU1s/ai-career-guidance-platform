@@ -64,7 +64,7 @@ describe('token storage (FR-01 rule 3; Decision 53, D6)', () => {
   })
 
   it('sends each role to its own home', () => {
-    expect(homeFor('STUDENT')).toBe('/dashboard')
+    expect(homeFor('STUDENT')).toBe('/assistant')
     expect(homeFor('ADMINISTRATOR')).toBe('/admin')
   })
 })

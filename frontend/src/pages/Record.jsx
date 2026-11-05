@@ -1,5 +1,8 @@
 import { useEffect, useId, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
+
+import { SectionSwitch } from '../components/SectionSwitch.jsx'
+import { CV_SECTIONS, RECORD } from '../routes.js'
 
 import {
   createCvVersion,
@@ -186,6 +189,7 @@ function EntryForm({ initial, heading, onSave, onCancel }) {
 // conversation, kept stories, coaching's projects, or the form; nothing is saved without a press.
 export function Record() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [record, setRecord] = useState({
     state: 'loading',
     entries: [],
@@ -195,7 +199,8 @@ export function Record() {
   const [versions, setVersions] = useState([])
   const [jobs, setJobs] = useState([])
   const [editing, setEditing] = useState(null)
-  const [prefill, setPrefill] = useState(null)
+  // a kept story opened from Profile arrives in the add form, as one pressed here does (T-04)
+  const [prefill, setPrefill] = useState(() => (location.state?.story ? { ...location.state.story, source: 'story' } : null))
   const [proposed, setProposed] = useState({
     state: 'idle',
     items: [],
@@ -268,11 +273,30 @@ export function Record() {
     }
   }
 
+  // "Keep all" (T-09): every proposed entry not yet decided is kept, one after another through the same route as each single Keep, so
+  // the limits and messages are the same; the first refusal stops it and is said, and what was kept stays kept.
+  async function keepAll() {
+    setFailure(null)
+    for (let index = 0; index < proposed.items.length; index += 1) {
+      if (keptProposed[index]) {
+        continue
+      }
+      try {
+        await saveRecordEntry(proposed.items[index], 'cv')
+        setKeptProposed((current) => ({ ...current, [index]: 'kept' }))
+      } catch (error) {
+        setFailure(firstError(error))
+        break
+      }
+    }
+    await load()
+  }
+
   async function talk() {
     setFailure(null)
     try {
       const created = await startConversation({ flow: 'record' })
-      navigate(`/guidance/${created.conversationId}`)
+      navigate(`/assistant/${created.conversationId}`)
     } catch (error) {
       setFailure(describe(error))
     }
@@ -309,7 +333,7 @@ export function Record() {
         entries: record.entries.map((entry) => entry.id),
         wording: {},
       })
-      navigate(`/cv-coaching/cv/${made.id}`)
+      navigate(`/cv/versions/${made.id}`)
     } catch (error) {
       setFailure(firstError(error))
     }
@@ -323,6 +347,7 @@ export function Record() {
       <div className="flex flex-col gap-2">
         <h1 className="text-title-1">{T.RECORD_HEADING}</h1>
         <p className="max-w-reading">{T.RECORD_INTRO}</p>
+        <SectionSwitch label="CV sections" items={CV_SECTIONS} current={RECORD} />
       </div>
       <ErrorMessage>{failure}</ErrorMessage>
 
@@ -344,6 +369,13 @@ export function Record() {
           <div className="flex flex-col gap-3">
             <h3 className="text-title-3">{T.PROPOSED_HEADING}</h3>
             <p className="text-subhead">{T.PROPOSED_HELP}</p>
+            {proposed.items.filter((_, index) => !keptProposed[index]).length > 1 && (
+              <div>
+                <Button kind="primary" onClick={keepAll}>
+                  {T.KEEP_ALL}
+                </Button>
+              </div>
+            )}
             {proposed.items.map((item, index) => (
               <div key={index} className={rowClass}>
                 <p className="text-subhead">{T.KIND_OPTIONS[item.kind]}</p>
@@ -480,7 +512,7 @@ export function Record() {
           <ul className="flex flex-col gap-2">
             {versions.map((version) => (
               <li key={version.id}>
-                <TextLink to={`/cv-coaching/cv/${version.id}`}>{version.name}</TextLink>
+                <TextLink to={`/cv/versions/${version.id}`}>{version.name}</TextLink>
               </li>
             ))}
           </ul>

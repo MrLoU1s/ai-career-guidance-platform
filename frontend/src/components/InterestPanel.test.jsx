@@ -67,7 +67,7 @@ describe('the interest check on the Profile screen (Decision 83(c), (g)(2))', ()
     expect(await within(section).findByText(PANEL_EMPTY)).toBeInTheDocument()
     await userEvent.click(within(section).getByRole('link', { name: 'Take the interest check' }))
 
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/interests'))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/careers/interests'))
     // it comes back to the Profile screen, whether finished or not
     expect(screen.getByTestId('where')).toHaveTextContent('"back":"/profile","done":"/profile"')
   })
@@ -87,7 +87,7 @@ describe('the interest check on the Profile screen (Decision 83(c), (g)(2))', ()
       'leading and persuading: starting, managing and selling (Enterprising)5 of 20',
       'organising information, records and procedures (Conventional)15 of 20',
     ])
-    expect(within(section).getByRole('link', { name: 'Take it again' })).toHaveAttribute('href', '/interests')
+    expect(within(section).getByRole('link', { name: 'Take it again' })).toHaveAttribute('href', '/careers/interests')
   })
 
   it('shows what the adaptive check leaned towards, with no number (Decision 102(f))', async () => {

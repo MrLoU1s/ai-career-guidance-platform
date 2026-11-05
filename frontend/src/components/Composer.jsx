@@ -28,7 +28,7 @@ function grow(box) {
 
 /**
  * The composer (T-07, P-08, CV-03; design-system.md §18): the box a question is written in, pinned to the foot of the screen above the
- * bottom safe area (and, once the shell builds it, above the tab bar), in a bar of its own under a hairline. One field that grows from one
+ * tab bar on a phone (`--shell-bottom`, which already holds the bottom safe area) and above the bottom safe area on a laptop, in a bar of its own under a hairline. One field that grows from one
  * line to six and then scrolls inside itself, with a round 44 px Send at its trailing corner that becomes Stop in the same place while this
  * conversation's answer is written. Typing is never blocked, only sending waits: while an answer is written, words typed meanwhile say
  * they can be sent when it is finished. Send stays enabled with nothing to send and, pressed, says so beside the field and keeps focus
@@ -64,7 +64,7 @@ export const Composer = forwardRef(function Composer(
   return (
     <div
       ref={bar}
-      className="sticky bottom-0 z-30 -mx-4 border-t border-separator bg-page px-4 pb-[env(safe-area-inset-bottom)] lg:mx-0 lg:px-0"
+      className="sticky bottom-(--shell-bottom) z-30 -mx-4 border-t border-separator bg-page px-4 md:-mx-6 md:px-6 lg:mx-0 lg:px-0 lg:pb-[env(safe-area-inset-bottom)]"
     >
       {floating}
       <form onSubmit={submit} className="flex flex-col gap-2 py-3">

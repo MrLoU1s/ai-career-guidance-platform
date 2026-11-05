@@ -137,7 +137,7 @@ export function ChatProvider({ children }) {
           id = (await startConversation()).conversationId
           asking.conversationId = id
           setPending({ ...asking })
-          navigate(`/guidance/${id}`)
+          navigate(`/assistant/${id}`)
           setVersion((current) => current + 1)
         }
         if (regenerateOf != null) {

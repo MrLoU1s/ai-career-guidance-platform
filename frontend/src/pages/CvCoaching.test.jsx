@@ -42,7 +42,7 @@ const cvFile = () => new File(['%PDF-1.4 a CV'], 'my-cv.pdf', { type: 'applicati
 describe('CV coaching: starting a run (Decision 98)', () => {
   it('keeps "Coach my CV" enabled and, pressed with no CV, says so beside the file and sends nothing (T-03)', async () => {
     const user = userEvent.setup()
-    open('/cv-coaching', { 'GET /api/job-descriptions': reply(200, []) })
+    open('/cv', { 'GET /api/job-descriptions': reply(200, []) })
     await waitFor(() => expect(screen.getByLabelText(text.CAREER_LABEL)).toBeEnabled())
 
     const submit = screen.getByRole('button', { name: text.SUBMIT })
@@ -60,7 +60,7 @@ describe('CV coaching: starting a run (Decision 98)', () => {
 
   it('keeps "Keep this job description" enabled and, pressed with an empty box, says so beside it (T-03)', async () => {
     const user = userEvent.setup()
-    open('/cv-coaching', { 'GET /api/job-descriptions': reply(200, []) })
+    open('/cv', { 'GET /api/job-descriptions': reply(200, []) })
     await waitFor(() => expect(screen.getByLabelText(text.CAREER_LABEL)).toBeEnabled())
 
     await user.click(screen.getByRole('button', { name: text.KEEP_JOB }))
@@ -72,7 +72,7 @@ describe('CV coaching: starting a run (Decision 98)', () => {
 
   it('needs a career or a job description, and says so without sending anything', async () => {
     const user = userEvent.setup()
-    open('/cv-coaching', { 'GET /api/job-descriptions': reply(200, []) })
+    open('/cv', { 'GET /api/job-descriptions': reply(200, []) })
     await waitFor(() => expect(screen.getByLabelText(text.CAREER_LABEL)).toBeEnabled())
 
     await user.upload(fileInputOf('cv-file'), cvFile())
@@ -84,7 +84,7 @@ describe('CV coaching: starting a run (Decision 98)', () => {
 
   it('sends the CV with the chosen career and job description, then opens the run', async () => {
     const user = userEvent.setup()
-    open('/cv-coaching', {
+    open('/cv', {
       'POST /api/cv-coaching?careerId=C014&jobDescriptionId=3': reply(202, { coachingRunId: 11 }),
       'GET /api/cv-coaching/11': reply(200, { coachingRunId: 11, createdAt: at, status: 'RUNNING', career: CAREERS[0],
         jobTitle: JOB.title, parts: {} }),
@@ -103,7 +103,7 @@ describe('CV coaching: starting a run (Decision 98)', () => {
   it('keeps a pasted job description and chooses it, and deletes one', async () => {
     const user = userEvent.setup()
     const kept = { jobDescriptionId: 4, title: 'Analyst', createdAt: at, words: 40 }
-    open('/cv-coaching', {
+    open('/cv', {
       'POST /api/job-descriptions': reply(201, kept),
       'DELETE /api/job-descriptions/3': reply(204),
     })
@@ -122,7 +122,7 @@ describe('CV coaching: starting a run (Decision 98)', () => {
 
   it('says beside the file, as soon as it is chosen, that a file over 5 MB cannot be read, and sends nothing (K-12, T-14)', async () => {
     const user = userEvent.setup()
-    open('/cv-coaching')
+    open('/cv')
     await waitFor(() => expect(screen.getByLabelText(text.CAREER_LABEL)).toBeEnabled())
     const big = new File(['x'], 'big-cv.pdf', { type: 'application/pdf' })
     Object.defineProperty(big, 'size', { value: text.MAX_FILE_BYTES + 1 })
@@ -178,7 +178,7 @@ const RUN = {
 
 describe('CV coaching: a run (Decision 98, C6)', () => {
   it('shows every part as the server sent it, a failed part in its own words, and no score anywhere', async () => {
-    open('/cv-coaching/11', { 'GET /api/cv-coaching/11': reply(200, RUN) })
+    open('/cv/11', { 'GET /api/cv-coaching/11': reply(200, RUN) })
 
     const evidence = await screen.findByRole('region', { name: text.PART_TITLES.evidence })
     expect(within(evidence).getByText('· Partly shown')).toBeInTheDocument()
@@ -204,9 +204,45 @@ describe('CV coaching: a run (Decision 98, C6)', () => {
     expect(screen.getByRole('main').textContent).not.toMatch(/score|percent|%|rating|readiness|\bfit\b/i)
   })
 
+  it('opens on a summary of counts, with each part closed on its title and a count, and the part that could not be made open (T-09)', async () => {
+    open('/cv/11', { 'GET /api/cv-coaching/11': reply(200, RUN) })
+
+    // 6 of 7 parts are ready: the seventh failed. What the CV shows of each requirement, and the projects, as counts and not a grade.
+    expect(await screen.findByText('6 of 7 parts ready')).toBeInTheDocument()
+    expect(screen.getByText('What your CV shows: 0 shown, 1 partly shown, 1 not shown yet')).toBeInTheDocument()
+    expect(screen.getByText('1 project to show what is missing')).toBeInTheDocument()
+
+    const closed = (name) => screen.getByRole('heading', { name }).closest('details')
+    for (const name of ['requirements', 'evidence', 'projects', 'rewrites', 'analysis', 'screening']) {
+      expect(closed(text.PART_TITLES[name])).not.toHaveAttribute('open')
+    }
+    // a part that could not be made opens, so its words are seen without a tap
+    expect(closed(text.PART_TITLES.strongCv)).toHaveAttribute('open')
+    expect(within(closed(text.PART_TITLES.strongCv)).getByText('Could not be made')).toBeInTheDocument()
+
+    // each closed part says what is inside it
+    expect(closed(text.PART_TITLES.requirements)).toHaveTextContent('2 requirements')
+    expect(closed(text.PART_TITLES.rewrites)).toHaveTextContent('2 lines reworded')
+    expect(closed(text.PART_TITLES.analysis)).toHaveTextContent('Nothing needs a second look')
+    expect(closed(text.PART_TITLES.screening)).toHaveTextContent('1 thing to change')
+    expect(closed(text.PART_TITLES.projects)).toHaveTextContent('1 project')
+    expect(screen.getByRole('main').textContent).not.toMatch(/score|percent|%|rating|readiness|fit/i)
+  })
+
+  it('shows a part still being made as its title and what it is doing, with nothing to open', async () => {
+    const running = { ...RUN, status: 'RUNNING', parts: { requirements: RUN.parts.requirements, evidence: { status: 'running' } } }
+    open('/cv/11', { 'GET /api/cv-coaching/11': reply(200, running) })
+
+    expect(await screen.findByText('1 of 7 parts ready')).toBeInTheDocument()
+    const evidence = screen.getByRole('heading', { name: text.PART_TITLES.evidence })
+    expect(evidence.closest('details')).toBeNull()
+    expect(screen.getByText(text.PART_RUNNING)).toBeInTheDocument()
+    expect(screen.getAllByText(text.PART_PENDING)).toHaveLength(5)
+  })
+
   it('reads a running run again until it is done, showing each part when it arrives', async () => {
     const running = { ...RUN, status: 'RUNNING', parts: { requirements: RUN.parts.requirements, evidence: { status: 'running' } } }
-    open('/cv-coaching/11', { 'GET /api/cv-coaching/11': [reply(200, running), reply(200, RUN)] })
+    open('/cv/11', { 'GET /api/cv-coaching/11': [reply(200, running), reply(200, RUN)] })
 
     expect(await screen.findByText(text.RUNNING)).toBeInTheDocument()
     expect(screen.getByText(text.PART_RUNNING)).toBeInTheDocument()
@@ -216,7 +252,7 @@ describe('CV coaching: a run (Decision 98, C6)', () => {
 
   it('says a run from before the screening part existed has none, without calling it failed', async () => {
     const old = { ...RUN, parts: { ...RUN.parts, screening: { status: 'absent' } } }
-    open('/cv-coaching/11', { 'GET /api/cv-coaching/11': reply(200, old) })
+    open('/cv/11', { 'GET /api/cv-coaching/11': reply(200, old) })
 
     const screeningPart = await screen.findByRole('region', { name: text.PART_TITLES.screening })
     expect(within(screeningPart).getByText(text.SCREENING_ABSENT)).toBeInTheDocument()
@@ -224,7 +260,7 @@ describe('CV coaching: a run (Decision 98, C6)', () => {
 
   it("shows the server's words for a run that is not the student's", async () => {
     const held = deferred()
-    open('/cv-coaching/12', { 'GET /api/cv-coaching/12': () => held.promise })
+    open('/cv/12', { 'GET /api/cv-coaching/12': () => held.promise })
     held.resolve(reply(404, { status: 404, detail: 'That coaching or job description was not found.' }))
 
     expect(await screen.findByText('That coaching or job description was not found.')).toBeInTheDocument()

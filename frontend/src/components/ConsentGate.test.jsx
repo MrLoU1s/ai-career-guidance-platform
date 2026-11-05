@@ -19,7 +19,7 @@ function open(routes) {
     ...routes,
   })
   return render(
-    <MemoryRouter initialEntries={['/dashboard']}>
+    <MemoryRouter initialEntries={['/assistant']}>
       <App />
     </MemoryRouter>,
   )

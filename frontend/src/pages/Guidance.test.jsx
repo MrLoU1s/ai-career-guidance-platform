@@ -98,21 +98,21 @@ function newConversationRoutes(gate, extra = {}) {
 
 describe('the conversation list (Figure 4.11; Decision 53, D2)', () => {
   it("labels each conversation by the server's title, or by its start when it has none, and marks the open one", async () => {
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?'), conversation(1)]),
       'GET /api/conversations/2/messages': reply(200, [ask, answer]),
     })
     const list = await screen.findByRole('complementary', { name: 'Conversations' })
     const open_ = await within(list).findByRole('link', { name: 'What goes in a CV?' })
-    expect(open_).toHaveAttribute('href', '/guidance/2')
+    expect(open_).toHaveAttribute('href', '/assistant/2')
     expect(open_).toHaveAttribute('aria-current', 'page')
     const untitled = within(list).getByRole('link', { name: /^Conversation of / })
-    expect(untitled).toHaveAttribute('href', '/guidance/1')
+    expect(untitled).toHaveAttribute('href', '/assistant/1')
     expect(untitled).not.toHaveAttribute('aria-current')
   })
 
   it('says so when there are none, and shows an empty conversation with the first-question wording', async () => {
-    open('/guidance', { 'GET /api/conversations': reply(200, []) })
+    open('/assistant', { 'GET /api/conversations': reply(200, []) })
     expect(await screen.findByText(NO_CONVERSATIONS)).toBeInTheDocument()
     expect(screen.getByText(EMPTY_THREAD)).toBeInTheDocument()
     expect(box()).toHaveAttribute('placeholder', PLACEHOLDER_FIRST)
@@ -120,21 +120,19 @@ describe('the conversation list (Figure 4.11; Decision 53, D2)', () => {
   })
 
   it('offers "New conversation", the conversation’s More menu (Rename, Delete), Edit under a message the student sent, the sources, Copy and the vote', async () => {
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [ask, answer]),
     })
     await screen.findByText('Start with your contact details.')
-    expect(screen.getByRole('link', { name: 'New conversation' })).toHaveAttribute('href', '/guidance')
-    const buttons = within(screen.getByRole('region', { name: 'Conversation' }))
-      .getAllByRole('button')
-      .map((button) => button.getAttribute('aria-label') ?? button.textContent)
+    expect(screen.getByRole('link', { name: 'New conversation' })).toHaveAttribute('href', '/assistant')
+    const names = (root) => within(root).getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent)
+    // the conversation's controls are in the shell's top bar (T-02), outside the conversation's own region
+    expect(names(screen.getByRole('banner'))).toEqual(['Open your conversations', 'Hide your conversations', 'More for this conversation'])
+    const buttons = names(screen.getByRole('region', { name: 'Conversation' }))
     // Decision 112(f) and E3 (Decision 100(i)); the turn of Sprint 8C.3 (design-system.md §8.2): the sources as chips, then the action
     // row's icons (Copy, the vote); no Regenerate under an answer the server does not mark as one that can be written again
     expect(buttons).toEqual([
-      'Open your conversations',
-      'Hide your conversations',
-      'More for this conversation',
       'Edit',
       'Source 1: What a CV is for',
       'Source 2: The STAR method',
@@ -148,7 +146,7 @@ describe('the conversation list (Figure 4.11; Decision 53, D2)', () => {
 
 describe('the thread (FR-03; Figure 4.11)', () => {
   it('shows the question and the answer as paragraphs, with the numbered sources and the credits link', async () => {
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [ask, answer]),
     })
@@ -166,7 +164,7 @@ describe('the thread (FR-03; Figure 4.11)', () => {
   })
 
   it('offers "Helpful" and "Not helpful" under an answer built from documents, sends the vote, and takes it back on a second press (item X3)', async () => {
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [ask, answer]),
       'PUT /api/conversations/2/messages/2/feedback': (init) => reply(200, { helpful: JSON.parse(init.body).helpful }),
@@ -189,7 +187,7 @@ describe('the thread (FR-03; Figure 4.11)', () => {
   })
 
   it('shows an earlier vote when the conversation is opened again, and says so when a vote could not be saved', async () => {
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [ask, { ...answer, helpful: false }]),
       'PUT /api/conversations/2/messages/2/feedback': reply(503, { status: 503, detail: 'Try again.' }),
@@ -206,7 +204,7 @@ describe('the thread (FR-03; Figure 4.11)', () => {
   })
 
   it('shows no vote under a not-covered reply or a student message', async () => {
-    open('/guidance/3', {
+    open('/assistant/3', {
       'GET /api/conversations': reply(200, [conversation(3, 'What is the capital of France?')]),
       'GET /api/conversations/3/messages': reply(200, [{ ...ask, content: 'What is the capital of France?' }, notCovered]),
     })
@@ -215,7 +213,7 @@ describe('the thread (FR-03; Figure 4.11)', () => {
   })
 
   it('shows the not-covered reply as a normal reply, with no sources and no credits link', async () => {
-    open('/guidance/3', {
+    open('/assistant/3', {
       'GET /api/conversations': reply(200, [conversation(3, 'What is the capital of France?')]),
       'GET /api/conversations/3/messages': reply(200, [
         { ...ask, content: 'What is the capital of France?' },
@@ -229,7 +227,7 @@ describe('the thread (FR-03; Figure 4.11)', () => {
 
   it('renders an answer as untrusted plain text: no HTML, no markdown, no link made from it', async () => {
     const hostile = '<b>bold</b> <img src=x onerror="alert(1)"> [click](https://evil.example/) https://evil.example/plain'
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2)]),
       'GET /api/conversations/2/messages': reply(200, [ask, { ...answer, content: hostile, retrievedFrom: [] }]),
     })
@@ -243,7 +241,7 @@ describe('the thread (FR-03; Figure 4.11)', () => {
   it('draws lists, bold and headings from the text as plain elements, and still builds nothing from markup or a written link', async () => {
     const formatted =
       '## What to include\n\n- **Contact details** at the top <b>x</b>\n- A link [click](https://evil.example/) <img src=x onerror="alert(1)">\n\n1. Education\n2. Experience'
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2)]),
       'GET /api/conversations/2/messages': reply(200, [ask, { ...answer, content: formatted, retrievedFrom: [] }]),
     })
@@ -259,7 +257,7 @@ describe('the thread (FR-03; Figure 4.11)', () => {
   })
 
   it('says when the conversation does not exist, in place of the thread, with the list still usable', async () => {
-    open('/guidance/99', {
+    open('/assistant/99', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/99/messages': reply(404, { status: 404, detail: 'Conversation not found.' }),
     })
@@ -269,7 +267,7 @@ describe('the thread (FR-03; Figure 4.11)', () => {
   })
 
   it('allows 2000 characters in a question and no more', async () => {
-    open('/guidance', { 'GET /api/conversations': reply(200, []) })
+    open('/assistant', { 'GET /api/conversations': reply(200, []) })
     await screen.findByText(NO_CONVERSATIONS)
     expect(box()).toHaveAttribute('maxlength', '2000')
   })
@@ -278,7 +276,7 @@ describe('the thread (FR-03; Figure 4.11)', () => {
 describe('asking (NFR-10, NFR-11; Decision 35(e); Decision 53, D4)', () => {
   it('creates the conversation, disables sending while the answer comes, then shows the answer with its sources', async () => {
     const gate = deferred()
-    open('/guidance', newConversationRoutes(gate))
+    open('/assistant', newConversationRoutes(gate))
     await screen.findByText(NO_CONVERSATIONS)
 
     await userEvent.type(box(), 'What goes in a CV?{Enter}')
@@ -315,7 +313,7 @@ describe('asking (NFR-10, NFR-11; Decision 35(e); Decision 53, D4)', () => {
 
   it('sends with the button too, but not an empty or blank question', async () => {
     const gate = deferred()
-    open('/guidance', newConversationRoutes(gate))
+    open('/assistant', newConversationRoutes(gate))
     await screen.findByText(NO_CONVERSATIONS)
     // an empty or blank box: Send says what is missing beside the field, marks it, keeps focus there and sends nothing (T-03, T-07)
     expect(send()).toBeEnabled()
@@ -341,7 +339,7 @@ describe('asking (NFR-10, NFR-11; Decision 35(e); Decision 53, D4)', () => {
   })
 
   it('starts a new line on Shift+Enter without sending', async () => {
-    open('/guidance', { 'GET /api/conversations': reply(200, []) })
+    open('/assistant', { 'GET /api/conversations': reply(200, []) })
     await screen.findByText(NO_CONVERSATIONS)
     await userEvent.type(box(), 'first line{Shift>}{Enter}{/Shift}second line')
     expect(box()).toHaveValue('first line\nsecond line')
@@ -350,7 +348,7 @@ describe('asking (NFR-10, NFR-11; Decision 35(e); Decision 53, D4)', () => {
 
   it('says what the assistant is doing and never polls or admits slowness by a timer (Decision 92, plan M-22)', async () => {
     const gate = deferred()
-    open('/guidance', newConversationRoutes(gate))
+    open('/assistant', newConversationRoutes(gate))
     await screen.findByText(NO_CONVERSATIONS)
     await userEvent.type(box(), 'A question{Enter}')
     expect(await screen.findByText(PROGRESS)).toBeInTheDocument()
@@ -367,11 +365,11 @@ describe('asking (NFR-10, NFR-11; Decision 35(e); Decision 53, D4)', () => {
 // top edge and brought into view clear of it; where the student is reading, the page keeps its place. jsdom has no layout, so the
 // numbers are given.
 describe('the composer pinned over the foot of the page (T-07)', () => {
-  const bar = () => document.querySelector('.sticky.bottom-0')
+  const bar = () => document.querySelector('.sticky[class*="shell-bottom"]')
   const sentinel = () => thread().nextElementSibling
 
   it('shows "Jump to latest" when the end of the thread is hidden behind the bar, though it is above the window’s edge, and hides it again', async () => {
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [ask, answer]),
     })
@@ -400,11 +398,11 @@ describe('the composer pinned over the foot of the page (T-07)', () => {
     Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
       configurable: true,
       get() {
-        return this.classList.contains('sticky') && this.classList.contains('bottom-0') ? 128 : 0
+        return this.classList.contains('sticky') && this.className.includes('shell-bottom') ? 128 : 0
       },
     })
     try {
-      open('/guidance/2', {
+      open('/assistant/2', {
         'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
         'GET /api/conversations/2/messages': reply(200, [ask, answer]),
         'POST /api/conversations/2/messages': () => new Promise(() => {}),
@@ -428,7 +426,7 @@ describe('an answer that cannot be produced (FR-03 exceptions; NFR-11)', () => {
     ['no answer can be produced', 503, 'An answer could not be produced right now. Please try again.'],
     ['a server fault', 500, 'Something went wrong. Please try again.'],
   ])('shows the server\'s own words for %s under the question kept in the thread, with Try again, and stores nothing', async (_case, status, detail) => {
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [ask, answer]),
       'POST /api/conversations/2/messages': reply(status, { status, detail }),
@@ -448,7 +446,7 @@ describe('an answer that cannot be produced (FR-03 exceptions; NFR-11)', () => {
   })
 
   it('asks the same question again on Try again, and the second try can succeed', async () => {
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2)]),
       'GET /api/conversations/2/messages': [reply(200, [ask, answer]), reply(200, [ask, answer]), reply(200, [ask, answer, { ...ask, messageId: 5, content: 'Try again' }, { ...answer, messageId: 6, content: 'Second time lucky.', retrievedFrom: [] }])],
       'POST /api/conversations/2/messages': [
@@ -466,7 +464,7 @@ describe('an answer that cannot be produced (FR-03 exceptions; NFR-11)', () => {
   })
 
   it('reads the thread again after a lost connection and shows the answer if it was stored after all', async () => {
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2)]),
       'GET /api/conversations/2/messages': [
         reply(200, [ask, answer]),
@@ -484,7 +482,7 @@ describe('an answer that cannot be produced (FR-03 exceptions; NFR-11)', () => {
     ['a lost connection', () => Promise.reject(new TypeError('Failed to fetch')), NETWORK_MESSAGE],
     ['a request that timed out', () => Promise.reject(Object.assign(new Error('aborted'), { name: 'AbortError' })), NOT_ANSWERED],
   ])('says so plainly after %s when nothing was stored, under the question kept in the thread', async (_case, failing, message) => {
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2)]),
       'GET /api/conversations/2/messages': reply(200, [ask, answer]),
       'POST /api/conversations/2/messages': failing,
@@ -498,7 +496,7 @@ describe('an answer that cannot be produced (FR-03 exceptions; NFR-11)', () => {
   })
 
   it('returns to sign-in, with no failure message, if the session ended while the answer was coming', async () => {
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2)]),
       'GET /api/conversations/2/messages': reply(200, [ask, answer]),
       'POST /api/conversations/2/messages': reply(401, { status: 401, detail: 'A valid sign-in is required.' }),
@@ -514,7 +512,7 @@ describe('an answer that cannot be produced (FR-03 exceptions; NFR-11)', () => {
 describe('leaving and coming back while an answer is on its way', () => {
   it('keeps the question in flight across screens, and shows it again on return', async () => {
     const gate = deferred()
-    open('/guidance', newConversationRoutes(gate, {
+    open('/assistant', newConversationRoutes(gate, {
       'GET /api/profile': reply(200, { declaredSkills: [], interests: [], courseHistory: { programme: null, courses: [] }, personalConstraints: [] }),
     }))
     await screen.findByText(NO_CONVERSATIONS)
@@ -522,9 +520,10 @@ describe('leaving and coming back while an answer is on its way', () => {
     await screen.findByText(PROGRESS)
 
     // Away to the Profile screen and back to a new conversation: the other question is still being answered.
-    await userEvent.click(screen.getByRole('link', { name: 'Profile' }))
+    const tabs = within(screen.getByRole('navigation', { name: 'Main' }))
+    await userEvent.click(tabs.getByRole('link', { name: 'Profile' }))
     await screen.findByRole('heading', { name: 'Your profile' })
-    await userEvent.click(screen.getByRole('link', { name: 'Guidance' }))
+    await userEvent.click(tabs.getByRole('link', { name: 'Assistant' }))
     expect(await screen.findByText(OTHER_CONVERSATION)).toBeInTheDocument()
     // typing waits for nothing; sending waits for the other conversation's answer
     expect(box()).toBeEnabled()
@@ -545,7 +544,7 @@ describe('the answer as it is written (item B4)', () => {
   it('shows each step the server reports, then the answer growing, then replaces it with the stored message', async () => {
     const sse = eventStream()
     let answered = false
-    open('/guidance', {
+    open('/assistant', {
       'GET /api/conversations': () => reply(200, answered ? [conversation(7, 'What goes in a CV?')] : []),
       'POST /api/conversations': () => reply(201, { conversationId: 7, startedAt: at }),
       'GET /api/conversations/7/messages': () => reply(200, answered ? [ask, answer] : []),
@@ -595,7 +594,7 @@ describe('the answer as it is written (item B4)', () => {
     const sse = eventStream()
     const reread = deferred()
     let answered = false
-    open('/guidance', {
+    open('/assistant', {
       'GET /api/conversations': () => reply(200, answered ? [conversation(7, 'What goes in a CV?')] : []),
       'POST /api/conversations': () => reply(201, { conversationId: 7, startedAt: at }),
       'GET /api/conversations/7/messages': () => (answered ? reread.promise : reply(200, [])),
@@ -625,7 +624,7 @@ describe('the answer as it is written (item B4)', () => {
     try {
       const sse = eventStream()
       let answered = false
-      open('/guidance', {
+      open('/assistant', {
         'GET /api/conversations': () => reply(200, answered ? [conversation(7, 'What goes in a CV?')] : []),
         'POST /api/conversations': () => reply(201, { conversationId: 7, startedAt: at }),
         'GET /api/conversations/7/messages': () => reply(200, answered ? [ask, answer] : []),
@@ -649,7 +648,7 @@ describe('the answer as it is written (item B4)', () => {
 
   it("keeps the question in the thread, with the server's words and Try again, when the model fails after the answer began", async () => {
     const sse = eventStream()
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [ask, answer]),
       'POST /api/conversations/2/messages': () => ({ status: 200, stream: sse.stream }),
@@ -681,7 +680,7 @@ describe('the next steps under the latest answer (item A2)', () => {
   ]
 
   it('shows the server\'s buttons under the latest answer only, to modules of the application only', async () => {
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [
         { ...ask, messageId: 1 },
@@ -695,15 +694,15 @@ describe('the next steps under the latest answer (item A2)', () => {
     const links = within(nextSteps).getAllByRole('link')
 
     expect(links.map((link) => link.textContent)).toEqual(['Review my CV for Actuary', 'See my recommendations'])
-    expect(links[0]).toHaveAttribute('href', '/cv-coaching')
-    expect(links[1]).toHaveAttribute('href', '/recommendations')
+    expect(links[0]).toHaveAttribute('href', '/cv')
+    expect(links[1]).toHaveAttribute('href', '/careers')
     expect(screen.queryByText('Older button')).not.toBeInTheDocument()
     expect(screen.queryByText('A place this version does not know')).not.toBeInTheDocument()
     expect(screen.getAllByRole('list', { name: 'Next steps' })).toHaveLength(1)
   })
 
   it('shows none under an answer that has none', async () => {
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [ask, answer]),
     })
@@ -717,7 +716,7 @@ describe('the starter questions of an empty conversation (item P3)', () => {
   const starters = ['What does an Actuary do?', 'How do I show Python on my CV?', 'What skills does a Nurse need?']
 
   it('offers them, and picking one only fills the box: nothing is sent', async () => {
-    open('/guidance', {
+    open('/assistant', {
       'GET /api/conversations': reply(200, []),
       'GET /api/conversations/starters': reply(200, { questions: starters }),
     })
@@ -732,7 +731,7 @@ describe('the starter questions of an empty conversation (item P3)', () => {
   })
 
   it('offers none in a conversation that already has messages, and none when they cannot be fetched', async () => {
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [ask, answer]),
     })
@@ -743,7 +742,7 @@ describe('the starter questions of an empty conversation (item P3)', () => {
 
   // v2 plan 6.9, item 3.2: what the memory job suggested after the last conversation waits for the student's press
   it('shows the greeting and the keep card, and keeps or deletes a suggestion only on a press', async () => {
-    open('/guidance', {
+    open('/assistant', {
       'GET /api/conversations': reply(200, []),
       'GET /api/conversations/starters': reply(200, {
         questions: starters,
@@ -771,7 +770,7 @@ describe('the starter questions of an empty conversation (item P3)', () => {
   })
 
   it('shows the empty-conversation wording alone when the starters fail', async () => {
-    open('/guidance', {
+    open('/assistant', {
       'GET /api/conversations': reply(200, []),
       'GET /api/conversations/starters': reply(500, { detail: 'Something went wrong. Please try again.' }),
     })
@@ -799,7 +798,7 @@ describe('the passage markers in an answer (item T1; Decision 66(f))', () => {
   }
 
   function openCited(message = cited) {
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [ask, message]),
     })
@@ -856,7 +855,7 @@ describe('the passage markers in an answer (item T1; Decision 66(f))', () => {
   it('hides the raw markers while the answer is being written, and shows them as chips when the stored message arrives', async () => {
     const sse = eventStream()
     let answered = false
-    open('/guidance', {
+    open('/assistant', {
       'GET /api/conversations': () => reply(200, answered ? [conversation(7, 'What goes in a CV?')] : []),
       'POST /api/conversations': () => reply(201, { conversationId: 7, startedAt: at }),
       'GET /api/conversations/7/messages': () => reply(200, answered ? [ask, { ...cited, messageId: 2 }] : []),
@@ -906,7 +905,7 @@ describe('follow-up questions and web sources (Decision 92)', () => {
     const gate = deferred()
     const pages = { ...answer, messageId: 4, content: 'One or two pages.' }
     let answered = false
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': () => reply(200, answered
         ? [ask, { ...answer, actions: followUps }, { ...ask, messageId: 3, content: 'How long should my CV be?' }, pages]
@@ -926,7 +925,7 @@ describe('follow-up questions and web sources (Decision 92)', () => {
   })
 
   it('shows no "Tell me more" under an older answer that stored one, since the button is gone', async () => {
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [ask, { ...answer, actions: [{ kind: 'MORE', target: 'MORE', label: 'Tell me more' }] }]),
     })
@@ -936,7 +935,7 @@ describe('follow-up questions and web sources (Decision 92)', () => {
   })
 
   it('draws the web band where the server put "From the web", and lists each web page with its site, its link and the day it was read', async () => {
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
       'GET /api/conversations/2/messages': reply(200, [ask, webAnswer]),
     })
@@ -967,7 +966,7 @@ describe('follow-up questions and web sources (Decision 92)', () => {
   it('drops what was streamed before a tool call, and hides the closing follow-up list while the answer is written', async () => {
     const sse = eventStream()
     let answered = false
-    open('/guidance', {
+    open('/assistant', {
       'GET /api/conversations': () => reply(200, answered ? [conversation(7, 'What goes in a CV?')] : []),
       'POST /api/conversations': () => reply(201, { conversationId: 7, startedAt: at }),
       'GET /api/conversations/7/messages': () => reply(200, answered ? [ask, answer] : []),

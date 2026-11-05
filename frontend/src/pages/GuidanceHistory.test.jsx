@@ -60,7 +60,7 @@ const column = () => screen.getByRole('complementary', { name: 'Conversations' }
 
 describe('the history (T-29)', () => {
   it('groups the conversations as Today, Yesterday, Earlier this week and by month, newest first, and marks the open one', async () => {
-    open('/guidance/2', {})
+    open('/assistant/2', {})
     const history = within(column())
     await history.findByRole('link', { name: 'What goes in a CV?' })
 
@@ -72,12 +72,12 @@ describe('the history (T-29)', () => {
     expect(linksIn('Earlier this week')).toEqual(['Interview questions'])
     expect(linksIn('October 2026')).toEqual(['Which course for data work?'])
     expect(history.getByRole('link', { name: 'What goes in a CV?' })).toHaveAttribute('aria-current', 'page')
-    expect(history.getByRole('link', { name: 'Choosing a career' })).toHaveAttribute('href', '/guidance/1')
+    expect(history.getByRole('link', { name: 'Choosing a career' })).toHaveAttribute('href', '/assistant/1')
   })
 
   it('searches the titles without case or accents, and says when nothing matches', async () => {
     const user = userEvent.setup()
-    open('/guidance/2', {})
+    open('/assistant/2', {})
     const history = within(column())
     await history.findByRole('link', { name: 'What goes in a CV?' })
 
@@ -99,7 +99,7 @@ describe('the history (T-29)', () => {
   it("renames a conversation from its own row's menu, not the open one", async () => {
     const user = userEvent.setup()
     let titles = CONVERSATIONS
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': () => reply(200, titles),
       'PUT /api/conversations/1/title': () => {
         titles = titles.map((item) => (item.conversationId === 1 ? { ...item, title: 'Picking a path' } : item))
@@ -127,7 +127,7 @@ describe('the history (T-29)', () => {
   it('asks before deleting another conversation, deletes only that one, and stays where it was (T-11)', async () => {
     const user = userEvent.setup()
     let titles = CONVERSATIONS
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': () => reply(200, titles),
       'DELETE /api/conversations/4': () => {
         titles = titles.filter((item) => item.conversationId !== 4)
@@ -160,7 +160,7 @@ describe('the history (T-29)', () => {
   it('leaves the conversation for a new one when the open conversation is deleted from its row', async () => {
     const user = userEvent.setup()
     let titles = CONVERSATIONS
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': () => reply(200, titles),
       'DELETE /api/conversations/2': () => {
         titles = titles.filter((item) => item.conversationId !== 2)
@@ -179,7 +179,7 @@ describe('the history (T-29)', () => {
 
   it('opens the same content in a drawer on a phone, which closes when a conversation is chosen', async () => {
     const user = userEvent.setup()
-    open('/guidance/2', { 'GET /api/conversations/1/messages': reply(200, [ask, answer]) })
+    open('/assistant/2', { 'GET /api/conversations/1/messages': reply(200, [ask, answer]) })
     await within(column()).findByRole('link', { name: 'Choosing a career' })
 
     const opener = screen.getByRole('button', { name: 'Open your conversations' })
@@ -197,7 +197,7 @@ describe('the history (T-29)', () => {
 
   it('closes the drawer on Escape, and lets the column be hidden and shown from 1024 px', async () => {
     const user = userEvent.setup()
-    open('/guidance/2', {})
+    open('/assistant/2', {})
     await within(column()).findByRole('link', { name: 'Choosing a career' })
 
     await user.click(screen.getByRole('button', { name: 'Open your conversations' }))
@@ -216,13 +216,13 @@ describe('the history (T-29)', () => {
   })
 
   it("names the conversation in its bar, with a new conversation beside it; a new one is headed by the tab's name", async () => {
-    open('/guidance/2', {})
+    open('/assistant/2', {})
     expect(await screen.findByRole('heading', { level: 1, name: 'What goes in a CV?' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'New conversation' })).toHaveAttribute('href', '/guidance')
+    expect(screen.getByRole('link', { name: 'New conversation' })).toHaveAttribute('href', '/assistant')
   })
 
   it('shows the assistant as the heading of a conversation not begun, and says so when the student has none', async () => {
-    open('/guidance', { 'GET /api/conversations': reply(200, []) })
+    open('/assistant', { 'GET /api/conversations': reply(200, []) })
     expect(await screen.findByRole('heading', { level: 1, name: ASSISTANT_TITLE })).toBeInTheDocument()
     expect(await within(column()).findByText('No conversations yet.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'More for this conversation' })).not.toBeInTheDocument()

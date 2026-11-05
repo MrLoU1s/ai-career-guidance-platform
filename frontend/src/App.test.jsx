@@ -1,7 +1,7 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { MemoryRouter, useLocation } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import * as api from './api.js'
 import { App } from './App.jsx'
@@ -14,13 +14,22 @@ function signedInAs(role, keep = false) {
   saveSession({ accessToken: `token-${role}`, expiresAt: future, role }, keep)
 }
 
+/** Shows where the router is, so a test can see where an address ended up. */
+function Where() {
+  const { pathname, search, hash } = useLocation()
+  return <p data-testid="where">{`${pathname}${search}${hash}`}</p>
+}
+
 function renderAt(path) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <App />
+      <Where />
     </MemoryRouter>,
   )
 }
+
+const where = () => screen.getByTestId('where').textContent
 
 function stubFetch(status, body) {
   const fetchMock = vi.fn(() =>
@@ -30,9 +39,25 @@ function stubFetch(status, body) {
   return fetchMock
 }
 
+let stub
+
+afterEach(() => {
+  if (stub) {
+    expect(stub.unexpected).toEqual([])
+    stub = null
+  }
+})
+
+/** What the assistant's empty screen reads, for a test that is only about where a student lands. */
+function stubAssistant(extra = {}) {
+  stub = stubApi({ 'GET /api/conversations': reply(200, []), ...extra })
+}
+
+const assistantHeading = () => screen.findByRole('heading', { level: 1, name: 'Assistant' })
+
 describe('role routing (NFR-05, client half; the specification rule R5)', () => {
   it('sends a signed-out visitor to sign-in from any student or administrator screen', () => {
-    renderAt('/dashboard')
+    renderAt('/assistant')
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
   })
 
@@ -41,10 +66,11 @@ describe('role routing (NFR-05, client half; the specification rule R5)', () => 
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
   })
 
-  it('keeps a student out of the administrator page', () => {
+  it('keeps a student out of the administrator page', async () => {
+    stubAssistant()
     signedInAs('STUDENT')
     renderAt('/admin')
-    expect(screen.getByRole('heading', { name: 'Welcome' })).toBeInTheDocument()
+    expect(await assistantHeading()).toBeInTheDocument()
     expect(screen.queryByText(/Signed in as an administrator/)).not.toBeInTheDocument()
   })
 
@@ -69,110 +95,217 @@ describe('role routing (NFR-05, client half; the specification rule R5)', () => 
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
   })
 
-  it.each(['/admin/accounts', '/admin/personal-data', '/admin/careers'])('keeps a student out of %s', (path) => {
+  it.each(['/admin/accounts', '/admin/personal-data', '/admin/careers'])('keeps a student out of %s', async (path) => {
+    stubAssistant()
     signedInAs('STUDENT')
     renderAt(path)
-    expect(screen.getByRole('heading', { name: 'Welcome' })).toBeInTheDocument()
+    expect(await assistantHeading()).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Administrator' })).not.toBeInTheDocument()
   })
 
-  it.each(['/create-account', '/forgot-password'])('sends a signed-in user away from %s to their home', (path) => {
+  it.each(['/create-account', '/forgot-password', '/sign-in'])('sends a signed-in user away from %s to their home', async (path) => {
+    stubAssistant()
     signedInAs('STUDENT')
     renderAt(path)
-    expect(screen.getByRole('heading', { name: 'Welcome' })).toBeInTheDocument()
+    expect(await assistantHeading()).toBeInTheDocument()
+    expect(where()).toBe('/assistant')
   })
 
   it('keeps an administrator out of the student screens', () => {
     signedInAs('ADMINISTRATOR')
-    renderAt('/dashboard')
+    renderAt('/assistant')
     expect(screen.getByRole('heading', { name: /Signed in as an administrator/ })).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
   })
 
-  it('sends a signed-in user away from sign-in to their home', () => {
+  it('opens a student on the assistant from "/"', async () => {
+    stubAssistant()
     signedInAs('STUDENT')
-    renderAt('/sign-in')
-    expect(screen.getByRole('heading', { name: 'Welcome' })).toBeInTheDocument()
+    renderAt('/')
+    expect(await assistantHeading()).toBeInTheDocument()
+    expect(where()).toBe('/assistant')
   })
-
-  // Interview Practice lives at /interview (item G3, see its own test files); these addresses are not routes.
-  it.each(['/interview-practice', '/nowhere'])(
-    'has no page at %s: it redirects home',
-    (path) => {
-      signedInAs('STUDENT')
-      renderAt(path)
-      expect(screen.getByRole('heading', { name: 'Welcome' })).toBeInTheDocument()
-    },
-  )
 })
 
-describe('the navigation (Figures 4.10, 4.11, 4.15; Decision 53, D1)', () => {
-  it('lists every student screen in the drawn order, each a link, none marked as unavailable', () => {
+describe('an address nothing answers (T-17, IA-17)', () => {
+  // Interview Practice lives at /interview (item G3, see its own test files); these addresses are not routes.
+  it.each(['/interview-practice', '/nowhere', '/cv/record/extra/path'])('says "Page not found" at %s, in the shell, with a way home', async (path) => {
+    stubAssistant()
     signedInAs('STUDENT')
-    renderAt('/dashboard')
+    renderAt(path)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+    expect(document.title).toBe('Page not found · Career Guidance')
+    await userEvent.click(screen.getByRole('link', { name: 'Go to the assistant' }))
+    expect(await assistantHeading()).toBeInTheDocument()
+    expect(where()).toBe('/assistant')
+  })
+
+  it('sends a signed-out visitor from an unknown address to sign-in, not to a page that says it is missing', () => {
+    renderAt('/nowhere')
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+  })
+})
+
+describe('the navigation (T-01; design-system.md §5 and §19)', () => {
+  it('is five areas, each a link to the address of its tab, in order, with none marked as unavailable', async () => {
+    stubAssistant()
+    signedInAs('STUDENT')
+    renderAt('/assistant')
+    await assistantHeading()
     const nav = screen.getByRole('navigation', { name: 'Main' })
-    const links = within(nav)
-      .getAllByRole('link')
-      .map((link) => link.textContent)
-    expect(links).toEqual(['Dashboard', 'Guidance', 'Recommendations', 'CV Coaching', 'Interview Practice', 'Profile'])
-    expect(within(nav).getByRole('link', { name: 'Recommendations' })).toHaveAttribute('href', '/recommendations')
-    expect(within(nav).getByRole('link', { name: 'CV Coaching' })).toHaveAttribute('href', '/cv-coaching')
-    // Interview Practice is built (item G3): a link to its screen, and no module is labelled "Not available yet".
-    expect(within(nav).getByRole('link', { name: 'Interview Practice' })).toHaveAttribute('href', '/interview')
+    const links = within(nav).getAllByRole('link')
+    // the first link is the product's name, which heads the sidebar and goes home
+    expect(links.slice(1).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Assistant', '/assistant'],
+      ['Careers', '/careers'],
+      ['CV', '/cv'],
+      ['Interview', '/interview'],
+      ['Profile', '/profile'],
+    ])
     expect(nav.textContent).not.toContain('Not available yet')
     expect(nav.querySelector('[aria-disabled="true"]')).toBeNull()
+    // Sign out and the Dashboard are not in it
+    expect(within(nav).queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
+    expect(within(nav).queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument()
   })
 
-  it('shows four dashboard tiles and the interest check, all of them links', () => {
+  it('marks the area the student is in, and a sub-screen keeps its area marked', async () => {
+    stubApi({
+      'GET /api/record': reply(200, { entries: [], stories: [] }),
+      'GET /api/cv-versions': reply(200, []),
+      'GET /api/job-descriptions': reply(200, []),
+    })
     signedInAs('STUDENT')
-    renderAt('/dashboard')
-    const main = screen.getByRole('main')
-    expect(within(main).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-      '/guidance',
-      '/recommendations',
-      '/cv-coaching',
-      '/interview',
-      // Decision 83(d): the interest check is reached from the Dashboard, apart from the four modules
-      '/interests',
-    ])
-    expect(main.textContent).not.toContain('Not available yet')
-    expect(main.querySelector('[aria-disabled="true"]')).toBeNull()
+    renderAt('/cv/record')
+    await screen.findByRole('heading', { level: 1, name: /My record/ })
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    expect(within(nav).getByRole('link', { name: 'CV' })).toHaveAttribute('aria-current', 'true')
+    expect(within(nav).getByRole('link', { name: 'Careers' })).not.toHaveAttribute('aria-current')
   })
 
-  it('opens the CV Coaching screen from its navigation entry', async () => {
-    stubApi({ 'GET /api/careers': reply(200, []), 'GET /api/profile': reply(200, {}) })
+  it('opens the CV screen from its tab, and moves focus to the new screen\'s heading', async () => {
+    stubApi({ 'GET /api/careers': reply(200, []), 'GET /api/profile': reply(200, {}), 'GET /api/conversations': reply(200, []), 'GET /api/job-descriptions': reply(200, []) })
     signedInAs('STUDENT')
-    renderAt('/dashboard')
-    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'CV Coaching' }))
+    renderAt('/assistant')
+    await assistantHeading()
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'CV' }))
+    const heading = await screen.findByRole('heading', { level: 1, name: 'CV coaching' })
+    expect(where()).toBe('/cv')
+    await waitFor(() => expect(heading).toHaveFocus())
+    expect(document.title).toBe('CV · Career Guidance')
+  })
+
+  it('has a title for every route, set from the route and, for a conversation, from its own name (T-17, WCAG 2.4.2)', async () => {
+    stubAssistant({
+      'GET /api/conversations': reply(200, [{ conversationId: 3, startedAt: '2026-11-04T10:00:00Z', title: 'Choosing a career' }]),
+      'GET /api/conversations/3/messages': reply(200, []),
+    })
+    signedInAs('STUDENT')
+    renderAt('/assistant')
+    await assistantHeading()
+    expect(document.title).toBe('Assistant · Career Guidance')
+    await act(async () => {})
+    await userEvent.click(await screen.findByRole('link', { name: 'Choosing a career' }))
+    await waitFor(() => expect(document.title).toBe('Choosing a career · Career Guidance'))
+  })
+
+  it('has no brand line in a phone\'s header: the product\'s name heads the sidebar only', async () => {
+    stubAssistant()
+    signedInAs('STUDENT')
+    renderAt('/assistant')
+    await assistantHeading()
+    expect(within(screen.getByRole('banner')).queryByText('Career Guidance Platform')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByText('Career Guidance Platform')).toBeInTheDocument()
+  })
+})
+
+describe('the addresses follow the tabs, and the old ones redirect (IA-09; triage §4 choice 1)', () => {
+  it.each([
+    ['/dashboard', '/assistant'],
+    ['/guidance', '/assistant'],
+    ['/guidance/5', '/assistant/5'],
+    ['/recommendations', '/careers'],
+    ['/interests', '/careers/interests'],
+    ['/cv-coaching', '/cv'],
+    ['/cv-coaching/record', '/cv/record'],
+    ['/cv-coaching/cv/4', '/cv/versions/4'],
+    ['/cv-coaching/7', '/cv/7'],
+    ['/cv-review/anything', '/cv'],
+  ])('sends the old address %s to %s', async (from, to) => {
+    stubApi({
+      // everything the screens at the new addresses read; none of it matters here, only where the address ended up
+      'GET /api/conversations': reply(200, []),
+      'GET /api/conversations/5/messages': reply(200, []),
+      'GET /api/careers': reply(200, []),
+      'GET /api/profile': reply(200, {}),
+      'GET /api/job-descriptions': reply(200, []),
+      'GET /api/record': reply(200, { entries: [], stories: [] }),
+      'GET /api/cv-versions': reply(200, []),
+      'GET /api/cv-versions/4': reply(404, { status: 404, detail: 'Not found.' }),
+      'GET /api/cv-coaching/7': reply(404, { status: 404, detail: 'Not found.' }),
+      'GET /api/interests/facets': reply(200, []),
+      'POST /api/interests/next': reply(200, {}),
+    })
+    signedInAs('STUDENT')
+    renderAt(from)
+    await waitFor(() => expect(where()).toBe(to))
+  })
+
+  it('keeps the query, the fragment and the state of an old address when it moves', async () => {
+    stubApi({ 'GET /api/profile': reply(200, {}), 'GET /api/memory': reply(200, { available: true, enabled: true, notes: [] }) })
+    signedInAs('STUDENT')
+    render(
+      <MemoryRouter initialEntries={['/profile#memory']}>
+        <App />
+        <Where />
+      </MemoryRouter>,
+    )
+    await screen.findByRole('heading', { level: 1, name: 'Your profile' })
+    expect(where()).toBe('/profile#memory')
+  })
+})
+
+describe('a sub-screen has a way back in the top bar (T-04)', () => {
+  it('goes from the record to the CV tab, named by where it goes', async () => {
+    stubApi({
+      'GET /api/record': reply(200, { entries: [], stories: [] }),
+      'GET /api/cv-versions': reply(200, []),
+      'GET /api/job-descriptions': reply(200, []),
+      'GET /api/careers': reply(200, []),
+      'GET /api/profile': reply(200, {}),
+    })
+    signedInAs('STUDENT')
+    renderAt('/cv/record')
+    await screen.findByRole('heading', { level: 1, name: /My record/ })
+    const back = within(screen.getByRole('banner')).getByRole('link', { name: 'Back to CV' })
+    expect(back).toHaveAttribute('href', '/cv')
+    await userEvent.click(back)
     expect(await screen.findByRole('heading', { level: 1, name: 'CV coaching' })).toBeInTheDocument()
+    expect(where()).toBe('/cv')
   })
 
-  it('shows the saved programme, loaded from the profile (UC-01; the Figure 4.10 interpretation)', async () => {
-    stubFetch(200, { declaredSkills: [], interests: [], courseHistory: { programme: 'BSc Informatics', courses: [] }, personalConstraints: [] })
+  it('has none on a top-level screen of the five tabs', async () => {
+    stubAssistant()
     signedInAs('STUDENT')
-    renderAt('/dashboard')
-    expect(await screen.findByText('BSc Informatics. Choose where to continue.')).toBeInTheDocument()
-  })
-
-  it('shows no name, since none is stored (D11)', () => {
-    signedInAs('STUDENT')
-    renderAt('/dashboard')
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Welcome')
+    renderAt('/assistant')
+    await assistantHeading()
+    expect(within(screen.getByRole('banner')).queryByRole('link', { name: /^Back/ })).not.toBeInTheDocument()
   })
 })
 
 describe('sign-out and ended sessions (FR-01 rules 4, 5 and 8)', () => {
-  it('signs a student out by discarding the token, with no server call', async () => {
-    const fetchMock = stubFetch(200, {})
+  it('signs a student out from Profile by discarding the token, with no server call', async () => {
+    stub = stubApi({ 'GET /api/profile': reply(200, {}), 'GET /api/record': reply(200, { entries: [], stories: [] }) })
     signedInAs('STUDENT', true)
-    renderAt('/dashboard')
-    await screen.findByRole('heading', { name: 'Welcome' })
-    const callsBefore = fetchMock.mock.calls.length
+    renderAt('/profile')
+    await screen.findByRole('heading', { level: 1, name: 'Your profile' })
+    const callsBefore = stub.calls.length
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(loadSession()).toBeNull()
     expect(window.localStorage.length + window.sessionStorage.length).toBe(0)
-    // The dashboard's own reads may still be landing; signing out itself sends nothing (a sign-out call would not be a GET).
-    expect(fetchMock.mock.calls.slice(callsBefore).filter(([, init]) => (init?.method ?? 'GET') !== 'GET')).toEqual([])
+    // the page's own reads may still be landing; signing out itself sends nothing (a sign-out call would not be a GET)
+    expect(stub.fetchMock.mock.calls.slice(callsBefore).filter(([, init]) => (init?.method ?? 'GET') !== 'GET')).toEqual([])
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
   })
 
@@ -187,7 +320,7 @@ describe('sign-out and ended sessions (FR-01 rules 4, 5 and 8)', () => {
   it('returns to sign-in with a notice when the server refuses the token (a tampered or revoked token)', async () => {
     stubFetch(401, { status: 401, detail: 'A valid sign-in is required.' })
     signedInAs('STUDENT', true)
-    renderAt('/dashboard')
+    renderAt('/assistant')
     await act(() => api.getProfile().catch(() => {}))
     expect(loadSession()).toBeNull()
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()

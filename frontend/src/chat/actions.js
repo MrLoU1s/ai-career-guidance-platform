@@ -3,12 +3,12 @@
 // to a module of this application. A button this list does not know is not shown.
 
 const MODULES = {
-  RECOMMENDATIONS: '/recommendations',
-  CV_REVIEW: '/cv-coaching',
+  RECOMMENDATIONS: '/careers',
+  CV_REVIEW: '/cv',
   INTERVIEW: '/interview',
   PROFILE: '/profile',
   // The interest check (Decision 83): a screen of its own, opened from the exploration conversation.
-  INTERESTS: '/interests',
+  INTERESTS: '/careers/interests',
 }
 
 /** The modules that take a career with them, in router state. */
@@ -31,8 +31,8 @@ export function destinationOf(action, where = {}) {
   if (action.target === 'INTERESTS') {
     const conversationId = where.conversationId ?? null
     return conversationId === null
-      ? { to, state: { back: '/dashboard', done: '/recommendations' } }
-      : { to, state: { conversationId, back: `/guidance/${conversationId}`, done: `/guidance/${conversationId}` } }
+      ? { to, state: { back: '/assistant', done: '/careers' } }
+      : { to, state: { conversationId, back: `/assistant/${conversationId}`, done: `/assistant/${conversationId}` } }
   }
   return TAKES_A_CAREER.has(action.target) && action.careerId ? { to, state: { careerId: action.careerId } } : { to }
 }

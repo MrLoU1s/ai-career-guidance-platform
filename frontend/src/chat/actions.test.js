@@ -4,7 +4,7 @@ import { destinationOf } from './actions.js'
 
 describe('where a next-step button may go (item A2)', () => {
   it('goes to a module of the application by name, never by an address from the server', () => {
-    expect(destinationOf({ kind: 'OPEN', target: 'RECOMMENDATIONS', label: 'See my recommendations' })).toEqual({ to: '/recommendations' })
+    expect(destinationOf({ kind: 'OPEN', target: 'RECOMMENDATIONS', label: 'See my recommendations' })).toEqual({ to: '/careers' })
     expect(destinationOf({ kind: 'OPEN', target: 'PROFILE', label: 'Open my profile' })).toEqual({ to: '/profile' })
     expect(destinationOf({ kind: 'OPEN', target: 'https://example.com', label: 'x' })).toBeNull()
     expect(destinationOf({ kind: 'OPEN', target: '__proto__', label: 'x' })).toBeNull()
@@ -13,10 +13,10 @@ describe('where a next-step button may go (item A2)', () => {
 
   it('carries the career into CV coaching in router state, not in the address', () => {
     expect(destinationOf({ kind: 'OPEN', target: 'CV_REVIEW', label: 'Review my CV for Actuary', careerId: 'C014' })).toEqual({
-      to: '/cv-coaching',
+      to: '/cv',
       state: { careerId: 'C014' },
     })
-    expect(destinationOf({ kind: 'OPEN', target: 'CV_REVIEW', label: 'Review my CV' })).toEqual({ to: '/cv-coaching' })
+    expect(destinationOf({ kind: 'OPEN', target: 'CV_REVIEW', label: 'Review my CV' })).toEqual({ to: '/cv' })
   })
 
   it('carries the career into interview practice the same way, and opens it with none when there is none', () => {

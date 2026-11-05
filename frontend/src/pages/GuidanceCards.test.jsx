@@ -61,7 +61,7 @@ describe('cards, choices and a profile change on offer (items A1, A3, U4)', () =
       { rank: 1, careerId: 'C014', title: 'Actuary', industry: 'Finance', description: 'Assesses risk.', requiredSkills: ['Mathematics'], entryRoutes: 'A degree.', routeNotes: [] },
       { rank: 2, careerId: 'C001', title: 'Software Engineer', industry: 'ICT', description: 'Builds software.', requiredSkills: ['Programming'], entryRoutes: 'A degree.', routeNotes: [] },
     ]
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'Show my recommendations')]),
       'GET /api/conversations/2/messages': reply(200, [
         asked('Show my recommendations'),
@@ -78,11 +78,11 @@ describe('cards, choices and a profile change on offer (items A1, A3, U4)', () =
     expect(card.textContent).not.toMatch(/score|percent|%|match|fit/i)
     await user.click(within(card).getByText('Actuary'))
     expect(await within(card).findByText('Assesses risk.')).toBeVisible()
-    expect(within(card).getAllByRole('link', { name: 'Coach my CV for this career' })[0]).toHaveAttribute('href', '/cv-coaching')
+    expect(within(card).getAllByRole('link', { name: 'Coach my CV for this career' })[0]).toHaveAttribute('href', '/cv')
   })
 
   it('offers a profile change as Add and No thanks, and saves nothing until Add is pressed', async () => {
-    open('/guidance/2', routesWithOffer({
+    open('/assistant/2', routesWithOffer({
       'GET /api/profile': reply(200, profile),
       'PUT /api/profile': reply(200, { ...profile, declaredSkills: ['Writing', 'Programming'] }),
     }))
@@ -102,7 +102,7 @@ describe('cards, choices and a profile change on offer (items A1, A3, U4)', () =
   })
 
   it('leaves the profile alone when the student says no', async () => {
-    open('/guidance/2', routesWithOffer())
+    open('/assistant/2', routesWithOffer())
     const user = userEvent.setup()
 
     await user.click(await screen.findByRole('button', { name: 'No thanks' }))
@@ -113,7 +113,7 @@ describe('cards, choices and a profile change on offer (items A1, A3, U4)', () =
   })
 
   it('shows the refusal of the profile endpoint and keeps the offer open when the change cannot be saved', async () => {
-    open('/guidance/2', routesWithOffer({
+    open('/assistant/2', routesWithOffer({
       'GET /api/profile': reply(200, profile),
       'PUT /api/profile': reply(400, { detail: 'At most 8 skills.' }),
     }))
@@ -134,7 +134,7 @@ describe('cards, choices and a profile change on offer (items A1, A3, U4)', () =
         { kind: 'ASK', target: 'ASK', label: 'Software Engineer', careerId: 'C001' },
       ],
     })
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'What do I need to study?')]),
       'GET /api/conversations/2/messages': () =>
         reply(
@@ -167,7 +167,7 @@ describe('cards, choices and a profile change on offer (items A1, A3, U4)', () =
         { kind: 'SAY', target: 'SAY', label: 'Stop setting up my profile' },
       ],
     })
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'BBIT')]),
       'GET /api/conversations/2/messages': reply(200, [step]),
       'POST /api/conversations/2/messages': () => gate.promise,
@@ -185,7 +185,7 @@ describe('cards, choices and a profile change on offer (items A1, A3, U4)', () =
     const begin = assistant('Let us set up your profile. Which degree programme are you studying?', {
       actions: [{ kind: 'START', target: 'EXPLORATION', label: 'Help me work out what I want to do' }],
     })
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'x')]),
       'GET /api/conversations/2/messages': reply(200, [begin]),
       'POST /api/conversations': reply(201, { conversationId: 9, startedAt: at, title: null }),
@@ -201,7 +201,7 @@ describe('cards, choices and a profile change on offer (items A1, A3, U4)', () =
 
   it('opens a conversation about a coaching run from "Discuss this coaching" (item J4; Decision 98)', async () => {
     const run = { coachingRunId: 7, createdAt: at, status: 'DONE', career: null, jobTitle: 'Junior analyst', parts: {} }
-    open('/cv-coaching/7', {
+    open('/cv/7', {
       'GET /api/cv-coaching/7': reply(200, run),
       'POST /api/conversations': reply(201, { conversationId: 9, startedAt: at, title: null }),
       'GET /api/conversations': reply(200, [conversation(9)]),
@@ -216,7 +216,7 @@ describe('cards, choices and a profile change on offer (items A1, A3, U4)', () =
   })
 
   it('does not follow a START button for a flow it does not know', async () => {
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2, 'x')]),
       'GET /api/conversations/2/messages': reply(200, [
         assistant('Hello.', { actions: [{ kind: 'START', target: 'DELETE_EVERYTHING', label: 'Do it' }] }),

@@ -19,6 +19,8 @@ import { useRef } from 'react'
 export function SegmentedControl({ label, options, value, onChange, kind = 'choice', idPrefix, panelId, disabled = false, className = '' }) {
   const track = useRef(null)
   const views = kind === 'views'
+  // with nothing chosen yet (a line the student has not decided) the first segment is the one Tab stop, so the control can still be reached
+  const anyChosen = options.some((option) => option.value === value)
 
   function move(event, index) {
     const keys = { ArrowRight: index + 1, ArrowDown: index + 1, ArrowLeft: index - 1, ArrowUp: index - 1, Home: 0, End: options.length - 1 }
@@ -49,7 +51,7 @@ export function SegmentedControl({ label, options, value, onChange, kind = 'choi
             aria-selected={views ? chosen : undefined}
             aria-checked={views ? undefined : chosen}
             aria-controls={views && panelId ? panelId(option.value) : undefined}
-            tabIndex={chosen ? 0 : -1}
+            tabIndex={chosen || (!anyChosen && index === 0) ? 0 : -1}
             disabled={disabled}
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => move(event, index)}

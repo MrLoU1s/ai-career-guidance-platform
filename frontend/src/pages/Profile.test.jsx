@@ -37,7 +37,8 @@ function open(...responses) {
 }
 
 const group = (name) => screen.getByRole('region', { name })
-const save = () => userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+// each section saves on its own (T-14): its own button, named for what it saves
+const save = (name = 'Save skills') => userEvent.click(screen.getByRole('button', { name }))
 const problem = (errors) => respond(400, { status: 400, detail: 'One or more fields are invalid.', errors })
 
 async function addTo(name, label, text) {
@@ -102,35 +103,48 @@ describe('the Profile screen (FR-02, UC-02; Figure 4.15)', () => {
     expect(within(group('Declared skills')).getByText('Excel dashboards')).toBeInTheDocument()
   })
 
-  it('saves exactly the four groups, with the ticked ids, and announces it', async () => {
-    const fetchMock = open(respond(200, EMPTY_PROFILE), respond(200, SAVED_PROFILE))
+  it('saves a section on its own, with the others as they were last saved, and says Saved in its place', async () => {
+    const fetchMock = open(
+      respond(200, EMPTY_PROFILE),
+      respond(200, { ...EMPTY_PROFILE, declaredSkills: ['SQL'] }),
+      respond(200, { ...EMPTY_PROFILE, declaredSkills: ['SQL'], courseHistory: { programme: 'BBIT', courses: [] } }),
+    )
     await screen.findByRole('heading', { name: 'Your profile' })
     await addTo('Declared skills', 'Add a skill', 'SQL')
     await userEvent.type(screen.getByLabelText('Programme'), 'BBIT')
-    await userEvent.click(screen.getByLabelText(ROUTE_PREFERENCES[1].label))
-    await save()
-    expect(await screen.findByText('Profile saved.')).toBeInTheDocument()
+    await save('Save skills')
+    expect(await within(group('Declared skills')).findByText('Saved')).toBeInTheDocument()
     const [url, init] = fetchMock.mock.calls[1]
     expect(url).toBe('/api/profile')
     expect(init.method).toBe('PUT')
     const body = bodyOf(fetchMock, 1)
     expect(Object.keys(body).sort()).toEqual(['aspiration', 'courseHistory', 'declaredSkills', 'interests', 'personalConstraints'])
-    expect(Object.keys(body.courseHistory).sort()).toEqual(['courses', 'programme'])
+    // the programme is typed but belongs to another section, which has not been saved: it is neither sent nor lost
     expect(body).toEqual({
       declaredSkills: ['SQL'],
       interests: [],
-      courseHistory: { programme: 'BBIT', courses: [] },
-      personalConstraints: ['avoid-exam'],
+      courseHistory: { programme: '', courses: [] },
+      personalConstraints: [],
       aspiration: '',
     })
+    expect(screen.getByLabelText('Programme')).toHaveValue('BBIT')
+    expect(within(group('Course history')).queryByText('Saved')).not.toBeInTheDocument()
+
+    await save('Save course history')
+    expect(await within(group('Course history')).findByText('Saved')).toBeInTheDocument()
+    expect(bodyOf(fetchMock, 2).declaredSkills).toEqual(['SQL'])
+    expect(bodyOf(fetchMock, 2).courseHistory).toEqual({ programme: 'BBIT', courses: [] })
+    // an edit takes the word back
+    await addTo('Course history', 'Add a course name', 'Databases')
+    expect(within(group('Course history')).queryByText('Saved')).not.toBeInTheDocument()
   })
 
   it('saves a partial profile: only a tick, nothing else', async () => {
     const fetchMock = open(respond(200, EMPTY_PROFILE), respond(200, { ...EMPTY_PROFILE, personalConstraints: ['avoid-exam'] }))
     await screen.findByRole('heading', { name: 'Your profile' })
     await userEvent.click(screen.getByLabelText(ROUTE_PREFERENCES[1].label))
-    await save()
-    expect(await screen.findByText('Profile saved.')).toBeInTheDocument()
+    await save('Save preferences')
+    expect(await within(group('Personal constraints')).findByText('Saved')).toBeInTheDocument()
     expect(bodyOf(fetchMock, 1)).toEqual({
       declaredSkills: [],
       interests: [],
@@ -153,13 +167,13 @@ describe('the Profile screen (FR-02, UC-02; Figure 4.15)', () => {
     expect(screen.getByText(new RegExp(`Up to ${LIMITS.maxAspirationLength} characters`))).toBeInTheDocument()
 
     await userEvent.type(box, ' and data')
-    await save()
-    expect(await screen.findByText('Profile saved.')).toBeInTheDocument()
+    await save('Save what you enjoy')
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
     expect(bodyOf(fetchMock, 1).aspiration).toBe('I love wildlife and data')
 
     await userEvent.clear(screen.getByLabelText(ASPIRATION_TITLE))
-    await save()
-    await screen.findByText('Profile saved.')
+    await save('Save what you enjoy')
+    await screen.findByText('Saved')
     expect(bodyOf(fetchMock, 2).aspiration).toBe('')
   })
 
@@ -167,7 +181,7 @@ describe('the Profile screen (FR-02, UC-02; Figure 4.15)', () => {
     open(respond(200, EMPTY_PROFILE), problem([{ field: 'aspiration', message: `at most ${LIMITS.maxAspirationLength} characters` }]))
     await screen.findByRole('heading', { name: 'Your profile' })
     await userEvent.type(screen.getByLabelText(ASPIRATION_TITLE), 'wildlife')
-    await save()
+    await save('Save what you enjoy')
     expect(await screen.findByText(`at most ${LIMITS.maxAspirationLength} characters`)).toBeInTheDocument()
     expect(screen.getByLabelText(ASPIRATION_TITLE)).toHaveValue('wildlife')
   })
@@ -181,9 +195,9 @@ describe('the Profile screen (FR-02, UC-02; Figure 4.15)', () => {
     await screen.findByRole('heading', { name: 'Your profile' })
     await addTo('Declared skills', 'Add a skill', 'SQL')
     await addTo('Declared skills', 'Add a skill', tooLong)
-    await save()
+    await save('Save skills')
     expect(await screen.findByText(`“${'x'.repeat(30)}…”: at most 30 characters`)).toBeInTheDocument()
-    expect(screen.queryByText('Profile saved.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument()
     expect(within(group('Declared skills')).getAllByRole('listitem')).toHaveLength(2) // nothing lost
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
@@ -204,7 +218,7 @@ describe('the Profile screen (FR-02, UC-02; Figure 4.15)', () => {
     open(respond(200, EMPTY_PROFILE), problem([{ field: 'courseHistory.programme', message: 'at most 80 characters' }]))
     await screen.findByRole('heading', { name: 'Your profile' })
     await userEvent.type(screen.getByLabelText('Programme'), 'p'.repeat(81))
-    await save()
+    await save('Save course history')
     expect(await screen.findByText('at most 80 characters')).toBeInTheDocument()
     expect(screen.getByLabelText('Programme')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByLabelText('Programme')).toHaveValue('p'.repeat(81))
@@ -220,7 +234,7 @@ describe('the Profile screen (FR-02, UC-02; Figure 4.15)', () => {
       ]),
     )
     await screen.findByRole('heading', { name: 'Your profile' })
-    await save()
+    await save('Save skills')
     expect(await within(group('Declared skills')).findByText(/must not be empty/)).toBeInTheDocument()
     expect(within(group('Interests')).getByText('at most 5 entries')).toBeInTheDocument()
     expect(within(group('Course history')).getByText(/at most 40 characters/)).toBeInTheDocument()
@@ -235,7 +249,7 @@ describe('the Profile screen (FR-02, UC-02; Figure 4.15)', () => {
       ]),
     )
     await screen.findByRole('heading', { name: 'Your profile' })
-    await save()
+    await save('Save interests')
     expect(await screen.findByText('somethingElse: is not allowed')).toBeInTheDocument()
     await addTo('Interests', 'Add an interest', 'Teaching others')
     expect(within(group('Interests')).queryByText('at most 5 entries')).not.toBeInTheDocument()

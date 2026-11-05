@@ -8,6 +8,7 @@ import { saveSession } from '../auth/session.js'
 import {
   ACTIVITY_LEAD,
   CLEAR_HINT,
+  FINISH_EDIT_FIRST,
   NEEDS_ANSWER,
   FLAT,
   INTRO_PARAGRAPHS,
@@ -72,7 +73,7 @@ function open(routes, state = undefined) {
     ...routes,
   })
   return render(
-    <MemoryRouter initialEntries={[{ pathname: '/interests', state }]}>
+    <MemoryRouter initialEntries={[{ pathname: '/careers/interests', state }]}>
       <App />
       <Where />
     </MemoryRouter>,
@@ -221,11 +222,17 @@ describe('the interest check screen: the say-back and Finish (item 6C.4)', () =>
     const items = screen.getAllByRole('listitem')
     const first = items.find((item) => item.textContent.startsWith('Would enjoy: Plants, animals and the land'))
     expect(within(first).getByText(/clearly/)).toBeInTheDocument()
-    expect(within(first).getByText(QUESTIONS[0].text, { exact: false })).toBeInTheDocument()
-    expect(within(first).getByText('Fixing or growing things')).toBeInTheDocument()
+    // the question in grey, and the answer under it, as two lines and not run together (T-20)
+    const question = within(first).getByText(QUESTIONS[0].text, { exact: false })
+    const answerGiven = within(first).getByText('Fixing or growing things')
+    expect(question).not.toBe(answerGiven)
+    expect(question).toHaveClass('text-text-secondary')
+    expect(question.parentElement).toBe(answerGiven.parentElement)
     expect(within(first).getByText("I'd enjoy it")).toBeInTheDocument()
     expect(screen.getByText(LEANING_HEADING)).toBeInTheDocument()
-    expect(screen.getByText(LEANING[0])).toBeInTheDocument()
+    // the kinds of interest are named without their codes (T-20, W-06)
+    expect(screen.getByText('hands-on work with tools, machines, plants or animals')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/\((?:Realistic|Investigative|Artistic|Social|Enterprising|Conventional)\)/)
     // no score anywhere
     expect(document.body.textContent).not.toMatch(/\d+%|score/)
   })
@@ -235,17 +242,25 @@ describe('the interest check screen: the say-back and Finish (item 6C.4)', () =>
     await toTheSayBack()
 
     const line = (start) => screen.getAllByRole('listitem').find((item) => item.textContent.startsWith(start))
-    await userEvent.click(within(line('Would enjoy: Plants')).getByRole('button', { name: 'Keep' }))
-    await userEvent.click(within(line('Would rather avoid: Keeping records')).getByRole('button', { name: 'Flip' }))
+    // each line is a choice of Keep, Flip or Drop, with nothing chosen until the student chooses (nothing is kept unless they say so)
+    expect(within(line('Would enjoy: Plants')).getAllByRole('radio').map((radio) => radio.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false'])
+    await userEvent.click(within(line('Would enjoy: Plants')).getByRole('radio', { name: 'Keep' }))
+    expect(within(line('Would enjoy: Plants')).getByRole('radio', { name: 'Keep' })).toHaveAttribute('aria-checked', 'true')
+    await userEvent.click(within(line('Would rather avoid: Keeping records')).getByRole('radio', { name: 'Flip' }))
     expect(line('Would enjoy: Keeping records and paperwork')).toBeTruthy()
-    await userEvent.click(within(line('Would enjoy: Working outdoors')).getByRole('button', { name: 'Edit' }))
+    expect(within(line('Would enjoy: Keeping records and paperwork')).getByRole('radio', { name: 'Flip' })).toHaveAttribute('aria-checked', 'true')
+    // Edit is a pencil, named for its line
+    await userEvent.click(within(line('Would enjoy: Working outdoors')).getByRole('button', { name: /^Edit/ }))
     const box = screen.getByRole('textbox', { name: 'Your version of this line' })
     await userEvent.clear(box)
     await userEvent.type(box, 'Outdoors, but near town')
     await press('Keep this version')
-    expect(within(line('Outdoors, but near town')).queryByRole('button', { name: 'Flip' })).toBeNull()
-    await press('Continue')
-    await press('Finish')
+    // an edited line is the student's own words: it can be kept or dropped, not flipped
+    expect(within(line('Outdoors, but near town')).queryByRole('radio', { name: 'Flip' })).toBeNull()
+    expect(within(line('Outdoors, but near town')).getByRole('radio', { name: 'Keep' })).toHaveAttribute('aria-checked', 'true')
+    // one button saves: there is no second screen that only says to press Finish (T-20)
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
+    await press('Save and finish')
 
     await waitFor(() => expect(api.count('PUT /api/interests')).toBe(1))
     const sent = api.bodyOf('PUT /api/interests')
@@ -255,17 +270,16 @@ describe('the interest check screen: the say-back and Finish (item 6C.4)', () =>
       { text: 'Outdoors, but near town', edited: true },
     ])
     expect(sent.asked.map((a) => a.id)).toEqual(['Q00', 'A060', 'S1'])
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/recommendations'))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/careers'))
   })
 
   it('a dropped line is not sent, and answers that gave nothing to keep say so and save nothing', async () => {
     open({ 'POST /api/interests/next': asker(), 'PUT /api/interests': reply(200, { saved: false, result: null }) })
     await toTheSayBack()
-    for (const button of screen.getAllByRole('button', { name: 'Drop' })) {
-      await userEvent.click(button)
+    for (const radio of screen.getAllByRole('radio', { name: 'Drop' })) {
+      await userEvent.click(radio)
     }
-    await press('Continue')
-    await press('Finish')
+    await press('Save and finish')
 
     expect(await screen.findByText(FLAT)).toBeInTheDocument()
     expect(api.bodyOf('PUT /api/interests').lines).toEqual([])
@@ -276,7 +290,34 @@ describe('the interest check screen: the say-back and Finish (item 6C.4)', () =>
     await toTheSayBack().catch(() => {})
 
     expect(await screen.findByText(NO_FACETS)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Save and finish' })).toBeNull()
+  })
+
+  it('can change a choice freely: Flip and then Keep puts the line back as offered, and the control is reachable by keyboard before any choice', async () => {
+    open({ 'POST /api/interests/next': asker(), 'PUT /api/interests': SAVED })
+    await toTheSayBack()
+    const line = (start) => screen.getAllByRole('listitem').find((item) => item.textContent.startsWith(start))
+    const group = within(line('Would rather avoid: Keeping records')).getByRole('radiogroup')
+    // nothing chosen: the first segment is the one stop
+    expect(within(group).getByRole('radio', { name: 'Keep' })).toHaveAttribute('tabindex', '0')
+    expect(within(group).getByRole('radio', { name: 'Flip' })).toHaveAttribute('tabindex', '-1')
+    await userEvent.click(within(group).getByRole('radio', { name: 'Flip' }))
+    expect(line('Would enjoy: Keeping records and paperwork')).toBeTruthy()
+    await userEvent.click(within(line('Would enjoy: Keeping records and paperwork')).getByRole('radio', { name: 'Keep' }))
+    expect(line('Would rather avoid: Keeping records and paperwork')).toBeTruthy()
+    await press('Save and finish')
+    await waitFor(() => expect(api.count('PUT /api/interests')).toBe(1))
+    expect(api.bodyOf('PUT /api/interests').lines).toEqual([{ kind: 'records', direction: 'against', edited: false }])
+  })
+
+  it('Save and finish says what it needs while a line is being changed, and sends nothing (T-03)', async () => {
+    open({ 'POST /api/interests/next': asker(), 'PUT /api/interests': SAVED })
+    await toTheSayBack()
+    const line = (start) => screen.getAllByRole('listitem').find((item) => item.textContent.startsWith(start))
+    await userEvent.click(within(line('Would enjoy: Working outdoors')).getByRole('button', { name: /^Edit/ }))
+    await press('Save and finish')
+    expect(screen.getByText(FINISH_EDIT_FIRST)).toBeInTheDocument()
+    expect(api.count('PUT /api/interests')).toBe(0)
   })
 
   it('Finish now asks for the say-back of what has been answered', async () => {

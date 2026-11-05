@@ -66,6 +66,20 @@ export const PART_TITLES = {
 }
 export const PART_ORDER = ['requirements', 'evidence', 'projects', 'rewrites', 'strongCv', 'analysis', 'screening']
 export const PART_PENDING = 'Waiting for the parts before it.'
+// The summary a run opens on, and the line under each part's title while it is closed (T-09, Sprint 8C.4 layer 5). Counts of what the run
+// holds, never a grade: coaching shows no score, percentage, rating or readiness (FR-05).
+export const partsReady = (done, total) => `${done} of ${total} parts ready`
+export const evidenceCounts = ({ shown, partly, missing }) => `What your CV shows: ${shown} shown, ${partly} partly shown, ${missing} not shown yet`
+export const projectsCount = (n) => (n === 0 ? 'No gap to build a project for' : `${n} ${n === 1 ? 'project' : 'projects'} to show what is missing`)
+export const projectsLine = (n) => (n === 0 ? 'No gap to build a project for' : `${n} ${n === 1 ? 'project' : 'projects'}`)
+export const PART_FAILED = 'Could not be made'
+export const PART_ABSENT = 'Not part of this coaching'
+export const requirementsCount = (n) => `${n} ${n === 1 ? 'requirement' : 'requirements'}`
+export const evidenceLine = (n) => `${n} ${n === 1 ? 'requirement' : 'requirements'} checked against your CV`
+export const rewritesCount = (n) => (n === 0 ? 'No line rewritten' : `${n} ${n === 1 ? 'line' : 'lines'} reworded`)
+export const pointsCount = (n) => `${n} ${n === 1 ? 'point' : 'points'}`
+export const lookAtCount = (n) => (n === 0 ? 'Nothing needs a second look' : `${n} ${n === 1 ? 'thing' : 'things'} to look at`)
+export const fixCount = (n) => (n === 0 ? 'Nothing to change' : `${n} ${n === 1 ? 'thing' : 'things'} to change`)
 export const PART_RUNNING = 'Working on this part…'
 
 export const FROM_CAREER = "No job description was given, so these are the career's own skills, knowledge areas and tools."

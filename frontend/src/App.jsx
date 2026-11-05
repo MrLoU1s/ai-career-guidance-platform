@@ -1,10 +1,11 @@
 import { Suspense, lazy } from 'react'
-import { Navigate, Route, Routes } from 'react-router'
+import { Route, Routes } from 'react-router'
 
 import { AuthProvider } from './auth/AuthContext.jsx'
 import { ChatProvider } from './chat/ChatContext.jsx'
 import { HomeRedirect, RequireRole, SignedOutOnly } from './auth/guards.jsx'
 import { AdminLayout } from './components/AdminLayout.jsx'
+import { Moved } from './components/Moved.jsx'
 import { StudentLayout } from './components/StudentLayout.jsx'
 import { AdminAccounts } from './pages/AdminAccounts.jsx'
 import { AdminDatasets } from './pages/AdminDatasets.jsx'
@@ -14,13 +15,13 @@ import { CreateAccount } from './pages/CreateAccount.jsx'
 import { CvCoaching } from './pages/CvCoaching.jsx'
 import { CvCoachingRun } from './pages/CvCoachingRun.jsx'
 import { CvVersion } from './pages/CvVersion.jsx'
-import { Dashboard } from './pages/Dashboard.jsx'
 import { ForgotPassword } from './pages/ForgotPassword.jsx'
 import { Guidance } from './pages/Guidance.jsx'
 import { InterestCheck } from './pages/InterestCheck.jsx'
 import { Interview } from './pages/Interview.jsx'
 import { InterviewEarlier } from './pages/InterviewEarlier.jsx'
 import { InterviewSession } from './pages/InterviewSession.jsx'
+import { NotFound } from './pages/NotFound.jsx'
 import { Profile } from './pages/Profile.jsx'
 import { Recommendations } from './pages/Recommendations.jsx'
 import { Record } from './pages/Record.jsx'
@@ -128,26 +129,36 @@ export function App() {
                 </RequireRole>
               }
             >
-              <Route path="/dashboard" element={<Dashboard />} />
-              {/* One route with an optional conversation, so opening a conversation keeps the same screen mounted. */}
-              <Route path="/guidance/:conversationId?" element={<Guidance />} />
+              {/* The addresses follow the five tabs (Sprint 8C.4, layer 5; ui-redesign-triage.md §4 choice 1). One route with an optional
+                  conversation, so opening a conversation keeps the same screen mounted. */}
+              <Route path="/assistant/:conversationId?" element={<Guidance />} />
               <Route path="/sources" element={<Sources />} />
-              <Route path="/recommendations" element={<Recommendations />} />
-              <Route path="/cv-coaching" element={<CvCoaching />} />
-              {/* FR-13: the record and the CVs built from it, under CV coaching (Decision 108(a)); before the run's own route */}
-              <Route path="/cv-coaching/record" element={<Record />} />
-              <Route path="/cv-coaching/cv/:versionId" element={<CvVersion />} />
-              <Route path="/cv-coaching/:coachingRunId" element={<CvCoachingRun />} />
-              {/* The old address, kept so a bookmark or an old message's link still arrives (Decision 98). */}
-              <Route path="/cv-review/*" element={<Navigate to="/cv-coaching" replace />} />
+              <Route path="/careers" element={<Recommendations />} />
+              <Route path="/careers/interests" element={<InterestCheck />} />
+              <Route path="/cv" element={<CvCoaching />} />
+              {/* FR-13: the record and the CVs built from it, the CV tab's second section (Decision 111); before the run's own route */}
+              <Route path="/cv/record" element={<Record />} />
+              <Route path="/cv/versions/:versionId" element={<CvVersion />} />
+              <Route path="/cv/:coachingRunId" element={<CvCoachingRun />} />
               <Route path="/interview" element={<Interview />} />
               <Route path="/interview/earlier/:conversationId" element={<InterviewEarlier />} />
               <Route path="/interview/:sessionId" element={<InterviewSession />} />
-              {/* Decision 83: a screen of its own, not in the navigation; the conversation, Profile, Recommendations and Dashboard open it. */}
-              <Route path="/interests" element={<InterestCheck />} />
               <Route path="/profile" element={<Profile />} />
+              {/* The old addresses, kept so that a bookmark, an old message's link or a card's saved link still arrives (IA-09; Decision 98
+                  for /cv-review). The Dashboard is gone (T-02): the assistant is the first screen. */}
+              <Route path="/dashboard" element={<Moved to="/assistant" />} />
+              <Route path="/guidance/:conversationId?" element={<Moved to={({ conversationId }) => (conversationId ? `/assistant/${conversationId}` : '/assistant')} />} />
+              <Route path="/recommendations" element={<Moved to="/careers" />} />
+              <Route path="/interests" element={<Moved to="/careers/interests" />} />
+              <Route path="/cv-coaching" element={<Moved to="/cv" />} />
+              <Route path="/cv-coaching/record" element={<Moved to="/cv/record" />} />
+              <Route path="/cv-coaching/cv/:versionId" element={<Moved to={({ versionId }) => `/cv/versions/${versionId}`} />} />
+              <Route path="/cv-coaching/:coachingRunId" element={<Moved to={({ coachingRunId }) => `/cv/${coachingRunId}`} />} />
+              <Route path="/cv-review/*" element={<Moved to="/cv" />} />
+              {/* An address nothing answers (T-17): a page that says so, in the shell, with a way home */}
+              <Route path="*" element={<NotFound />} />
             </Route>
-            <Route path="*" element={<HomeRedirect />} />
+            <Route path="/" element={<HomeRedirect />} />
           </Routes>
       </ChatProvider>
     </AuthProvider>

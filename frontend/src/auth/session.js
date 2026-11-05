@@ -70,5 +70,5 @@ function parse(raw) {
 
 /** Where each role lands after signing in (FR-01; Figure 4.9 interpretation). */
 export function homeFor(role) {
-  return role === 'ADMINISTRATOR' ? '/admin' : '/dashboard'
+  return role === 'ADMINISTRATOR' ? '/admin' : '/assistant'
 }

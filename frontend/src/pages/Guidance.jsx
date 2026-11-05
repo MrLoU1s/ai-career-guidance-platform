@@ -54,6 +54,8 @@ import {
 import { ActionChip, Button, IconButton, IconLink } from '../components/controls.jsx'
 import { OverflowMenu } from '../components/OverflowMenu.jsx'
 import { ConfirmSheet, Sheet } from '../components/Sheet.jsx'
+import { ShellBar, usePageTitle } from '../components/shell.jsx'
+import { StartPanel } from '../components/StartPanel.jsx'
 
 /** A question can be at most this long (AskRequest.MAX_LENGTH, 2000 characters). */
 const MAX_QUESTION_LENGTH = 2000
@@ -149,7 +151,7 @@ export function Guidance() {
   useEffect(() => {
     let current = true
     listConversations()
-      .then((items) => current && setList({ state: 'ready', items, error: null }))
+      .then((items) => current && setList({ state: 'ready', items: Array.isArray(items) ? items : [], error: null }))
       .catch((error) => current && setList((previous) => ({ ...previous, state: 'failed', error: describe(error) })))
     return () => {
       current = false
@@ -499,7 +501,7 @@ export function Guidance() {
     setListVersion((current) => current + 1)
     if (same(gone, conversationId)) {
       setHistoryOpen(false)
-      navigate('/guidance', { replace: true })
+      navigate('/assistant', { replace: true })
     }
   }, [managing, conversationId, navigate])
   const afterRowGone = () => document.getElementById(historyOpen ? DRAWER_HEADING : COLUMN_HEADING)
@@ -512,7 +514,7 @@ export function Guidance() {
       }
       try {
         const created = await startConversation({ flow: FLOWS[action.target] })
-        navigate(`/guidance/${created.conversationId}`)
+        navigate(`/assistant/${created.conversationId}`)
       } catch (error) {
         setAlert(describe(error))
       }
@@ -529,6 +531,8 @@ export function Guidance() {
   const view = thread.state === 'loading' && drawn !== null ? 'ready' : thread.state
 
   const title = conversationId !== null && current ? labelOf(current) : ASSISTANT_TITLE
+  // the conversation's own name in the browser's tab, as the route's "Assistant" otherwise (T-17)
+  usePageTitle(conversationId !== null && current ? title : null)
   const history = (extra) => (
     <ConversationHistory
       list={list}
@@ -541,12 +545,12 @@ export function Guidance() {
   )
 
   return (
-    <div className="-mb-8 flex grow flex-col gap-6 lg:flex-row lg:gap-8">
+    <div className="flex grow flex-col gap-6 lg:flex-row lg:gap-8">
       {/* The history (T-29): a column from 1024 px that the student can hide; on a phone the same content is the drawer below. */}
       <aside
         id="conversation-history"
         aria-label="Conversations"
-        className={`hidden w-[17.5rem] shrink-0 overflow-y-auto lg:sticky lg:top-0 lg:max-h-dvh lg:self-start ${
+        className={`hidden w-[17.5rem] shrink-0 overflow-y-auto lg:sticky lg:top-12 lg:max-h-[calc(100dvh-3rem)] lg:self-start ${
           historyHidden ? '' : 'lg:block'
         }`}
       >
@@ -559,8 +563,9 @@ export function Guidance() {
       )}
 
       <section aria-label="Conversation" className="flex min-w-0 grow flex-col">
-        {/* Until the shell's top bar takes these over: the history, the conversation's title, a new conversation and its More menu. */}
-        <div className="flex items-center gap-1 border-b border-separator pb-2">
+        {/* The shell's top bar carries the conversation's controls (T-02, T-17; design-system.md §19): the history, the conversation's title,
+            which is the screen's heading, a new conversation and its More menu. They are drawn up there; their state stays here. */}
+        <ShellBar>
           <span className="lg:hidden">
             <IconButton label={HISTORY_OPEN} icon={PanelLeft} aria-haspopup="dialog" onClick={() => setHistoryOpen(true)} />
           </span>
@@ -574,7 +579,7 @@ export function Guidance() {
             />
           </span>
           <h1 className="min-w-0 grow px-2 text-headline wrap-anywhere">{title}</h1>
-          <IconLink to="/guidance" label={NEW_CONVERSATION} icon={SquarePen} />
+          <IconLink to="/assistant" label={NEW_CONVERSATION} icon={SquarePen} />
           {view === 'ready' && conversationId !== null && (
             <OverflowMenu
               label={CONVERSATION_MORE}
@@ -585,9 +590,9 @@ export function Guidance() {
               ]}
             />
           )}
-        </div>
+        </ShellBar>
 
-        <div className="flex grow flex-col gap-6 pt-6 pb-6">
+        <div className="flex grow flex-col gap-6 pt-0 pb-6">
           {view === 'loading' && (
             <p role="status" className="text-text-secondary">
               Loading the conversation…
@@ -599,6 +604,7 @@ export function Guidance() {
             <>
               {!hasMessages && welcome && <p>{welcome}</p>}
               {!hasMessages && <KeepCard items={suggested} />}
+              {!hasMessages && conversationId === null && <StartPanel onStart={start} />}
               {!hasMessages && <p className="text-text-secondary">{EMPTY_THREAD}</p>}
               {!hasMessages && starters.length > 0 && (
                 <div className="flex flex-col gap-2">

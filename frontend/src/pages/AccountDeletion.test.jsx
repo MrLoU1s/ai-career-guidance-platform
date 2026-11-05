@@ -1,11 +1,11 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
-import { deletionDate, deletionNotice, deletionWarning } from '../components/AccountDeletionPanel.jsx'
+import { DELETE_ACCOUNT_TITLE, deletionDate, deletionNotice, deletionWarning } from '../components/AccountDeletionPanel.jsx'
 import { reply, stubApi } from '../test/helpers.js'
 import { restoreQuestion } from './SignIn.jsx'
 
@@ -29,7 +29,7 @@ afterEach(() => {
 })
 
 describe('Delete my account (FR-14 rules 1 and 2)', () => {
-  it('names what is deleted and the date before the press, keeps everything on Keep, and signs out with the date on the press', async () => {
+  it('names what is deleted and the date in a sheet that starts on Cancel, keeps everything on Cancel, and signs out with the date on the press', async () => {
     saveSession({ accessToken: 't', expiresAt: future, role: 'STUDENT' }, false)
     api = stubApi({
       'GET /api/profile': reply(200, EMPTY_PROFILE),
@@ -42,14 +42,18 @@ describe('Delete my account (FR-14 rules 1 and 2)', () => {
       </MemoryRouter>,
     )
     await userEvent.click(await screen.findByRole('button', { name: 'Delete my account' }))
-    expect(await screen.findByText(deletionWarning(deletionDate(due)))).toBeInTheDocument()
+    // the confirming sheet names what goes and the date, starts on Cancel, and nothing is sent until the red button is pressed
+    const sheet = await screen.findByRole('dialog', { name: DELETE_ACCOUNT_TITLE })
+    expect(within(sheet).getByText(deletionWarning(deletionDate(due)))).toBeInTheDocument()
+    expect(within(sheet).getByRole('button', { name: 'Cancel' })).toHaveFocus()
     expect(api.count('POST /api/account/deletion')).toBe(0)
-    await userEvent.click(screen.getByRole('button', { name: 'Keep my account' }))
-    expect(screen.queryByText(deletionWarning(deletionDate(due)))).not.toBeInTheDocument()
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(api.count('POST /api/account/deletion')).toBe(0)
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete my account' }))
-    await screen.findByText(deletionWarning(deletionDate(due)))
-    await userEvent.click(screen.getByRole('button', { name: 'Delete my account' }))
+    const again = await screen.findByRole('dialog', { name: DELETE_ACCOUNT_TITLE })
+    await userEvent.click(within(again).getByRole('button', { name: 'Delete my account' }))
     expect(await screen.findByText(deletionNotice(deletionDate(due)))).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(api.count('POST /api/account/deletion')).toBe(1)
@@ -79,12 +83,14 @@ describe('Restore my account at sign-in (FR-14 rules 3 and 4)', () => {
 
     expect(await screen.findByText(restoreQuestion(deletionDate(due)))).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    // the card's one filled action is Restore: the plain "Sign in" steps aside while it is offered
+    expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Restore my account' }))
     expect(api.bodyOf('POST /api/auth/restore')).toEqual({
       email: 'a.student@strathmore.edu',
       password: 'correct horse',
       keepSignedIn: false,
     })
-    expect(await screen.findByRole('heading', { name: 'Welcome' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Assistant' })).toBeInTheDocument()
   })
 })

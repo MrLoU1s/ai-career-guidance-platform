@@ -15,13 +15,13 @@ import {
   ErrorMessage,
   Notice,
   PrimaryButton,
-  TextLink,
   destructiveButtonClass,
   inputClass,
   rowClass,
   secondaryButtonClass,
 } from '../components/ui.jsx'
 import { Checkbox, Radio, Select, choiceRowClass } from '../components/controls.jsx'
+import { SegmentedControl, tabId } from '../components/SegmentedControl.jsx'
 import { ConfirmSheet } from '../components/Sheet.jsx'
 import { describe } from '../errors.js'
 import * as T from '../recordText.js'
@@ -63,6 +63,29 @@ export function detailsBody(details) {
     referees,
   }
 }
+
+/**
+ * The name a downloaded CV is saved under (T-30): the name typed for the file and the CV's own name, "Wanjiru Kamau CV, Graduate Data
+ * Analyst.pdf", made on the device from what the student typed, never `cv.pdf` for every CV. A character a file name cannot hold is
+ * dropped, and a name that comes out empty is just "CV".
+ */
+export function cvFileName(person, cvName, format) {
+  const clean = (text) => (text ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim()
+  const owner = clean(person)
+  const base = owner ? `${owner} CV` : 'CV'
+  const named = clean(cvName)
+  const title = (named ? `${base}, ${named}` : base).slice(0, 120).trim()
+  return `${title}.${format === 'docx' ? 'docx' : 'pdf'}`
+}
+
+// the three parts of a version, one at a time (T-09)
+const VIEWS = [
+  { value: 'contents', label: T.VIEW_CONTENTS },
+  { value: 'preview', label: T.VIEW_PREVIEW },
+  { value: 'download', label: T.VIEW_DOWNLOAD },
+]
+const VIEW_PREFIX = 'cv-view'
+const panelOf = (value) => `cv-panel-${value}`
 
 const SECTIONS = [
   ['Education', 'education'],
@@ -125,6 +148,7 @@ export function CvVersion() {
   const [details, setDetails] = useState(loadDetails)
   const [downloading, setDownloading] = useState(false)
   const [downloadError, setDownloadError] = useState(null)
+  const [view, setView] = useState('contents')
 
   async function load() {
     try {
@@ -264,7 +288,7 @@ export function CvVersion() {
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = format === 'docx' ? 'cv.docx' : 'cv.pdf'
+      link.download = cvFileName(details.name, name, format)
       link.click()
       URL.revokeObjectURL(url)
     } catch (error) {
@@ -284,7 +308,7 @@ export function CvVersion() {
     setFailure(null)
     try {
       const started = await coachCvVersion(versionId)
-      navigate(`/cv-coaching/${started.coachingRunId}`)
+      navigate(`/cv/${started.coachingRunId}`)
     } catch (error) {
       setFailure(describe(error))
     }
@@ -294,7 +318,7 @@ export function CvVersion() {
   const [deleting, setDeleting] = useState(false)
   async function remove() {
     await deleteCvVersion(versionId)
-    navigate('/cv-coaching/record')
+    navigate('/cv/record')
   }
 
   if (loaded.state === 'loading') {
@@ -308,11 +332,22 @@ export function CvVersion() {
 
   return (
     <div className="flex flex-col gap-6">
-      <TextLink to="/cv-coaching/record">{T.BACK_TO_RECORD}</TextLink>
       <h1 className="text-title-1">{name}</h1>
       <ErrorMessage>{failure}</ErrorMessage>
       <div aria-live="polite">{status && <p>{status}</p>}</div>
-
+      <SegmentedControl
+        kind="views"
+        label={T.VIEWS_LABEL}
+        options={VIEWS}
+        value={view}
+        onChange={setView}
+        idPrefix={VIEW_PREFIX}
+        panelId={panelOf}
+        className="max-w-content"
+      />
+      <div role="tabpanel" id={panelOf(view)} aria-labelledby={tabId(VIEW_PREFIX, view)} className="flex flex-col gap-6">
+      {view === 'contents' && (
+        <>
       <section className={panelClass} aria-labelledby="version-details">
         <h2 id="version-details" className="sr-only">
           {T.VERSION_NAME}
@@ -421,7 +456,10 @@ export function CvVersion() {
           )}
         </div>
       </section>
+        </>
+      )}
 
+      {view === 'preview' && (
       <section className={panelClass} aria-labelledby="preview">
         <h2 id="preview" className="text-title-2">
           {T.PREVIEW_HEADING}
@@ -429,7 +467,9 @@ export function CvVersion() {
         <p className="text-subhead">{T.PREVIEW_HELP}</p>
         <Preview profile={profile} entries={held} />
       </section>
+      )}
 
+      {view === 'download' && (
       <section className={panelClass} aria-labelledby="download">
         <h2 id="download" className="text-title-2">
           {T.DOWNLOAD_HEADING}
@@ -456,6 +496,7 @@ export function CvVersion() {
               value={details.phone}
               onChange={setDetail('phone')}
               maxLength={150}
+              type="tel"
               autoComplete="tel"
             />
           </label>
@@ -466,6 +507,7 @@ export function CvVersion() {
               value={details.email}
               onChange={setDetail('email')}
               maxLength={150}
+              type="email"
               autoComplete="email"
             />
           </label>
@@ -475,7 +517,7 @@ export function CvVersion() {
           </label>
           <label className="flex flex-col gap-1">
             {T.DETAIL_LINK}
-            <input className={inputClass} value={details.link} onChange={setDetail('link')} maxLength={150} />
+            <input className={inputClass} value={details.link} onChange={setDetail('link')} maxLength={150} type="url" autoComplete="url" />
           </label>
         </div>
         <fieldset className="flex flex-col gap-2">
@@ -498,32 +540,21 @@ export function CvVersion() {
           </label>
           {!details.onRequest &&
             details.referees.map((referee, index) => (
-              <div key={index} className={rowClass}>
-                <input
-                  className={inputClass}
-                  aria-label={T.REFEREE_NAME}
-                  placeholder={T.REFEREE_NAME}
-                  value={referee.name ?? ''}
-                  onChange={setReferee(index, 'name')}
-                  maxLength={150}
-                />
-                <input
-                  className={inputClass}
-                  aria-label={T.REFEREE_ROLE}
-                  placeholder={T.REFEREE_ROLE}
-                  value={referee.role ?? ''}
-                  onChange={setReferee(index, 'role')}
-                  maxLength={150}
-                />
-                <input
-                  className={inputClass}
-                  aria-label={T.REFEREE_CONTACT}
-                  placeholder={T.REFEREE_CONTACT}
-                  value={referee.contact ?? ''}
-                  onChange={setReferee(index, 'contact')}
-                  maxLength={150}
-                />
-              </div>
+              <fieldset key={index} className={rowClass}>
+                <legend className="font-semibold">{T.refereeNumber(index + 1)}</legend>
+                <label className="flex flex-col gap-1">
+                  {T.REFEREE_NAME}
+                  <input className={inputClass} value={referee.name ?? ''} onChange={setReferee(index, 'name')} maxLength={150} />
+                </label>
+                <label className="flex flex-col gap-1">
+                  {T.REFEREE_ROLE}
+                  <input className={inputClass} value={referee.role ?? ''} onChange={setReferee(index, 'role')} maxLength={150} />
+                </label>
+                <label className="flex flex-col gap-1">
+                  {T.REFEREE_CONTACT}
+                  <input className={inputClass} value={referee.contact ?? ''} onChange={setReferee(index, 'contact')} maxLength={150} />
+                </label>
+              </fieldset>
             ))}
         </fieldset>
         <div className="flex flex-wrap gap-2">
@@ -539,6 +570,8 @@ export function CvVersion() {
         </div>
         <ErrorMessage>{downloadError}</ErrorMessage>
       </section>
+      )}
+      </div>
 
       <section className={panelClass} aria-labelledby="coach">
         <h2 id="coach" className="text-title-2">

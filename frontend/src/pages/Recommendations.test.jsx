@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
 import { CLOSE_HEADING, CLOSE_LOADING, CLOSE_NONE } from '../aspiration.js'
+import { CHECK_ENTRY_DESCRIPTION, CHECK_HEADING } from '../interestText.js'
+import { MORE_CLOSE, MORE_LINKED } from '../recommendationsText.js'
 import { LIST_HEADING, PANEL_TAKE } from '../interestText.js'
 import { NETWORK_MESSAGE } from '../errors.js'
 import {
@@ -70,7 +72,7 @@ const FIVE = [
 
 let api
 
-function open(routes, { path = '/recommendations', strict = false } = {}) {
+function open(routes, { path = '/careers', strict = false } = {}) {
   saveSession({ accessToken: 't', expiresAt: future, role: 'STUDENT' }, false)
   api = stubApi({
     'GET /api/profile': reply(200, { declaredSkills: [], interests: [], courseHistory: { programme: null, courses: [] }, personalConstraints: [] }),
@@ -230,6 +232,8 @@ describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
     // check is also invited to (Decision 83).
     expect(within(main).getAllByRole('link').map((link) => link.textContent)).toEqual([
       EDIT_PROFILE,
+      // the interest check's entry, at the top of the Careers screen (T-04)
+      `${CHECK_HEADING}${CHECK_ENTRY_DESCRIPTION}`,
       ...Array(5).fill([PRACTISE_AN_INTERVIEW, REVIEW_MY_CV, ASK_IN_CHAT]).flat(),
       PANEL_TAKE,
     ])
@@ -267,10 +271,10 @@ describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
     expect(details.textContent).not.toContain('Not available yet')
     // The CV review is built (Sprint 3): a link to its screen, worded as G-b words it, and no "Not available yet".
     const review = within(details).getByRole('link', { name: REVIEW_MY_CV })
-    expect(review).toHaveAttribute('href', '/cv-coaching')
+    expect(review).toHaveAttribute('href', '/cv')
     expect(review.closest('[aria-disabled="true"]')).toBeNull()
     expect(REVIEW_MY_CV).toBe('Coach my CV for this career')
-    expect(within(details).getByRole('link', { name: ASK_IN_CHAT })).toHaveAttribute('href', '/guidance')
+    expect(within(details).getByRole('link', { name: ASK_IN_CHAT })).toHaveAttribute('href', '/assistant')
   })
 
   it('writes "Top 3 careers" when only three are active', async () => {
@@ -291,8 +295,10 @@ describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
     open({ ...ranked(), 'GET /api/conversations': reply(200, []) })
     await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
 
-    await user.click(screen.getByRole('link', { name: 'Dashboard' }))
-    await user.click(await screen.findByRole('link', { name: /Career Recommendations/ }))
+    const tabs = within(screen.getByRole('navigation', { name: 'Main' }))
+    await user.click(tabs.getByRole('link', { name: 'Assistant' }))
+    await screen.findByRole('heading', { level: 1, name: 'Assistant' })
+    await user.click(tabs.getByRole('link', { name: 'Careers' }))
     await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
 
     expect(api.count('POST /api/recommendations')).toBe(2)
@@ -348,7 +354,7 @@ describe('the Recommendations screen while waiting and when it cannot show caree
     open({ 'POST /api/recommendations': () => held.promise, 'GET /api/conversations': reply(200, []) })
     await screen.findByRole('status')
 
-    await user.click(screen.getByRole('link', { name: 'Guidance' }))
+    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Assistant' }))
     held.resolve(reply(200, { results: FIVE }))
     await waitFor(() => expect(screen.getByRole('link', { name: 'New conversation' })).toBeInTheDocument())
 
@@ -484,7 +490,7 @@ describe('"Ask in chat" (UC-04 link; G-c point 7 and acceptance test 8)', () => 
   })
 
   it('leaves an empty box when the chat is opened any other way', async () => {
-    open(guidance, { path: '/guidance' })
+    open(guidance, { path: '/assistant' })
 
     expect(await screen.findByRole('textbox', { name: 'Your question' })).toHaveValue('')
   })
@@ -502,6 +508,9 @@ describe('"Ask in chat" (UC-04 link; G-c point 7 and acceptance test 8)', () => 
   })
 
   // ===== Decision 73: Careers close to what you said you enjoy ========================================================
+
+  // the lists after the top careers are one at a time behind a segmented control (T-09): the one close to the note is its second tab
+  const showClose = async () => userEvent.click(await screen.findByRole('tab', { name: MORE_CLOSE }))
 
   const WILDLIFE = [
     career(1, 'Conservation Scientist', { careerId: 'C480' }),
@@ -521,6 +530,7 @@ describe('"Ask in chat" (UC-04 link; G-c point 7 and acceptance test 8)', () => 
   it('shows the careers close to the kept note after the main list, without repeating a career the main list has', async () => {
     open({ ...ranked(), 'POST /api/recommendations/aspiration': reply(200, { results: WILDLIFE }) })
 
+    await showClose()
     expect(await screen.findByRole('heading', { level: 2, name: CLOSE_HEADING })).toBeInTheDocument()
     const list = await screen.findByRole('list', { name: CLOSE_HEADING })
     const titles = within(list).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
@@ -538,12 +548,14 @@ describe('"Ask in chat" (UC-04 link; G-c point 7 and acceptance test 8)', () => 
   it('says so when everything close to the note is already in the main list', async () => {
     open({ ...ranked(), 'POST /api/recommendations/aspiration': reply(200, { results: [FIVE[0], FIVE[1]] }) })
 
+    await showClose()
     expect(await screen.findByText(CLOSE_NONE)).toBeInTheDocument()
   })
 
   it("opens a second-list card on its own, apart from the first list's", async () => {
     open({ ...ranked(), 'POST /api/recommendations/aspiration': reply(200, { results: WILDLIFE }) })
     const user = userEvent.setup()
+    await showClose()
     const toggle = await screen.findByRole('button', { name: /Conservation Scientist/ })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
 
@@ -558,6 +570,7 @@ describe('"Ask in chat" (UC-04 link; G-c point 7 and acceptance test 8)', () => 
   it('shows a failure of the second list as its own message and leaves the main list alone', async () => {
     open({ ...ranked(), 'POST /api/recommendations/aspiration': reply(503, { status: 503, detail: UNAVAILABLE }) })
 
+    await showClose()
     expect(await screen.findByText(UNAVAILABLE)).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Careers in rank order' })).toBeInTheDocument()
   })
@@ -571,6 +584,7 @@ describe('"Ask in chat" (UC-04 link; G-c point 7 and acceptance test 8)', () => 
 
   it('names no score, percentage, match or fit anywhere on the screen (FR-04 non-outputs)', async () => {
     open({ ...ranked(), 'POST /api/recommendations/aspiration': reply(200, { results: WILDLIFE }) })
+    await showClose()
     await screen.findByRole('heading', { level: 2, name: CLOSE_HEADING })
 
     expect(document.body.textContent).not.toMatch(/(score|percent|match|fit)|%/i)
@@ -600,7 +614,7 @@ describe('Careers linked to your interests (Decision 83(b), (g)(5))', () => {
     expect(heading).toBeInTheDocument()
     expect(screen.getByText('Take the interest check to see careers linked to your interests.')).toBeInTheDocument()
     const link = screen.getByRole('link', { name: 'Take the interest check' })
-    expect(link).toHaveAttribute('href', '/interests')
+    expect(link).toHaveAttribute('href', '/careers/interests')
     expect(screen.queryByRole('list', { name: LIST_HEADING })).not.toBeInTheDocument()
   })
 
@@ -611,7 +625,7 @@ describe('Careers linked to your interests (Decision 83(b), (g)(5))', () => {
     expect(
       screen.getByText("From the kinds of work you said you want, including your interest check of 22 October 2026. Each career says which of them it involves."),
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Take it again' })).toHaveAttribute('href', '/interests')
+    expect(screen.getByRole('link', { name: 'Take it again' })).toHaveAttribute('href', '/careers/interests')
     const list = await screen.findByRole('list', { name: LIST_HEADING })
     // a career the first list already shows is not repeated; the rest are numbered from 1
     expect(within(list).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
@@ -647,9 +661,13 @@ describe('Careers linked to your interests (Decision 83(b), (g)(5))', () => {
       }),
     })
 
+    // the two lists are one at a time: the interests' first, then the note's from its tab (T-09)
+    await screen.findByRole('tab', { name: MORE_LINKED })
+    expect(screen.getAllByRole('heading', { level: 2 }).at(-1)).toHaveTextContent(LIST_HEADING)
+    await userEvent.click(screen.getByRole('tab', { name: MORE_CLOSE }))
     await screen.findByRole('list', { name: CLOSE_HEADING })
-    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(headings.slice(-2)).toEqual([LIST_HEADING, CLOSE_HEADING])
+    expect(screen.getAllByRole('heading', { level: 2 }).at(-1)).toHaveTextContent(CLOSE_HEADING)
+    expect(screen.queryByRole('heading', { level: 2, name: LIST_HEADING })).not.toBeInTheDocument()
     const close = screen.getByRole('list', { name: CLOSE_HEADING })
     expect(within(close).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([expect.stringMatching(/^1Forester/)])
   })

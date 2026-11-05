@@ -6,7 +6,6 @@ export const RECORD_INTRO =
   'Keep what you have studied, done and built in one place, then make a CV from it for each job. Nothing is saved until you ' +
   'press Save, Keep or Add.'
 export const RECORD_LINK = 'My record and CV'
-export const RECORD_LINK_HELP = 'No CV yet? Build one from what you have done and the projects coaching suggests.'
 
 export const KIND_LABELS = {
   education: 'Education',
@@ -88,7 +87,6 @@ export const VERSION_NO_JOB = 'None'
 export const MAKE_VERSION = 'Make a CV'
 
 // ---- one version ----------------------------------------------------------------------------------------------------------
-export const BACK_TO_RECORD = 'Back to my record'
 export const PROFILE_LABEL = 'Profile statement (optional)'
 export const PROFILE_HELP = 'Two or three sentences about you, in your own words, at the top of the CV.'
 export const ENTRIES_HEADING = 'What this CV holds'
@@ -137,6 +135,7 @@ export const DETAIL_LINK = 'A link (such as LinkedIn)'
 export const REFEREES_LABEL = 'Referees'
 export const REFEREES_ON_REQUEST = 'Available on request'
 export const REFEREES_TYPED = 'Name them'
+export const refereeNumber = (n) => `Referee ${n}`
 export const REFEREE_NAME = 'Referee’s name'
 export const REFEREE_ROLE = 'Role and organisation'
 export const REFEREE_CONTACT = 'Phone or email'
@@ -167,3 +166,12 @@ export const linesOf = (text) =>
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line !== '')
+
+// T-09 (Sprint 8C.4, layer 5): a version's three parts, one at a time.
+export const VIEWS_LABEL = 'Parts of this CV'
+export const VIEW_CONTENTS = 'Contents'
+export const VIEW_PREVIEW = 'Preview'
+export const VIEW_DOWNLOAD = 'Download'
+
+// T-09: a divided CV's many proposed entries can all be kept at once.
+export const KEEP_ALL = 'Keep all'

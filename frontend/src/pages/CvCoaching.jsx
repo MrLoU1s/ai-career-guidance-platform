@@ -50,7 +50,8 @@ import {
   pastRunLabel,
 } from '../coachingText.js'
 import { describe } from '../errors.js'
-import { RECORD_LINK, RECORD_LINK_HELP } from '../recordText.js'
+import { CV, CV_SECTIONS } from '../routes.js'
+import { SectionSwitch } from '../components/SectionSwitch.jsx'
 
 const panelClass = 'flex max-w-content flex-col gap-6 rounded-card bg-grouped p-6'
 
@@ -183,7 +184,7 @@ export function CvCoaching() {
     setStarting(true)
     try {
       const started = await startCoaching(file, { careerId: careerId || null, jobDescriptionId: jobId || null })
-      navigate(`/cv-coaching/${started.coachingRunId}`)
+      navigate(`/cv/${started.coachingRunId}`)
     } catch (error) {
       setFailure(describe(error))
       setStarting(false)
@@ -195,10 +196,7 @@ export function CvCoaching() {
       <div className="flex max-w-content flex-col gap-2">
         <h1 className="text-title-1">{HEADING}</h1>
         <p className="text-text-secondary">{INTRO}</p>
-        <p>
-          <TextLink to="/cv-coaching/record">{RECORD_LINK}</TextLink>
-          <span className="text-text-secondary"> {RECORD_LINK_HELP}</span>
-        </p>
+        <SectionSwitch label="CV sections" items={CV_SECTIONS} current={CV} />
       </div>
 
       <form onSubmit={onSubmit} className={panelClass}>
@@ -348,7 +346,7 @@ export function CvCoaching() {
           <ul className="flex flex-col gap-2">
             {past.items.map((run) => (
               <li key={run.coachingRunId}>
-                <TextLink to={`/cv-coaching/${run.coachingRunId}`}>{pastRunLabel(run)}</TextLink>
+                <TextLink to={`/cv/${run.coachingRunId}`}>{pastRunLabel(run)}</TextLink>
               </li>
             ))}
           </ul>

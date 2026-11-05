@@ -29,11 +29,11 @@ async function signIn({ keep = false } = {}) {
 }
 
 describe('sign-in (FR-01; Figure 4.9)', () => {
-  it('sends keepSignedIn and lands a student on the dashboard, token in sessionStorage', async () => {
+  it('sends keepSignedIn and lands a student on the assistant, token in sessionStorage', async () => {
     const fetchMock = stubFetch(200, { accessToken: 't1', tokenType: 'Bearer', expiresAt: future, role: 'STUDENT' })
     await signIn()
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).keepSignedIn).toBe(false)
-    expect(await screen.findByRole('heading', { name: 'Welcome' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Assistant' })).toBeInTheDocument()
     expect(window.sessionStorage.getItem(KEY)).not.toBeNull()
     expect(window.localStorage.getItem(KEY)).toBeNull()
   })
@@ -42,7 +42,7 @@ describe('sign-in (FR-01; Figure 4.9)', () => {
     const fetchMock = stubFetch(200, { accessToken: 't2', tokenType: 'Bearer', expiresAt: future, role: 'STUDENT' })
     await signIn({ keep: true })
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).keepSignedIn).toBe(true)
-    await screen.findByRole('heading', { name: 'Welcome' })
+    await screen.findByRole('heading', { level: 1, name: 'Assistant' })
     expect(window.localStorage.getItem(KEY)).not.toBeNull()
     expect(window.sessionStorage.getItem(KEY)).toBeNull()
   })

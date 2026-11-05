@@ -405,7 +405,7 @@ export const keepNote = (id) => request(`/memory/${encodeURIComponent(id)}/keep`
 export const deleteNote = (id) => request(`/memory/${encodeURIComponent(id)}`, { method: 'DELETE' })
 export const clearNotes = () => request('/memory', { method: 'DELETE' })
 export const setMemorySwitch = (enabled) => request('/memory/switch', { method: 'PUT', body: { enabled } })
-// Item J2: the dashboard's one suggestion, {step: {kind, target, label, career_id?}} or {step: null}.
+// Item J2: the empty assistant's one suggestion, {step: {kind, target, label, career_id?}} or {step: null}.
 // Decision 102(c), R-3: the student's picture, "The work I want" on the Profile screen; each entry changeable or removable.
 export const getPicture = () => request('/picture')
 export const changePictureEntry = (id, direction, strength) =>

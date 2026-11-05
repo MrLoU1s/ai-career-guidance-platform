@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router'
 import { addCoachingProject, getCoachingRun, startConversation } from '../api.js'
 import { ADDED_TO_CV, ADD_TO_CV, RECORD_LINK, addedToVersion } from '../recordText.js'
 import { LabelChip } from '../components/controls.jsx'
+import { Disclosure } from '../components/Disclosure.jsx'
 import { ErrorMessage, TextLink, noteClass, secondaryButtonClass } from '../components/ui.jsx'
 import {
   ANALYSIS_NOTE,
@@ -27,6 +28,8 @@ import {
   ORDER_TITLE,
   ORIGINAL,
   OUTSIDE_KENYA,
+  PART_ABSENT,
+  PART_FAILED,
   PART_ORDER,
   PART_PENDING,
   PART_RUNNING,
@@ -51,15 +54,23 @@ import {
   STATUS_WORDS,
   WEEKS,
   addsNote,
+  evidenceCounts,
+  evidenceLine,
+  fixCount,
   formatWhen,
   fromGuidance,
+  lookAtCount,
   lookAtText,
+  partsReady,
+  pointsCount,
+  projectsCount,
+  projectsLine,
+  requirementsCount,
+  rewritesCount,
   theJobSays,
   yourLine,
 } from '../coachingText.js'
 import { describe } from '../errors.js'
-
-const panelClass = 'flex flex-col gap-4 rounded-card bg-grouped p-6'
 
 // FR-13 rule 7: "Add to my CV" saves this project to the record as suggested (and to the job's CV when the run was for one), on the
 // press only.
@@ -79,7 +90,7 @@ function AddToCv({ index }) {
     <div className="flex flex-col gap-1">
       {state.status === 'added' ? (
         <p>
-          {state.message} <TextLink to="/cv-coaching/record">{RECORD_LINK}</TextLink>
+          {state.message} <TextLink to="/cv/record">{RECORD_LINK}</TextLink>
         </p>
       ) : (
         <button type="button" className={`${secondaryButtonClass} self-start`} disabled={state.status === 'saving'} onClick={add}>
@@ -141,7 +152,7 @@ export function CvCoachingRun() {
     setDiscussError(null)
     try {
       const created = await startConversation({ flow: 'cv-coaching', coachingRunId: Number(coachingRunId) })
-      navigate(`/guidance/${created.conversationId}`)
+      navigate(`/assistant/${created.conversationId}`)
     } catch (error) {
       setDiscussError(describe(error))
     }
@@ -152,7 +163,7 @@ export function CvCoachingRun() {
     <div className="flex flex-col gap-6">
       <h1 className="text-title-1">{HEADING}</h1>
       <p>
-        <TextLink to="/cv-coaching">{START_NEW}</TextLink>
+        <TextLink to="/cv">{START_NEW}</TextLink>
       </p>
       {view.state === 'loading' && (
         <p role="status" className="text-text-secondary">
@@ -182,6 +193,7 @@ export function CvCoachingRun() {
               </div>
             )}
           </div>
+          <Summary run={run} />
           {PART_ORDER.map((name) => (
             <Part key={name} name={name} part={run.parts[name]} run={run} />
           ))}
@@ -192,19 +204,78 @@ export function CvCoachingRun() {
   )
 }
 
+/**
+ * What a run opens on (T-09): how many of its parts are ready, what the CV shows of each requirement and how many projects were suggested,
+ * as counts, so the student knows what is there before opening any part. It is read out politely as the parts arrive.
+ */
+function Summary({ run }) {
+  const asked = PART_ORDER.filter((name) => run.parts[name]?.status !== 'absent')
+  const ready = asked.filter((name) => run.parts[name]?.status === 'done')
+  const evidence = run.parts.evidence?.status === 'done' ? run.parts.evidence.items : null
+  const projects = run.parts.projects?.status === 'done' ? run.parts.projects.items : null
+  const counts = evidence && {
+    shown: evidence.filter((e) => e.status === 'shown').length,
+    partly: evidence.filter((e) => e.status === 'partly').length,
+    missing: evidence.filter((e) => e.status === 'missing').length,
+  }
+  return (
+    <div aria-live="polite" className="flex flex-col gap-1">
+      <p className="text-headline">{partsReady(ready.length, asked.length)}</p>
+      {counts && <p className="text-text-secondary">{evidenceCounts(counts)}</p>}
+      {projects && <p className="text-text-secondary">{projectsCount(projects.length)}</p>}
+    </div>
+  )
+}
+
+/** The line under a closed part's title: what is inside it, by count (T-09). */
+function summaryOf(name, part) {
+  if (part.status === 'failed') {
+    return PART_FAILED
+  }
+  if (part.status === 'absent') {
+    return PART_ABSENT
+  }
+  switch (name) {
+    case 'requirements':
+      return requirementsCount(part.items.length)
+    case 'evidence':
+      return evidenceLine(part.items.length)
+    case 'projects':
+      return projectsLine(part.items.length)
+    case 'rewrites':
+      return rewritesCount(part.items.length)
+    case 'strongCv':
+      return pointsCount(part.points.length)
+    case 'analysis':
+      return lookAtCount(part.analysis.lookAt.length)
+    case 'screening':
+      return fixCount(part.findings.length)
+    default:
+      return null
+  }
+}
+
+// One part of a run. A part still being made is its title and what it is doing; a part that is made is closed on its title and a count
+// of what it holds, and opens on a tap (T-09); a part that could not be made opens, so its words are seen.
 function Part({ name, part, run }) {
   const id = `part-${name}`
   const status = part?.status ?? 'pending'
   return (
-    <section aria-labelledby={id} aria-busy={status === 'running'} className={panelClass}>
-      <h3 id={id} className="text-title-3">
-        {PART_TITLES[name]}
-      </h3>
-      {status === 'pending' && <p className="text-text-secondary">{PART_PENDING}</p>}
-      {status === 'running' && <p className="text-text-secondary">{PART_RUNNING}</p>}
-      {status === 'failed' && <p className={noteClass}>{part.message}</p>}
-      {status === 'absent' && <p className="text-text-secondary">{SCREENING_ABSENT}</p>}
-      {status === 'done' && <PartBody name={name} part={part} run={run} />}
+    <section aria-labelledby={id} aria-busy={status === 'running'}>
+      {status === 'pending' || status === 'running' ? (
+        <div className="flex min-h-11 flex-col rounded-card bg-grouped px-6 py-3">
+          <h3 id={id} className="text-title-3">
+            {PART_TITLES[name]}
+          </h3>
+          <p className="text-subhead text-text-secondary">{status === 'running' ? PART_RUNNING : PART_PENDING}</p>
+        </div>
+      ) : (
+        <Disclosure titleId={id} title={PART_TITLES[name]} status={summaryOf(name, part)} open={status === 'failed'}>
+          {status === 'failed' && <p className={noteClass}>{part.message}</p>}
+          {status === 'absent' && <p className="text-text-secondary">{SCREENING_ABSENT}</p>}
+          {status === 'done' && <PartBody name={name} part={part} run={run} />}
+        </Disclosure>
+      )}
     </section>
   )
 }

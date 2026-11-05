@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { getProfile, saveProfile } from '../api.js'
+import { LogOut } from 'lucide-react'
+
+import { useAuth } from '../auth/AuthContext.jsx'
 import { EntryGroup } from '../components/EntryGroup.jsx'
 import { InterestPanel } from '../components/InterestPanel.jsx'
 import { PicturePanel } from '../components/PicturePanel.jsx'
 import { MemoryPanel } from '../components/MemoryPanel.jsx'
+import { StoriesPanel } from '../components/StoriesPanel.jsx'
 import { SessionsPanel } from '../components/SessionsPanel.jsx'
 import { AccountDeletionPanel } from '../components/AccountDeletionPanel.jsx'
-import { ErrorMessage, FieldError, PrimaryButton, inputClass, noteClass } from '../components/ui.jsx'
+import { ErrorMessage, FieldError, inputClass } from '../components/ui.jsx'
 import { ASPIRATION_CONSENT, ASPIRATION_HINT, ASPIRATION_TITLE } from '../aspiration.js'
 import { describe } from '../errors.js'
 import { PROFILE_LIMITS as LIMITS } from '../profileLimits.js'
 import { PROFILE_NOTICE, ROUTE_PREFERENCES } from '../routePreferences.js'
-import { Checkbox, buttonClass, choiceRowClass } from '../components/controls.jsx'
+import { Button, Checkbox, buttonClass, choiceRowClass } from '../components/controls.jsx'
 
 const EMPTY = { declaredSkills: [], interests: [], programme: '', courses: [], personalConstraints: [], aspiration: '' }
 
@@ -66,14 +70,46 @@ const KNOWN_PATHS = [
   'aspiration',
 ]
 
+/**
+ * The profile's five sections, each saved on its own (T-14; Decision 111): the fields of the draft each holds and the server's paths for
+ * them. A section saved alone sends the whole profile through the existing `PUT /profile`, with every other section as it was last saved
+ * (so what is half typed in another section is neither sent nor lost).
+ */
+const SECTIONS = {
+  skills: { label: 'Save skills', fields: ['declaredSkills'], paths: ['declaredSkills'] },
+  interests: { label: 'Save interests', fields: ['interests'], paths: ['interests'] },
+  course: { label: 'Save course history', fields: ['programme', 'courses'], paths: ['courseHistory.programme', 'courseHistory.courses'] },
+  constraints: { label: 'Save preferences', fields: ['personalConstraints'], paths: ['personalConstraints'] },
+  aspiration: { label: 'Save what you enjoy', fields: ['aspiration'], paths: ['aspiration'] },
+}
+
+const pick = (draft, fields) => Object.fromEntries(fields.map((field) => [field, draft[field]]))
+const inSection = (field, paths) => paths.some((path) => field === path || field.startsWith(`${path}[`))
+
+/** A section's own Save, and "Saved" in its place when it has been (T-14): the words stay in the page, so a screen reader hears them. */
+function SaveRow({ name, busy, saved, onSave }) {
+  return (
+    <div className="flex flex-wrap items-center gap-4">
+      <Button busy={busy === name} onClick={() => onSave(name)}>
+        {SECTIONS[name].label}
+      </Button>
+      <p role="status" className="text-text-secondary">
+        {saved === name ? 'Saved' : ''}
+      </p>
+    </div>
+  )
+}
+
 // FR-02 / UC-02, screen S8 (Figure 4.15): the four groups, per-field errors from the server, and the two ticked
 // route preferences. The caps are stated in the hints; the server enforces them and its messages are shown as sent.
 export function Profile() {
   const [load, setLoad] = useState('loading')
   const [loadError, setLoadError] = useState(null)
   const [draft, setDraft] = useState(EMPTY)
-  const [busy, setBusy] = useState(false)
-  const [saved, setSaved] = useState(false)
+  // what the server holds, as the screen edits it: a section saved alone sends the others as they were last saved
+  const [server, setServer] = useState(EMPTY)
+  const [busy, setBusy] = useState(null)
+  const [saved, setSaved] = useState(null)
   const [error, setError] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
 
@@ -83,6 +119,7 @@ export function Profile() {
     getProfile()
       .then((profile) => {
         setDraft(toDraft(profile))
+        setServer(toDraft(profile))
         setLoad('ready')
       })
       .catch((failure) => {
@@ -98,7 +135,7 @@ export function Profile() {
   // Any edit takes back "Profile saved." and the errors of the group edited: they were about the old text.
   function edit(changes, ...paths) {
     setDraft((current) => ({ ...current, ...changes }))
-    setSaved(false)
+    setSaved(null)
     setFieldErrors((current) =>
       Object.fromEntries(
         Object.entries(current).filter(([field]) => !paths.some((path) => field === path || field.startsWith(`${path}[`))),
@@ -106,21 +143,23 @@ export function Profile() {
     )
   }
 
-  async function submit(event) {
-    event.preventDefault()
-    setBusy(true)
-    setSaved(false)
+  async function save(name) {
+    const { fields, paths } = SECTIONS[name]
+    setBusy(name)
+    setSaved(null)
     setError(null)
-    setFieldErrors({})
+    setFieldErrors((current) => Object.fromEntries(Object.entries(current).filter(([field]) => !inSection(field, paths))))
     try {
-      const profile = await saveProfile(toRequest(draft))
-      setDraft(toDraft(profile))
-      setSaved(true)
+      const profile = await saveProfile(toRequest({ ...server, ...pick(draft, fields) }))
+      const now = toDraft(profile)
+      setServer(now)
+      setDraft((current) => ({ ...current, ...pick(now, fields) }))
+      setSaved(name)
     } catch (failure) {
-      setError(describe(failure))
-      setFieldErrors(failure.fieldErrors ?? {})
+      setError({ section: name, message: describe(failure) })
+      setFieldErrors((current) => ({ ...current, ...(failure.fieldErrors ?? {}) }))
     }
-    setBusy(false)
+    setBusy(null)
   }
 
   function togglePreference(id, ticked) {
@@ -160,135 +199,169 @@ export function Profile() {
     ([field]) => !KNOWN_PATHS.some((path) => field === path || field.startsWith(`${path}[`)),
   )
 
+  const aboutSection = (name) => (error?.section === name ? error.message : null)
+  const saveRow = (name) => <SaveRow name={name} busy={busy} saved={saved} onSave={save} />
+
   return (
     <div className="flex flex-col gap-6">
-      <form noValidate onSubmit={submit} className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex max-w-content flex-col gap-2">
-            <h1 className="text-title-1">Your profile</h1>
-            <p className="text-text-secondary">
-              Write these in your own words. Recommendations need at least a programme and one skill {'—'} less than
-              that still saves.
-            </p>
-          </div>
-          <PrimaryButton type="submit" busy={busy}>
-            {busy ? 'Saving…' : 'Save profile'}
-          </PrimaryButton>
-        </div>
-        <div aria-live="polite" className="flex flex-col gap-2">
-          <ErrorMessage>{error}</ErrorMessage>
-          {saved && <p role="status" className={noteClass}>Profile saved.</p>}
-          {elsewhere.map(([field, message]) => (
-            <FieldError key={field}>{`${field}: ${message}`}</FieldError>
-          ))}
-        </div>
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <EntryGroup
-            id="skills"
-            title="Declared skills"
-            entries={draft.declaredSkills}
-            onChange={(entries) => edit({ declaredSkills: entries }, 'declaredSkills')}
-            addLabel="Add a skill"
-            hint={`One skill per entry, up to ${LIMITS.maxSkillLength} characters. Up to ${LIMITS.maxSkills} skills.`}
-            error={skills.list}
-            entryErrors={skills.entries}
-          />
-          <EntryGroup
-            id="interests"
-            title="Interests"
-            entries={draft.interests}
-            onChange={(entries) => edit({ interests: entries }, 'interests')}
-            addLabel="Add an interest"
-            hint={`One interest per entry, up to ${LIMITS.maxInterestLength} characters. Up to ${LIMITS.maxInterests} interests.`}
-            error={interests.list}
-            entryErrors={interests.entries}
-          />
-          <EntryGroup
-            id="courses"
-            title="Course history"
-            entries={draft.courses}
-            onChange={(entries) => edit({ courses: entries }, 'courseHistory.courses')}
-            addLabel="Add a course name"
-            hint={`Course names are optional, up to ${LIMITS.maxCourseLength} characters each. Up to ${LIMITS.maxCourses} courses.`}
-            error={courses.list}
-            entryErrors={courses.entries}
-          >
-            <div className="flex flex-col gap-2">
-              <label htmlFor="programme" className="font-semibold">
-                Programme
-              </label>
-              <input
-                id="programme"
-                type="text"
-                value={draft.programme}
-                onChange={(event) => edit({ programme: event.target.value }, 'courseHistory.programme')}
-                aria-invalid={Boolean(fieldErrors['courseHistory.programme'])}
-                aria-describedby={`programme-hint${fieldErrors['courseHistory.programme'] ? ' programme-error' : ''}`}
-                className={inputClass}
-              />
-              <p id="programme-hint" className="text-text-secondary">
-                Programme needed for recommendations. Up to {LIMITS.maxProgrammeLength} characters.
-              </p>
-              <FieldError id="programme-error">{fieldErrors['courseHistory.programme']}</FieldError>
-            </div>
-          </EntryGroup>
-          <section
-            aria-labelledby="constraints-title"
-            className="flex flex-col gap-4 rounded-card bg-grouped p-6"
-          >
-            <h2 id="constraints-title" className="text-title-2">
-              Personal constraints
-            </h2>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="sr-only">Route preferences</legend>
-              {ROUTE_PREFERENCES.map((preference) => (
-                <label key={preference.id} htmlFor={`preference-${preference.id}`} className={choiceRowClass}>
-                  <Checkbox
-                    id={`preference-${preference.id}`}
-                    checked={draft.personalConstraints.includes(preference.id)}
-                    onChange={(event) => togglePreference(preference.id, event.target.checked)}
-                  />
-                  {preference.label}
-                </label>
-              ))}
-            </fieldset>
-            <p className="text-text-secondary">{PROFILE_NOTICE}</p>
-            <div aria-live="polite" className="flex flex-col gap-2">
-              <FieldError>{preferences.list}</FieldError>
-              {Object.entries(preferences.entries).map(([index, message]) => (
-                <FieldError key={index}>{message}</FieldError>
-              ))}
-            </div>
-          </section>
-          <section className="flex flex-col gap-3 rounded-card bg-grouped p-6 lg:col-span-2">
-            <h2 className="text-title-2">
-              <label htmlFor="aspiration">{ASPIRATION_TITLE}</label>
-            </h2>
-            <textarea
-              id="aspiration"
-              rows={4}
-              value={draft.aspiration}
-              onChange={(event) => edit({ aspiration: event.target.value }, 'aspiration')}
-              aria-invalid={Boolean(aspirationError)}
-              aria-describedby={`aspiration-hint aspiration-consent${aspirationError ? ' aspiration-error' : ''}`}
+      <div className="flex max-w-content flex-col gap-2">
+        <h1 className="text-title-1">Your profile</h1>
+        <p className="text-text-secondary">
+          Write these in your own words. Recommendations need at least a programme and one skill {'—'} less than that still saves. Each
+          section saves on its own.
+        </p>
+      </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <EntryGroup
+          id="skills"
+          title="Declared skills"
+          entries={draft.declaredSkills}
+          onChange={(entries) => edit({ declaredSkills: entries }, 'declaredSkills')}
+          addLabel="Add a skill"
+          hint={`One skill per entry, up to ${LIMITS.maxSkillLength} characters. Up to ${LIMITS.maxSkills} skills.`}
+          error={skills.list}
+          entryErrors={skills.entries}
+          footer={
+            <>
+              <ErrorMessage>{aboutSection('skills')}</ErrorMessage>
+              {saveRow('skills')}
+            </>
+          }
+        />
+        <EntryGroup
+          id="interests"
+          title="Interests"
+          entries={draft.interests}
+          onChange={(entries) => edit({ interests: entries }, 'interests')}
+          addLabel="Add an interest"
+          hint={`One interest per entry, up to ${LIMITS.maxInterestLength} characters. Up to ${LIMITS.maxInterests} interests.`}
+          error={interests.list}
+          entryErrors={interests.entries}
+          footer={
+            <>
+              <ErrorMessage>{aboutSection('interests')}</ErrorMessage>
+              {saveRow('interests')}
+            </>
+          }
+        />
+        <EntryGroup
+          id="courses"
+          title="Course history"
+          entries={draft.courses}
+          onChange={(entries) => edit({ courses: entries }, 'courseHistory.courses')}
+          addLabel="Add a course name"
+          hint={`Course names are optional, up to ${LIMITS.maxCourseLength} characters each. Up to ${LIMITS.maxCourses} courses.`}
+          error={courses.list}
+          entryErrors={courses.entries}
+          footer={
+            <>
+              <ErrorMessage>{aboutSection('course')}</ErrorMessage>
+              {saveRow('course')}
+            </>
+          }
+        >
+          <div className="flex flex-col gap-2">
+            <label htmlFor="programme" className="font-semibold">
+              Programme
+            </label>
+            <input
+              id="programme"
+              type="text"
+              value={draft.programme}
+              onChange={(event) => edit({ programme: event.target.value }, 'courseHistory.programme')}
+              aria-invalid={Boolean(fieldErrors['courseHistory.programme'])}
+              aria-describedby={`programme-hint${fieldErrors['courseHistory.programme'] ? ' programme-error' : ''}`}
               className={inputClass}
             />
-            <p id="aspiration-hint" className="text-text-secondary">
-              {ASPIRATION_HINT} Up to {LIMITS.maxAspirationLength} characters; {draft.aspiration.length} so far.
+            <p id="programme-hint" className="text-text-secondary">
+              Programme needed for recommendations. Up to {LIMITS.maxProgrammeLength} characters.
             </p>
-            <p id="aspiration-consent" className="text-text-secondary">
-              {ASPIRATION_CONSENT}
-            </p>
-            <FieldError id="aspiration-error">{aspirationError}</FieldError>
-          </section>
-        </div>
-      </form>
-      {/* Outside the form: their buttons act at once and are never part of saving the profile (items M3; Decision 83). */}
+            <FieldError id="programme-error">{fieldErrors['courseHistory.programme']}</FieldError>
+          </div>
+        </EntryGroup>
+        <section aria-labelledby="constraints-title" className="flex flex-col gap-4 rounded-card bg-grouped p-6">
+          <h2 id="constraints-title" className="text-title-2">
+            Personal constraints
+          </h2>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="sr-only">Route preferences</legend>
+            {ROUTE_PREFERENCES.map((preference) => (
+              <label key={preference.id} htmlFor={`preference-${preference.id}`} className={choiceRowClass}>
+                <Checkbox
+                  id={`preference-${preference.id}`}
+                  checked={draft.personalConstraints.includes(preference.id)}
+                  onChange={(event) => togglePreference(preference.id, event.target.checked)}
+                />
+                {preference.label}
+              </label>
+            ))}
+          </fieldset>
+          <p className="text-text-secondary">{PROFILE_NOTICE}</p>
+          <div aria-live="polite" className="flex flex-col gap-2">
+            <FieldError>{preferences.list}</FieldError>
+            {Object.entries(preferences.entries).map(([index, message]) => (
+              <FieldError key={index}>{message}</FieldError>
+            ))}
+            <ErrorMessage>{aboutSection('constraints')}</ErrorMessage>
+          </div>
+          {saveRow('constraints')}
+        </section>
+        <section className="flex flex-col gap-3 rounded-card bg-grouped p-6 lg:col-span-2">
+          <h2 className="text-title-2">
+            <label htmlFor="aspiration">{ASPIRATION_TITLE}</label>
+          </h2>
+          <textarea
+            id="aspiration"
+            rows={4}
+            value={draft.aspiration}
+            onChange={(event) => edit({ aspiration: event.target.value }, 'aspiration')}
+            aria-invalid={Boolean(aspirationError)}
+            aria-describedby={`aspiration-hint aspiration-consent${aspirationError ? ' aspiration-error' : ''}`}
+            className={inputClass}
+          />
+          <p id="aspiration-hint" className="text-text-secondary">
+            {ASPIRATION_HINT} Up to {LIMITS.maxAspirationLength} characters; {draft.aspiration.length} so far.
+          </p>
+          <p id="aspiration-consent" className="text-text-secondary">
+            {ASPIRATION_CONSENT}
+          </p>
+          <FieldError id="aspiration-error">{aspirationError}</FieldError>
+          <div aria-live="polite" className="flex flex-col gap-2">
+            <ErrorMessage>{aboutSection('aspiration')}</ErrorMessage>
+            {elsewhere.map(([field, message]) => (
+              <FieldError key={field}>{`${field}: ${message}`}</FieldError>
+            ))}
+          </div>
+          {saveRow('aspiration')}
+        </section>
+      </div>
+      {/* What the platform keeps about the student, each with its own heading (T-04); they act at once and are never part of saving
+          the profile (items M3; Decision 83) */}
       <PicturePanel />
       <InterestPanel />
       <MemoryPanel />
+      <StoriesPanel />
+      <AccountPanel />
       <SessionsPanel />
       <AccountDeletionPanel />
     </div>
+  )
+}
+
+/** Sign out (T-01): it left the navigation, which is five areas, for the account section of Profile. */
+function AccountPanel() {
+  const { signOut } = useAuth()
+  return (
+    <section aria-labelledby="account-title" className="flex flex-col gap-3 rounded-card bg-grouped p-6">
+      <h2 id="account-title" className="text-title-2">
+        Account
+      </h2>
+      <div>
+        <button type="button" onClick={() => signOut()} className={`${buttonClass('secondary')} gap-2`}>
+          <LogOut aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
+          Sign out
+        </button>
+      </div>
+    </section>
   )
 }

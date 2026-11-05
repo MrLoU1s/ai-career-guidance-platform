@@ -60,7 +60,7 @@ describe('the sources and credits page (Decision 48(f); Decision 53, D3; screen 
     await screen.findByRole('heading', { name: CREDITS[0].name })
     const page = screen.getByRole('main')
     expect(page.querySelectorAll('img, svg[role="img"], picture, script')).toHaveLength(0)
-    // The only link on the page's own content would be one made from the text; there is none (Back is a button).
+    // The only link on the page's own content would be one made from the text; there is none (the way back is the shell's, in the top bar).
     expect(within(page).queryAllByRole('link')).toHaveLength(0)
     // The address is there to read, as text.
     expect(screen.getByText(/https:\/\/creativecommons\.org\/licenses\/by\/4\.0\//)).toBeInTheDocument()
@@ -92,7 +92,8 @@ describe('the sources and credits page (Decision 48(f); Decision 53, D3; screen 
       'GET /api/conversations': reply(200, []),
     })
     await screen.findByRole('heading', { name: CREDITS[0].name })
-    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    // the back arrow is the shell's, in the top bar: a link home when nothing came before
+    await userEvent.click(screen.getByRole('link', { name: 'Back to Assistant' }))
     expect(await screen.findByRole('link', { name: 'New conversation' })).toBeInTheDocument()
   })
 
@@ -112,11 +113,12 @@ describe('the sources and credits page (Decision 48(f); Decision 53, D3; screen 
         ]),
         'GET /api/knowledge-base/credits': reply(200, CREDITS),
       },
-      '/guidance/2',
+      '/assistant/2',
     )
     await userEvent.click(await screen.findByRole('link', { name: 'Sources and credits' }))
     expect(await screen.findByRole('heading', { name: 'Sources and credits' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    // opened from an answer, the back arrow goes back to it, as the browser's own back does
+    await userEvent.click(screen.getByRole('button', { name: 'Back to Assistant' }))
     expect(await screen.findByText('Start with your contact details.')).toBeInTheDocument()
   })
 })

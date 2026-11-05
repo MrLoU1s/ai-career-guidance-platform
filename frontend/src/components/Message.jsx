@@ -461,7 +461,7 @@ export function FailedTurn({ question = null, message, onRetry, disabled = false
   return (
     <>
       {question && <Message sender="STUDENT" content={question} pending />}
-      <li data-turn="answer" className="flex">
+      <li data-turn="answer" className="flex scroll-mt-12">
         <article aria-labelledby={labelId} className="flex w-full max-w-reading flex-col gap-3">
           <h3 id={labelId} className="sr-only">
             {ASSISTANT_SAID}
@@ -655,7 +655,7 @@ export function Message({
   const working = pending && shown === ''
 
   return (
-    <li data-turn="answer" className="flex">
+    <li data-turn="answer" className="flex scroll-mt-12">
       <article aria-labelledby={labelId} className="flex w-full max-w-reading min-w-0 flex-col gap-4 text-reading">
         <h3 id={labelId} className="sr-only">
           {ASSISTANT_SAID}

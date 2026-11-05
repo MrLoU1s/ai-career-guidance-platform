@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 import { continueAfterInterestCheck, nextInterestQuestion, saveInterestResult } from '../api.js'
-import { Radio } from '../components/controls.jsx'
+import { Check, Pencil } from 'lucide-react'
+
+import { Button, IconButton, Radio } from '../components/controls.jsx'
+import { SegmentedControl } from '../components/SegmentedControl.jsx'
 import { MissingNote, useMissing } from '../components/missing.jsx'
 import { ErrorMessage, PrimaryButton, inputClass, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import {
   ACTIVITY_LEAD,
-  ALL_DONE,
   BACK,
   CANCEL_EDIT,
   CHECK_HEADING,
@@ -16,19 +18,14 @@ import {
   FINISH_EDIT_FIRST,
   NEEDS_ANSWER,
   NEEDS_LINE,
-  CONTINUE,
   DROP,
-  DROPPED,
-  EDIT,
   EDIT_LABEL,
-  FINISH,
   FINISH_NOW,
   FLAT,
   FLIP,
   FROM_ANSWERS,
   INTRO_PARAGRAPHS,
   KEEP,
-  KEPT,
   LEANING_HEADING,
   LEAVE_OUT,
   MAX_FACET,
@@ -40,6 +37,7 @@ import {
   NOT_SURE,
   OWN_WORDS_LABEL,
   QUESTIONS_UNAVAILABLE,
+  SAVE_AND_FINISH,
   SAVE_EDIT,
   SAVING,
   SAYBACK_HEADING,
@@ -50,7 +48,10 @@ import {
   TAKE_AGAIN,
   TRY_AGAIN,
   WRITING,
+  editLine,
+  lineChoiceLabel,
   lineText,
+  plainKind,
   questionProgress,
 } from '../interestText.js'
 
@@ -63,7 +64,7 @@ import {
 // answers leaned towards, so leaving before the end saves nothing and everything is held in this screen's memory alone.
 //
 // It is reached from the exploration conversation (the router state names the conversation, and finishing or pressing Not now tells
-// it, so the flow goes on there), from the Profile and Recommendations screens and from the Dashboard. The state also says where to
+// it, so the flow goes on there), from the Profile screen and the top of the Careers screen. The state also says where to
 // go afterwards: `back` for Not now and `done` for a finished check.
 
 const ACTIVITY_ANSWERS = ['enjoy', 'unsure', 'avoid']
@@ -88,7 +89,7 @@ export function InterestCheck() {
   const location = useLocation()
   const navigate = useNavigate()
   const origin = location.state ?? {}
-  // intro, question, sayback, distress, done (Finish), flat
+  // intro, question, sayback (which ends in Save and finish), distress, flat
   const [phase, setPhase] = useState('intro')
   // Waiting for the server: for a question, for the say-back, or for the result to be saved.
   const [busy, setBusy] = useState(null)
@@ -112,7 +113,7 @@ export function InterestCheck() {
 
   // A new question or step takes the keyboard focus, so a screen reader announces it and the keyboard starts at its choices.
   useEffect(() => {
-    if (['question', 'sayback', 'distress', 'done'].includes(phase)) {
+    if (['question', 'sayback', 'distress'].includes(phase)) {
       heading.current?.focus()
     }
   }, [phase, pending])
@@ -132,7 +133,7 @@ export function InterestCheck() {
       } catch {
         // The conversation is shown as it is; the student can press the triage button again.
       }
-      navigate(`/guidance/${origin.conversationId}`)
+      navigate(`/assistant/${origin.conversationId}`)
       return
     }
     navigate(destination)
@@ -180,7 +181,7 @@ export function InterestCheck() {
           setPhase('sayback')
         } else {
           setMessage(null)
-          setLines(next.lines.map((line) => ({ ...line, status: 'open', edited: false })))
+          setLines(next.lines.map((line) => ({ ...line, origDirection: line.direction, status: 'open', edited: false })))
           setPhase('sayback')
         }
       }
@@ -234,7 +235,7 @@ export function InterestCheck() {
   /** Ends the questions here: with none answered there is nothing to say back, otherwise the server says back what it has. */
   async function finishNow() {
     if (history.length === 0) {
-      await leave('declined', origin.back ?? '/dashboard')
+      await leave('declined', origin.back ?? '/careers')
       return
     }
     await ask(history, true)
@@ -267,17 +268,31 @@ export function InterestCheck() {
     await ask(rest, true)
   }
 
-  function decide(position, status) {
-    setLines((current) => current.map((line, i) => (i === position ? { ...line, status } : line)))
+  /** The segment a line shows chosen: none while the student has not decided (nothing is kept unless they choose it), then Keep, Flip or Drop. */
+  function choiceOf(line) {
+    if (line.status === 'dropped') {
+      return 'drop'
+    }
+    if (line.status === 'kept') {
+      return line.edited || line.direction === line.origDirection ? 'keep' : 'flip'
+    }
+    return null
   }
 
-  function flip(position) {
+  /** Keep (the line as offered), Flip (its opposite, in the words the server would have used) or Drop, in one choice that can be changed freely. */
+  function choose(position, value) {
     setLines((current) =>
       current.map((line, i) => {
-        if (i !== position || line.edited) {
+        if (i !== position) {
           return line
         }
-        const direction = line.direction === 'for' ? 'against' : 'for'
+        if (value === 'drop') {
+          return { ...line, status: 'dropped' }
+        }
+        if (line.edited) {
+          return { ...line, status: 'kept' }
+        }
+        const direction = value === 'flip' ? (line.origDirection === 'for' ? 'against' : 'for') : line.origDirection
         return { ...line, direction, text: lineText(line.label, direction), status: 'kept' }
       }),
     )
@@ -308,7 +323,7 @@ export function InterestCheck() {
         setPhase('flat')
         return
       }
-      await leave('done', origin.done ?? '/recommendations')
+      await leave('done', origin.done ?? '/careers')
     } catch (failure) {
       setError(describe(failure))
     } finally {
@@ -365,7 +380,7 @@ export function InterestCheck() {
               {START}
             </PrimaryButton>
             {retry}
-            <button type="button" className={secondaryButtonClass} onClick={() => leave('declined', origin.back ?? '/dashboard')}>
+            <button type="button" className={secondaryButtonClass} onClick={() => leave('declined', origin.back ?? '/careers')}>
               {NOT_NOW}
             </button>
           </div>
@@ -401,10 +416,11 @@ export function InterestCheck() {
                   onChange={() => {}}
                   onClick={() => setPicked((current) => (current === option.value ? null : option.value))}
                 />
-                {option.label}
+                <span className="grow">{option.label}</span>
+                {picked === option.value && <Check aria-hidden="true" strokeWidth={2.5} className="size-[1.25em] shrink-0" />}
               </label>
             ))}
-            <p id="clear-hint" className="text-text-secondary">
+            <p id="clear-hint" className="sr-only">
               {CLEAR_HINT}
             </p>
             <MissingNote need={toAnswer} field="choice" />
@@ -447,31 +463,28 @@ export function InterestCheck() {
           {lines !== null && (
             <ul className="flex flex-col gap-4">
               {lines.map((line, position) => (
-                <li
-                  key={line.kind}
-                  className={`flex flex-col gap-2 rounded-card px-4 py-4 ${line.status === 'kept' ? 'bg-fill' : 'bg-grouped'}`}
-                >
+                <li key={line.kind} className="flex flex-col gap-3 rounded-card bg-grouped p-4">
                   {editing === position ? (
                     <>
-                    <label className="flex flex-col gap-2">
-                      <span className="text-text-secondary">{EDIT_LABEL}</span>
-                      <textarea
-                        id="sayback-edit"
-                        value={draft}
-                        maxLength={MAX_FACET}
-                        rows={2}
-                        onChange={(event) => setDraft(event.target.value)}
-                        aria-invalid={toContinue.say('sayback-edit') !== null || toKeepLine.say('sayback-line') !== null || undefined}
-                        aria-describedby={
-                          [toContinue.field('sayback-edit')['aria-describedby'], toKeepLine.field('sayback-line')['aria-describedby']]
-                            .filter(Boolean)
-                            .join(' ') || undefined
-                        }
-                        className={inputClass}
-                      />
-                    </label>
-                    <MissingNote need={toKeepLine} field="sayback-line" />
-                    <MissingNote need={toContinue} field="sayback-edit" />
+                      <label className="flex flex-col gap-2">
+                        <span className="text-text-secondary">{EDIT_LABEL}</span>
+                        <textarea
+                          id="sayback-edit"
+                          value={draft}
+                          maxLength={MAX_FACET}
+                          rows={2}
+                          onChange={(event) => setDraft(event.target.value)}
+                          aria-invalid={toContinue.say('sayback-edit') !== null || toKeepLine.say('sayback-line') !== null || undefined}
+                          aria-describedby={
+                            [toContinue.field('sayback-edit')['aria-describedby'], toKeepLine.field('sayback-line')['aria-describedby']]
+                              .filter(Boolean)
+                              .join(' ') || undefined
+                          }
+                          className={inputClass}
+                        />
+                      </label>
+                      <MissingNote need={toKeepLine} field="sayback-line" />
+                      <MissingNote need={toContinue} field="sayback-edit" />
                     </>
                   ) : (
                     <p className={`font-semibold ${line.status === 'dropped' ? 'text-text-secondary line-through' : ''}`}>
@@ -479,67 +492,58 @@ export function InterestCheck() {
                       {!line.edited && <span className="font-normal text-text-secondary"> ({line.strength === 'strong' ? STRONG : MILD})</span>}
                     </p>
                   )}
-                  <div className="text-subhead text-text-secondary">
-                    <p>{FROM_ANSWERS}</p>
-                    <ul className="list-disc pl-6">
+                  <div className="flex flex-col gap-2 text-subhead">
+                    <p className="text-text-secondary">{FROM_ANSWERS}</p>
+                    <ul className="flex flex-col gap-2">
                       {line.from
                         .filter((number) => history[number - 1] !== undefined)
                         .map((number) => {
                           const one = history[number - 1]
                           return (
-                            <li key={number}>
-                              {one.question.text} <span className="text-text">{said(one.entry, one.question)}</span>
+                            <li key={number} className="flex flex-col">
+                              <span className="text-text-secondary">{one.question.text}</span>
+                              <span>{said(one.entry, one.question)}</span>
                             </li>
                           )
                         })}
                     </ul>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {editing === position ? (
-                      <>
-                        <button type="button" className={secondaryButtonClass} onClick={() => saveEdit(position)}>
-                          {SAVE_EDIT}
-                        </button>
-                        <button type="button" className={secondaryButtonClass} onClick={() => setEditing(null)}>
-                          {CANCEL_EDIT}
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          aria-pressed={line.status === 'kept'}
-                          className={secondaryButtonClass}
-                          onClick={() => decide(position, 'kept')}
-                        >
-                          {line.status === 'kept' ? KEPT : KEEP}
-                        </button>
-                        {!line.edited && (
-                          <button type="button" className={secondaryButtonClass} onClick={() => flip(position)}>
-                            {FLIP}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className={secondaryButtonClass}
-                          onClick={() => {
-                            setDraft(line.text)
-                            setEditing(position)
-                          }}
-                        >
-                          {EDIT}
-                        </button>
-                        <button
-                          type="button"
-                          aria-pressed={line.status === 'dropped'}
-                          className={secondaryButtonClass}
-                          onClick={() => decide(position, 'dropped')}
-                        >
-                          {line.status === 'dropped' ? DROPPED : DROP}
-                        </button>
-                      </>
-                    )}
-                  </div>
+                  {editing === position ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button onClick={() => saveEdit(position)}>{SAVE_EDIT}</Button>
+                      <Button onClick={() => setEditing(null)}>{CANCEL_EDIT}</Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <div className="min-w-0 grow">
+                        <SegmentedControl
+                          label={lineChoiceLabel(line.label)}
+                          options={
+                            line.edited
+                              ? [
+                                  { value: 'keep', label: KEEP },
+                                  { value: 'drop', label: DROP },
+                                ]
+                              : [
+                                  { value: 'keep', label: KEEP },
+                                  { value: 'flip', label: FLIP },
+                                  { value: 'drop', label: DROP },
+                                ]
+                          }
+                          value={choiceOf(line)}
+                          onChange={(value) => choose(position, value)}
+                        />
+                      </div>
+                      <IconButton
+                        label={editLine(line.text)}
+                        icon={Pencil}
+                        onClick={() => {
+                          setDraft(line.text)
+                          setEditing(position)
+                        }}
+                      />
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -549,7 +553,7 @@ export function InterestCheck() {
               <h3 className="text-title-3">{LEANING_HEADING}</h3>
               <ul className="list-disc pl-6">
                 {leaning.map((kind) => (
-                  <li key={kind}>{kind}</li>
+                  <li key={kind}>{plainKind(kind)}</li>
                 ))}
               </ul>
             </div>
@@ -560,8 +564,8 @@ export function InterestCheck() {
               {BACK}
             </button>
             {(lines !== null || leaning.length > 0) && (
-              <PrimaryButton type="button" busy={waiting} onClick={() => !toContinue.check() && setPhase('done')}>
-                {CONTINUE}
+              <PrimaryButton type="button" busy={waiting} onClick={() => (toContinue.check() ? undefined : finish())}>
+                {SAVE_AND_FINISH}
               </PrimaryButton>
             )}
           </div>
@@ -585,23 +589,6 @@ export function InterestCheck() {
         </section>
       )}
 
-      {phase === 'done' && (
-        <section aria-label="Finish" className="flex flex-col gap-6">
-          <p ref={heading} tabIndex={-1} className="rounded-card">
-            {ALL_DONE}
-          </p>
-          {status}
-          <div className="flex flex-wrap items-center gap-4">
-            <button type="button" className={secondaryButtonClass} disabled={waiting} onClick={() => setPhase('sayback')}>
-              {BACK}
-            </button>
-            <PrimaryButton type="button" busy={waiting} onClick={finish}>
-              {FINISH}
-            </PrimaryButton>
-          </div>
-        </section>
-      )}
-
       {phase === 'flat' && (
         <section aria-label="Result" className="flex flex-col gap-4">
           <p>{FLAT}</p>
@@ -609,7 +596,7 @@ export function InterestCheck() {
             <PrimaryButton type="button" onClick={start}>
               {TAKE_AGAIN}
             </PrimaryButton>
-            <button type="button" className={secondaryButtonClass} onClick={() => leave('declined', origin.back ?? '/dashboard')}>
+            <button type="button" className={secondaryButtonClass} onClick={() => leave('declined', origin.back ?? '/careers')}>
               {NOT_NOW}
             </button>
           </div>

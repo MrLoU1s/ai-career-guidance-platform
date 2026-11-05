@@ -16,8 +16,9 @@ function preview(entry) {
  * @param error the server's message about the whole list (for example "at most 8 entries")
  * @param entryErrors the server's messages about single entries, by position
  * @param children shown above the chips (the programme, in Course history)
+ * @param footer shown at the foot of the card (the section's own Save, T-14)
  */
-export function EntryGroup({ id, title, entries, onChange, addLabel, hint, error, entryErrors, children }) {
+export function EntryGroup({ id, title, entries, onChange, addLabel, hint, error, entryErrors, children, footer = null }) {
   const [text, setText] = useState('')
   const problems = Object.entries(entryErrors ?? {})
 
@@ -92,6 +93,7 @@ export function EntryGroup({ id, title, entries, onChange, addLabel, hint, error
           <FieldError key={index}>{`“${preview(entries[index] ?? '')}”: ${message}`}</FieldError>
         ))}
       </div>
+      {footer}
     </section>
   )
 }

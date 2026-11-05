@@ -69,7 +69,7 @@ export function ConversationHistory({ list, activeId, heading = true, headingId,
     return (
       <li key={conversation.conversationId} className="flex items-center gap-1">
         <Link
-          to={`/guidance/${conversation.conversationId}`}
+          to={`/assistant/${conversation.conversationId}`}
           aria-current={active ? 'page' : undefined}
           onClick={onNavigate}
           className={

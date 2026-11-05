@@ -135,3 +135,9 @@ export function sourceName(source) {
   }
   return source.title
 }
+
+// T-09 (Sprint 8C.4, layer 5): the report's summary and the line under each closed question. Counts of points, never a grade (FR-06).
+export const BY_QUESTION = 'Question by question'
+export const answeredOf = (answered, total) => `${answered} of ${total} ${total === 1 ? 'question' : 'questions'} answered`
+export const coveredCount = (covered, missed) =>
+  `${covered} ${covered === 1 ? 'point' : 'points'} covered${missed > 0 ? `, ${missed} to add` : ''}`

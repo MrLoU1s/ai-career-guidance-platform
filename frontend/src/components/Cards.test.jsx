@@ -49,7 +49,7 @@ describe('cards (item A3)', () => {
     const card = screen.getByRole('region', { name: 'Your last CV coaching' })
     expect(within(card).getByText('Writing')).toBeInTheDocument()
     expect(within(card).getByText('Mathematics')).toBeInTheDocument()
-    expect(within(card).getByRole('link', { name: 'Open that coaching' })).toHaveAttribute('href', '/cv-coaching/5')
+    expect(within(card).getByRole('link', { name: 'Open that coaching' })).toHaveAttribute('href', '/cv/5')
   })
 
   it('shows nothing for a card of a type it does not know, or an offer it cannot make', () => {

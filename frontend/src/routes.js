@@ -1,0 +1,72 @@
+import { CircleUser, Compass, FileText, Handshake, MessageCircle } from 'lucide-react'
+import { matchPath } from 'react-router'
+
+// The student's addresses and what the shell knows about each (Sprint 8C.4, layer 5; ui-redesign-triage.md §4 choice 1; design-system.md
+// §19). The addresses follow the five tabs, and the old ones redirect (App.jsx), so a saved link or an old message still arrives (IA-09).
+
+/** The five areas, in the tab bar's and the sidebar's order (T-01; design-system.md §6 gives the icons). */
+export const TABS = [
+  { label: 'Assistant', path: '/assistant', icon: MessageCircle },
+  { label: 'Careers', path: '/careers', icon: Compass },
+  { label: 'CV', path: '/cv', icon: FileText },
+  { label: 'Interview', path: '/interview', icon: Handshake },
+  { label: 'Profile', path: '/profile', icon: CircleUser },
+]
+
+export const ASSISTANT = '/assistant'
+export const CAREERS = '/careers'
+export const INTERESTS = '/careers/interests'
+export const CV = '/cv'
+export const RECORD = '/cv/record'
+export const INTERVIEW = '/interview'
+export const PROFILE = '/profile'
+
+/** The CV tab's two sections (T-04; Decision 111): coaching a CV, and the record and CVs built from it. */
+export const CV_SECTIONS = [
+  { to: CV, label: 'Coaching' },
+  { to: RECORD, label: 'My record and CVs' },
+]
+
+export const conversationPath = (conversationId) => `${ASSISTANT}/${conversationId}`
+export const coachingRunPath = (coachingRunId) => `${CV}/${coachingRunId}`
+export const cvVersionPath = (versionId) => `${CV}/versions/${versionId}`
+export const interviewPath = (sessionId) => `${INTERVIEW}/${sessionId}`
+
+/** The name every page carries in its tab's title: "Careers · Career Guidance". */
+export const SITE_NAME = 'Career Guidance'
+
+/**
+ * What the shell knows of each screen: its title (the tab's title, and the top bar's words on a phone), the area it belongs to (the
+ * tab that shows as current), where its back arrow goes (none for a top-level screen; `'history'` for a reference page that goes back to
+ * wherever the student came from) and whether it fills the screen and pins something to its foot (the assistant's composer). Order
+ * matters: the first pattern that matches is the page.
+ */
+export const PAGES = [
+  { path: `${ASSISTANT}/:conversationId?`, title: 'Assistant', area: ASSISTANT, pinned: true },
+  { path: '/sources', title: 'Sources and credits', area: ASSISTANT, back: 'history', backTo: ASSISTANT },
+  { path: CAREERS, title: 'Careers', area: CAREERS },
+  // opened from the Careers tab or from a conversation: its arrow goes back to whichever it came from, and to Careers when opened directly
+  { path: INTERESTS, title: 'Interest check', area: CAREERS, back: 'history', backTo: CAREERS },
+  { path: CV, title: 'CV', area: CV },
+  { path: RECORD, title: 'My record and CVs', area: CV, back: CV },
+  { path: `${CV}/versions/:versionId`, title: 'CV version', area: CV, back: RECORD },
+  { path: `${CV}/:coachingRunId`, title: 'Coaching', area: CV, back: CV },
+  { path: INTERVIEW, title: 'Interview', area: INTERVIEW },
+  { path: `${INTERVIEW}/earlier/:conversationId`, title: 'Earlier practice', area: INTERVIEW, back: INTERVIEW },
+  { path: `${INTERVIEW}/:sessionId`, title: 'Practice session', area: INTERVIEW, back: INTERVIEW },
+  { path: PROFILE, title: 'Profile', area: PROFILE },
+]
+
+/** An address nothing answers (T-17: "Page not found", with a way home). */
+export const NOT_FOUND = { title: 'Page not found', area: null }
+
+/** The page an address is, or the not-found page. */
+export function pageFor(pathname) {
+  return PAGES.find((page) => matchPath({ path: page.path, end: true }, pathname)) ?? NOT_FOUND
+}
+
+/** The title of the page behind a back arrow, for its accessible name ("Back to CV"). */
+export function titleOf(path) {
+  const page = pageFor(path)
+  return page === NOT_FOUND ? 'the previous screen' : page.title
+}

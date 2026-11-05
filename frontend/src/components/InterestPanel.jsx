@@ -126,7 +126,7 @@ export function InterestPanel() {
           <p className="text-text-secondary">{PANEL_EMPTY}</p>
           <FacetList facets={shownFacets} onDelete={removeFacet} />
           <div>
-            <Link to="/interests" state={state} className={linkClass}>
+            <Link to="/careers/interests" state={state} className={linkClass}>
               {PANEL_TAKE}
             </Link>
           </div>
@@ -167,7 +167,7 @@ export function InterestPanel() {
           {/* Decision 95(c): what the student kept; the delete control below deletes it with the scores. */}
           <FacetList facets={shownFacets} onDelete={removeFacet} />
           <div className="flex flex-wrap items-center gap-4">
-            <Link to="/interests" state={state} className={linkClass}>
+            <Link to="/careers/interests" state={state} className={linkClass}>
               {TAKE_AGAIN}
             </Link>
             <button type="button" onClick={() => setConfirming(true)} className={destructiveButtonClass}>

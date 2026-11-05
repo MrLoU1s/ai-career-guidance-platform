@@ -123,3 +123,12 @@ export const TRY_AGAIN = 'Try again'
 export const ANSWER_READY = 'Answer ready'
 export const JUMP_TO_LATEST = 'Jump to latest'
 export const VERSIONS = 'Versions'
+
+// Sprint 8C.4, the shell layer (design-system.md §19; Decision 121): the empty assistant's two strips, which take the Dashboard's place
+// (T-02, DB-1; Decision 112(c)). They go to the wording layer's table with the rest.
+export const NEXT_STEP_HEADING = 'Suggested next step'
+export const FILL_IN_FORM = 'Fill in the form instead'
+export const LEFT_OFF_HEADING = 'Continue where you left off'
+export const LEFT_OFF_COACHING = 'Your last CV coaching'
+export const LEFT_OFF_PRACTICE = 'Your last practice'
+export const LEFT_OFF_INTERESTED = 'Careers you marked Interested'

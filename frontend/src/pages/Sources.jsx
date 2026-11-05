@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router'
 
 import { getCredits } from '../api.js'
 import { ErrorMessage } from '../components/ui.jsx'
@@ -12,8 +11,6 @@ import { buttonClass } from '../components/controls.jsx'
 // logo or emblem appears (the ILO's terms forbid its emblem).
 export function Sources() {
   const [credits, setCredits] = useState({ state: 'loading', items: [], error: null })
-  const navigate = useNavigate()
-  const location = useLocation()
 
   const load = useCallback(() => {
     setCredits({ state: 'loading', items: [], error: null })
@@ -25,9 +22,6 @@ export function Sources() {
   useEffect(() => {
     load()
   }, [load])
-
-  // Back to where the student came from; opened directly, back to the conversations.
-  const back = () => (location.key === 'default' ? navigate('/guidance') : navigate(-1))
 
   return (
     <div className="flex max-w-content flex-col gap-6">
@@ -62,13 +56,6 @@ export function Sources() {
           ))}
         </ul>
       )}
-      <button
-        type="button"
-        onClick={back}
-        className="self-start rounded-control font-semibold text-text underline underline-offset-4 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill active:bg-fill active:duration-0"
-      >
-        Back
-      </button>
     </div>
   )
 }

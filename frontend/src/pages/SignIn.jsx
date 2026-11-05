@@ -15,7 +15,7 @@ import {
 } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import { deletionDate } from '../components/AccountDeletionPanel.jsx'
-import { Checkbox, buttonClass, choiceRowClass } from '../components/controls.jsx'
+import { Button, Checkbox, choiceRowClass } from '../components/controls.jsx'
 
 export const RESTORE_ACCOUNT = 'Restore my account'
 export const restoreQuestion = (date) => `This account is due to be deleted on ${date}. Restore it to sign in.`
@@ -80,20 +80,19 @@ export function SignIn() {
         <Notice>{notice}</Notice>
         <div aria-live="polite">
           <ErrorMessage>{error}</ErrorMessage>
-          {dueAt !== null && (
-            <div className="flex flex-col gap-3">
-              <p>{restoreQuestion(deletionDate(dueAt))}</p>
-              <div className="flex flex-wrap gap-3">
-                <button type="button" onClick={restoreAndSignIn} disabled={busy} className={buttonClass('secondary')}>
-                  {RESTORE_ACCOUNT}
-                </button>
-                <button type="button" onClick={() => setDueAt(null)} disabled={busy} className={buttonClass('secondary')}>
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
         </div>
+        {dueAt !== null && (
+          // FR-14 rule 3 (T-28): the account's state, in the card where the student is: the date, and the one thing to do about it
+          <div className="flex flex-col gap-3">
+            <p role="status">{restoreQuestion(deletionDate(dueAt))}</p>
+            <PrimaryButton type="button" busy={busy} onClick={restoreAndSignIn}>
+              {RESTORE_ACCOUNT}
+            </PrimaryButton>
+            <Button onClick={() => setDueAt(null)} disabled={busy}>
+              Cancel
+            </Button>
+          </div>
+        )}
         <div className="flex flex-col gap-2">
           <label htmlFor="email" className="font-semibold">
             Email
@@ -132,9 +131,11 @@ export function SignIn() {
           <Checkbox id="keep-signed-in" checked={keepSignedIn} onChange={(event) => setKeepSignedIn(event.target.checked)} />
           Keep me signed in
         </label>
-        <PrimaryButton type="submit" busy={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
-        </PrimaryButton>
+        {dueAt === null && (
+          <PrimaryButton type="submit" busy={busy}>
+            {busy ? 'Signing in…' : 'Sign in'}
+          </PrimaryButton>
+        )}
         <div className="flex flex-wrap justify-between gap-4">
           <TextLink to="/forgot-password">Forgot password?</TextLink>
           <TextLink to="/create-account">Create account</TextLink>

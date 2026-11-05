@@ -91,6 +91,9 @@
 :root {
   --duration-fast: 120ms;
   --duration-standard: 240ms;
+  /* The height the navigation takes at the foot of a phone, written by the student shell as it measures the bar (0 where the navigation
+     is a sidebar): what is pinned above the bar (the composer, the undo notice) and the page's own end clear it (§19). */
+  --shell-bottom: 0px;
 }
 
 /* A spinner turns; under reduced motion it stands still and its words carry the state (design-system.md §4.5). */

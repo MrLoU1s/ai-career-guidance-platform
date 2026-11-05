@@ -60,3 +60,8 @@ export const NOT_SHOWN_LABEL = 'Skills it asks for that your profile does not sh
 export const EXPLAIN_LOADING = 'Writing this from what you have told the platform…'
 export const EXPLAIN_SOURCE =
   "Written by the language model from your profile, what you kept and the career's record. The entry route is shown above as recorded."
+
+// T-09 (Sprint 8C.4, layer 5): the lists after the top careers, one at a time behind a segmented control.
+export const MORE_LISTS = 'More careers'
+export const MORE_LINKED = 'Linked to your interests'
+export const MORE_CLOSE = 'Close to what you wrote'

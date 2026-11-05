@@ -170,7 +170,7 @@ export function UndoNotice({ undo }) {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4 pb-[env(safe-area-inset-bottom)]"
+      className="pointer-events-none fixed inset-x-0 bottom-(--shell-bottom) z-40 mb-4 flex justify-center px-4 lg:pb-[env(safe-area-inset-bottom)]"
     >
       {shown !== null && (
         <div

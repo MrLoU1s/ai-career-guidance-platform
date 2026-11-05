@@ -30,7 +30,7 @@ const triage = {
 
 let api
 
-function open(routes, path = '/guidance/9') {
+function open(routes, path = '/assistant/9') {
   saveSession({ accessToken: 't', expiresAt: future, role: 'STUDENT' }, false)
   api = stubApi({
     'GET /api/conversations': reply(200, [{ conversationId: 9, startedAt: at, title: null }]),
@@ -79,10 +79,10 @@ describe('the triage in the conversation (Decision 83(g)(1))', () => {
 
     await user.click(await screen.findByRole('link', { name: "I'd like ideas about careers that could suit me" }))
 
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/interests'))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/careers/interests'))
     expect(screen.getByTestId('where')).toHaveTextContent('"conversationId":"9"')
-    expect(screen.getByTestId('where')).toHaveTextContent('"back":"/guidance/9"')
-    expect(screen.getByTestId('where')).toHaveTextContent('"done":"/guidance/9"')
+    expect(screen.getByTestId('where')).toHaveTextContent('"back":"/assistant/9"')
+    expect(screen.getByTestId('where')).toHaveTextContent('"done":"/assistant/9"')
   })
 
   it("sends a fixed question, not the button's own words, when a button holds one", async () => {

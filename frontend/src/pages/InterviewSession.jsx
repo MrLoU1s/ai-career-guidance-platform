@@ -3,6 +3,7 @@ import { SendHorizontal } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 
 import { actInInterview, getInterview, strengthenAnswer } from '../api.js'
+import { Disclosure } from '../components/Disclosure.jsx'
 import { MissingNote, useMissing } from '../components/missing.jsx'
 import { ConfirmSheet } from '../components/Sheet.jsx'
 import { ErrorMessage, PrimaryButton, TextLink, inputClass, noteClass, secondaryButtonClass } from '../components/ui.jsx'
@@ -31,7 +32,10 @@ import {
   PREPARE_POLL_MS,
   PREPARING_NOTE,
   PREPARING_STAGES,
+  BY_QUESTION,
   REPORT_HEADING,
+  answeredOf,
+  coveredCount,
   REPORT_NOT_ANSWERED,
   NEEDS_ANSWER,
   SEND_ANSWER,
@@ -510,44 +514,22 @@ function Turn({ turn, sources, onStronger, strengthening, disabled }) {
   )
 }
 
+/**
+ * The session's report, in sections (T-09): what to work on first, since that is what the student comes for; then each question, closed on
+ * its text and a count of what the answer covered, opening on a tap into what it covered, what a strong answer adds and what was strong.
+ * There is no score anywhere (FR-06).
+ */
 function Report({ report, sources, alert }) {
   return (
     <section aria-label={REPORT_HEADING} className={panelClass}>
       <ErrorMessage>{alert}</ErrorMessage>
       <h2 className="text-title-2">{REPORT_HEADING}</h2>
       <p>{FINISHED_NOTE}</p>
-      <ol className="flex list-decimal flex-col gap-3 pl-6">
-        {report.questions.map((row) => (
-          <li key={row.question}>
-            <p className="font-semibold">{row.text}</p>
-            {!row.answered && <p className="text-text-secondary">{REPORT_NOT_ANSWERED}</p>}
-            {row.answered && row.covered.length > 0 && (
-              <p>
-                {COVERED}: {row.covered.map((point) => point.text).join('; ')}
-              </p>
-            )}
-            {row.answered && row.missed.length > 0 && (
-              <p>
-                {MISSED}:{' '}
-                {row.missed.map((point, i) => (
-                  <span key={point.point}>
-                    {i > 0 ? '; ' : ''}
-                    {point.text}
-                    <SourceList ids={point.sources} sources={sources} />
-                  </span>
-                ))}
-              </p>
-            )}
-            {row.answered && row.strong && (
-              <p className="text-text-secondary">
-                {STRONG}: {row.strong}
-              </p>
-            )}
-          </li>
-        ))}
-      </ol>
-      <div>
-        <h3 className="font-semibold">{TO_WORK_ON}</h3>
+      <p className="text-headline">{answeredOf(report.questions.filter((row) => row.answered).length, report.questions.length)}</p>
+      <section aria-labelledby="report-work-on" className="flex flex-col gap-2 rounded-card bg-page p-4">
+        <h3 id="report-work-on" className="font-semibold">
+          {TO_WORK_ON}
+        </h3>
         {report.toWorkOn.length === 0 ? (
           <p>{NOTHING_TO_WORK_ON}</p>
         ) : (
@@ -557,7 +539,46 @@ function Report({ report, sources, alert }) {
             ))}
           </ul>
         )}
-      </div>
+      </section>
+      <h3 className="text-title-3">{BY_QUESTION}</h3>
+      <ol className="flex list-decimal flex-col gap-2 pl-6">
+        {report.questions.map((row, index) => (
+          <li key={row.question}>
+            <Disclosure
+              titleId={`report-question-${index}`}
+              title={row.text}
+              level="h4"
+              titleClass="text-headline"
+              status={row.answered ? coveredCount(row.covered.length, row.missed.length) : REPORT_NOT_ANSWERED}
+              className="bg-page"
+            >
+              {row.answered && row.covered.length > 0 && (
+                <p>
+                  {COVERED}: {row.covered.map((point) => point.text).join('; ')}
+                </p>
+              )}
+              {row.answered && row.missed.length > 0 && (
+                <p>
+                  {MISSED}:{' '}
+                  {row.missed.map((point, i) => (
+                    <span key={point.point}>
+                      {i > 0 ? '; ' : ''}
+                      {point.text}
+                      <SourceList ids={point.sources} sources={sources} />
+                    </span>
+                  ))}
+                </p>
+              )}
+              {row.answered && row.strong && (
+                <p className="text-text-secondary">
+                  {STRONG}: {row.strong}
+                </p>
+              )}
+              {!row.answered && <p className="text-text-secondary">{REPORT_NOT_ANSWERED}</p>}
+            </Disclosure>
+          </li>
+        ))}
+      </ol>
       {report.storiesOffered > 0 && <p>{storiesOffered(report.storiesOffered)}</p>}
       <TextLink to="/interview">{START_ANOTHER}</TextLink>
     </section>

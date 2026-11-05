@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, SquarePen } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronUp, ListChecks, SquarePen } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { explainCareer, markCareer, recommend, recommendCloseToNote, recommendLinkedToInterests } from '../api.js'
 import { CLOSE_HEADING, CLOSE_LOADING, CLOSE_NONE, CLOSE_SUBTITLE } from '../aspiration.js'
+import { INTERESTS } from '../routes.js'
 import { ErrorMessage, Notice, TextLink, noteClass, primaryActionClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import {
+  CHECK_ENTRY_DESCRIPTION,
+  CHECK_HEADING,
   LIST_HEADING,
   LIST_INVITATION,
   LIST_LOADING,
@@ -40,6 +43,9 @@ import {
   SET_ASIDE_HELP,
   SHOW_AGAIN,
   SKILLS_LABEL,
+  MORE_CLOSE,
+  MORE_LINKED,
+  MORE_LISTS,
   SUBTITLE,
   TAKE_HEADING,
   WHY_HEADING,
@@ -49,6 +55,7 @@ import {
 } from '../recommendationsText.js'
 import { TRY_AGAIN } from '../chat/copy.js'
 import { Button, LabelChip, Spinner, buttonClass } from '../components/controls.jsx'
+import { SegmentedControl } from '../components/SegmentedControl.jsx'
 import { Sheet } from '../components/Sheet.jsx'
 
 // FR-04 / UC-04, screen S10 (Figure 4.12). Opening the screen is the request: the server ranks everything the student confirmed,
@@ -73,6 +80,8 @@ export function Recommendations() {
   const [justSetAside, setJustSetAside] = useState(null)
   // The first card is open on arrival, as drawn; each card then opens and closes on its own.
   const [open, setOpen] = useState(() => new Set(['career-1']))
+  // which of the lists after the top careers is shown (T-09)
+  const [more, setMore] = useState('linked')
   // Decision 73: careers close to the note the student kept, asked for once the main list is shown. 'none' is a student with no note.
   const [close, setClose] = useState({ state: 'idle', results: [], error: null })
   // Decision 83: careers linked to the student's interest check result. 'none' is a student who has not taken the check.
@@ -202,6 +211,14 @@ export function Recommendations() {
   linkedHere.forEach((career) => shown.add(career.careerId))
   const closer = close.results.filter((career) => !shown.has(career.careerId))
 
+  // The lists after the top careers: one at a time behind a segmented control when the student has both (T-09), and as they were when
+  // there is one. "Close to your note" exists only for a student who kept a note.
+  const hasLinked = linked.state !== 'idle'
+  const hasClose = close.state !== 'idle' && close.state !== 'none'
+  const tabs = [hasLinked && { value: 'linked', label: MORE_LINKED }, hasClose && { value: 'close', label: MORE_CLOSE }].filter(Boolean)
+  const showing = tabs.some((tab) => tab.value === more) ? more : tabs[0]?.value
+  const panelOf = (value) => `more-panel-${value}`
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -216,6 +233,20 @@ export function Recommendations() {
           {EDIT_PROFILE}
         </Link>
       </div>
+
+      {/* T-04: the interest check is a way into this screen's list, so it is reached from here, at the top, not from a screen of its own */}
+      <Link
+        to={INTERESTS}
+        state={{ back: '/careers', done: '/careers' }}
+        className="flex min-h-11 items-center gap-4 rounded-card bg-grouped px-4 py-3 transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0"
+      >
+        <ListChecks aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0" />
+        <span className="flex min-w-0 grow flex-col">
+          <span className="text-headline">{CHECK_HEADING}</span>
+          <span className="text-text-secondary">{CHECK_ENTRY_DESCRIPTION}</span>
+        </span>
+        <ChevronRight aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0 text-text-secondary" />
+      </Link>
 
       {view.state === 'loading' && (
         <p role="status" className="text-text-secondary">
@@ -281,9 +312,13 @@ export function Recommendations() {
         </section>
       )}
 
+      {/* T-09: the top careers come first; the lists that follow them are one at a time behind a segmented control, when there are two */}
+      {view.state === 'ready' && tabs.length > 1 && (
+        <SegmentedControl kind="views" label={MORE_LISTS} options={tabs} value={showing} onChange={setMore} idPrefix="more" panelId={panelOf} />
+      )}
       {/* Decision 83: the third list, after the first. A student who has not taken the check is invited to; nothing else is said. */}
-      {view.state === 'ready' && linked.state !== 'idle' && (
-        <section aria-labelledby="linked-heading" className="flex flex-col gap-4">
+      {view.state === 'ready' && hasLinked && showing === 'linked' && (
+        <section aria-labelledby="linked-heading" id={panelOf('linked')} role={tabs.length > 1 ? 'tabpanel' : undefined} className="flex flex-col gap-4">
           <div className="flex max-w-content flex-col gap-2">
             <h2 id="linked-heading" className="text-title-2">
               {LIST_HEADING}
@@ -291,7 +326,7 @@ export function Recommendations() {
             {linked.state === 'ready' && (
               <div className="flex flex-wrap items-center gap-4">
                 <p className="text-text-secondary">{listSubtitle(dayOf(linked.takenAt), linked.ordered)}</p>
-                <Link to="/interests" state={{ back: '/recommendations', done: '/recommendations' }} className={retakeClass}>
+                <Link to="/careers/interests" state={{ back: '/careers', done: '/careers' }} className={retakeClass}>
                   {TAKE_AGAIN}
                 </Link>
               </div>
@@ -299,7 +334,7 @@ export function Recommendations() {
             {linked.state === 'none' && (
               <div className="flex flex-wrap items-center gap-4">
                 <p className="text-text-secondary">{LIST_INVITATION}</p>
-                <Link to="/interests" state={{ back: '/recommendations', done: '/recommendations' }} className={retakeClass}>
+                <Link to="/careers/interests" state={{ back: '/careers', done: '/careers' }} className={retakeClass}>
                   {PANEL_TAKE}
                 </Link>
               </div>
@@ -324,8 +359,8 @@ export function Recommendations() {
       )}
 
       {/* Decision 73: only for a student who kept a note; a student with none sees nothing here, not an empty heading. */}
-      {view.state === 'ready' && close.state !== 'idle' && close.state !== 'none' && (
-        <section aria-labelledby="close-heading" className="flex flex-col gap-4">
+      {view.state === 'ready' && hasClose && showing === 'close' && (
+        <section aria-labelledby="close-heading" id={panelOf('close')} role={tabs.length > 1 ? 'tabpanel' : undefined} className="flex flex-col gap-4">
           <div className="flex max-w-content flex-col gap-2">
             <h2 id="close-heading" className="text-title-2">
               {CLOSE_HEADING}
@@ -553,12 +588,12 @@ function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onT
               </TextLink>
               {/* CV coaching opens with this career chosen. The career travels in router state, not in the address, and
                   the CV Review screen checks it against the active careers when it loads (RS1; G-b point 3). */}
-              <TextLink to="/cv-coaching" state={{ careerId: career.careerId }}>
+              <TextLink to="/cv" state={{ careerId: career.careerId }}>
                 {REVIEW_MY_CV}
               </TextLink>
             </div>
             {/* A new conversation holding an editable question; nothing is sent until the student presses Send. */}
-            <TextLink to="/guidance" state={{ draft: chatQuestion(career.title) }}>
+            <TextLink to="/assistant" state={{ draft: chatQuestion(career.title) }}>
               {ASK_IN_CHAT}
             </TextLink>
           </div>

@@ -170,7 +170,7 @@ function RecommendationsCard({ items }) {
               </summary>
               <div className="flex flex-col gap-4 px-4 pb-4 pt-2">
                 <CareerBody career={career} />
-                <CardLink to="/cv-coaching" state={{ careerId: career.careerId }}>
+                <CardLink to="/cv" state={{ careerId: career.careerId }}>
                   {CARD_REVIEW_CV}
                 </CardLink>
               </div>
@@ -190,7 +190,7 @@ function FactsCard({ card }) {
         {card.industry && <p className="text-subhead text-text-secondary">{card.industry}</p>}
       </div>
       <CareerBody career={card} />
-      <CardLink to="/cv-coaching" state={{ careerId: card.careerId }}>
+      <CardLink to="/cv" state={{ careerId: card.careerId }}>
         {CARD_REVIEW_CV}
       </CardLink>
     </section>
@@ -237,7 +237,7 @@ function LastReviewCard({ card }) {
         </Labelled>
       )}
       {card.coachingRunId !== undefined && (
-        <CardLink to={`/cv-coaching/${card.coachingRunId}`}>{CARD_OPEN_REVIEW}</CardLink>
+        <CardLink to={`/cv/${card.coachingRunId}`}>{CARD_OPEN_REVIEW}</CardLink>
       )}
     </section>
   )

@@ -25,7 +25,7 @@ export const LOADING = 'Loading the interest check…'
 export const SAVING = 'Saving your result…'
 export const BACK = 'Back'
 export const NEXT = 'Next'
-export const FINISH = 'Finish'
+export const SAVE_AND_FINISH = 'Save and finish'
 
 // The questions.
 export const questionProgress = (n, of) => `Question ${n} of up to ${of}`
@@ -33,12 +33,12 @@ export const ACTIVITY_LEAD = 'Would you enjoy this?'
 export const NOT_SURE = 'Not sure'
 export const OWN_WORDS_LABEL = 'Or say it in your own words (optional)'
 // Decision 100(c): a chosen answer clears on a second tap.
+/** Still said to assistive technology (a chosen answer shows a tick for everyone else, T-20), no longer drawn as a sentence. */
 export const CLEAR_HINT = 'Tap a chosen answer again to clear it.'
 /** Said under the answers when Next is pressed with none (T-03: Next stays enabled and says what it needs). */
 export const NEEDS_ANSWER = 'Choose an answer, or put it in your own words.'
 export const MAX_OWN_WORDS = 300
 export const FINISH_NOW = 'Finish now'
-export const CONTINUE = 'Continue'
 export const WRITING = 'Choosing the next question…'
 export const SAYING_BACK = 'Putting together what you said…'
 
@@ -51,8 +51,6 @@ export const KEEP = 'Keep'
 export const EDIT = 'Edit'
 export const FLIP = 'Flip'
 export const DROP = 'Drop'
-export const KEPT = 'Kept'
-export const DROPPED = 'Dropped'
 export const SAVE_EDIT = 'Keep this version'
 export const CANCEL_EDIT = 'Cancel'
 export const EDIT_LABEL = 'Your version of this line'
@@ -75,7 +73,6 @@ export const TRY_AGAIN = 'Try again'
 // After an answer that suggested distress: going on leaves that answer out.
 export const LEAVE_OUT = 'Go on without that answer'
 
-export const ALL_DONE = 'Press Finish to save the lines you kept and what your answers leaned towards.'
 
 // A card in a guided exploration that offers to keep one line about the work the student enjoys (Decision 95(f)).
 export const FACET_KEEP = 'Keep'
@@ -121,9 +118,8 @@ export const LIST_LOADING = 'Looking for careers linked to your interests…'
 export const LIST_NONE = 'Everything linked to your interests is already in the lists above.'
 export const LIST_INVITATION = 'Take the interest check to see careers linked to your interests.'
 
-// The Dashboard's entry: the first three sentences of the introduction, as its description.
-export const DASHBOARD_TITLE = 'Interest Check'
-export const DASHBOARD_DESCRIPTION = INTRO_PARAGRAPHS[0].split(' There are no right')[0]
+// The check's entry at the top of the Careers screen (T-04): the first sentences of the introduction, as its description.
+export const CHECK_ENTRY_DESCRIPTION = INTRO_PARAGRAPHS[0].split(' There are no right')[0]
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -131,3 +127,9 @@ const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'lo
 export function dayOf(instant) {
   return instant ? dateFormat.format(new Date(instant)) : null
 }
+
+// T-20 (Sprint 8C.4, layer 5): the say-back's choice per line, and the kinds of interest without their codes.
+export const lineChoiceLabel = (label) => `What to do with: ${label}`
+export const editLine = (text) => `${EDIT}: ${text}`
+/** The six kinds as the server names them end in a code, "(Investigative)"; a student has no use for it (W-06). */
+export const plainKind = (kind) => kind.replace(/\s*\((?:Realistic|Investigative|Artistic|Social|Enterprising|Conventional)\)\s*$/, '')

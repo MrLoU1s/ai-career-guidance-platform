@@ -74,7 +74,7 @@ describe('the stall fallback, by parent (E3 plan §5.14; K-20)', () => {
     try {
       const sse = eventStream()
       let stored = false
-      open('/guidance/2', {
+      open('/assistant/2', {
         'GET /api/conversations': reply(200, [conversation(2)]),
         'GET /api/conversations/2/messages': () =>
           reply(
@@ -109,7 +109,7 @@ describe('edit, regenerate, versions and Stop (E3 plan §5.17)', () => {
   it('shows the conversation up to the edited message while the edit is answered, then the stored path', async () => {
     const gate = deferred()
     let answered = false
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2)]),
       'GET /api/conversations/2/messages': () =>
         reply(
@@ -148,7 +148,7 @@ describe('edit, regenerate, versions and Stop (E3 plan §5.17)', () => {
   })
 
   it('switches versions with the arrows and shows the path the server returns', async () => {
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2)]),
       'GET /api/conversations/2/messages': reply(200, [
         question(5, 'Edited question', null, { version: 2, versions: 2, previousVersionId: 1 }),
@@ -171,7 +171,7 @@ describe('edit, regenerate, versions and Stop (E3 plan §5.17)', () => {
   it('offers Regenerate under the latest answer only, and regenerates it as a stream', async () => {
     const sse = eventStream()
     let regenerated = false
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2)]),
       'GET /api/conversations/2/messages': () =>
         reply(200, [
@@ -197,7 +197,7 @@ describe('edit, regenerate, versions and Stop (E3 plan §5.17)', () => {
   it('puts Stop in place of Send while the answer is written, sends the stop, and shows a stopped answer as Stopped', async () => {
     const sse = eventStream()
     let stopped = false
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': reply(200, [conversation(2)]),
       'GET /api/conversations/2/messages': () =>
         reply(200, [
@@ -227,7 +227,7 @@ describe('edit, regenerate, versions and Stop (E3 plan §5.17)', () => {
 describe('rename and delete a conversation (Decision 112(f))', () => {
   it('renames it and reads the list again', async () => {
     let title = 'What goes in a CV?'
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': () => reply(200, [conversation(2, title)]),
       'GET /api/conversations/2/messages': reply(200, [question(1, 'What goes in a CV?', null), answer(2, 'Start.', 1)]),
       'PUT /api/conversations/2/title': () => {
@@ -251,7 +251,7 @@ describe('rename and delete a conversation (Decision 112(f))', () => {
 
   it('asks first in a sheet, deletes on Delete conversation, and goes back to a new conversation (T-11)', async () => {
     let gone = false
-    open('/guidance/2', {
+    open('/assistant/2', {
       'GET /api/conversations': () => reply(200, gone ? [] : [conversation(2)]),
       'GET /api/conversations/2/messages': reply(200, [question(1, 'What goes in a CV?', null), answer(2, 'Start.', 1)]),
       'DELETE /api/conversations/2': () => {

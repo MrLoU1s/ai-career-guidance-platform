@@ -1,13 +1,13 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
 import { fileInputOf, reply, stubApi } from '../test/helpers.js'
-import { DETAILS_KEY, detailsBody } from './CvVersion.jsx'
-import { DELETE_VERSION, DELETE_VERSION_TITLE, DELETE_VERSION_WARNING, ENTRY_DELETED, NOTICE, RECORD_HEADING } from '../recordText.js'
+import { DETAILS_KEY, cvFileName, detailsBody } from './CvVersion.jsx'
+import { DELETE_VERSION, DELETE_VERSION_TITLE, DELETE_VERSION_WARNING, ENTRY_DELETED, NOTICE, PREVIEW_HEADING, RECORD_HEADING } from '../recordText.js'
 import { UNDO } from '../components/UndoNotice.jsx'
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
@@ -46,7 +46,7 @@ const EDUCATION = {
 
 let api
 
-function open(entry, routes) {
+function open(entry, routes, state) {
   saveSession({ accessToken: 't', expiresAt: future, role: 'STUDENT' }, false)
   api = stubApi({
     'GET /api/record': reply(200, {
@@ -59,7 +59,7 @@ function open(entry, routes) {
     ...routes,
   })
   return render(
-    <MemoryRouter initialEntries={[entry]}>
+    <MemoryRouter initialEntries={[state ? { pathname: entry, state } : entry]}>
       <App />
     </MemoryRouter>,
   )
@@ -74,7 +74,7 @@ describe('My record and CV (FR-13)', () => {
   it('divides an uploaded CV into entries and saves none until Keep is pressed', async () => {
     const user = userEvent.setup()
     let kept = null
-    open('/cv-coaching/record', {
+    open('/cv/record', {
       'POST /api/record/split': reply(200, {
         entries: [
           {
@@ -111,7 +111,7 @@ describe('My record and CV (FR-13)', () => {
   it('keeps an entry once when Keep is pressed twice before the reply (T-25, IX-05)', async () => {
     const user = userEvent.setup()
     let answer
-    open('/cv-coaching/record', {
+    open('/cv/record', {
       'POST /api/record/split': reply(200, {
         entries: [{ kind: 'skill', title: 'R', organisation: null, start: null, end: null, lines: [], status: null }],
       }),
@@ -132,10 +132,39 @@ describe('My record and CV (FR-13)', () => {
     expect(api.count('POST /api/record/entries')).toBe(1)
   })
 
+  it('keeps every proposed entry with "Keep all", once each, and a single leftover entry has only its own Keep (T-09)', async () => {
+    const user = userEvent.setup()
+    const entry = (title) => ({ kind: 'skill', title, organisation: null, start: null, end: null, lines: [], status: null })
+    const sent = []
+    open('/cv/record', {
+      'POST /api/record/split': reply(200, { entries: [entry('R'), entry('SQL'), entry('Excel')] }),
+      'POST /api/record/entries': (init) => {
+        sent.push(JSON.parse(init.body).title)
+        return reply(201, { id: 9 + sent.length, kind: 'skill', title: sent.at(-1) })
+      },
+    })
+    await screen.findByRole('button', { name: 'Choose a CV to divide' })
+    await user.upload(fileInputOf('from-cv-file'), new File(['%PDF-1.4'], 'cv.pdf', { type: 'application/pdf' }))
+    await screen.findByText('Entries found in your CV')
+
+    // one is kept by hand first; "Keep all" then keeps the other two, and not the first again
+    await user.click(screen.getAllByRole('button', { name: 'Keep' })[0])
+    await waitFor(() => expect(sent).toEqual(['R']))
+    await user.click(screen.getByRole('button', { name: 'Keep all' }))
+    await waitFor(() => expect(sent).toEqual(['R', 'SQL', 'Excel']))
+    expect(screen.getAllByText('Kept')).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: 'Keep all' })).not.toBeInTheDocument()
+  })
+
+  it('opens the record with a story from Profile already in its form (T-04)', async () => {
+    open('/cv/record', { 'GET /api/record': reply(200, { entries: [], stories: [] }) }, { story: { memoryId: 4, text: 'Led the hostel clean-water drive' } })
+    expect(await screen.findByLabelText('What you did')).toHaveValue('Led the hostel clean-water drive')
+  })
+
   it('shows a story as a filled-in form, saved only on Save, from the story', async () => {
     const user = userEvent.setup()
     let saved = null
-    open('/cv-coaching/record', {
+    open('/cv/record', {
       'GET /api/record': reply(200, {
         entries: [],
         stories: [{ memoryId: 4, text: 'Led the hostel clean-water drive' }],
@@ -164,7 +193,7 @@ describe('My record and CV (FR-13)', () => {
   it('shows the notice beside a version that holds a project not built, and keeps the details in this browser only', async () => {
     const user = userEvent.setup()
     let body = null
-    open('/cv-coaching/cv/5', {
+    open('/cv/versions/5', {
       'GET /api/cv-versions/5': reply(200, {
         version: {
           id: 5,
@@ -185,10 +214,17 @@ describe('My record and CV (FR-13)', () => {
         return { status: 200, body: 'pdf' }
       },
     })
+    // the download is the third part of the version, one at a time (T-09)
+    await user.click(await screen.findByRole('tab', { name: 'Download' }))
     expect(await screen.findByText(NOTICE)).toBeInTheDocument()
     expect(screen.getByText(/Not built yet: Budget absorption dashboard/)).toBeInTheDocument()
     globalThis.URL.createObjectURL = () => 'blob:cv'
     globalThis.URL.revokeObjectURL = () => {}
+    // T-30: the file is named from what was typed and the CV's own name, on the device
+    const named = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function click() {
+      named.push(this.download)
+    })
     await user.type(screen.getByLabelText('Your name'), 'Amina Otieno')
     await user.type(screen.getByLabelText('Email'), 'amina@example.com')
     await user.click(screen.getByRole('button', { name: 'Download PDF' }))
@@ -199,6 +235,7 @@ describe('My record and CV (FR-13)', () => {
       referees: [],
     })
     expect(JSON.parse(window.localStorage.getItem(DETAILS_KEY)).name).toBe('Amina Otieno')
+    expect(named).toEqual(['Amina Otieno CV, CV for Treasury trainee.pdf'])
     // nothing else went to the server with the name: no save of the version, no other request
     expect(api.calls.filter((call) => call.startsWith('PUT') || call.startsWith('POST /api/record'))).toEqual([])
     await user.click(
@@ -207,6 +244,70 @@ describe('My record and CV (FR-13)', () => {
       }),
     )
     expect(window.localStorage.getItem(DETAILS_KEY)).toBeNull()
+  })
+
+  it('shows a version as Contents, Preview and Download, one at a time, and keeps what was typed when the part changes (T-09)', async () => {
+    const user = userEvent.setup()
+    open('/cv/versions/5', {
+      'GET /api/cv-versions/5': reply(200, {
+        version: { id: 5, name: 'CV for Treasury trainee', jobDescriptionId: null, jobTitle: null, profile: null, entries: [3],
+          wording: {}, createdAt: at, updatedAt: at },
+        entries: [EDUCATION],
+        notBuilt: [],
+      }),
+    })
+    const tabs = await screen.findByRole('tablist', { name: 'Parts of this CV' })
+    expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Contents', 'Preview', 'Download'])
+    // it opens on the contents: the details and the entries, and nothing of the other two
+    expect(within(tabs).getByRole('tab', { name: 'Contents' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Contents')
+    expect(screen.getByLabelText(/Profile statement/)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: PREVIEW_HEADING })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Your name')).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/Profile statement/), 'A statistics graduate.')
+    await user.click(within(tabs).getByRole('tab', { name: 'Preview' }))
+    expect(screen.getByRole('heading', { name: PREVIEW_HEADING })).toBeInTheDocument()
+    // the preview shows what was typed in the other part, saved or not
+    expect(screen.getByText('A statistics graduate.')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Profile statement/)).not.toBeInTheDocument()
+
+    await user.click(within(tabs).getByRole('tab', { name: 'Download' }))
+    expect(screen.getByLabelText('Your name')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: PREVIEW_HEADING })).not.toBeInTheDocument()
+    await user.click(within(tabs).getByRole('tab', { name: 'Contents' }))
+    expect(screen.getByLabelText(/Profile statement/)).toHaveValue('A statistics graduate.')
+  })
+
+  it('labels the download\'s fields, with the kind of keyboard each needs, and each referee\'s fields in plain view (T-14, W-04, IX-26)', async () => {
+    const user = userEvent.setup()
+    open('/cv/versions/5', {
+      'GET /api/cv-versions/5': reply(200, {
+        version: { id: 5, name: 'CV for Treasury trainee', jobDescriptionId: null, jobTitle: null, profile: null, entries: [3],
+          wording: {}, createdAt: at, updatedAt: at },
+        entries: [EDUCATION],
+        notBuilt: [],
+      }),
+    })
+    await user.click(await screen.findByRole('tab', { name: 'Download' }))
+    expect(screen.getByLabelText('Phone')).toHaveAttribute('type', 'tel')
+    expect(screen.getByLabelText('Email')).toHaveAttribute('type', 'email')
+    expect(screen.getByLabelText(/A link/)).toHaveAttribute('type', 'url')
+    await user.click(screen.getByRole('radio', { name: 'Name them' }))
+    // two referees, each a group with its three fields labelled, none a placeholder
+    const first = screen.getByRole('group', { name: 'Referee 1' })
+    expect(within(first).getByLabelText('Referee’s name')).not.toHaveAttribute('placeholder')
+    expect(within(first).getByLabelText('Role and organisation')).toBeInTheDocument()
+    expect(within(first).getByLabelText('Phone or email')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Referee 2' })).toBeInTheDocument()
+  })
+
+  it('names a downloaded file from the name typed and the CV\'s own name, without the characters a file name cannot hold (T-30)', () => {
+    expect(cvFileName('Wanjiru Kamau', 'Graduate Data Analyst', 'pdf')).toBe('Wanjiru Kamau CV, Graduate Data Analyst.pdf')
+    expect(cvFileName('  Wanjiru   Kamau ', 'Data: analyst / junior?', 'docx')).toBe('Wanjiru Kamau CV, Data analyst junior.docx')
+    expect(cvFileName('Wanjiru Kamau', '', 'pdf')).toBe('Wanjiru Kamau CV.pdf')
+    expect(cvFileName('', '', 'pdf')).toBe('CV.pdf')
+    expect(cvFileName('A'.repeat(200), 'B', 'pdf').length).toBeLessThanOrEqual(124)
   })
 
   it('sends typed referees, and none when "Available on request" is chosen', () => {
@@ -230,7 +331,7 @@ describe('My record and CV (FR-13)', () => {
 
   it('deletes an entry at once with Undo, and sends the request only when the student leaves the screen (T-11)', async () => {
     const user = userEvent.setup()
-    const view = open('/cv-coaching/record', { 'DELETE /api/record/entries/3': reply(204) })
+    const view = open('/cv/record', { 'DELETE /api/record/entries/3': reply(204) })
     const entries = await screen.findByRole('region', { name: RECORD_HEADING })
     await within(entries).findByText(/BSc Statistics/)
 
@@ -248,7 +349,7 @@ describe('My record and CV (FR-13)', () => {
 
   it('asks in a sheet before a whole CV is deleted, and deletes it only on the red button (T-11)', async () => {
     const user = userEvent.setup()
-    open('/cv-coaching/cv/5', {
+    open('/cv/versions/5', {
       'GET /api/cv-versions/5': reply(200, {
         version: { id: 5, name: 'CV for Treasury trainee', jobDescriptionId: null, jobTitle: null, profile: null, entries: [3],
           wording: {}, createdAt: at, updatedAt: at },

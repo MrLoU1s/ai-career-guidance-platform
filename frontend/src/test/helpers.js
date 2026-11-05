@@ -24,15 +24,18 @@ export function stubFetch(...responses) {
   // kept no line about the work they enjoy (Decision 95(c)).
   // The student shell asks whether the consent statement is current (Decision 90); a test that is not about it gets an agreed student.
   // The Profile screen's "The work I want" (Decision 102(c)) loads the student's picture; a test that is not about it gets an empty one.
+  // Its "Stories you kept" (T-04) reads the record's stories, answered the same way.
   vi.stubGlobal('fetch', (url, init = {}) =>
     (url === '/api/memory' || url === '/api/interests' || url === '/api/interests/facets' || url === '/api/account/consent' ||
-      url === '/api/picture') &&
+      url === '/api/picture' || url === '/api/record') &&
     (init.method ?? 'GET') === 'GET'
       ? Promise.resolve(
           url === '/api/memory'
             ? respond(200, NO_NOTES)
             : url === '/api/picture'
               ? respond(200, NO_PICTURE)
+            : url === '/api/record'
+              ? respond(200, { entries: [], stories: [] })
             : url === '/api/interests'
               ? respond(204)
               : url === '/api/interests/facets'
@@ -102,10 +105,17 @@ export function deferred() {
  */
 export function stubApi(given) {
   // Every empty conversation asks for its starter questions (item P3); a test that is not about them gets none.
-  // The dashboard asks for its one suggestion (item J2); a test that is not about it gets none.
+  // The empty assistant asks for its one suggestion (item J2); a test that is not about it gets none.
   const routes = {
     'GET /api/conversations/starters': reply(200, { questions: [] }),
+    // The assistant is where a student lands, and it lists their conversations; a test that is not about them has none.
+    'GET /api/conversations': reply(200, []),
     'GET /api/assistant/next-step': reply(200, { step: null }),
+    // The empty assistant's "Continue where you left off" (DB-1) reads the latest coaching and practice; a test that is not about it gets none.
+    'GET /api/cv-coaching': reply(200, []),
+    // Profile's "Stories you kept" (T-04) reads the record's stories; a test that is not about them gets none.
+    'GET /api/record': reply(200, { entries: [], stories: [] }),
+    'GET /api/interviews': reply(200, { sessions: [], earlier: [] }),
     // The Profile screen's memory panel (item M3) loads its notes; a test that is not about memory gets none.
     'GET /api/memory': reply(200, NO_NOTES),
     // The Profile screen's "The work I want" (Decision 102(c)); a test that is not about it gets an empty picture.
