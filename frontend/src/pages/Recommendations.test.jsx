@@ -221,7 +221,8 @@ describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
     // The only buttons are the five card headers and, on each open card, "Why this might suit you" (Decision 94 option 6): nothing
     // to save, sort or refresh. A student whose memory is off has no marks to press.
     expect(within(main).getAllByRole('button').map((button) => button.getAttribute('aria-expanded'))).toEqual(
-      Array(5).fill(['true', 'false']).flat(),
+      // the headers expand; "Why this might suit you" opens a sheet and expands nothing (T-10)
+      Array(5).fill(['true', null]).flat(),
     )
     expect(within(main).getAllByRole('button', { name: WHY_HEADING })).toHaveLength(5)
     // The only links are the way back to the profile and, per open card, interview practice and the CV review of that career
@@ -697,24 +698,51 @@ const fused = (extra = {}) => ({
 })
 
 describe('Recommendations, version 2 (Decision 94)', () => {
-  it('writes "Why this might suit you" only when tapped, once, with the skills not shown and no score', async () => {
+  it('writes "Why this might suit you" only when tapped, once, in a sheet, with the skills not shown and no score', async () => {
     const user = userEvent.setup()
     open({ ...fused(), 'POST /api/recommendations/C010/explanation': reply(200, EXPLAINED) })
     await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
     expect(api.calls).not.toContain('POST /api/recommendations/C010/explanation')
+    const pageHeight = screen.getByRole('main').textContent
 
     const why = screen.getAllByRole('button', { name: WHY_HEADING })[0]
     await user.click(why)
-    expect(await screen.findByText(EXPLAINED.why)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 4, name: TAKE_HEADING })).toBeInTheDocument()
-    expect(screen.getByText(EXPLAINED.whatItTakes)).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: /does not show yet/ })).toHaveTextContent('Auditing')
-    expect(why).toHaveAttribute('aria-expanded', 'true')
+    // T-10: it opens over the card in a sheet and the card does not grow; focus moves into the sheet
+    const sheet = await screen.findByRole('dialog', { name: WHY_HEADING })
+    expect(within(sheet).getByText(EXPLAINED.why)).toBeInTheDocument()
+    expect(within(sheet).getByRole('heading', { level: 3, name: TAKE_HEADING })).toBeInTheDocument()
+    expect(within(sheet).getByText(EXPLAINED.whatItTakes)).toBeInTheDocument()
+    expect(within(sheet).getByRole('list', { name: /does not show yet/ })).toHaveTextContent('Auditing')
+    expect(within(sheet).getByText('Accountant')).toBeInTheDocument()
+    expect(sheet).toContainElement(document.activeElement)
+    expect(screen.getByRole('main').textContent).toBe(pageHeight)
 
+    // closing it returns focus to the button; opening it again asks for nothing
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(why).toHaveFocus()
     await user.click(why)
-    await user.click(why)
+    expect(within(await screen.findByRole('dialog', { name: WHY_HEADING })).getByText(EXPLAINED.why)).toBeInTheDocument()
     expect(api.calls.filter((c) => c === 'POST /api/recommendations/C010/explanation')).toHaveLength(1)
-    expect(screen.getByRole('main').textContent).not.toMatch(/score|percent|%|\bfit\b|match/i)
+    expect(screen.getByRole('dialog').textContent).not.toMatch(/score|percent|%|fit|match/i)
+    expect(screen.getByRole('main').textContent).not.toMatch(/score|percent|%|fit|match/i)
+  })
+
+  it('says in the sheet when "Why this might suit you" could not be written, and tries again from there', async () => {
+    const user = userEvent.setup()
+    let tries = 0
+    open({
+      ...fused(),
+      'POST /api/recommendations/C010/explanation': () => (++tries === 1 ? reply(503, { status: 503, detail: 'Try again in a moment.' }) : reply(200, EXPLAINED)),
+    })
+    await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
+
+    await user.click(screen.getAllByRole('button', { name: WHY_HEADING })[0])
+    const sheet = await screen.findByRole('dialog', { name: WHY_HEADING })
+    expect(await within(sheet).findByRole('alert')).toBeInTheDocument()
+    await user.click(within(sheet).getByRole('button', { name: 'Try again' }))
+    expect(await within(sheet).findByText(EXPLAINED.why)).toBeInTheDocument()
+    expect(tries).toBe(2)
   })
 
   it('marks a career Interested and clears it, in the student\'s memory', async () => {

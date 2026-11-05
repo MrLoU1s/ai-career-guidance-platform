@@ -13,10 +13,12 @@ import { useModal } from './modal.js'
  * the float shadow; it slides in over `duration-standard` and does not move under reduced motion. From 1024 px the shell shows the same
  * content as a column instead, so a drawer opens only on a compact screen (the shell layer decides).
  */
-export function Drawer({ title, onClose, initialFocus = null, returnFocus = null, children }) {
+export function Drawer({ title, headingId = null, onClose, initialFocus = null, returnFocus = null, children }) {
   const panel = useRef(null)
   const heading = useRef(null)
-  const titleId = useId()
+  const ownId = useId()
+  // a screen may name the heading, so that focus can return to it when what opened the drawer's sheet is gone (design-system.md §18)
+  const titleId = headingId ?? ownId
   const onKeyDown = useModal({ panel, fallback: heading, initialFocus, returnFocus, onClose })
 
   return createPortal(

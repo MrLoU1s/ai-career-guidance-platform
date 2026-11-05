@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, X } from 'lucide-react'
+import { Link } from 'react-router'
 
 // The contract's primitives (design-system.md §7, Decision 115), first used by the assistant's turn (8C.3) and completed at 8C.4's
 // primitives layer (design-system.md §16): every one in default, pressed, focus-visible, disabled, busy and error where they apply. Every
@@ -111,11 +112,18 @@ export const Button = forwardRef(function Button(
  * a spoken name, and the same name as its `title` so a pointer shows it. 44 px, a round pressed fill, the icon in text-secondary unless
  * it is `selected`, when it takes the action colour; `destructive` gives it the red of a deletion.
  */
+export function iconButtonClass({ selected = false, destructive = false, className = '' } = {}) {
+  const tone = destructive ? 'text-danger active:bg-danger active:text-on-action' : selected ? 'text-action active:bg-fill' : 'text-text-secondary active:bg-fill'
+  return (
+    'inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors duration-(--duration-fast) ' +
+    `ease-standard active:duration-0 disabled:cursor-not-allowed disabled:opacity-40 ${tone} ${className}`
+  )
+}
+
 export const IconButton = forwardRef(function IconButton(
   { label, icon: Icon, selected = false, filled = false, destructive = false, className = '', ...props },
   ref,
 ) {
-  const tone = destructive ? 'text-danger active:bg-danger active:text-on-action' : selected ? 'text-action active:bg-fill' : 'text-text-secondary active:bg-fill'
   return (
     <button
       ref={ref}
@@ -123,15 +131,24 @@ export const IconButton = forwardRef(function IconButton(
       aria-label={label}
       title={label}
       {...props}
-      className={
-        'inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors duration-(--duration-fast) ' +
-        `ease-standard active:duration-0 disabled:cursor-not-allowed disabled:opacity-40 ${tone} ${className}`
-      }
+      className={iconButtonClass({ selected, destructive, className })}
     >
       <Icon aria-hidden="true" strokeWidth={1.75} fill={filled ? 'currentColor' : 'none'} className="size-[1.25em]" />
     </button>
   )
 })
+
+/**
+ * An icon-only link (design-system.md §6.1), drawn as the icon button: an action that goes to another place, such as a new conversation.
+ * `to` is a router location; the spoken name and the `title` are `label`.
+ */
+export function IconLink({ label, icon: Icon, to, className = '', ...props }) {
+  return (
+    <Link to={to} aria-label={label} title={label} {...props} className={iconButtonClass({ className })}>
+      <Icon aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
+    </Link>
+  )
+}
 
 /** A small turning ring beside words that say what is happening; it never stands alone (the banned list, item 12). */
 export function Spinner() {

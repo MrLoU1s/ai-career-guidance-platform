@@ -35,7 +35,7 @@ export function StudentLayout() {
 
   return (
     <ConsentGate>
-      <div className="min-h-dvh">
+      <div className="flex min-h-dvh flex-col">
         <header className="border-b border-separator bg-page">
           <div className="mx-auto flex max-w-wide flex-wrap items-center justify-between gap-4 px-4 py-4 lg:px-8">
             <Link to="/dashboard" className="rounded-control">
@@ -81,7 +81,8 @@ export function StudentLayout() {
             </nav>
           </div>
         </header>
-        <main className="mx-auto max-w-wide px-4 py-8 lg:px-8">
+        {/* A column that fills what the header leaves, so that a screen can pin something to the foot of the page (the composer, T-07) */}
+        <main className="mx-auto flex w-full max-w-wide grow flex-col px-4 py-8 lg:px-8">
           <Outlet />
         </main>
       </div>

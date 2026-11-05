@@ -1,0 +1,128 @@
+import { forwardRef, useEffect, useLayoutEffect, useRef } from 'react'
+import { ArrowUp, Square } from 'lucide-react'
+
+import { SEND_WHEN_DONE, STOP, STOPPING, WRITE_FIRST } from '../chat/copy.js'
+import { MissingNote, useMissing } from './missing.jsx'
+
+/** How many lines the box grows to before it scrolls inside itself (T-07, P-08; design-system.md §18). */
+export const COMPOSER_MAX_LINES = 6
+
+/** Sets a text area's height to its text, up to `COMPOSER_MAX_LINES` lines; where the browser cannot measure (a test), it leaves it be. */
+function grow(box) {
+  if (!box) {
+    return
+  }
+  box.style.height = 'auto'
+  const style = getComputedStyle(box)
+  const line = parseFloat(style.lineHeight)
+  const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
+  const full = box.scrollHeight
+  if (!Number.isFinite(line) || !Number.isFinite(padding) || full === 0) {
+    box.style.height = ''
+    return
+  }
+  const most = line * COMPOSER_MAX_LINES + padding
+  box.style.height = `${Math.min(full, most)}px`
+  box.style.overflowY = full > most ? 'auto' : 'hidden'
+}
+
+/**
+ * The composer (T-07, P-08, CV-03; design-system.md §18): the box a question is written in, pinned to the foot of the screen above the
+ * bottom safe area (and, once the shell builds it, above the tab bar), in a bar of its own under a hairline. One field that grows from one
+ * line to six and then scrolls inside itself, with a round 44 px Send at its trailing corner that becomes Stop in the same place while this
+ * conversation's answer is written. Typing is never blocked, only sending waits: while an answer is written, words typed meanwhile say
+ * they can be sent when it is finished. Send stays enabled with nothing to send and, pressed, says so beside the field and keeps focus
+ * there (T-03, §16); it is disabled only while a request is in flight (`sendBlocked`). Enter sends, Shift+Enter starts a new line, and a
+ * key that is composing text is left alone (K-02).
+ *
+ * @param status what sits above the field in the bar (a failure to send, the note that another conversation is being answered)
+ * @param floating what floats over the thread from the bar's top edge ("Jump to latest")
+ * @param ref the bar, so the screen can keep the thread's end clear of it
+ */
+export const Composer = forwardRef(function Composer(
+  { id = 'question', label, value, onChange, onSend, placeholder, maxLength, answering = false, stopping = false, onStop, sendBlocked = false, status = null, floating = null },
+  bar,
+) {
+  const box = useRef(null)
+  const need = useMissing([{ field: id, missing: value.trim() === '', say: WRITE_FIRST }])
+
+  useLayoutEffect(() => grow(box.current), [value])
+  useEffect(() => {
+    const regrow = () => grow(box.current)
+    window.addEventListener('resize', regrow)
+    return () => window.removeEventListener('resize', regrow)
+  }, [])
+
+  function submit(event) {
+    event?.preventDefault()
+    if (answering || sendBlocked || need.check()) {
+      return
+    }
+    onSend()
+  }
+
+  return (
+    <div
+      ref={bar}
+      className="sticky bottom-0 z-30 -mx-4 border-t border-separator bg-page px-4 pb-[env(safe-area-inset-bottom)] lg:mx-0 lg:px-0"
+    >
+      {floating}
+      <form onSubmit={submit} className="flex flex-col gap-2 py-3">
+        {status}
+        {answering && value.trim() !== '' && <p className="text-subhead text-text-secondary">{SEND_WHEN_DONE}</p>}
+        <div
+          className={
+            'flex items-end gap-2 rounded-card border border-edge bg-page py-1 pr-1 pl-4 transition-colors duration-(--duration-fast) ' +
+            'ease-standard has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 ' +
+            'has-[textarea:focus-visible]:outline-action has-[textarea[aria-invalid=true]]:border-danger'
+          }
+        >
+          <label htmlFor={id} className="sr-only">
+            {label}
+          </label>
+          <textarea
+            ref={box}
+            id={id}
+            rows={1}
+            maxLength={maxLength}
+            value={value}
+            placeholder={placeholder}
+            onChange={(event) => onChange(event.target.value)}
+            onKeyDown={(event) => {
+              // Enter sends and Shift+Enter starts a new line; a key that is composing text is left alone (K-02).
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault()
+                submit()
+              }
+            }}
+            {...need.field(id)}
+            className="block min-h-11 min-w-0 grow resize-none overflow-y-hidden bg-transparent py-3 text-body text-text focus-visible:outline-none"
+          />
+          {answering ? (
+            <button
+              type="button"
+              onClick={onStop}
+              disabled={stopping}
+              aria-label={stopping ? STOPPING : STOP}
+              title={stopping ? STOPPING : STOP}
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-text text-on-action transition-colors duration-(--duration-fast) ease-standard active:bg-text-secondary active:duration-0 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Square aria-hidden="true" strokeWidth={1.75} fill="currentColor" className="size-[0.875em]" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={sendBlocked}
+              aria-label="Send"
+              title="Send"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-action text-on-action transition-colors duration-(--duration-fast) ease-standard active:bg-action-pressed active:duration-0 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ArrowUp aria-hidden="true" strokeWidth={2} className="size-[1.25em]" />
+            </button>
+          )}
+        </div>
+        <MissingNote need={need} field={id} />
+      </form>
+    </div>
+  )
+})

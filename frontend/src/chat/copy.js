@@ -87,6 +87,24 @@ export const DELETE_CONVERSATION = 'Delete conversation'
 export const DELETE_TITLE = 'Delete this conversation?'
 export const DELETE_CONFIRM = 'Its messages are deleted and cannot be brought back. What you kept from it stays.'
 
+// Sprint 8C.4, the conversation layer (design-system.md §18; Decision 120): the composer, the history and the conversation's bar. They go
+// to the wording layer's table with the rest.
+export const ASSISTANT_TITLE = 'Assistant'
+export const NEW_CONVERSATION = 'New conversation'
+export const WRITE_FIRST = 'Write your question first.'
+export const SEND_WHEN_DONE = 'You can send this when the answer is finished.'
+export const HISTORY_TITLE = 'Your conversations'
+export const HISTORY_OPEN = 'Open your conversations'
+export const HISTORY_HIDE = 'Hide your conversations'
+export const HISTORY_SHOW = 'Show your conversations'
+export const HISTORY_SEARCH = 'Search conversations'
+export const HISTORY_MATCHES = 'Matching conversations'
+export const historyNone = (query) => `No conversation matches “${query}”.`
+export const moreFor = (label) => `More for ${label}`
+export const TODAY = 'Today'
+export const YESTERDAY = 'Yesterday'
+export const EARLIER_THIS_WEEK = 'Earlier this week'
+
 // Sprint 8C.3: the assistant's turn as the contract draws it (design-system.md §8; Decision 115). Each turn is labelled for screen
 // readers; the sources are chips that open a sheet; the state of an interrupted answer is said in the thread, under its question.
 export const YOU_SAID = 'You said'

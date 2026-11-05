@@ -3,6 +3,7 @@ import { Check, ChevronDown } from 'lucide-react'
 
 import { recommend } from '../api.js'
 import { fieldClass } from './controls.jsx'
+import { fold } from './fold.js'
 import { Sheet } from './Sheet.jsx'
 
 /** The picker's words (they go to the wording layer's table with the rest). */
@@ -20,9 +21,6 @@ export const RECOMMENDED_FIRST = 5
 
 /** How long the sheet waits for the recommended careers before it shows the list without them, so it never shifts under a finger. */
 export const RECOMMENDED_WAIT_MS = 3000
-
-/** A title folded for searching: no case, no accents ("Geologue" finds "Géologue"). */
-const fold = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 /**
  * The searchable career picker (T-14, C-09, P-09; Decision 111(a)(11); design-system.md §17). In place of a native list of 235 careers,

@@ -47,7 +47,9 @@ import {
   heading,
   setAsideNow,
 } from '../recommendationsText.js'
-import { LabelChip, buttonClass } from '../components/controls.jsx'
+import { TRY_AGAIN } from '../chat/copy.js'
+import { Button, LabelChip, Spinner, buttonClass } from '../components/controls.jsx'
+import { Sheet } from '../components/Sheet.jsx'
 
 // FR-04 / UC-04, screen S10 (Figure 4.12). Opening the screen is the request: the server ranks everything the student confirmed,
 // stores the result and sends back the careers in rank order. Each card shows the career's own fields and any route
@@ -355,58 +357,69 @@ const retakeClass = buttonClass('secondary')
 // At least 44 px tall, as every tap target on a phone (v2 plan 6.13).
 const markClass = buttonClass('secondary', 'aria-pressed:bg-fill')
 
-// Decision 94 option 6: the two parts written on a tap, once; the skills not shown and the route come from the record, not the model.
+// Decision 94 option 6: the two parts written on a tap, once; the skills not shown and the route come from the record, not the model. They
+// open in a sheet (T-10, C-06, S-02; K-22), so a card does not grow by a page when they are read: the request is made the first time the
+// button is pressed and its answer is kept, so opening the sheet again asks for nothing.
 function CareerExplanation({ career }) {
+  const [open, setOpen] = useState(false)
   const [state, setState] = useState({ state: 'closed', body: null, error: null })
-  const regionId = `explain-${career.careerId}`
 
-  function show() {
-    if (state.state === 'ready') {
-      setState((current) => ({ ...current, state: 'hidden' }))
-      return
-    }
-    if (state.state === 'hidden') {
-      setState((current) => ({ ...current, state: 'ready' }))
-      return
-    }
-    if (state.state === 'loading') {
-      return
-    }
+  function load() {
     setState({ state: 'loading', body: null, error: null })
-    explainCareer(career.careerId)
+    return explainCareer(career.careerId)
       .then((body) => setState({ state: 'ready', body, error: null }))
       .catch((failure) => setState({ state: 'failed', body: null, error: describe(failure) }))
   }
 
+  function show() {
+    setOpen(true)
+    if (state.state === 'closed') {
+      load()
+    }
+  }
+
   return (
-    <div className="flex flex-col gap-2">
-      <button type="button" onClick={show} aria-expanded={state.state === 'ready'} aria-controls={regionId}
+    <>
+      <button type="button" onClick={show} aria-haspopup="dialog"
         className="min-h-11 self-start py-2 text-left font-semibold text-action underline-offset-4 hover:underline rounded-control active:bg-fill active:duration-0">
         {WHY_HEADING}
       </button>
-      <div id={regionId}>
-        {state.state === 'loading' && (
-          <p role="status" className="text-text-secondary">
-            {EXPLAIN_LOADING}
-          </p>
-        )}
-        {state.state === 'failed' && <ErrorMessage>{state.error}</ErrorMessage>}
-        {state.state === 'ready' && state.body && (
-          <div className={`flex flex-col gap-3 ${noteClass}`}>
-            <p>{state.body.why}</p>
-            <h4 className="font-semibold">{TAKE_HEADING}</h4>
-            <p>{state.body.whatItTakes}</p>
-            {state.body.skillsNotShown.length > 0 && (
-              <div className="flex flex-col gap-2">
-                <p className="text-subhead font-semibold text-text-secondary">{NOT_SHOWN_LABEL}</p>
-                <SkillChips skills={state.body.skillsNotShown} label={NOT_SHOWN_LABEL} />
-              </div>
+      {open && (
+        <Sheet title={WHY_HEADING} onClose={() => setOpen(false)}>
+          <div className="flex flex-col gap-3">
+            <p className="text-subhead text-text-secondary">{career.title}</p>
+            {state.state === 'loading' && (
+              <p role="status" className="flex items-center gap-2 text-text-secondary">
+                <Spinner />
+                {EXPLAIN_LOADING}
+              </p>
             )}
-            <p className="text-subhead text-text-secondary">{EXPLAIN_SOURCE}</p>
+            {state.state === 'failed' && (
+              <>
+                <ErrorMessage>{state.error}</ErrorMessage>
+                <Button className="self-start" onClick={load}>
+                  {TRY_AGAIN}
+                </Button>
+              </>
+            )}
+            {state.state === 'ready' && state.body && (
+              <>
+                <p>{state.body.why}</p>
+                <h3 className="text-headline">{TAKE_HEADING}</h3>
+                <p>{state.body.whatItTakes}</p>
+                {state.body.skillsNotShown.length > 0 && (
+                  <div className="flex flex-col gap-2">
+                    <p className="text-subhead font-semibold text-text-secondary">{NOT_SHOWN_LABEL}</p>
+                    <SkillChips skills={state.body.skillsNotShown} label={NOT_SHOWN_LABEL} />
+                  </div>
+                )}
+                <p className="text-subhead text-text-secondary">{EXPLAIN_SOURCE}</p>
+              </>
+            )}
           </div>
-        )}
-      </div>
-    </div>
+        </Sheet>
+      )}
+    </>
   )
 }
 

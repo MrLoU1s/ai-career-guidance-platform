@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Plus, Square } from 'lucide-react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { ArrowDown, PanelLeft, SquarePen } from 'lucide-react'
+import { useLocation, useNavigate, useParams } from 'react-router'
 
 import {
   deleteConversation,
@@ -17,16 +17,19 @@ import {
   startConversation,
   switchVersion,
 } from '../api.js'
+import { Composer } from '../components/Composer.jsx'
+import { ConversationHistory, labelOf } from '../components/ConversationHistory.jsx'
+import { Drawer } from '../components/Drawer.jsx'
 import { KeepCard } from '../components/KeepCard.jsx'
 import { FailedTurn, Message } from '../components/Message.jsx'
-import { ErrorMessage, TextLink, inputClass } from '../components/ui.jsx'
-import { MEMORY_LINK } from '../memoryText.js'
+import { ErrorMessage, inputClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import { arrivedIn, useChat } from '../chat/ChatContext.jsx'
 import { FLOWS } from '../chat/flows.js'
 import { applyChange } from '../chat/profileChange.js'
 import {
   ANSWER_READY,
+  ASSISTANT_TITLE,
   CANCEL,
   CONVERSATION_MORE,
   CONVERSATION_NAME,
@@ -34,8 +37,12 @@ import {
   DELETE_CONVERSATION,
   DELETE_TITLE,
   EMPTY_THREAD,
+  HISTORY_HIDE,
+  HISTORY_OPEN,
+  HISTORY_SHOW,
+  HISTORY_TITLE,
   JUMP_TO_LATEST,
-  NO_CONVERSATIONS,
+  NEW_CONVERSATION,
   OTHER_CONVERSATION,
   PLACEHOLDER_FIRST,
   PLACEHOLDER_FOLLOW_UP,
@@ -43,28 +50,17 @@ import {
   RENAME_TITLE,
   SAVE_NAME,
   STARTERS_HEADING,
-  STOP,
-  STOPPING,
 } from '../chat/copy.js'
-import { ActionChip, Button, buttonClass } from '../components/controls.jsx'
+import { ActionChip, Button, IconButton, IconLink } from '../components/controls.jsx'
 import { OverflowMenu } from '../components/OverflowMenu.jsx'
 import { ConfirmSheet, Sheet } from '../components/Sheet.jsx'
 
 /** A question can be at most this long (AskRequest.MAX_LENGTH, 2000 characters). */
 const MAX_QUESTION_LENGTH = 2000
 
-const started = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-})
-
-/** The title the server computed from the first question; a conversation with none yet is labelled by its start. */
-function labelOf(conversation) {
-  return conversation.title ?? `Conversation of ${started.format(new Date(conversation.startedAt))}`
-}
+// where focus goes when the row a sheet was opened from has gone (a deleted conversation): the history's heading, in the drawer or the column
+const COLUMN_HEADING = 'history-heading'
+const DRAWER_HEADING = 'history-drawer-heading'
 
 const same = (a, b) => String(a ?? '') === String(b ?? '')
 
@@ -98,7 +94,13 @@ export function Guidance() {
   const [suggested, setSuggested] = useState([])
   const loadedFor = useRef(conversationId)
   const bottom = useRef(null)
-  // Rename and delete (Decision 112(f)): which of the two is open, the name being typed, and a count that reloads the list.
+  // the composer's bar, pinned over the foot of the page: the thread's end is judged and scrolled to clear of it (T-07)
+  const bar = useRef(null)
+  // The history (T-29): in the drawer on a phone, in a column from 1024 px that the student can hide.
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [historyHidden, setHistoryHidden] = useState(false)
+  // Rename and delete (Decision 112(f)), of the open conversation from the bar's More menu and of any from its row's: which of the two is
+  // open and for which conversation, the name being typed, and a count that reloads the list.
   const [managing, setManaging] = useState(null)
   const [name, setName] = useState('')
   const [renameError, setRenameError] = useState(null)
@@ -240,18 +242,50 @@ export function Guidance() {
     return () => window.removeEventListener('online', reread)
   }, [failedTurn, conversationId])
 
+  // The thread's end, brought into view clear of the composer's bar pinned over the foot of the page (T-07).
+  const toEnd = useCallback(() => {
+    const end = bottom.current
+    if (end) {
+      end.style.scrollMarginBottom = `${bar.current?.offsetHeight ?? 0}px`
+      end.scrollIntoView?.({ block: 'end' })
+    }
+  }, [])
+
   // Whether the student is at the bottom of the page: only then does the view follow the words (T-06).
   useEffect(() => {
     const measure = () => {
-      // the end of the thread, not of the page: what lies below it (the box) is not the conversation
+      // the end of the thread, not of the page: what lies below it (the box) is not the conversation; and not past the top of the
+      // composer's bar, which lies over the foot of the page (T-07)
       const end = bottom.current?.getBoundingClientRect().bottom ?? 0
-      const near = end - window.innerHeight < 96
+      const barTop = bar.current?.getBoundingClientRect().top ?? 0
+      const visibleEnd = barTop > 0 ? Math.min(barTop, window.innerHeight) : window.innerHeight
+      const near = end - visibleEnd < 96
       following.current = near
       setAtBottom(near)
     }
     window.addEventListener('scroll', measure, { passive: true })
     return () => window.removeEventListener('scroll', measure)
   }, [])
+
+  // A box that grows with what is typed (T-07) must not cover the end of the thread for a student who is reading it: the page keeps
+  // its place against the end by the height the bar gained.
+  const hasComposer = thread.state !== 'notfound'
+  useEffect(() => {
+    const node = bar.current
+    if (!hasComposer || !node || typeof ResizeObserver === 'undefined') {
+      return undefined
+    }
+    let height = node.offsetHeight
+    const watch = new ResizeObserver(() => {
+      const next = node.offsetHeight
+      if (next > height && following.current) {
+        window.scrollBy(0, next - height)
+      }
+      height = next
+    })
+    watch.observe(node)
+    return () => watch.disconnect()
+  }, [hasComposer])
 
   // While this conversation's answer is written: the student's own question takes them to the bottom once, then the view follows the
   // words only while they stay there. Nothing moves when the answer is stored; "Answer ready" is announced instead.
@@ -262,18 +296,18 @@ export function Guidance() {
       // a conversation asked in is already open where the student is: its answer arriving is not a reason to move the view
       openedAt.current = conversationId
       setAnnounce('')
-      bottom.current?.scrollIntoView?.({ block: 'end' })
+      toEnd()
     }
     if (!showingPending && wasPending.current && pending === null && failure === null) {
       setAnnounce(ANSWER_READY)
     }
     wasPending.current = showingPending
-  }, [showingPending, pending, failure, conversationId])
+  }, [showingPending, pending, failure, conversationId, toEnd])
   useEffect(() => {
     if (streamed !== null && following.current) {
-      bottom.current?.scrollIntoView?.({ block: 'end' })
+      toEnd()
     }
-  }, [streamed])
+  }, [streamed, toEnd])
 
   // A conversation opened (or reopened) lands at the start of its last answer, not on its last line.
   useEffect(() => {
@@ -290,7 +324,9 @@ export function Guidance() {
     answers[answers.length - 1]?.scrollIntoView?.({ block: 'start' })
   }, [thread.state, showingPending, settling, conversationId])
 
-  const canSend = text.trim() !== '' && pending === null && thread.state === 'ready'
+  // Sending waits while a request is in flight (an answer being written, here or in another conversation; the conversation being read);
+  // typing never does, and a box with nothing in it says what it needs when Send is pressed (T-03, T-07).
+  const sendBlocked = pending !== null || thread.state !== 'ready'
   // Where the next question sits (E3 plan §5.14): after the last message shown, and newer than any the screen knows.
   const lastId = thread.messages.length > 0 ? (thread.messages[thread.messages.length - 1].messageId ?? null) : null
   const newestId = thread.messages.reduce((highest, message) => Math.max(highest, Number(message.messageId) || 0), 0)
@@ -432,28 +468,41 @@ export function Guidance() {
     [pending, conversationId],
   )
 
-  // Decision 112(f): the conversation's own name, and its deletion after the question in the page.
+  // Decision 112(f): a conversation's own name, and its deletion after the question in a sheet. They act on the conversation the sheet
+  // was opened for: the open one from the bar's menu, any one from its row's (T-29).
+  const manage = useCallback((kind, conversation) => {
+    setRenameError(null)
+    setName(conversation.title ?? '')
+    setManaging({ kind, conversation })
+  }, [])
   const saveName = useCallback(
     async (event) => {
       event?.preventDefault()
       setRenameError(null)
       try {
-        await renameConversation(conversationId, name.trim())
+        await renameConversation(managing.conversation.conversationId, name.trim())
         setManaging(null)
         setListVersion((current) => current + 1)
       } catch (error) {
         setRenameError(describe(error) ?? Object.values(error?.fieldErrors ?? {})[0])
       }
     },
-    [conversationId, name],
+    [managing, name],
   )
   // the sheet says a failure itself and stays open (T-11)
   const confirmDelete = useCallback(async () => {
-    await deleteConversation(conversationId)
+    const gone = managing.conversation.conversationId
+    await deleteConversation(gone)
+    // its row goes in the same render that closes the sheet, so focus can go to the history's heading, not to a button that is gone
+    setList((previous) => ({ ...previous, items: previous.items.filter((item) => !same(item.conversationId, gone)) }))
     setManaging(null)
     setListVersion((current) => current + 1)
-    navigate('/guidance', { replace: true })
-  }, [conversationId, navigate])
+    if (same(gone, conversationId)) {
+      setHistoryOpen(false)
+      navigate('/guidance', { replace: true })
+    }
+  }, [managing, conversationId, navigate])
+  const afterRowGone = () => document.getElementById(historyOpen ? DRAWER_HEADING : COLUMN_HEADING)
 
   // A button that begins a flow opens a new conversation that starts in it, with the assistant's first message already there.
   const start = useCallback(
@@ -479,264 +528,248 @@ export function Guidance() {
   // A conversation created by this very question is shown at once, not after a needless "loading".
   const view = thread.state === 'loading' && drawn !== null ? 'ready' : thread.state
 
-  return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
-      <aside aria-label="Conversations" className="flex flex-col gap-6 lg:col-span-1">
-        <Link
-          to="/guidance"
-          className={buttonClass('secondary')}
-        >
-          <Plus aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
-          New conversation
-        </Link>
-        <div className="flex flex-col gap-2">
-          <h2 className="text-subhead font-semibold text-text-secondary">Your conversations</h2>
-          {list.state === 'failed' && <ErrorMessage>{list.error}</ErrorMessage>}
-          {list.state === 'ready' && list.items.length === 0 && <p className="text-text-secondary">{NO_CONVERSATIONS}</p>}
-          <ul className="flex flex-col gap-1">
-            {list.items.map((conversation) => {
-              const active = same(conversation.conversationId, conversationId)
-              return (
-                <li key={conversation.conversationId}>
-                  <Link
-                    to={`/guidance/${conversation.conversationId}`}
-                    aria-current={active ? 'page' : undefined}
-                    className={`block break-words rounded-control px-4 py-2 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill ${
-                      active ? 'bg-fill font-semibold' : ''
-                    }`}
-                  >
-                    {labelOf(conversation)}
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-        <TextLink to="/profile#memory">{MEMORY_LINK}</TextLink>
-      </aside>
+  const title = conversationId !== null && current ? labelOf(current) : ASSISTANT_TITLE
+  const history = (extra) => (
+    <ConversationHistory
+      list={list}
+      activeId={conversationId}
+      onRename={(conversation) => manage('rename', conversation)}
+      onDelete={(conversation) => manage('delete', conversation)}
+      disabled={pending !== null}
+      {...extra}
+    />
+  )
 
-      <section aria-label="Conversation" className="flex flex-col gap-6 lg:col-span-3">
-        {view === 'loading' && (
-          <p role="status" className="text-text-secondary">
-            Loading the conversation…
-          </p>
-        )}
-        {view === 'notfound' && <ErrorMessage>{thread.error}</ErrorMessage>}
-        {view === 'failed' && <ErrorMessage>{thread.error}</ErrorMessage>}
-        {view === 'ready' && conversationId !== null && (
-          <div className="flex justify-end">
+  return (
+    <div className="-mb-8 flex grow flex-col gap-6 lg:flex-row lg:gap-8">
+      {/* The history (T-29): a column from 1024 px that the student can hide; on a phone the same content is the drawer below. */}
+      <aside
+        id="conversation-history"
+        aria-label="Conversations"
+        className={`hidden w-[17.5rem] shrink-0 overflow-y-auto lg:sticky lg:top-0 lg:max-h-dvh lg:self-start ${
+          historyHidden ? '' : 'lg:block'
+        }`}
+      >
+        {history({ headingId: COLUMN_HEADING })}
+      </aside>
+      {historyOpen && (
+        <Drawer title={HISTORY_TITLE} headingId={DRAWER_HEADING} onClose={() => setHistoryOpen(false)}>
+          {history({ heading: false, onNavigate: () => setHistoryOpen(false) })}
+        </Drawer>
+      )}
+
+      <section aria-label="Conversation" className="flex min-w-0 grow flex-col">
+        {/* Until the shell's top bar takes these over: the history, the conversation's title, a new conversation and its More menu. */}
+        <div className="flex items-center gap-1 border-b border-separator pb-2">
+          <span className="lg:hidden">
+            <IconButton label={HISTORY_OPEN} icon={PanelLeft} aria-haspopup="dialog" onClick={() => setHistoryOpen(true)} />
+          </span>
+          <span className="hidden lg:inline-flex">
+            <IconButton
+              label={historyHidden ? HISTORY_SHOW : HISTORY_HIDE}
+              icon={PanelLeft}
+              aria-expanded={!historyHidden}
+              aria-controls="conversation-history"
+              onClick={() => setHistoryHidden((hidden) => !hidden)}
+            />
+          </span>
+          <h1 className="min-w-0 grow px-2 text-headline wrap-anywhere">{title}</h1>
+          <IconLink to="/guidance" label={NEW_CONVERSATION} icon={SquarePen} />
+          {view === 'ready' && conversationId !== null && (
             <OverflowMenu
               label={CONVERSATION_MORE}
               disabled={pending !== null}
               items={[
-                {
-                  label: RENAME,
-                  onSelect: () => {
-                    setName(current?.title ?? '')
-                    setManaging('rename')
-                  },
-                },
-                { label: DELETE_CONVERSATION, destructive: true, onSelect: () => setManaging('delete') },
+                { label: RENAME, onSelect: () => current && manage('rename', current) },
+                { label: DELETE_CONVERSATION, destructive: true, onSelect: () => current && manage('delete', current) },
               ]}
             />
-            {managing === 'rename' && (
-              <Sheet
-                title={RENAME_TITLE}
-                onClose={() => setManaging(null)}
-                initialFocus={() => document.getElementById('conversation-name')}
-                footer={
-                  <div className="flex flex-col-reverse gap-2 lg:flex-row lg:justify-end">
-                    <Button onClick={() => setManaging(null)} className="w-full lg:w-auto">
-                      {CANCEL}
-                    </Button>
-                    <Button kind="primary" type="submit" form="conversation-name-form" className="w-full lg:w-auto">
-                      {SAVE_NAME}
-                    </Button>
-                  </div>
-                }
-              >
-                <form id="conversation-name-form" onSubmit={saveName} className="flex flex-col gap-1">
-                  <label htmlFor="conversation-name" className="font-semibold">
-                    {CONVERSATION_NAME}
-                  </label>
-                  <input
-                    id="conversation-name"
-                    value={name}
-                    maxLength={60}
-                    onChange={(event) => setName(event.target.value)}
-                    className={inputClass}
-                  />
-                  <div aria-live="polite">
-                    <ErrorMessage>{renameError}</ErrorMessage>
-                  </div>
-                </form>
-              </Sheet>
-            )}
-            {managing === 'delete' && (
-              <ConfirmSheet title={DELETE_TITLE} confirm={DELETE_CONVERSATION} onConfirm={confirmDelete} onClose={() => setManaging(null)}>
-                <p>{DELETE_CONFIRM}</p>
-              </ConfirmSheet>
-            )}
-          </div>
-        )}
-        {view === 'ready' && (
-          <>
-            {!hasMessages && welcome && <p>{welcome}</p>}
-            {!hasMessages && <KeepCard items={suggested} />}
-            {!hasMessages && <p className="text-text-secondary">{EMPTY_THREAD}</p>}
-            {!hasMessages && starters.length > 0 && (
-              <div className="flex flex-col gap-2">
-                <h2 className="text-subhead font-semibold text-text-secondary">{STARTERS_HEADING}</h2>
-                <ul aria-label={STARTERS_HEADING} className="flex flex-wrap gap-2">
-                  {starters.map((question) => (
-                    <li key={question}>
-                      {/* Only fills the box: nothing is sent until the student presses Send, as with "Ask in chat". */}
-                      <ActionChip
-                        onClick={() => {
-                          setText(question)
-                          document.getElementById('question')?.focus()
-                        }}
-                      >
-                        {question}
-                      </ActionChip>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <ul aria-label="Messages" className="flex flex-col gap-4">
-              {shownMessages.map((message, index) => (
-                <Message
-                  key={message.messageId}
-                  messageId={message.messageId}
-                  sender={message.sender}
-                  content={message.content}
-                  retrievedFrom={message.retrievedFrom}
-                  citations={message.citations}
-                  webSources={message.webSources}
-                  rateable={message.rateable}
-                  cards={message.cards}
-                  afterActions={message.afterActions}
-                  helpful={message.helpful}
-                  conversationId={conversationId}
-                  // Next steps belong to the latest answer only: under an older one they would point at a moment that has passed.
-                  actions={index === shownMessages.length - 1 && !showingPending ? message.actions : undefined}
-                  version={message.version}
-                  versions={message.versions}
-                  previousVersionId={message.previousVersionId}
-                  nextVersionId={message.nextVersionId}
-                  stopped={message.stopped}
-                  regenerable={message.regenerable}
-                  // Regenerate sits under the latest answer only (E3 plan §5.17)
-                  showRegenerate={index === shownMessages.length - 1 && !showingPending}
-                  onEdit={edit}
-                  onSwitch={switchTo}
-                  onRegenerate={regenerate}
-                  onChoose={choose}
-                  onConfirm={confirmChange}
-                  onSay={say}
-                  onStart={start}
-                  moreDisabled={pending !== null}
-                />
-              ))}
-              {drawn !== null && drawn.showQuestion && <Message sender="STUDENT" content={drawn.question} pending />}
-              {drawn !== null && (
-                // The answer as it is written, in its final style; the stored message takes its place at the end (T-06).
-                <Message
-                  sender="ASSISTANT"
-                  content={drawn.text}
-                  step={drawn.step}
-                  recovering={drawn.recovering}
-                  expectSources={drawn.step === 'searching' || drawn.step === 'searching-web' || drawn.text.includes('[')}
-                  pending
-                />
-              )}
-              {!showingPending && failedTurn !== null && (
-                <FailedTurn
-                  question={failedTurn.more || failedTurn.regenerateOf != null ? null : failedTurn.question}
-                  message={failedTurn.message}
-                  onRetry={retry}
-                  disabled={pending !== null}
-                />
-              )}
-            </ul>
-            <div ref={bottom} />
-            <p role="status" className="sr-only">
-              {announce}
+          )}
+        </div>
+
+        <div className="flex grow flex-col gap-6 pt-6 pb-6">
+          {view === 'loading' && (
+            <p role="status" className="text-text-secondary">
+              Loading the conversation…
             </p>
-            {!atBottom && hasMessages && (
-              <button
-                type="button"
-                onClick={() => {
-                  following.current = true
-                  bottom.current?.scrollIntoView?.({ block: 'end' })
-                }}
-                className="fixed bottom-4 left-1/2 z-40 inline-flex min-h-11 -translate-x-1/2 items-center gap-2 rounded-full bg-page px-4 text-subhead font-semibold text-action shadow-float active:bg-fill"
-              >
-                <ArrowDown aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
-                {JUMP_TO_LATEST}
-              </button>
-            )}
-          </>
-        )}
+          )}
+          {view === 'notfound' && <ErrorMessage>{thread.error}</ErrorMessage>}
+          {view === 'failed' && <ErrorMessage>{thread.error}</ErrorMessage>}
+          {view === 'ready' && (
+            <>
+              {!hasMessages && welcome && <p>{welcome}</p>}
+              {!hasMessages && <KeepCard items={suggested} />}
+              {!hasMessages && <p className="text-text-secondary">{EMPTY_THREAD}</p>}
+              {!hasMessages && starters.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <h2 className="text-subhead font-semibold text-text-secondary">{STARTERS_HEADING}</h2>
+                  <ul aria-label={STARTERS_HEADING} className="flex flex-wrap gap-2">
+                    {starters.map((question) => (
+                      <li key={question}>
+                        {/* Only fills the box: nothing is sent until the student presses Send, as with "Ask in chat". */}
+                        <ActionChip
+                          onClick={() => {
+                            setText(question)
+                            document.getElementById('question')?.focus()
+                          }}
+                        >
+                          {question}
+                        </ActionChip>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <ul aria-label="Messages" className="flex flex-col gap-4">
+                {shownMessages.map((message, index) => (
+                  <Message
+                    key={message.messageId}
+                    messageId={message.messageId}
+                    sender={message.sender}
+                    content={message.content}
+                    retrievedFrom={message.retrievedFrom}
+                    citations={message.citations}
+                    webSources={message.webSources}
+                    rateable={message.rateable}
+                    cards={message.cards}
+                    afterActions={message.afterActions}
+                    helpful={message.helpful}
+                    conversationId={conversationId}
+                    // Next steps belong to the latest answer only: under an older one they would point at a moment that has passed.
+                    actions={index === shownMessages.length - 1 && !showingPending ? message.actions : undefined}
+                    version={message.version}
+                    versions={message.versions}
+                    previousVersionId={message.previousVersionId}
+                    nextVersionId={message.nextVersionId}
+                    stopped={message.stopped}
+                    regenerable={message.regenerable}
+                    // Regenerate sits under the latest answer only (E3 plan §5.17)
+                    showRegenerate={index === shownMessages.length - 1 && !showingPending}
+                    onEdit={edit}
+                    onSwitch={switchTo}
+                    onRegenerate={regenerate}
+                    onChoose={choose}
+                    onConfirm={confirmChange}
+                    onSay={say}
+                    onStart={start}
+                    moreDisabled={pending !== null}
+                  />
+                ))}
+                {drawn !== null && drawn.showQuestion && <Message sender="STUDENT" content={drawn.question} pending />}
+                {drawn !== null && (
+                  // The answer as it is written, in its final style; the stored message takes its place at the end (T-06).
+                  <Message
+                    sender="ASSISTANT"
+                    content={drawn.text}
+                    step={drawn.step}
+                    recovering={drawn.recovering}
+                    expectSources={drawn.step === 'searching' || drawn.step === 'searching-web' || drawn.text.includes('[')}
+                    pending
+                  />
+                )}
+                {!showingPending && failedTurn !== null && (
+                  <FailedTurn
+                    question={failedTurn.more || failedTurn.regenerateOf != null ? null : failedTurn.question}
+                    message={failedTurn.message}
+                    onRetry={retry}
+                    disabled={pending !== null}
+                  />
+                )}
+              </ul>
+              <div ref={bottom} />
+              <p role="status" className="sr-only">
+                {announce}
+              </p>
+            </>
+          )}
+        </div>
 
         {view !== 'notfound' && (
-          <form onSubmit={submit} className="flex flex-col gap-4">
-            <div aria-live="polite">
-              <ErrorMessage>{alert}</ErrorMessage>
-            </div>
-            {pending !== null && !showingPending && <p className="text-text-secondary">{OTHER_CONVERSATION}</p>}
-            <div className="flex items-end gap-4">
-              <div className="flex grow flex-col gap-2">
-                <label htmlFor="question" className="sr-only">
-                  Your question
-                </label>
-                <textarea
-                  id="question"
-                  rows={3}
-                  maxLength={MAX_QUESTION_LENGTH}
-                  value={text}
-                  disabled={pending !== null}
-                  placeholder={hasMessages ? PLACEHOLDER_FOLLOW_UP : PLACEHOLDER_FIRST}
-                  onChange={(event) => setText(event.target.value)}
-                  onKeyDown={(event) => {
-                    // Enter sends and Shift+Enter starts a new line; a key that is composing text is left alone.
-                    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                      event.preventDefault()
-                      submit()
-                    }
-                  }}
-                  className={`${inputClass} resize-y`}
-                />
-              </div>
-              {/* Send and Stop in one place, as icons (design-system.md §6.1): Stop takes Send's place while this conversation's answer is
-                  written (E3 plan §6), and the stream ends with what it wrote. The composer itself is rebuilt at 8C.4's conversation layer. */}
-              {showingPending ? (
+          <Composer
+            ref={bar}
+            label="Your question"
+            value={text}
+            onChange={setText}
+            onSend={submit}
+            maxLength={MAX_QUESTION_LENGTH}
+            placeholder={hasMessages ? PLACEHOLDER_FOLLOW_UP : PLACEHOLDER_FIRST}
+            answering={showingPending}
+            stopping={showingPending && pending.stopping}
+            onStop={stop}
+            sendBlocked={sendBlocked}
+            status={
+              <>
+                <div aria-live="polite">
+                  <ErrorMessage>{alert}</ErrorMessage>
+                </div>
+                {pending !== null && !showingPending && <p className="text-text-secondary">{OTHER_CONVERSATION}</p>}
+              </>
+            }
+            floating={
+              view === 'ready' &&
+              !atBottom &&
+              hasMessages && (
                 <button
                   type="button"
-                  onClick={stop}
-                  disabled={pending.stopping}
-                  aria-label={pending.stopping ? STOPPING : STOP}
-                  title={pending.stopping ? STOPPING : STOP}
-                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-text text-on-action active:bg-text-secondary disabled:opacity-40"
+                  onClick={() => {
+                    following.current = true
+                    toEnd()
+                  }}
+                  className="absolute bottom-full left-1/2 z-40 mb-4 inline-flex min-h-11 -translate-x-1/2 items-center gap-2 rounded-full bg-page px-4 text-subhead font-semibold text-action shadow-float active:bg-fill"
                 >
-                  <Square aria-hidden="true" strokeWidth={1.75} fill="currentColor" className="size-[0.875em]" />
+                  <ArrowDown aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
+                  {JUMP_TO_LATEST}
                 </button>
-              ) : (
-                <button
-                  type="submit"
-                  disabled={!canSend}
-                  aria-label="Send"
-                  title="Send"
-                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-action text-on-action active:bg-action-pressed disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <ArrowUp aria-hidden="true" strokeWidth={2} className="size-[1.25em]" />
-                </button>
-              )}
-            </div>
-          </form>
+              )
+            }
+          />
         )}
       </section>
+
+      {managing?.kind === 'rename' && (
+        <Sheet
+          title={RENAME_TITLE}
+          onClose={() => setManaging(null)}
+          initialFocus={() => document.getElementById('conversation-name')}
+          footer={
+            <div className="flex flex-col-reverse gap-2 lg:flex-row lg:justify-end">
+              <Button onClick={() => setManaging(null)} className="w-full lg:w-auto">
+                {CANCEL}
+              </Button>
+              <Button kind="primary" type="submit" form="conversation-name-form" className="w-full lg:w-auto">
+                {SAVE_NAME}
+              </Button>
+            </div>
+          }
+        >
+          <form id="conversation-name-form" onSubmit={saveName} className="flex flex-col gap-1">
+            <label htmlFor="conversation-name" className="font-semibold">
+              {CONVERSATION_NAME}
+            </label>
+            <input
+              id="conversation-name"
+              value={name}
+              maxLength={60}
+              onChange={(event) => setName(event.target.value)}
+              className={inputClass}
+            />
+            <div aria-live="polite">
+              <ErrorMessage>{renameError}</ErrorMessage>
+            </div>
+          </form>
+        </Sheet>
+      )}
+      {managing?.kind === 'delete' && (
+        <ConfirmSheet
+          title={DELETE_TITLE}
+          confirm={DELETE_CONVERSATION}
+          onConfirm={confirmDelete}
+          onClose={() => setManaging(null)}
+          returnFocus={afterRowGone}
+        >
+          <p>{DELETE_CONFIRM}</p>
+        </ConfirmSheet>
+      )}
     </div>
   )
 }

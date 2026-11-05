@@ -33,6 +33,8 @@ import { Sources } from './pages/Sources.jsx'
 const TurnPreview = import.meta.env.DEV ? lazy(() => import('./preview/TurnPreview.jsx')) : null
 // 8C.4's composites, the same way (design-system.md §17).
 const CompositesPreview = import.meta.env.DEV ? lazy(() => import('./preview/CompositesPreview.jsx')) : null
+// 8C.4's conversation layer, the same way (design-system.md §18).
+const ConversationPreview = import.meta.env.DEV ? lazy(() => import('./preview/ConversationPreview.jsx')) : null
 
 // The routes of the frontend screen specification (rule R5). Interview Practice is FR-06, built on the assistant engine as
 // item G3 of task 5.13 (Decision 64; Decision 69(c)): a start-and-list screen and one screen for a session. Accounts and
@@ -84,6 +86,16 @@ export function App() {
                 element={
                   <Suspense fallback={null}>
                     <CompositesPreview />
+                  </Suspense>
+                }
+              />
+            )}
+            {ConversationPreview !== null && (
+              <Route
+                path="/_preview/conversation"
+                element={
+                  <Suspense fallback={null}>
+                    <ConversationPreview />
                   </Suspense>
                 }
               />

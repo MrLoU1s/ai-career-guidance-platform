@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -14,10 +14,12 @@ import {
   PLACEHOLDER_FIRST,
   PLACEHOLDER_FOLLOW_UP,
   PROGRESS,
+  SEND_WHEN_DONE,
   SLOW,
   STARTERS_HEADING,
   STEP_COPY,
   TRY_AGAIN,
+  WRITE_FIRST,
 } from '../chat/copy.js'
 import { NETWORK_MESSAGE } from '../errors.js'
 import { deferred, eventStream, frame, reply, stubApi } from '../test/helpers.js'
@@ -124,12 +126,14 @@ describe('the conversation list (Figure 4.11; Decision 53, D2)', () => {
     })
     await screen.findByText('Start with your contact details.')
     expect(screen.getByRole('link', { name: 'New conversation' })).toHaveAttribute('href', '/guidance')
-    const buttons = within(screen.getByRole('main'))
+    const buttons = within(screen.getByRole('region', { name: 'Conversation' }))
       .getAllByRole('button')
       .map((button) => button.getAttribute('aria-label') ?? button.textContent)
     // Decision 112(f) and E3 (Decision 100(i)); the turn of Sprint 8C.3 (design-system.md §8.2): the sources as chips, then the action
     // row's icons (Copy, the vote); no Regenerate under an answer the server does not mark as one that can be written again
     expect(buttons).toEqual([
+      'Open your conversations',
+      'Hide your conversations',
       'More for this conversation',
       'Edit',
       'Source 1: What a CV is for',
@@ -284,8 +288,14 @@ describe('asking (NFR-10, NFR-11; Decision 35(e); Decision 53, D4)', () => {
     expect(within(thread()).getByText('What goes in a CV?')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled()
-    expect(box()).toBeDisabled()
+    // typing is never blocked, only sending (T-07): the box stays open, and words typed meanwhile wait for the answer to finish
+    expect(box()).toBeEnabled()
     expect(box()).toHaveValue('')
+    await userEvent.type(box(), 'And a follow-up{Enter}')
+    expect(box()).toHaveValue('And a follow-up')
+    expect(screen.getByText(SEND_WHEN_DONE)).toBeInTheDocument()
+    expect(api.count('POST /api/conversations/7/messages')).toBe(1)
+    await userEvent.clear(box())
     expect(within(thread()).getByRole('status')).not.toHaveTextContent(/\d\s*%/)
 
     gate.resolve(reply(200, answer))
@@ -293,7 +303,8 @@ describe('asking (NFR-10, NFR-11; Decision 35(e); Decision 53, D4)', () => {
     expect(screen.queryByText(PROGRESS)).not.toBeInTheDocument()
     expect(within(thread()).getByRole('heading', { name: 'Sources' })).toBeInTheDocument()
     expect(box()).toBeEnabled()
-    expect(send()).toBeDisabled() // nothing typed yet
+    expect(screen.queryByText(SEND_WHEN_DONE)).not.toBeInTheDocument()
+    expect(send()).toBeEnabled() // nothing typed yet: Send stays enabled and says what it needs when pressed (T-03)
 
     // In the order the student's action caused them, and with the question as typed.
     expect(api.calls.indexOf('POST /api/conversations')).toBeLessThan(api.calls.indexOf('POST /api/conversations/7/messages'))
@@ -306,11 +317,22 @@ describe('asking (NFR-10, NFR-11; Decision 35(e); Decision 53, D4)', () => {
     const gate = deferred()
     open('/guidance', newConversationRoutes(gate))
     await screen.findByText(NO_CONVERSATIONS)
-    expect(send()).toBeDisabled()
-    await userEvent.type(box(), '   ')
-    expect(send()).toBeDisabled()
-    await userEvent.type(box(), 'A real question')
+    // an empty or blank box: Send says what is missing beside the field, marks it, keeps focus there and sends nothing (T-03, T-07)
     expect(send()).toBeEnabled()
+    await userEvent.click(send())
+    expect(screen.getByText(WRITE_FIRST)).toBeInTheDocument()
+    expect(box()).toHaveFocus()
+    expect(box()).toHaveAttribute('aria-invalid', 'true')
+    expect(box()).toHaveAccessibleDescription(WRITE_FIRST)
+    await userEvent.type(box(), '   ')
+    await userEvent.click(send())
+    expect(screen.getByText(WRITE_FIRST)).toBeInTheDocument()
+    expect(api.count('POST /api/conversations')).toBe(0)
+    await userEvent.clear(box())
+    // the words go as soon as there is something to send
+    await userEvent.type(box(), 'A real question')
+    expect(screen.queryByText(WRITE_FIRST)).not.toBeInTheDocument()
+    expect(box()).not.toHaveAttribute('aria-invalid')
     await userEvent.click(send())
     await screen.findByText(PROGRESS)
     gate.resolve(reply(200, answer))
@@ -338,6 +360,64 @@ describe('asking (NFR-10, NFR-11; Decision 35(e); Decision 53, D4)', () => {
     expect(api.count('GET /api/conversations/answer-status')).toBe(0)
     gate.resolve(reply(200, answer))
     await screen.findByText('Start with your contact details.')
+  })
+})
+
+// T-07 and T-06 (design-system.md §14, §18): the composer is pinned over the foot of the page, so the thread's end is judged against its
+// top edge and brought into view clear of it; where the student is reading, the page keeps its place. jsdom has no layout, so the
+// numbers are given.
+describe('the composer pinned over the foot of the page (T-07)', () => {
+  const bar = () => document.querySelector('.sticky.bottom-0')
+  const sentinel = () => thread().nextElementSibling
+
+  it('shows "Jump to latest" when the end of the thread is hidden behind the bar, though it is above the window’s edge, and hides it again', async () => {
+    open('/guidance/2', {
+      'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
+      'GET /api/conversations/2/messages': reply(200, [ask, answer]),
+    })
+    await screen.findByText('Start with your contact details.')
+    expect(screen.queryByRole('button', { name: 'Jump to latest' })).not.toBeInTheDocument()
+
+    // the window is 768 px high; the bar's top is at 700; the thread ends at 820: 52 px below the window's edge, 120 px below the bar's
+    const rect = (top, bottom) => ({ top, bottom, left: 0, right: 0, width: 0, height: bottom - top, x: 0, y: top, toJSON: () => ({}) })
+    bar().getBoundingClientRect = () => rect(700, 768)
+    sentinel().getBoundingClientRect = () => rect(820, 820)
+    fireEvent.scroll(window)
+    const jump = await screen.findByRole('button', { name: 'Jump to latest' })
+    expect(jump.closest('.sticky')).toBe(bar())
+
+    sentinel().getBoundingClientRect = () => rect(760, 760)
+    fireEvent.scroll(window)
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Jump to latest' })).not.toBeInTheDocument())
+  })
+
+  it('brings the end of the thread into view clear of the bar, by the bar’s height', async () => {
+    const margins = []
+    const scrollIntoView = vi.fn(function scrolled() {
+      margins.push(this.style.scrollMarginBottom)
+    })
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView })
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get() {
+        return this.classList.contains('sticky') && this.classList.contains('bottom-0') ? 128 : 0
+      },
+    })
+    try {
+      open('/guidance/2', {
+        'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?')]),
+        'GET /api/conversations/2/messages': reply(200, [ask, answer]),
+        'POST /api/conversations/2/messages': () => new Promise(() => {}),
+      })
+      await screen.findByText('Start with your contact details.')
+      margins.length = 0
+      await userEvent.type(box(), 'And pay?{Enter}')
+      await screen.findByText(PROGRESS)
+      expect(margins).toContain('128px')
+    } finally {
+      delete Element.prototype.scrollIntoView
+      delete HTMLElement.prototype.offsetHeight
+    }
   })
 })
 
@@ -446,7 +526,8 @@ describe('leaving and coming back while an answer is on its way', () => {
     await screen.findByRole('heading', { name: 'Your profile' })
     await userEvent.click(screen.getByRole('link', { name: 'Guidance' }))
     expect(await screen.findByText(OTHER_CONVERSATION)).toBeInTheDocument()
-    expect(box()).toBeDisabled()
+    // typing waits for nothing; sending waits for the other conversation's answer
+    expect(box()).toBeEnabled()
     expect(send()).toBeDisabled()
     expect(screen.queryByText(PROGRESS)).not.toBeInTheDocument()
 
@@ -491,7 +572,8 @@ describe('the answer as it is written (item B4)', () => {
     // the answer so far is in the thread, as plain text, and the progress box has given way to it
     expect(await within(thread()).findByText('Start with your contact')).toBeInTheDocument()
     expect(screen.queryByText(PROGRESS)).not.toBeInTheDocument()
-    expect(box()).toBeDisabled()
+    expect(box()).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled()
 
     answered = true
     sse.send(frame('delta', { text: ' details.' }))
@@ -503,7 +585,7 @@ describe('the answer as it is written (item B4)', () => {
     expect(within(thread()).getByRole('button', { name: 'Source 1: What a CV is for' })).toBeInTheDocument()
     expect(within(thread()).getByRole('button', { name: 'Source 2: The STAR method' })).toBeInTheDocument()
     expect(within(thread()).queryByText('Start with your contact details.')).toBeInTheDocument()
-    await waitFor(() => expect(box()).not.toBeDisabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument())
     expect(screen.queryByText(/^Start with your contact$/)).not.toBeInTheDocument()
   })
 
