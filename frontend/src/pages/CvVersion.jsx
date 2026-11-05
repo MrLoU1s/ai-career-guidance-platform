@@ -23,6 +23,7 @@ import {
 import { Checkbox, Radio, Select, choiceRowClass } from '../components/controls.jsx'
 import { SegmentedControl, tabId } from '../components/SegmentedControl.jsx'
 import { ConfirmSheet } from '../components/Sheet.jsx'
+import { LoadFailed, Loading, SkeletonCard } from '../components/states.jsx'
 import { describe } from '../errors.js'
 import * as T from '../recordText.js'
 import { EntrySummary } from '../components/EntrySummary.jsx'
@@ -314,6 +315,11 @@ export function CvVersion() {
     }
   }
 
+  function retry() {
+    setLoaded({ state: 'loading', error: null })
+    return load()
+  }
+
   // a whole CV asks first, in a sheet (T-11); a failure is said inside the sheet, which stays open
   const [deleting, setDeleting] = useState(false)
   async function remove() {
@@ -321,11 +327,27 @@ export function CvVersion() {
     navigate('/cv/record')
   }
 
+  // The heading is drawn in every state, at the same place, so the screen always has its one h1 and focus on it survives the load (T-17)
   if (loaded.state === 'loading') {
-    return <p>…</p>
+    return (
+      <div className="flex flex-col gap-6">
+        <h1 className="text-title-1">{T.LOADING_TITLE}</h1>
+        <Loading what={T.LOADING}>
+          <SkeletonCard lines={3} />
+          <SkeletonCard lines={4} />
+        </Loading>
+      </div>
+    )
   }
   if (loaded.state === 'failed') {
-    return <ErrorMessage>{loaded.error}</ErrorMessage>
+    return (
+      <div className="flex flex-col gap-6">
+        <h1 className="text-title-1">{T.LOADING_TITLE}</h1>
+        <LoadFailed what="This CV" onRetry={retry}>
+          {loaded.error}
+        </LoadFailed>
+      </div>
+    )
   }
 
   const savedJob = savedVersion?.version?.jobDescriptionId ?? null

@@ -25,6 +25,7 @@ import {
 } from '../interestText.js'
 import { buttonClass } from './controls.jsx'
 import { ConfirmSheet } from './Sheet.jsx'
+import { LoadFailed, Loading, SkeletonText } from './states.jsx'
 import { ErrorMessage, destructiveButtonClass } from './ui.jsx'
 import { UndoNotice, useUndo } from './UndoNotice.jsx'
 
@@ -86,6 +87,13 @@ export function InterestPanel() {
 
   useEffect(load, [load])
 
+  // "Try again" on a failed read (T-32): back to loading, with the old reason gone
+  function retry() {
+    setError(null)
+    setResult({ state: 'loading', data: null })
+    load()
+  }
+
   // the sheet says a failure itself and stays open; a line held back is sent first, so the two requests go in order
   async function remove() {
     await undo.flush()
@@ -117,9 +125,14 @@ export function InterestPanel() {
         {PANEL_TITLE}
       </h2>
       {result.state === 'loading' && (
-        <p role="status" className="text-text-secondary">
-          {PANEL_LOADING}
-        </p>
+        <Loading what={PANEL_LOADING}>
+          <SkeletonText lines={2} />
+        </Loading>
+      )}
+      {result.state === 'failed' && (
+        <LoadFailed what="Your interest check" onRetry={retry}>
+          {error}
+        </LoadFailed>
       )}
       {result.state === 'ready' && result.data === null && (
         <>
@@ -188,7 +201,7 @@ export function InterestPanel() {
         </>
       )}
       <div aria-live="polite">
-        <ErrorMessage>{error}</ErrorMessage>
+        <ErrorMessage>{result.state === 'failed' ? null : error}</ErrorMessage>
       </div>
       <UndoNotice undo={undo} />
     </section>

@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 
 import { getMessages } from '../api.js'
 import { Message } from '../components/Message.jsx'
-import { ErrorMessage, TextLink, noteClass } from '../components/ui.jsx'
+import { LoadFailed, Loading, SkeletonThread } from '../components/states.jsx'
+import { TextLink, noteClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
-import { BACK_TO_LIST, SESSION_LOADING } from '../interviewText.js'
+import { BACK_TO_LIST, EARLIER_TITLE, SESSION_LOADING } from '../interviewText.js'
 
 export const EARLIER_NOTE =
   'This practice session was made by an earlier version of the platform. You can read it here; to practise again, start a new session.'
@@ -16,8 +17,10 @@ export function InterviewEarlier() {
   const { conversationId } = useParams()
   const [thread, setThread] = useState({ state: 'loading', messages: [], error: null })
 
-  useEffect(() => {
+  // read again after a failure ("Try again", T-32); a read that arrives after the student has left changes nothing
+  const load = useCallback(() => {
     let current = true
+    setThread({ state: 'loading', messages: [], error: null })
     getMessages(conversationId)
       .then((messages) => current && setThread({ state: 'ready', messages, error: null }))
       .catch((error) => current && setThread({ state: 'failed', messages: [], error: describe(error) }))
@@ -26,16 +29,23 @@ export function InterviewEarlier() {
     }
   }, [conversationId])
 
+  useEffect(() => load(), [load])
+
   return (
     <div className="flex max-w-content flex-col gap-4">
       <TextLink to="/interview">{BACK_TO_LIST}</TextLink>
+      <h1 className="text-title-1">{EARLIER_TITLE}</h1>
       <p className={noteClass}>{EARLIER_NOTE}</p>
       {thread.state === 'loading' && (
-        <p role="status" className="text-text-secondary">
-          {SESSION_LOADING}
-        </p>
+        <Loading what={SESSION_LOADING}>
+          <SkeletonThread />
+        </Loading>
       )}
-      <ErrorMessage>{thread.error}</ErrorMessage>
+      {thread.state === 'failed' && (
+        <LoadFailed what="This practice session" onRetry={load}>
+          {thread.error}
+        </LoadFailed>
+      )}
       <ul aria-label="Messages" className="flex flex-col gap-4">
         {thread.messages.map((message) => (
           <Message

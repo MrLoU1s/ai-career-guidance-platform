@@ -9,6 +9,7 @@
 //   returns the app to sign-in. A 401 from sign-in itself is a wrong password, not an ended session.
 
 import { clearSession, loadSession } from './auth/session.js'
+import { platformAnswered, platformFailed } from './platformStatus.js'
 
 const DEFAULT_TIMEOUT_MS = 30_000
 // The server abandons a chat answer after 60 s (Decision 90; app.llm.chat-timeout). A question queued behind a full set of
@@ -25,6 +26,9 @@ export const STREAM_SILENCE_MS = 20_000
 // own refusals are not.
 export const READ_RETRY_PAUSE_MS = 1_500
 const RETRIED_STATUSES = new Set([502, 504, 520, 521, 522, 523, 524])
+// What the edge answers when nothing behind it does (T-32): these, and a lost connection or a call that ran out of time, are "the platform
+// is not answering"; any other answer, a refusal included, is the platform being there.
+const UNANSWERED_STATUSES = new Set([...RETRIED_STATUSES, 503, 530])
 
 export class ApiError extends Error {
   /**
@@ -57,6 +61,21 @@ function sessionEnded() {
 // `body` is JSON. `file` is the one other kind: a File or Blob sent as the raw request body, unchanged, with no name and
 // no field around it (the CV upload, Decision 58 R1). It is the one place this module sends bytes that are not JSON.
 async function request(path, options = {}) {
+  try {
+    const result = await attempt(path, options)
+    platformAnswered()
+    return result
+  } catch (error) {
+    if (error instanceof ApiError && (error.kind !== 'http' || UNANSWERED_STATUSES.has(error.status))) {
+      platformFailed()
+    } else {
+      platformAnswered()
+    }
+    throw error
+  }
+}
+
+async function attempt(path, options) {
   const { method = 'GET', read = method === 'GET', timeoutMs = DEFAULT_TIMEOUT_MS } = options
   if (!read) {
     return once(path, options)

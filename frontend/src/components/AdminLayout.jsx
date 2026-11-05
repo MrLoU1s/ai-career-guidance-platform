@@ -1,7 +1,8 @@
 import { LogOut } from 'lucide-react'
-import { Link, NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 
 import { useAuth } from '../auth/AuthContext.jsx'
+import { ErrorBoundary } from './ErrorBoundary.jsx'
 import { Brand } from './ui.jsx'
 
 const linkClass = ({ isActive }) =>
@@ -15,6 +16,7 @@ const linkClass = ({ isActive }) =>
  */
 export function AdminLayout() {
   const { signOut } = useAuth()
+  const { pathname } = useLocation()
   return (
     <div className="min-h-dvh">
       <header className="border-b border-separator bg-page">
@@ -47,7 +49,9 @@ export function AdminLayout() {
         </div>
       </header>
       <main className="mx-auto flex max-w-wide flex-col gap-8 px-4 py-8 lg:px-8">
-        <Outlet />
+        <ErrorBoundary scope="screen" resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
     </div>
   )

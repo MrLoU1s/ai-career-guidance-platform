@@ -12,6 +12,9 @@ export const INTRO_PARAGRAPHS = [
   'The questions start from what you have already told the platform, and each one is chosen to tell apart the careers your answers point to, so two students rarely get the same questions. They were written for this platform for students in Kenya. They are not a test of ability, they are not a published or tested instrument, and they decide nothing for you. Near the end the language model may write one or two questions that compare the closest careers.',
   'For those questions the language model is sent only the closest careers, never your answers. If you answer in your own words, your words are sent to it, without your name, to be read as kinds of work, and are not kept. At the end you see what your answers say, line by line. If you finish, we keep the date, the kinds of interest your answers leaned towards and only the lines you choose to keep, not your answer to any question, so we can list careers for you. You can see or delete them on your Profile screen, and they are erased if you delete your account.',
 ]
+// T-15 (Sprint 8C.4, layer 6): what the introduction says at a glance. The three paragraphs above stay whole behind "How this works".
+export const INTRO_SUMMARY =
+  'Up to 16 short questions about kinds of work, about five minutes. There are no right or wrong answers, and at the end you choose what is kept.'
 export const START = 'Start'
 export const NOT_NOW = 'Not now'
 

@@ -32,6 +32,10 @@ export const STATUS_LABELS = {
 
 export const EMPTY_RECORD =
   'Your record is empty. Start from a CV, tell the assistant about something you did, or add an entry below.'
+// T-15 (Sprint 8C.4, layer 6): what the record says while it loads, and the buttons its empty places end in
+export const LOADING_RECORD = 'Loading your record…'
+export const EMPTY_START_FROM_CV = 'Start from a CV'
+export const NAME_FIRST_VERSION = 'Name your first CV'
 
 export const FROM_CV_HEADING = 'Start from a CV you have'
 export const FROM_CV_HELP =
@@ -175,3 +179,7 @@ export const VIEW_DOWNLOAD = 'Download'
 
 // T-09: a divided CV's many proposed entries can all be kept at once.
 export const KEEP_ALL = 'Keep all'
+
+// T-15 (Sprint 8C.4, layer 6): what a CV version says while it loads. The heading is the route's own until the CV's name arrives.
+export const LOADING_TITLE = 'CV version'
+export const LOADING = 'Loading this CV…'

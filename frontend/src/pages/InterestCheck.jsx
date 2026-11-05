@@ -5,6 +5,7 @@ import { continueAfterInterestCheck, nextInterestQuestion, saveInterestResult } 
 import { Check, Pencil } from 'lucide-react'
 
 import { Button, IconButton, Radio } from '../components/controls.jsx'
+import { HowThisWorks } from '../components/HowThisWorks.jsx'
 import { SegmentedControl } from '../components/SegmentedControl.jsx'
 import { MissingNote, useMissing } from '../components/missing.jsx'
 import { ErrorMessage, PrimaryButton, inputClass, secondaryButtonClass } from '../components/ui.jsx'
@@ -25,6 +26,7 @@ import {
   FLIP,
   FROM_ANSWERS,
   INTRO_PARAGRAPHS,
+  INTRO_SUMMARY,
   KEEP,
   LEANING_HEADING,
   LEAVE_OUT,
@@ -371,9 +373,12 @@ export function InterestCheck() {
 
       {phase === 'intro' && (
         <section aria-label="Introduction" className="flex flex-col gap-4">
-          {INTRO_PARAGRAPHS.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
+          <p>{INTRO_SUMMARY}</p>
+          <HowThisWorks>
+            {INTRO_PARAGRAPHS.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+          </HowThisWorks>
           {status}
           <div className="flex flex-wrap items-center gap-4">
             <PrimaryButton type="button" busy={waiting} onClick={start}>

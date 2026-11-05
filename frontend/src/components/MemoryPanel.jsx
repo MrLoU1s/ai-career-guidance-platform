@@ -38,6 +38,7 @@ import { ErrorMessage, destructiveButtonClass, inputClass, secondaryButtonClass 
 import { Button, Switch } from './controls.jsx'
 import { MissingNote, useMissing } from './missing.jsx'
 import { ConfirmSheet } from './Sheet.jsx'
+import { LoadFailed, Loading, SkeletonRows } from './states.jsx'
 import { UndoNotice, useUndo } from './UndoNotice.jsx'
 
 /**
@@ -79,6 +80,13 @@ export function MemoryPanel() {
   }, [])
 
   useEffect(load, [load])
+
+  // "Try again" on a failed read (T-32): back to loading, with the old reason gone
+  function retry() {
+    setError(null)
+    setMemory((previous) => ({ ...previous, state: 'loading' }))
+    load()
+  }
 
   useEffect(() => {
     if (location.hash === '#memory' && memory.state !== 'loading') {
@@ -219,9 +227,14 @@ export function MemoryPanel() {
       </h2>
       <p className="text-text-secondary">{MEMORY_INTRO}</p>
       {memory.state === 'loading' && (
-        <p role="status" className="text-text-secondary">
-          {MEMORY_LOADING}
-        </p>
+        <Loading what={MEMORY_LOADING}>
+          <SkeletonRows rows={3} />
+        </Loading>
+      )}
+      {memory.state === 'failed' && (
+        <LoadFailed what="What I remember about you" onRetry={retry}>
+          {error}
+        </LoadFailed>
       )}
       {memory.state === 'ready' && !memory.available && (
         <p>
@@ -302,7 +315,7 @@ export function MemoryPanel() {
         </>
       )}
       <div aria-live="polite">
-        <ErrorMessage>{error}</ErrorMessage>
+        <ErrorMessage>{memory.state === 'failed' ? null : error}</ErrorMessage>
       </div>
       <UndoNotice undo={undo} />
     </section>

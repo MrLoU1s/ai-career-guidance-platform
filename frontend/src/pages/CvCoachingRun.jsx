@@ -5,6 +5,7 @@ import { addCoachingProject, getCoachingRun, startConversation } from '../api.js
 import { ADDED_TO_CV, ADD_TO_CV, RECORD_LINK, addedToVersion } from '../recordText.js'
 import { LabelChip } from '../components/controls.jsx'
 import { Disclosure } from '../components/Disclosure.jsx'
+import { LoadFailed, Loading, SkeletonCard } from '../components/states.jsx'
 import { ErrorMessage, TextLink, noteClass, secondaryButtonClass } from '../components/ui.jsx'
 import {
   ANALYSIS_NOTE,
@@ -110,6 +111,8 @@ export function CvCoachingRun() {
   const navigate = useNavigate()
   const [view, setView] = useState({ state: 'loading', run: null, error: null })
   const [discussError, setDiscussError] = useState(null)
+  // a count that reads the run again after a failed read ("Try again", T-32)
+  const [reload, setReload] = useState(0)
 
   useEffect(() => {
     let current = true
@@ -133,7 +136,7 @@ export function CvCoachingRun() {
           setView((previous) =>
             previous.run && previous.run.status === 'RUNNING' && error?.status !== 404
               ? previous
-              : { state: 'failed', run: previous.run, error: describe(error) },
+              : { state: 'failed', run: previous.run, error: describe(error), status: error?.status ?? null },
           )
           if (error?.status !== 404) {
             timer = setTimeout(read, RUN_POLL_MS * 2)
@@ -145,7 +148,7 @@ export function CvCoachingRun() {
       current = false
       clearTimeout(timer)
     }
-  }, [coachingRunId])
+  }, [coachingRunId, reload])
 
   // Item G4: a conversation that starts about this run. The assistant explains it; it never writes new lines for the CV.
   async function discuss() {
@@ -166,11 +169,21 @@ export function CvCoachingRun() {
         <TextLink to="/cv">{START_NEW}</TextLink>
       </p>
       {view.state === 'loading' && (
-        <p role="status" className="text-text-secondary">
-          {LOADING_RUN}
-        </p>
+        <Loading what={LOADING_RUN}>
+          <SkeletonCard lines={2} />
+          <SkeletonCard lines={1} />
+          <SkeletonCard lines={1} />
+        </Loading>
       )}
-      {view.state === 'failed' && <ErrorMessage>{view.error}</ErrorMessage>}
+      {/* a run that is not there (404) cannot be read again; any other failure can */}
+      {view.state === 'failed' &&
+        (view.status === 404 ? (
+          <ErrorMessage>{view.error}</ErrorMessage>
+        ) : (
+          <LoadFailed what="This coaching" onRetry={() => setReload((count) => count + 1)}>
+            {view.error}
+          </LoadFailed>
+        ))}
       {run && (
         <section aria-labelledby="run-heading" className="flex max-w-content flex-col gap-6">
           <div className="flex flex-col gap-2">

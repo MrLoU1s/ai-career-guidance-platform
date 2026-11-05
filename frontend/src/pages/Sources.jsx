@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { getCredits } from '../api.js'
-import { ErrorMessage } from '../components/ui.jsx'
+import { LoadFailed, Loading, SkeletonRows } from '../components/states.jsx'
 import { describe } from '../errors.js'
-import { buttonClass } from '../components/controls.jsx'
 
 // Screen S10 (Decision 48(f); Decision 53, D3): the attribution text every credited source requires, one section for
 // each, as plain text. Every "Retrieved from:" line links here, which is how the licences' credit conditions are met.
@@ -30,21 +29,14 @@ export function Sources() {
         <p className="text-text-secondary">Answers are drawn from these sources. Each is credited as its licence requires.</p>
       </div>
       {credits.state === 'loading' && (
-        <p role="status" className="text-text-secondary">
-          Loading the sources…
-        </p>
+        <Loading what="Loading the sources…">
+          <SkeletonRows rows={4} />
+        </Loading>
       )}
       {credits.state === 'failed' && (
-        <div className="flex flex-col items-start gap-4">
-          <ErrorMessage>{credits.error}</ErrorMessage>
-          <button
-            type="button"
-            onClick={load}
-            className={buttonClass('secondary')}
-          >
-            Try again
-          </button>
-        </div>
+        <LoadFailed what="The sources" onRetry={load}>
+          {credits.error}
+        </LoadFailed>
       )}
       {credits.state === 'ready' && (
         <ul className="flex flex-col divide-y divide-separator border-y border-separator">

@@ -37,6 +37,7 @@ import {
   DELETE_CONVERSATION,
   DELETE_TITLE,
   EMPTY_THREAD,
+  THREAD_LOADING,
   HISTORY_HIDE,
   HISTORY_OPEN,
   HISTORY_SHOW,
@@ -55,6 +56,7 @@ import { ActionChip, Button, IconButton, IconLink } from '../components/controls
 import { OverflowMenu } from '../components/OverflowMenu.jsx'
 import { ConfirmSheet, Sheet } from '../components/Sheet.jsx'
 import { ShellBar, usePageTitle } from '../components/shell.jsx'
+import { LoadFailed, Loading, SkeletonThread } from '../components/states.jsx'
 import { StartPanel } from '../components/StartPanel.jsx'
 
 /** A question can be at most this long (AskRequest.MAX_LENGTH, 2000 characters). */
@@ -107,6 +109,8 @@ export function Guidance() {
   const [name, setName] = useState('')
   const [renameError, setRenameError] = useState(null)
   const [listVersion, setListVersion] = useState(0)
+  // a count that reads the open conversation again after a failed read (T-32)
+  const [threadTry, setThreadTry] = useState(0)
   // A question that got no answer (T-08): kept in the thread with its reason and "Try again", until it is asked again, answered after
   // all (read again when the browser is back online), or the student moves to another conversation.
   const [failedTurn, setFailedTurn] = useState(null)
@@ -187,7 +191,7 @@ export function Guidance() {
     return () => {
       current = false
     }
-  }, [conversationId, version])
+  }, [conversationId, version, threadTry])
 
   useEffect(() => {
     if (conversationId !== null) {
@@ -522,6 +526,16 @@ export function Guidance() {
     [navigate],
   )
 
+  // "Try again" on a failed read (T-32): the list or the open conversation is read again, and shows as loading while it is
+  function retryList() {
+    setList((previous) => ({ ...previous, state: previous.items.length > 0 ? previous.state : 'loading', error: null }))
+    setListVersion((count) => count + 1)
+  }
+  function retryThread() {
+    setThread({ state: 'loading', messages: [], error: null })
+    setThreadTry((count) => count + 1)
+  }
+
   const hasMessages = thread.messages.length > 0 || drawn !== null
   // While an edit or a regeneration is answered, the conversation is shown up to the place it is asked from (E3 plan §5.17).
   const anchorAt = drawn !== null && drawn.branching ? thread.messages.findIndex((message) => same(message.messageId, drawn.anchor)) : -1
@@ -539,6 +553,7 @@ export function Guidance() {
       activeId={conversationId}
       onRename={(conversation) => manage('rename', conversation)}
       onDelete={(conversation) => manage('delete', conversation)}
+      onRetry={retryList}
       disabled={pending !== null}
       {...extra}
     />
@@ -594,12 +609,16 @@ export function Guidance() {
 
         <div className="flex grow flex-col gap-6 pt-0 pb-6">
           {view === 'loading' && (
-            <p role="status" className="text-text-secondary">
-              Loading the conversation…
-            </p>
+            <Loading what={THREAD_LOADING}>
+              <SkeletonThread />
+            </Loading>
           )}
           {view === 'notfound' && <ErrorMessage>{thread.error}</ErrorMessage>}
-          {view === 'failed' && <ErrorMessage>{thread.error}</ErrorMessage>}
+          {view === 'failed' && (
+            <LoadFailed what="This conversation" onRetry={retryThread}>
+              {thread.error}
+            </LoadFailed>
+          )}
           {view === 'ready' && (
             <>
               {!hasMessages && welcome && <p>{welcome}</p>}

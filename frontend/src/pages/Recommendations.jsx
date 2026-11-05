@@ -27,6 +27,7 @@ import {
   DIFFERENT_HEADING,
   DIFFERENT_SUBTITLE,
   EDIT_PROFILE,
+  ADD_TO_PROFILE,
   EXPLAIN_LOADING,
   EXPLAIN_SOURCE,
   HEADING_WHILE_WAITING,
@@ -47,6 +48,7 @@ import {
   MORE_LINKED,
   MORE_LISTS,
   SUBTITLE,
+  SUBTITLE_SHORT,
   TAKE_HEADING,
   WHY_HEADING,
   chatQuestion,
@@ -56,6 +58,8 @@ import {
 import { TRY_AGAIN } from '../chat/copy.js'
 import { Button, LabelChip, Spinner, buttonClass } from '../components/controls.jsx'
 import { SegmentedControl } from '../components/SegmentedControl.jsx'
+import { HowThisWorks } from '../components/HowThisWorks.jsx'
+import { EmptyAction, LoadFailed, Loading, SkeletonCard } from '../components/states.jsx'
 import { Sheet } from '../components/Sheet.jsx'
 
 // FR-04 / UC-04, screen S10 (Figure 4.12). Opening the screen is the request: the server ranks everything the student confirmed,
@@ -90,13 +94,44 @@ export function Recommendations() {
   // One request for one visit. React's development mode runs an effect twice on mount, which would rank and store
   // twice; the ref keeps the first request, and its answer reaches the same screen. An answer that arrives after the
   // student has gone elsewhere changes nothing (the server has already stored it).
-  const requested = useRef(false)
-  useEffect(() => {
-    if (requested.current) {
-      return
-    }
-    requested.current = true
-    recommend()
+  // Each list reads itself, and each can be read again after a failure ("Try again", T-32). Returns the request, so a button can hold busy.
+  function loadLinked() {
+    setLinked({ state: 'loading', results: [], takenAt: null, ordered: false, error: null })
+    return recommendLinkedToInterests()
+      .then((third) =>
+        setLinked({
+          state: 'ready',
+          results: third.results,
+          takenAt: third.takenAt,
+          ordered: third.orderedByFacets === true,
+          error: null,
+        }),
+      )
+      .catch((failure) =>
+        setLinked(
+          failure?.status === 409
+            ? { state: 'none', results: [], takenAt: null, ordered: false, error: null }
+            : { state: 'failed', results: [], takenAt: null, ordered: false, error: describe(failure) },
+        ),
+      )
+  }
+
+  function loadClose() {
+    setClose({ state: 'loading', results: [], error: null })
+    return recommendCloseToNote()
+      .then((second) => setClose({ state: 'ready', results: second.results, error: null }))
+      .catch((failure) =>
+        setClose(
+          failure?.status === 409
+            ? { state: 'none', results: [], error: null }
+            : { state: 'failed', results: [], error: describe(failure) },
+        ),
+      )
+  }
+
+  function rank() {
+    setView({ state: 'loading', results: [], different: null, marking: false, error: null, status: null })
+    return recommend()
       .then((body) => {
         setView({
           state: 'ready',
@@ -110,34 +145,8 @@ export function Recommendations() {
         const marked = [...body.results, ...(body.different ? [body.different] : [])]
         setMarks(Object.fromEntries(marked.map((c) => [c.careerId, c.mark ?? null])))
         setSetAside(body.setAside ?? [])
-        setLinked({ state: 'loading', results: [], takenAt: null, ordered: false, error: null })
-        recommendLinkedToInterests()
-          .then((third) =>
-            setLinked({
-              state: 'ready',
-              results: third.results,
-              takenAt: third.takenAt,
-              ordered: third.orderedByFacets === true,
-              error: null,
-            }),
-          )
-          .catch((failure) =>
-            setLinked(
-              failure?.status === 409
-                ? { state: 'none', results: [], takenAt: null, ordered: false, error: null }
-                : { state: 'failed', results: [], takenAt: null, ordered: false, error: describe(failure) },
-            ),
-          )
-        setClose({ state: 'loading', results: [], error: null })
-        recommendCloseToNote()
-          .then((second) => setClose({ state: 'ready', results: second.results, error: null }))
-          .catch((failure) =>
-            setClose(
-              failure?.status === 409
-                ? { state: 'none', results: [], error: null }
-                : { state: 'failed', results: [], error: describe(failure) },
-            ),
-          )
+        loadLinked()
+        loadClose()
       })
       .catch((failure) =>
         setView({
@@ -149,6 +158,15 @@ export function Recommendations() {
           status: failure?.status ?? null,
         }),
       )
+  }
+
+  const requested = useRef(false)
+  useEffect(() => {
+    if (requested.current) {
+      return
+    }
+    requested.current = true
+    rank()
   }, [])
 
   function saveMark(careerId, value) {
@@ -226,7 +244,10 @@ export function Recommendations() {
           <h1 className="text-title-1">
             {view.state === 'ready' ? heading(view.results.length) : HEADING_WHILE_WAITING}
           </h1>
-          <p className="text-text-secondary">{SUBTITLE}</p>
+          <p className="text-text-secondary">{SUBTITLE_SHORT}</p>
+          <HowThisWorks>
+            <p>{SUBTITLE}</p>
+          </HowThisWorks>
         </div>
         <Link to="/profile" className={`${primaryActionClass} flex items-center gap-2`}>
           <SquarePen aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
@@ -249,13 +270,30 @@ export function Recommendations() {
       </Link>
 
       {view.state === 'loading' && (
-        <p role="status" className="text-text-secondary">
-          {LOADING}
-        </p>
+        <Loading what={LOADING}>
+          <SkeletonCard lines={3} />
+          <SkeletonCard lines={3} />
+          <SkeletonCard lines={3} />
+        </Loading>
       )}
-      {/* The server's own words. A profile that is not enough is a direction to the profile, not a fault. */}
-      {view.state === 'failed' && view.status === 409 && <Notice>{view.error}</Notice>}
-      {view.state === 'failed' && view.status !== 409 && <ErrorMessage>{view.error}</ErrorMessage>}
+      {/* The server's own words. A profile that is not enough is a direction to the profile, not a fault, and it ends in the two ways
+          to give it what it needs (T-15): the words name them, so the buttons are there. */}
+      {view.state === 'failed' && view.status === 409 && (
+        <>
+          <Notice>{view.error}</Notice>
+          <div className="flex flex-wrap gap-3">
+            <EmptyAction to={INTERESTS} state={{ back: '/careers', done: '/careers' }}>
+              {PANEL_TAKE}
+            </EmptyAction>
+            <EmptyAction to="/profile">{ADD_TO_PROFILE}</EmptyAction>
+          </div>
+        </>
+      )}
+      {view.state === 'failed' && view.status !== 409 && (
+        <LoadFailed what="Your careers" onRetry={rank}>
+          {view.error}
+        </LoadFailed>
+      )}
 
       {view.state === 'ready' && view.improve && <Notice>{view.improve}</Notice>}
       {view.state === 'ready' && (
@@ -341,11 +379,15 @@ export function Recommendations() {
             )}
           </div>
           {linked.state === 'loading' && (
-            <p role="status" className="text-text-secondary">
-              {LIST_LOADING}
-            </p>
+            <Loading what={LIST_LOADING}>
+              <SkeletonCard lines={2} />
+            </Loading>
           )}
-          {linked.state === 'failed' && <ErrorMessage>{linked.error}</ErrorMessage>}
+          {linked.state === 'failed' && (
+            <LoadFailed what="This list" onRetry={loadLinked}>
+              {linked.error}
+            </LoadFailed>
+          )}
           {linked.state === 'ready' && linkedHere.length === 0 && <p className="text-text-secondary">{LIST_NONE}</p>}
           {linked.state === 'ready' && linkedHere.length > 0 && (
             <ol aria-label={LIST_HEADING} className="flex flex-col gap-4">
@@ -368,11 +410,15 @@ export function Recommendations() {
             <p className="text-text-secondary">{CLOSE_SUBTITLE}</p>
           </div>
           {close.state === 'loading' && (
-            <p role="status" className="text-text-secondary">
-              {CLOSE_LOADING}
-            </p>
+            <Loading what={CLOSE_LOADING}>
+              <SkeletonCard lines={2} />
+            </Loading>
           )}
-          {close.state === 'failed' && <ErrorMessage>{close.error}</ErrorMessage>}
+          {close.state === 'failed' && (
+            <LoadFailed what="This list" onRetry={loadClose}>
+              {close.error}
+            </LoadFailed>
+          )}
           {close.state === 'ready' && closer.length === 0 && <p className="text-text-secondary">{CLOSE_NONE}</p>}
           {close.state === 'ready' && closer.length > 0 && (
             <ol aria-label={CLOSE_HEADING} className="flex flex-col gap-4">

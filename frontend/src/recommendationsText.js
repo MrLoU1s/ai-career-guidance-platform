@@ -8,6 +8,9 @@ export const SUBTITLE =
   'Ranked from the work you said you want (your interest check, your profile, what you kept and the careers you marked), with what ' +
   'you already bring deciding between close ones. Careers you set aside are left out. Route preferences and the limits you kept add notes.'
 
+// T-15 (Sprint 8C.4, layer 6): what the screen says at its head; the subtitle above stays whole behind "How this works"
+export const SUBTITLE_SHORT = 'Ranked from the work you said you want, with what you already bring deciding between close ones.'
+
 /** "Top five careers in rank order" as drawn; a different number, if fewer careers are active, is written as a numeral. */
 export function heading(count) {
   if (count === 5) {
@@ -19,6 +22,8 @@ export function heading(count) {
 export const HEADING_WHILE_WAITING = 'Recommendations'
 export const LOADING = 'Ranking careers from your profile…'
 export const EDIT_PROFILE = 'Edit profile'
+// T-15 (Sprint 8C.4, layer 6): the button a refusal for a thin profile ends in, beside "Take the interest check"
+export const ADD_TO_PROFILE = 'Add your programme and skills'
 
 export const SKILLS_LABEL = 'Required skills'
 export const ROUTES_LABEL = 'Kenyan routes'

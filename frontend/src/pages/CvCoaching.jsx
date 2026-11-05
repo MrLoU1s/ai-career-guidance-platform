@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router'
 
@@ -15,6 +15,8 @@ import { CareerPicker } from '../components/CareerPicker.jsx'
 import { Button, IconButton, Radio, choiceRowClass } from '../components/controls.jsx'
 import { FileUpload } from '../components/FileUpload.jsx'
 import { MissingNote, useMissing } from '../components/missing.jsx'
+import { HowThisWorks } from '../components/HowThisWorks.jsx'
+import { EmptyState, LoadFailed, Loading, Skeleton, SkeletonRows } from '../components/states.jsx'
 import { ErrorMessage, FieldError, PrimaryButton, TextLink, inputClass } from '../components/ui.jsx'
 import { UndoNotice, useUndo } from '../components/UndoNotice.jsx'
 import {
@@ -48,6 +50,8 @@ import {
   deleteJobLabel,
   jobOption,
   pastRunLabel,
+  COACH_FIRST,
+  HOW_IT_WORKS,
 } from '../coachingText.js'
 import { describe } from '../errors.js'
 import { CV, CV_SECTIONS } from '../routes.js'
@@ -95,11 +99,14 @@ export function CvCoaching() {
     }
   }, [location.state, location.pathname, navigate])
 
-  useEffect(() => {
-    let current = true
-    listCareers()
+  // Each list reads itself, and each can be read again after a failure ("Try again", T-32); a list that arrives after the student has
+  // left changes nothing.
+  const alive = useRef(true)
+  const loadCareers = useCallback(() => {
+    setCareers({ state: 'loading', items: [], error: null })
+    return listCareers()
       .then((items) => {
-        if (!current) {
+        if (!alive.current) {
           return
         }
         setCareers({ state: 'ready', items, error: null })
@@ -107,17 +114,30 @@ export function CvCoaching() {
           setCareerId(requestedCareer)
         }
       })
-      .catch((error) => current && setCareers({ state: 'failed', items: [], error: describe(error) }))
-    listJobDescriptions()
-      .then((items) => current && setJobs({ state: 'ready', items, error: null }))
-      .catch((error) => current && setJobs({ state: 'failed', items: [], error: describe(error) }))
-    listCoachingRuns()
-      .then((items) => current && setPast({ state: 'ready', items, error: null }))
-      .catch((error) => current && setPast({ state: 'failed', items: [], error: describe(error) }))
-    return () => {
-      current = false
-    }
+      .catch((error) => alive.current && setCareers({ state: 'failed', items: [], error: describe(error) }))
   }, [requestedCareer])
+  const loadJobs = useCallback(() => {
+    setJobs({ state: 'loading', items: [], error: null })
+    return listJobDescriptions()
+      .then((items) => alive.current && setJobs({ state: 'ready', items, error: null }))
+      .catch((error) => alive.current && setJobs({ state: 'failed', items: [], error: describe(error) }))
+  }, [])
+  const loadPast = useCallback(() => {
+    setPast({ state: 'loading', items: [], error: null })
+    return listCoachingRuns()
+      .then((items) => alive.current && setPast({ state: 'ready', items, error: null }))
+      .catch((error) => alive.current && setPast({ state: 'failed', items: [], error: describe(error) }))
+  }, [])
+
+  useEffect(() => {
+    alive.current = true
+    loadCareers()
+    loadJobs()
+    loadPast()
+    return () => {
+      alive.current = false
+    }
+  }, [loadCareers, loadJobs, loadPast])
 
   function added(job) {
     setJobs((current) => ({ ...current, state: 'ready', items: [job, ...current.items] }))
@@ -197,6 +217,9 @@ export function CvCoaching() {
         <h1 className="text-title-1">{HEADING}</h1>
         <p className="text-text-secondary">{INTRO}</p>
         <SectionSwitch label="CV sections" items={CV_SECTIONS} current={CV} />
+        <HowThisWorks>
+          <p>{HOW_IT_WORKS}</p>
+        </HowThisWorks>
       </div>
 
       <form onSubmit={onSubmit} className={panelClass}>
@@ -241,11 +264,15 @@ export function CvCoaching() {
           />
           <MissingNote need={toStart} field="cv-career" />
           {careers.state === 'loading' && (
-            <p role="status" className="text-text-secondary">
-              {LOADING_CAREERS}
-            </p>
+            <Loading what={LOADING_CAREERS}>
+              <Skeleton className="h-4 w-1/3" />
+            </Loading>
           )}
-          {careers.state === 'failed' && <ErrorMessage>{careers.error}</ErrorMessage>}
+          {careers.state === 'failed' && (
+            <LoadFailed what="The careers" onRetry={loadCareers}>
+              {careers.error}
+            </LoadFailed>
+          )}
           <p id="cv-career-help" className="text-text-secondary">
             {CAREER_HELP}
           </p>
@@ -257,11 +284,15 @@ export function CvCoaching() {
           </legend>
           <p className="text-text-secondary">{JOB_HELP}</p>
           {jobs.state === 'loading' && (
-            <p role="status" className="text-text-secondary">
-              {LOADING_JOBS}
-            </p>
+            <Loading what={LOADING_JOBS}>
+              <Skeleton className="h-4 w-1/2" />
+            </Loading>
           )}
-          {jobs.state === 'failed' && <ErrorMessage>{jobs.error}</ErrorMessage>}
+          {jobs.state === 'failed' && (
+            <LoadFailed what="Your job descriptions" onRetry={loadJobs}>
+              {jobs.error}
+            </LoadFailed>
+          )}
           <ul className="flex flex-col gap-2">
             <li>
               <label className={choiceRowClass}>
@@ -336,12 +367,33 @@ export function CvCoaching() {
           {PAST_RUNS}
         </h2>
         {past.state === 'loading' && (
-          <p role="status" className="text-text-secondary">
-            {LOADING_PAST_RUNS}
-          </p>
+          <Loading what={LOADING_PAST_RUNS}>
+            <SkeletonRows rows={2} />
+          </Loading>
         )}
-        {past.state === 'failed' && <ErrorMessage>{past.error}</ErrorMessage>}
-        {past.state === 'ready' && past.items.length === 0 && <p className="text-text-secondary">{NO_PAST_RUNS}</p>}
+        {past.state === 'failed' && (
+          <LoadFailed what="Your past coaching" onRetry={loadPast}>
+            {past.error}
+          </LoadFailed>
+        )}
+        {/* an empty list ends in the button its words name (T-15): the form above is where coaching begins */}
+        {past.state === 'ready' && past.items.length === 0 && (
+          <EmptyState
+            action={
+              <Button
+                onClick={() => {
+                  const field = document.getElementById('cv-file')
+                  field?.scrollIntoView?.({ block: 'center' })
+                  field?.focus()
+                }}
+              >
+                {COACH_FIRST}
+              </Button>
+            }
+          >
+            {NO_PAST_RUNS}
+          </EmptyState>
+        )}
         {past.items.length > 0 && (
           <ul className="flex flex-col gap-2">
             {past.items.map((run) => (

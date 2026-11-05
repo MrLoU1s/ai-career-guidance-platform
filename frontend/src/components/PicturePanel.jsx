@@ -21,6 +21,7 @@ import {
   WANTED_HEADING,
   sourceOf,
 } from '../pictureText.js'
+import { LoadFailed, Loading, SkeletonRows } from './states.jsx'
 import { ErrorMessage, destructiveButtonClass, secondaryButtonClass } from './ui.jsx'
 import { UndoNotice, useUndo } from './UndoNotice.jsx'
 
@@ -97,6 +98,13 @@ export function PicturePanel() {
 
   useEffect(load, [load])
 
+  // "Try again" on a failed read (T-32): back to loading, with the old reason gone
+  function retry() {
+    setError(null)
+    setPicture({ state: 'loading', data: null })
+    load()
+  }
+
   async function act(work) {
     setBusy(true)
     setError(null)
@@ -135,9 +143,14 @@ export function PicturePanel() {
       </h2>
       <p className="text-text-secondary">{PICTURE_INTRO}</p>
       {picture.state === 'loading' && (
-        <p role="status" className="text-text-secondary">
-          {PICTURE_LOADING}
-        </p>
+        <Loading what={PICTURE_LOADING}>
+          <SkeletonRows rows={3} />
+        </Loading>
+      )}
+      {picture.state === 'failed' && (
+        <LoadFailed what="What you want from your work" onRetry={retry}>
+          {error}
+        </LoadFailed>
       )}
       {picture.state === 'ready' && (
         <>
@@ -165,7 +178,7 @@ export function PicturePanel() {
           )}
         </>
       )}
-      <ErrorMessage>{error}</ErrorMessage>
+      <ErrorMessage>{picture.state === 'failed' ? null : error}</ErrorMessage>
       <UndoNotice undo={undo} />
     </section>
   )

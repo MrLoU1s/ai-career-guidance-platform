@@ -41,6 +41,8 @@ export const STARTING = 'Starting…'
 export const PAST_SESSIONS = 'Your practice sessions'
 export const LOADING_SESSIONS = 'Loading your sessions…'
 export const NO_SESSIONS = 'No practice sessions yet.'
+// T-15 (Sprint 8C.4, layer 6): the button an empty list of sessions ends in; it takes the student to the career field above
+export const PRACTISE_FIRST = 'Choose a career to practise for'
 export const EARLIER_SESSIONS = 'From the earlier version (read only)'
 export const STATUS_TAG = { PREPARING: 'being prepared', READY: 'in progress', FINISHED: 'finished', FAILED: 'could not be prepared' }
 
@@ -61,6 +63,9 @@ export const sessionsCount = (n) => `${n} ${n === 1 ? 'session' : 'sessions'}`
 // One session.
 export const BACK_TO_LIST = 'Back to Interview practice'
 export const SESSION_LOADING = 'Loading the session…'
+// T-17 (Sprint 8C.4, layer 6): the heading of a session until its career arrives, and of one that is not there
+export const SESSION_TITLE = 'Practice session'
+export const EARLIER_TITLE = 'Earlier practice'
 export const sessionHeading = (careerTitle) => `Practice interview: ${careerTitle}`
 export const forJob = (jobTitle) => `For the job: ${jobTitle}`
 export const PREPARING_STAGES = {

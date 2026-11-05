@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
+import { EmptyState, LoadFailed, Loading, SkeletonRows } from '../components/states.jsx'
 import { SectionSwitch } from '../components/SectionSwitch.jsx'
 import { CV_SECTIONS, RECORD } from '../routes.js'
 
@@ -241,6 +242,12 @@ export function Record() {
       .catch(() => setJobs([]))
   }, [])
 
+  // "Try again" on a failed read of the record (T-32): back to loading, with the old reason gone
+  function retry() {
+    setRecord((current) => ({ ...current, state: 'loading', error: null }))
+    return load()
+  }
+
   async function add(body) {
     await saveRecordEntry(body, prefill?.source ?? 'form')
     setPrefill(null)
@@ -420,8 +427,37 @@ export function Record() {
         <h2 id="entries" tabIndex={-1} className="text-title-2">
           {T.RECORD_HEADING}
         </h2>
-        <ErrorMessage>{record.error}</ErrorMessage>
-        {record.state === 'ready' && shown.length === 0 && <p>{T.EMPTY_RECORD}</p>}
+        {record.state === 'loading' && (
+          <Loading what={T.LOADING_RECORD}>
+            <SkeletonRows rows={3} />
+          </Loading>
+        )}
+        {record.state === 'failed' && (
+          <LoadFailed what="Your record" onRetry={retry}>
+            {record.error}
+          </LoadFailed>
+        )}
+        {/* an empty record ends in the buttons its words name (T-15); the form to add an entry is the next thing below */}
+        {record.state === 'ready' && shown.length === 0 && (
+          <EmptyState
+            action={
+              <div className="flex flex-wrap gap-3">
+                <Button
+                  onClick={() => {
+                    const field = document.getElementById('from-cv-file')
+                    field?.scrollIntoView?.({ block: 'center' })
+                    field?.focus()
+                  }}
+                >
+                  {T.EMPTY_START_FROM_CV}
+                </Button>
+                <Button onClick={talk}>{T.CONVERSATION_BUTTON}</Button>
+              </div>
+            }
+          >
+            {T.EMPTY_RECORD}
+          </EmptyState>
+        )}
         {byKind
           .filter(([, entries]) => entries.length > 0)
           .map(([kind, entries]) => (
@@ -507,7 +543,21 @@ export function Record() {
         </h2>
         <p>{T.VERSIONS_HELP}</p>
         {versions.length === 0 ? (
-          <p>{T.NO_VERSIONS}</p>
+          <EmptyState
+            action={
+              <Button
+                onClick={() => {
+                  const field = document.getElementById('version-name')
+                  field?.scrollIntoView?.({ block: 'center' })
+                  field?.focus()
+                }}
+              >
+                {T.NAME_FIRST_VERSION}
+              </Button>
+            }
+          >
+            {T.NO_VERSIONS}
+          </EmptyState>
         ) : (
           <ul className="flex flex-col gap-2">
             {versions.map((version) => (
@@ -521,6 +571,7 @@ export function Record() {
           <label className="flex flex-col gap-1">
             {T.VERSION_NAME}
             <input
+              id="version-name"
               className={inputClass}
               value={versionName}
               onChange={(e) => setVersionName(e.target.value)}

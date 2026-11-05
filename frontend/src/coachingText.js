@@ -4,8 +4,10 @@
 // a test reads every string below and the screens' source.
 
 export const HEADING = 'CV coaching'
-export const INTRO =
-  'Coach your CV against a real job description, a career, or both. You will see what the job asks for, what your CV shows of each, projects built on what you already have that would show what is missing, your own lines worded for the job, and how screening software may read your file.'
+export const INTRO = 'Coach your CV against a real job description, a career, or both.'
+// T-15 (Sprint 8C.4, layer 6): what the screen said at its head before, kept whole behind "How this works"
+export const HOW_IT_WORKS =
+  'You will see what the job asks for, what your CV shows of each, projects built on what you already have that would show what is missing, your own lines worded for the job, and how screening software may read your file.'
 
 export const FILE_LABEL = 'Your CV'
 export const FILE_HELP =
@@ -137,6 +139,8 @@ export const SCREENING_ABSENT = 'This coaching was run before this part existed.
 
 export const PAST_RUNS = 'Past coaching'
 export const NO_PAST_RUNS = 'No past coaching yet.'
+// T-15 (Sprint 8C.4, layer 6): the button an empty list of past coaching ends in; it takes the student to the CV field above
+export const COACH_FIRST = 'Choose a CV to coach'
 export const LOADING_PAST_RUNS = 'Loading past coaching…'
 
 const when = new Intl.DateTimeFormat('en-GB', {

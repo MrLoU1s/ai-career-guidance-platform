@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ClipboardList } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
@@ -14,6 +14,7 @@ import {
 import { CareerPicker } from '../components/CareerPicker.jsx'
 import { Button, Checkbox, Radio, Select, choiceRowClass } from '../components/controls.jsx'
 import { MissingNote, useMissing } from '../components/missing.jsx'
+import { EmptyState, LoadFailed, Loading, Skeleton, SkeletonRows } from '../components/states.jsx'
 import { ErrorMessage, PrimaryButton, inputClass, rowClass, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import { INCLUDE_PROJECTS, INCLUDE_PROJECTS_HELP } from '../recordText.js'
@@ -51,6 +52,7 @@ import {
   jobOption,
   sessionLabel,
   sessionsCount,
+  PRACTISE_FIRST,
 } from '../interviewText.js'
 
 const started = new Intl.DateTimeFormat('en-GB', {
@@ -104,12 +106,14 @@ export function Interview() {
     }
   }, [location.state, location.pathname, navigate])
 
-  // A career asked for that is not on the list (unknown, or retired since) leaves nothing chosen.
-  useEffect(() => {
-    let current = true
-    listCareers()
+  // Each list reads itself, and each can be read again after a failure ("Try again", T-32); a list that arrives after the student has
+  // left changes nothing. A career asked for that is not on the list (unknown, or retired since) leaves nothing chosen.
+  const alive = useRef(true)
+  const loadCareers = useCallback(() => {
+    setCareers({ state: 'loading', items: [], error: null })
+    return listCareers()
       .then((items) => {
-        if (!current) {
+        if (!alive.current) {
           return
         }
         setCareers({ state: 'ready', items, error: null })
@@ -117,29 +121,35 @@ export function Interview() {
           setCareerId(requestedCareer)
         }
       })
-      .catch((error) => current && setCareers({ state: 'failed', items: [], error: describe(error) }))
-    return () => {
-      current = false
-    }
+      .catch((error) => alive.current && setCareers({ state: 'failed', items: [], error: describe(error) }))
   }, [requestedCareer])
-
-  useEffect(() => {
-    let current = true
-    listJobDescriptions()
-      .then((items) => current && setJobs({ state: 'ready', items, error: null }))
-      .catch((error) => current && setJobs({ state: 'failed', items: [], error: describe(error) }))
-    listInterviews()
-      .then((list) => current && setSessions({ state: 'ready', items: list.sessions, earlier: list.earlier, error: null }))
-      .catch((error) => current && setSessions({ state: 'failed', items: [], earlier: [], error: describe(error) }))
+  const loadJobs = useCallback(() => {
+    setJobs({ state: 'loading', items: [], error: null })
+    return listJobDescriptions()
+      .then((items) => alive.current && setJobs({ state: 'ready', items, error: null }))
+      .catch((error) => alive.current && setJobs({ state: 'failed', items: [], error: describe(error) }))
+  }, [])
+  const loadSessions = useCallback(() => {
+    setSessions({ state: 'loading', items: [], earlier: [], error: null })
     getInterviewProgress()
-      .then((found) => current && setProgress(found))
+      .then((found) => alive.current && setProgress(found))
       .catch(() => {
         // progress is a summary of what the list already holds; without it the screen still works
       })
-    return () => {
-      current = false
-    }
+    return listInterviews()
+      .then((list) => alive.current && setSessions({ state: 'ready', items: list.sessions, earlier: list.earlier, error: null }))
+      .catch((error) => alive.current && setSessions({ state: 'failed', items: [], earlier: [], error: describe(error) }))
   }, [])
+
+  useEffect(() => {
+    alive.current = true
+    loadCareers()
+    loadJobs()
+    loadSessions()
+    return () => {
+      alive.current = false
+    }
+  }, [loadCareers, loadJobs, loadSessions])
 
   async function keepJob() {
     if (keeping || toKeep.check()) {
@@ -193,15 +203,20 @@ export function Interview() {
       </div>
 
       <form onSubmit={begin} className={panelClass}>
-        <ErrorMessage>{alert ?? careers.error}</ErrorMessage>
+        <ErrorMessage>{alert}</ErrorMessage>
         <div className="flex flex-col gap-2">
           <label id="career-label" htmlFor="career" className="font-semibold">
             {CAREER_LABEL}
           </label>
           {careers.state === 'loading' && (
-            <p role="status" className="text-text-secondary">
-              {LOADING_CAREERS}
-            </p>
+            <Loading what={LOADING_CAREERS}>
+              <Skeleton className="h-4 w-1/3" />
+            </Loading>
+          )}
+          {careers.state === 'failed' && (
+            <LoadFailed what="The careers" onRetry={loadCareers}>
+              {careers.error}
+            </LoadFailed>
           )}
           {careers.state === 'ready' && careers.items.length === 0 && <p className="text-text-secondary">{NO_CAREERS}</p>}
           <CareerPicker
@@ -225,11 +240,15 @@ export function Interview() {
             {JOB_HELP}
           </p>
           {jobs.state === 'loading' && (
-            <p role="status" className="text-text-secondary">
-              {LOADING_JOBS}
-            </p>
+            <Loading what={LOADING_JOBS}>
+              <Skeleton className="h-4 w-1/2" />
+            </Loading>
           )}
-          <ErrorMessage>{jobs.error}</ErrorMessage>
+          {jobs.state === 'failed' && (
+            <LoadFailed what="Your job descriptions" onRetry={loadJobs}>
+              {jobs.error}
+            </LoadFailed>
+          )}
           <Select
             id="job"
             aria-describedby="job-help"
@@ -344,13 +363,32 @@ export function Interview() {
       <section aria-label={PAST_SESSIONS} className="flex max-w-content flex-col gap-2">
         <h2 className="text-subhead font-semibold text-text-secondary">{PAST_SESSIONS}</h2>
         {sessions.state === 'loading' && (
-          <p role="status" className="text-text-secondary">
-            {LOADING_SESSIONS}
-          </p>
+          <Loading what={LOADING_SESSIONS}>
+            <SkeletonRows rows={2} />
+          </Loading>
         )}
-        {sessions.state === 'failed' && <ErrorMessage>{sessions.error}</ErrorMessage>}
+        {sessions.state === 'failed' && (
+          <LoadFailed what="Your practice sessions" onRetry={loadSessions}>
+            {sessions.error}
+          </LoadFailed>
+        )}
+        {/* an empty list ends in the button its words name (T-15): the form above is where practice begins */}
         {sessions.state === 'ready' && sessions.items.length === 0 && sessions.earlier.length === 0 && (
-          <p className="text-text-secondary">{NO_SESSIONS}</p>
+          <EmptyState
+            action={
+              <Button
+                onClick={() => {
+                  const field = document.getElementById('career')
+                  field?.scrollIntoView?.({ block: 'center' })
+                  field?.focus()
+                }}
+              >
+                {PRACTISE_FIRST}
+              </Button>
+            }
+          >
+            {NO_SESSIONS}
+          </EmptyState>
         )}
         <ul className="flex flex-col gap-1">
           {sessions.items.map((session) => (

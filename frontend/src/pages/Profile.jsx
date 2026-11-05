@@ -11,6 +11,7 @@ import { MemoryPanel } from '../components/MemoryPanel.jsx'
 import { StoriesPanel } from '../components/StoriesPanel.jsx'
 import { SessionsPanel } from '../components/SessionsPanel.jsx'
 import { AccountDeletionPanel } from '../components/AccountDeletionPanel.jsx'
+import { LoadFailed, Loading, SkeletonCard } from '../components/states.jsx'
 import { ErrorMessage, FieldError, inputClass } from '../components/ui.jsx'
 import { ASPIRATION_CONSENT, ASPIRATION_HINT, ASPIRATION_TITLE } from '../aspiration.js'
 import { describe } from '../errors.js'
@@ -167,24 +168,38 @@ export function Profile() {
     edit({ personalConstraints: next }, 'personalConstraints')
   }
 
+  // The heading is drawn in every state, at the same place, so the screen always has its one h1 and focus on it survives the load (T-17).
+  const head = (
+    <div className="flex max-w-content flex-col gap-2">
+      <h1 className="text-title-1">Your profile</h1>
+      <p className="text-text-secondary">
+        Write these in your own words. Recommendations need at least a programme and one skill {'—'} less than that still saves. Each
+        section saves on its own.
+      </p>
+    </div>
+  )
   if (load === 'loading') {
     return (
-      <p role="status" className="text-text-secondary">
-        Loading your profile…
-      </p>
+      <div className="flex flex-col gap-6">
+        {head}
+        <Loading what="Loading your profile…">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <SkeletonCard lines={3} />
+            <SkeletonCard lines={3} />
+            <SkeletonCard lines={3} />
+            <SkeletonCard lines={3} />
+          </div>
+        </Loading>
+      </div>
     )
   }
   if (load === 'failed') {
     return (
-      <div className="flex max-w-reading flex-col items-start gap-4">
-        <ErrorMessage>{loadError}</ErrorMessage>
-        <button
-          type="button"
-          onClick={fetchProfile}
-          className={buttonClass('secondary')}
-        >
-          Try again
-        </button>
+      <div className="flex flex-col gap-6">
+        {head}
+        <LoadFailed what="Your profile" onRetry={fetchProfile}>
+          {loadError}
+        </LoadFailed>
       </div>
     )
   }
@@ -204,13 +219,7 @@ export function Profile() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex max-w-content flex-col gap-2">
-        <h1 className="text-title-1">Your profile</h1>
-        <p className="text-text-secondary">
-          Write these in your own words. Recommendations need at least a programme and one skill {'—'} less than that still saves. Each
-          section saves on its own.
-        </p>
-      </div>
+      {head}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <EntryGroup
           id="skills"

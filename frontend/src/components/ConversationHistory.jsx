@@ -3,6 +3,8 @@ import { Search } from 'lucide-react'
 import { Link } from 'react-router'
 
 import {
+  ASK_FIRST,
+  HISTORY_LOADING,
   HISTORY_MATCHES,
   HISTORY_SEARCH,
   HISTORY_TITLE,
@@ -17,7 +19,8 @@ import { MEMORY_LINK } from '../memoryText.js'
 import { fieldClass } from './controls.jsx'
 import { fold } from './fold.js'
 import { OverflowMenu } from './OverflowMenu.jsx'
-import { ErrorMessage, TextLink } from './ui.jsx'
+import { EmptyAction, EmptyState, LoadFailed, Loading, SkeletonRows } from './states.jsx'
+import { TextLink } from './ui.jsx'
 
 const started = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -43,10 +46,11 @@ const same = (a, b) => String(a ?? '') === String(b ?? '')
  *
  * @param list `{ state, items, error }` as the screen loaded it
  * @param onNavigate called when a link is pressed (the drawer closes)
+ * @param onRetry reads the list again after a failed read (T-32)
  * @param onRename, onDelete called with the row's conversation; the screen opens its sheet
  * @param disabled the menus wait while an answer is written
  */
-export function ConversationHistory({ list, activeId, heading = true, headingId, onNavigate, onRename, onDelete, disabled = false, now }) {
+export function ConversationHistory({ list, activeId, heading = true, headingId, onNavigate, onRetry, onRename, onDelete, disabled = false, now }) {
   const [query, setQuery] = useState('')
   const searchId = useId()
   const words = fold(query.trim())
@@ -112,8 +116,34 @@ export function ConversationHistory({ list, activeId, heading = true, headingId,
           className={`${fieldClass} pl-12`}
         />
       </div>
-      {list.state === 'failed' && <ErrorMessage>{list.error}</ErrorMessage>}
-      {list.state === 'ready' && list.items.length === 0 && <p className="text-text-secondary">{NO_CONVERSATIONS}</p>}
+      {list.state === 'loading' && (
+        <Loading what={HISTORY_LOADING}>
+          <SkeletonRows rows={4} />
+        </Loading>
+      )}
+      {list.state === 'failed' && (
+        <LoadFailed what="Your conversations" onRetry={onRetry}>
+          {list.error}
+        </LoadFailed>
+      )}
+      {list.state === 'ready' && list.items.length === 0 && (
+        <EmptyState
+          action={
+            // the box is where the first question is asked: the link closes the drawer, then the box takes focus
+            <EmptyAction
+              to="/assistant"
+              onClick={() => {
+                onNavigate?.()
+                setTimeout(() => document.getElementById('question')?.focus(), 0)
+              }}
+            >
+              {ASK_FIRST}
+            </EmptyAction>
+          }
+        >
+          {NO_CONVERSATIONS}
+        </EmptyState>
+      )}
       {searching && list.items.length > 0 && matches.length === 0 && (
         <p role="status" className="text-text-secondary">
           {historyNone(query.trim())}

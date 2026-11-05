@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router'
 import { actInInterview, getInterview, strengthenAnswer } from '../api.js'
 import { Disclosure } from '../components/Disclosure.jsx'
 import { MissingNote, useMissing } from '../components/missing.jsx'
+import { LoadFailed, Loading, SkeletonCard, SkeletonText } from '../components/states.jsx'
 import { ConfirmSheet } from '../components/Sheet.jsx'
 import { ErrorMessage, PrimaryButton, TextLink, inputClass, noteClass, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
@@ -41,6 +42,7 @@ import {
   SEND_ANSWER,
   SENDING,
   SESSION_LOADING,
+  SESSION_TITLE,
   SKIP,
   SKIPPED,
   SOURCE_PREFIX,
@@ -78,6 +80,8 @@ const panelClass = 'flex flex-col gap-3 rounded-card bg-grouped p-4 sm:p-6'
 export function InterviewSession() {
   const { sessionId } = useParams()
   const [view, setView] = useState({ state: 'loading', session: null, error: null })
+  // a count that reads the session again after a failed read ("Try again", T-32)
+  const [reload, setReload] = useState(0)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(null)
   const [alert, setAlert] = useState(null)
@@ -114,12 +118,13 @@ export function InterviewSession() {
           }
           setView((previous) => ({ state: error.status === 404 ? 'notfound' : 'failed', session: previous.session, error: describe(error) }))
         })
+    setView((previous) => (previous.state === 'failed' ? { state: 'loading', session: previous.session, error: null } : previous))
     read()
     return () => {
       current = false
       clearTimeout(timer)
     }
-  }, [sessionId])
+  }, [sessionId, reload])
 
   const session = view.session
   const turns = session?.turns ?? []
@@ -186,6 +191,7 @@ export function InterviewSession() {
   if (view.state === 'notfound') {
     return (
       <div className="flex flex-col gap-4">
+        <h1 className="text-title-1">{SESSION_TITLE}</h1>
         <ErrorMessage>{view.error}</ErrorMessage>
         <TextLink to="/interview">{BACK_TO_LIST}</TextLink>
       </div>
@@ -204,9 +210,10 @@ export function InterviewSession() {
         <Link to="/interview" className="flex min-h-11 w-fit items-center rounded-control font-semibold text-text underline underline-offset-4 hover:bg-fill active:bg-fill active:duration-0">
           {BACK_TO_LIST}
         </Link>
+        {/* the heading is drawn in every state, so the screen always has its one h1 (T-17); the route's own until the career arrives */}
+        <h1 className="text-title-1">{session !== null ? sessionHeading(session.career.title) : SESSION_TITLE}</h1>
         {session !== null && (
           <>
-            <h1 className="text-title-1">{sessionHeading(session.career.title)}</h1>
             {session.jobTitle && <p className="text-text-secondary">{forJob(session.jobTitle)}</p>}
             {ready && currentQuestion !== null && (
               <p className="text-text-secondary">{progressLine(currentQuestion.number, session.planned)}</p>
@@ -216,11 +223,16 @@ export function InterviewSession() {
       </div>
 
       {view.state === 'loading' && (
-        <p role="status" className="text-text-secondary">
-          {SESSION_LOADING}
-        </p>
+        <Loading what={SESSION_LOADING}>
+          <SkeletonCard lines={2} />
+          <SkeletonText lines={3} />
+        </Loading>
       )}
-      {view.state === 'failed' && <ErrorMessage>{view.error}</ErrorMessage>}
+      {view.state === 'failed' && (
+        <LoadFailed what="This practice session" onRetry={() => setReload((count) => count + 1)}>
+          {view.error}
+        </LoadFailed>
+      )}
 
       {session?.status === 'PREPARING' && (
         <div className={panelClass} role="status">

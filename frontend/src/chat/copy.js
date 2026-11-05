@@ -6,6 +6,10 @@ export const EMPTY_THREAD =
 export const PLACEHOLDER_FIRST = 'Ask a career question…'
 export const PLACEHOLDER_FOLLOW_UP = 'Ask a follow-up question…'
 export const NO_CONVERSATIONS = 'No conversations yet.'
+// T-15 (Sprint 8C.4, layer 6): the history while it loads, and the button an empty history ends in, which puts the student in the box
+export const HISTORY_LOADING = 'Loading your conversations…'
+export const ASK_FIRST = 'Ask your first question'
+export const THREAD_LOADING = 'Loading the conversation…'
 // Item P3: the heading over the questions an empty conversation offers. Picking one only fills the box.
 export const STARTERS_HEADING = 'Questions to start with'
 

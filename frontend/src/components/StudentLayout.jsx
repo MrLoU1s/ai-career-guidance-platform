@@ -2,8 +2,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ChevronLeft } from 'lucide-react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 
+import { platformAnswered } from '../platformStatus.js'
 import { ConsentGate } from './ConsentGate.jsx'
 import { IconButton, IconLink } from './controls.jsx'
+import { ErrorBoundary } from './ErrorBoundary.jsx'
+import { PlatformBanner } from './PlatformBanner.jsx'
 import { ShellContext } from './shell.jsx'
 import { ASSISTANT, SITE_NAME, TABS, pageFor, titleOf } from '../routes.js'
 
@@ -65,6 +68,11 @@ export function StudentLayout() {
     return () => setClaims((count) => count - 1)
   }, [])
   const shell = useMemo(() => ({ slot, claim, setTitle }), [slot, claim])
+
+  // Another screen's calls decide afresh whether the platform is answering (T-32): what failed on the last one is not held against this.
+  useEffect(() => {
+    platformAnswered()
+  }, [location.pathname])
 
   // The page's title in the browser's tab and history (T-17, WCAG 2.4.2).
   const pageTitle = title ?? page.title
@@ -175,7 +183,14 @@ export function StudentLayout() {
             </header>
             <main id="main" className="flex grow flex-col pb-(--shell-bottom)">
               <div className={`mx-auto flex w-full max-w-wide grow flex-col px-4 md:px-6 ${page.pinned ? 'pt-6' : 'py-8'}`}>
-                <Outlet />
+                {/* one banner when several calls fail because nothing answered, in place of a red line in every list (T-32) */}
+                <div className="empty:hidden pb-4">
+                  <PlatformBanner />
+                </div>
+                {/* a screen that fails to draw leaves the navigation and the bar working (T-26); another address lets the next one try */}
+                <ErrorBoundary scope="screen" resetKey={location.pathname}>
+                  <Outlet />
+                </ErrorBoundary>
               </div>
             </main>
           </div>

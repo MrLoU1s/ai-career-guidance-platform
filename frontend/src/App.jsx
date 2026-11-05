@@ -1,10 +1,11 @@
 import { Suspense, lazy } from 'react'
-import { Route, Routes } from 'react-router'
+import { Route, Routes, useLocation } from 'react-router'
 
 import { AuthProvider } from './auth/AuthContext.jsx'
 import { ChatProvider } from './chat/ChatContext.jsx'
 import { HomeRedirect, RequireRole, SignedOutOnly } from './auth/guards.jsx'
 import { AdminLayout } from './components/AdminLayout.jsx'
+import { ErrorBoundary } from './components/ErrorBoundary.jsx'
 import { Moved } from './components/Moved.jsx'
 import { StudentLayout } from './components/StudentLayout.jsx'
 import { AdminAccounts } from './pages/AdminAccounts.jsx'
@@ -37,6 +38,20 @@ const CompositesPreview = import.meta.env.DEV ? lazy(() => import('./preview/Com
 // 8C.4's conversation layer, the same way (design-system.md §18).
 const ConversationPreview = import.meta.env.DEV ? lazy(() => import('./preview/ConversationPreview.jsx')) : null
 
+/**
+ * A boundary around a whole page (T-26; design-system.md §20): the student's shell, the administrator's layout and the signed-out screens
+ * each fail on their own, with "Try again" and a way to start again. A screen inside the shell has its own, inside the shell, so the
+ * navigation keeps working. Another address lets a failed page try again by itself.
+ */
+function Guarded({ children }) {
+  const { pathname } = useLocation()
+  return (
+    <ErrorBoundary scope="page" resetKey={pathname}>
+      {children}
+    </ErrorBoundary>
+  )
+}
+
 // The routes of the frontend screen specification (rule R5). Interview Practice is FR-06, built on the assistant engine as
 // item G3 of task 5.13 (Decision 64; Decision 69(c)): a start-and-list screen and one screen for a session. Accounts and
 // Personal data are task 5.12 (Decision 55); Recommendations and the administrator's careers and knowledge-base screen are
@@ -46,6 +61,7 @@ export function App() {
   return (
     <AuthProvider>
       <ChatProvider>
+        <Guarded>
           <Routes>
             <Route
               path="/sign-in"
@@ -160,6 +176,7 @@ export function App() {
             </Route>
             <Route path="/" element={<HomeRedirect />} />
           </Routes>
+        </Guarded>
       </ChatProvider>
     </AuthProvider>
   )
