@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App.jsx'
 import { AUTOSAVE_MS } from './pages/Profile.jsx'
 import { AUTOSAVE_MS as CV_AUTOSAVE_MS } from './pages/CvVersion.jsx'
+import { ASPIRATION_AUTOSAVE } from './aspiration.js'
 import { notifyAttention, pollAfter, resetAttention, useAttention } from './attention.js'
 import { returnPath, saveSession } from './auth/session.js'
 import { HISTORY_BUTTON, HISTORY_COLUMN, keyboardStops, moveInOrder } from './chat/keyboardOrder.js'
@@ -434,12 +435,16 @@ describe('the profile keeps what was typed and saves the lists as they change (T
     await waitFor(() => expect(readDraft('profile')).toBeNull())
   }, 15000)
 
-  it('does not save the note about what the student enjoys by itself: only its own Save does', async () => {
-    open('/profile', { 'GET /api/profile': reply(200, EMPTY) })
+  it('saves the note about what the student enjoys by itself too, and says so beside its consent line', async () => {
+    open('/profile', {
+      'GET /api/profile': reply(200, EMPTY),
+      'PUT /api/profile': (init) => reply(200, { ...EMPTY, aspiration: JSON.parse(init.body).aspiration }),
+    })
     await userEvent.type(await screen.findByLabelText('What you enjoy, in your own words'), 'Making sense of data')
-    await act(() => new Promise((done) => setTimeout(done, AUTOSAVE_MS + 500)))
-    expect(api.count('PUT /api/profile')).toBe(0)
-    expect(readDraft('profile')).toMatchObject({ aspiration: 'Making sense of data' })
+    expect(screen.getByText(ASPIRATION_AUTOSAVE)).toBeInTheDocument()
+    await waitFor(() => expect(api.count('PUT /api/profile')).toBe(1), { timeout: AUTOSAVE_MS + 3000 })
+    expect(api.bodyOf('PUT /api/profile').aspiration).toBe('Making sense of data')
+    await waitFor(() => expect(readDraft('profile')).toBeNull())
   }, 15000)
 })
 

@@ -13,7 +13,7 @@ import { SessionsPanel } from '../components/SessionsPanel.jsx'
 import { AccountDeletionPanel } from '../components/AccountDeletionPanel.jsx'
 import { LoadFailed, Loading, SkeletonCard } from '../components/states.jsx'
 import { ErrorMessage, FieldError, inputClass } from '../components/ui.jsx'
-import { ASPIRATION_CONSENT, ASPIRATION_HINT, ASPIRATION_TITLE } from '../aspiration.js'
+import { ASPIRATION_AUTOSAVE, ASPIRATION_CONSENT, ASPIRATION_HINT, ASPIRATION_TITLE } from '../aspiration.js'
 import { describe } from '../errors.js'
 import { clearDraft, readDraft, sameValue, writeDraft } from '../drafts.js'
 import { PROFILE_LIMITS as LIMITS } from '../profileLimits.js'
@@ -107,9 +107,9 @@ const SECTIONS = {
     automatic: true,
   },
   constraints: { label: 'Save preferences', fields: ['personalConstraints'], paths: ['personalConstraints'], automatic: true },
-  // the note about what the student enjoys is the one section whose consent line is a statement of what is kept (Decision 73): it is
-  // kept only when they press its Save, and what they have typed waits on the device until then
-  aspiration: { label: 'Save what you enjoy', fields: ['aspiration'], paths: ['aspiration'], automatic: false },
+  // the note about what the student enjoys saves itself like the rest (Muiyuro, 2026-11-05: forgetting to press Save lost the note); the
+  // screen says so beside its consent line, which is the one the assistant's card shares and is unchanged (Decision 73)
+  aspiration: { label: 'Save what you enjoy', fields: ['aspiration'], paths: ['aspiration'], automatic: true },
 }
 
 const pick = (draft, fields) => Object.fromEntries(fields.map((field) => [field, draft[field]]))
@@ -393,7 +393,7 @@ export function Profile() {
             value={draft.aspiration}
             onChange={(event) => edit({ aspiration: event.target.value }, 'aspiration')}
             aria-invalid={Boolean(aspirationError)}
-            aria-describedby={`aspiration-hint aspiration-consent${aspirationError ? ' aspiration-error' : ''}`}
+            aria-describedby={`aspiration-hint aspiration-consent aspiration-autosave${aspirationError ? ' aspiration-error' : ''}`}
             className={inputClass}
           />
           <p id="aspiration-hint" className="text-text-secondary">
@@ -401,6 +401,9 @@ export function Profile() {
           </p>
           <p id="aspiration-consent" className="text-text-secondary">
             {ASPIRATION_CONSENT}
+          </p>
+          <p id="aspiration-autosave" className="text-text-secondary">
+            {ASPIRATION_AUTOSAVE}
           </p>
           <FieldError id="aspiration-error">{aspirationError}</FieldError>
           <div aria-live="polite" className="flex flex-col gap-2">
