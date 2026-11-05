@@ -121,8 +121,9 @@ export const LIST_LOADING = 'Looking for careers linked to your interests…'
 export const LIST_NONE = 'Everything linked to your interests is already in the lists above.'
 export const LIST_INVITATION = 'Take the interest check to see careers linked to your interests.'
 
-// The check's entry at the top of the Careers screen (T-04): the first sentences of the introduction, as its description.
-export const CHECK_ENTRY_DESCRIPTION = INTRO_PARAGRAPHS[0].split(' There are no right')[0]
+// The check's entry at the top of the Careers screen (T-04): one sentence, as its description (the look pass; the introduction itself is
+// the check's own first screen).
+export const CHECK_ENTRY_DESCRIPTION = 'Answer up to 16 short questions about kinds of work. It takes about five minutes.'
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 

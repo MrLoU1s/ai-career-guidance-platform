@@ -7,7 +7,7 @@ import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
 import { fileInputOf, reply, stubApi } from '../test/helpers.js'
 import { DETAILS_KEY, cvFileName, detailsBody } from './CvVersion.jsx'
-import { DELETE_VERSION, DELETE_VERSION_TITLE, DELETE_VERSION_WARNING, ENTRY_DELETED, NOTICE, PREVIEW_HEADING, RECORD_HEADING } from '../recordText.js'
+import { DELETE_VERSION, DELETE_VERSION_TITLE, DELETE_VERSION_WARNING, ENTRY_DELETED, NOTICE, PREVIEW_HEADING, RECORD_ENTRIES_HEADING, RECORD_HEADING } from '../recordText.js'
 import { UNDO } from '../components/UndoNotice.jsx'
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
@@ -332,7 +332,7 @@ describe('My record and CV (FR-13)', () => {
   it('deletes an entry at once with Undo, and sends the request only when the student leaves the screen (T-11)', async () => {
     const user = userEvent.setup()
     const view = open('/cv/record', { 'DELETE /api/record/entries/3': reply(204) })
-    const entries = await screen.findByRole('region', { name: RECORD_HEADING })
+    const entries = await screen.findByRole('region', { name: RECORD_ENTRIES_HEADING })
     await within(entries).findByText(/BSc Statistics/)
 
     await user.click(within(entries).getAllByRole('button', { name: 'Delete' })[0])

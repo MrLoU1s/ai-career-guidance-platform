@@ -152,7 +152,7 @@ describe('the address a student returns to after signing in again (T-21, IX-10)'
     await userEvent.type(await screen.findByLabelText('Email'), 'a.student@strathmore.edu')
     await userEvent.type(screen.getByLabelText('Password'), 'correct horse')
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'My record and CV' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'My record and CVs' })).toBeInTheDocument()
   })
 })
 
@@ -616,7 +616,7 @@ describe('after a session ends on its own (T-21, IX-10)', () => {
     await userEvent.type(screen.getByLabelText('Email'), 'a.student@strathmore.edu')
     await userEvent.type(screen.getByLabelText('Password'), 'correct horse')
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'My record and CV' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'My record and CVs' })).toBeInTheDocument()
     expect(await screen.findByLabelText(/^Title/)).toHaveValue('Half typed')
   })
 })

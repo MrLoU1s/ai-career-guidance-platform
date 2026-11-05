@@ -322,8 +322,8 @@ export function CvCoaching() {
               </label>
             </li>
             {jobs.items.filter((job) => !undo.hides(job.jobDescriptionId)).map((job) => (
-              <li key={job.jobDescriptionId} className="flex flex-wrap items-center justify-between gap-2">
-                <label className={choiceRowClass}>
+              <li key={job.jobDescriptionId} className="flex items-center justify-between gap-2">
+                <label className={`${choiceRowClass} grow`}>
                   <Radio
                     name="job"
                     value={job.jobDescriptionId}

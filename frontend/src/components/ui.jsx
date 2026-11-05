@@ -22,13 +22,17 @@ export function PublicPage({ children, wide = false }) {
 /** The card the signed-out forms sit in: a grouped surface, no edge and no shadow (design-system.md §4.3, §4.4). */
 export const cardClass = 'flex flex-col gap-6 rounded-card bg-grouped p-8'
 
-/** A link inside text: the action colour (5.6:1 on white), underlined so that it is told from the words around it by more than colour. */
-export function TextLink({ to, children, ...rest }) {
+/**
+ * A link: the action colour (5.6:1 on white), underlined so that it is told from the words around it by more than colour. On a line of
+ * its own it is at least 44 px tall (accessibility.md › Mobility: "44x44 pt"; measured at 20 to 22 px before the look pass); `inline`
+ * keeps it to the height of the sentence it stands in.
+ */
+export function TextLink({ to, children, inline = false, ...rest }) {
   return (
     <Link
       to={to}
       {...rest}
-      className="rounded-control font-semibold text-action underline underline-offset-4 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill active:bg-fill active:duration-0"
+      className={`${inline ? '' : 'inline-flex min-h-11 items-center '}rounded-control font-semibold text-action underline underline-offset-4 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill active:bg-fill active:duration-0`}
     >
       {children}
     </Link>

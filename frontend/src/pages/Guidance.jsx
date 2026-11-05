@@ -620,7 +620,9 @@ export function Guidance() {
               onClick={() => setHistoryHidden((hidden) => !hidden)}
             />
           </span>
-          <h1 className="min-w-0 grow px-2 text-headline wrap-anywhere">{title}</h1>
+          <h1 title={title} className="min-w-0 grow truncate px-2 text-bar-title font-semibold">
+            {title}
+          </h1>
           <IconLink to="/assistant" label={NEW_CONVERSATION} icon={SquarePen} />
           {view === 'ready' && conversationId !== null && (
             <OverflowMenu
@@ -649,7 +651,6 @@ export function Guidance() {
           {view === 'ready' && (
             <>
               {!hasMessages && welcome && <p>{welcome}</p>}
-              {!hasMessages && <KeepCard items={suggested} />}
               {!hasMessages && conversationId === null && <StartPanel onStart={start} />}
               {!hasMessages && <p className="text-text-secondary">{EMPTY_THREAD}</p>}
               {!hasMessages && starters.length > 0 && (
@@ -672,6 +673,8 @@ export function Guidance() {
                   </ul>
                 </div>
               )}
+              {/* what the assistant is asking of the student comes after the questions to start with, so the first screen leads with asking (the look pass) */}
+              {!hasMessages && <KeepCard items={suggested} />}
               <ul aria-label="Messages" className="flex flex-col gap-4">
                 {shownMessages.map((message, index) => (
                   <Message

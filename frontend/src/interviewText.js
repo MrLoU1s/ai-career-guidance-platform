@@ -1,9 +1,11 @@
+import { jobLabel } from './jobLabel.js'
 // The words the Interview Practice screens add of their own (derived copy, Decision 52(a); FR-06, version 2: Decision 99). Everything
 // else they show is the server's, as sent: each question, the points, the feedback, the follow-ups and the refusals. Nothing here names
 // a score, a mark, a grade, a rating or a readiness: FR-06 forbids showing one, and a test holds that.
 
 export const HEADING = 'Interview practice'
-export const INTRO =
+export const INTRO = 'Practise answering the questions a career’s interviews ask, one answer at a time.'
+export const HOW_IT_WORKS =
   'Choose a career, and a job description if you have one. You will be asked questions in the way that field interviews: why you want the work, examples from your experience, and technical or situational questions. After each answer you see which points a strong answer covers that yours did, and which it did not yet.'
 
 export const CAREER_LABEL = 'Career to practise for'
@@ -67,7 +69,7 @@ export const SESSION_LOADING = 'Loading the session…'
 export const SESSION_TITLE = 'Practice session'
 export const EARLIER_TITLE = 'Earlier practice'
 export const sessionHeading = (careerTitle) => `Practice interview: ${careerTitle}`
-export const forJob = (jobTitle) => `For the job: ${jobTitle}`
+export const forJob = (jobTitle) => `For the job: ${jobLabel(jobTitle)}`
 export const PREPARING_STAGES = {
   requirements: 'Reading what the job asks for…',
   questions: 'Planning questions in the way this field interviews…',

@@ -59,6 +59,16 @@
   --text-footnote: 0.8125rem;
   --text-footnote--line-height: 1.125rem;
 
+  /* What the navigation chrome draws at (the tab bar's labels and icons, the top bar's title), added at 8C.4's look pass (§22): rem up to a
+     cap in px, so the bars that stay on screen keep their size when the text is set to 200 % and the screen between them is not eaten. The
+     content scales fully. Apple's tab bar does the same (it stops growing and offers the label in a large preview). */
+  --text-bar: min(0.8125rem, 14px);
+  --text-bar--line-height: 1.25;
+  --text-bar-title: min(1.0625rem, 20px);
+  --text-bar-title--line-height: 1.25;
+  --spacing-bar: min(3.0625rem, 56px);
+  --spacing-bar-icon: min(1.5rem, 26px);
+
   /* 400, 600 and 700 only: no light or thin weight (§3.2). */
   --font-weight-*: initial;
   --font-weight-normal: 400;
@@ -144,6 +154,11 @@
   :focus-visible {
     outline: 2px solid var(--color-action);
     outline-offset: 2px;
+  }
+
+  /* a fieldset's own minimum width is its widest word, which pushed the page sideways at 200 % text (the look pass) */
+  fieldset {
+    min-width: 0;
   }
 
   button:not(:disabled),

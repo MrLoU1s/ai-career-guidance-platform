@@ -1,10 +1,9 @@
 // The words of the record and CV screens (FR-13; v2 plan 6.18). Nothing here scores, rates or speaks of anyone's chances (FR-05's
 // non-outputs). The notice is Decision 100(e)'s, word for word.
 
-export const RECORD_HEADING = 'My record and CV'
-export const RECORD_INTRO =
-  'Keep what you have studied, done and built in one place, then make a CV from it for each job. Nothing is saved until you ' +
-  'press Save, Keep or Add.'
+export const RECORD_HEADING = 'My record and CVs'
+export const RECORD_ENTRIES_HEADING = 'Your record'
+export const RECORD_INTRO = 'Keep what you have studied, done and built in one place, then make a CV from it for each job.'
 export const RECORD_LINK = 'My record and CV'
 
 export const KIND_LABELS = {

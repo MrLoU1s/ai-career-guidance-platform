@@ -27,6 +27,7 @@ import { LoadFailed, Loading, SkeletonCard } from '../components/states.jsx'
 import { useBackground } from '../components/BackgroundWork.jsx'
 import { describe } from '../errors.js'
 import { AUTOSAVE_MS, clearDraft, readDraft, sameValue, useDraft, writeDraft } from '../drafts.js'
+import { jobLabel } from '../jobLabel.js'
 import * as T from '../recordText.js'
 import { EntrySummary } from '../components/EntrySummary.jsx'
 
@@ -499,7 +500,7 @@ export function CvVersion() {
             <option value="">{T.VERSION_NO_JOB}</option>
             {jobs.map((job) => (
               <option key={job.jobDescriptionId} value={job.jobDescriptionId}>
-                {job.title}
+                {jobLabel(job.title)}
               </option>
             ))}
           </Select>

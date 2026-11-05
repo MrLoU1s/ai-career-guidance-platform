@@ -1,3 +1,4 @@
+import { jobLabel } from './jobLabel.js'
 // The words the CV Coaching screens add of their own (v2 plan 6.11; Decisions 97 and 98). Everything else they show is the server's,
 // as sent: the requirements and their quotes, what the CV shows of each, the projects, the rewrites, the cited points, and every
 // refusal. Coaching shows no grade of any kind, no score, percentage, rating, readiness value or verdict (FR-05's non-outputs, kept):
@@ -30,8 +31,8 @@ export const UPLOAD_JOB = 'Upload a job description'
 /** The undo notice's words after a job description is deleted (T-11). */
 export const JOB_DELETED = 'Job description deleted.'
 export const LOADING_JOBS = 'Loading your job descriptions…'
-export const jobOption = (job) => `${job.title} · ${job.words} words`
-export const deleteJobLabel = (job) => `Delete the job description ${job.title}`
+export const jobOption = (job) => `${jobLabel(job.title)} · ${job.words} words`
+export const deleteJobLabel = (job) => `Delete the job description ${jobLabel(job.title)}`
 
 export const SUBMIT = 'Coach my CV'
 export const NEEDS_TARGET = 'Choose a career, a job description, or both.'
@@ -49,7 +50,7 @@ export const TOO_LARGE = 'This file is larger than 5 MB, so it cannot be read. U
 // tab loses nothing, because the parts are stored as they are ready.
 export const RUN_HEADING = (when) => `Coaching of ${when}`
 export const RUN_FOR = ({ career, jobTitle }) =>
-  [jobTitle ? `Job: ${jobTitle}` : null, career ? `Career: ${career.title}` : null].filter(Boolean).join(' · ')
+  [jobTitle ? `Job: ${jobLabel(jobTitle)}` : null, career ? `Career: ${career.title}` : null].filter(Boolean).join(' · ')
 export const RUNNING =
   'Your CV is being coached. Each part appears here as soon as it is ready, usually within a minute or two. You can leave this page and come back: nothing is lost.'
 export const INTERRUPTED = 'This coaching stopped before it finished. The parts below are the ones it completed. You can run it again.'

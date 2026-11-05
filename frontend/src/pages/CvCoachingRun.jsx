@@ -92,7 +92,7 @@ function AddToCv({ index }) {
     <div className="flex flex-col gap-1">
       {state.status === 'added' ? (
         <p>
-          {state.message} <TextLink to="/cv/record">{RECORD_LINK}</TextLink>
+          {state.message} <TextLink inline to="/cv/record">{RECORD_LINK}</TextLink>
         </p>
       ) : (
         <button type="button" className={`${secondaryButtonClass} self-start`} disabled={state.status === 'saving'} onClick={add}>
@@ -169,7 +169,9 @@ export function CvCoachingRun() {
   const run = view.run
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-title-1">{HEADING}</h1>
+      <h1 id="run-heading" className="text-title-1">
+        {run ? RUN_HEADING(formatWhen(run.createdAt)) : HEADING}
+      </h1>
       <p>
         <TextLink to="/cv">{START_NEW}</TextLink>
       </p>
@@ -192,9 +194,6 @@ export function CvCoachingRun() {
       {run && (
         <section aria-labelledby="run-heading" className="flex max-w-content flex-col gap-6">
           <div className="flex flex-col gap-2">
-            <h2 id="run-heading" className="text-title-2">
-              {RUN_HEADING(formatWhen(run.createdAt))}
-            </h2>
             <p className="text-text-secondary">{RUN_FOR(run)}</p>
             {run.status === 'RUNNING' && (
               <p role="status" className={noteClass}>

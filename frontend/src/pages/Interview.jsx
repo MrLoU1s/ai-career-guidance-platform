@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ClipboardList } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import {
@@ -12,6 +11,7 @@ import {
   startInterview,
 } from '../api.js'
 import { CareerPicker } from '../components/CareerPicker.jsx'
+import { HowThisWorks } from '../components/HowThisWorks.jsx'
 import { Button, Checkbox, Radio, Select, choiceRowClass } from '../components/controls.jsx'
 import { MissingNote, useMissing } from '../components/missing.jsx'
 import { EmptyState, LoadFailed, Loading, Skeleton, SkeletonRows } from '../components/states.jsx'
@@ -29,6 +29,7 @@ import {
   EXAMPLE_KINDS,
   EXAMPLE_KIND_LABEL,
   HEADING,
+  HOW_IT_WORKS,
   INTRO,
   JOB_HELP,
   JOB_LABEL,
@@ -215,11 +216,11 @@ export function Interview() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex max-w-content flex-col gap-2">
-        <h1 className="flex items-center gap-2 text-title-1">
-          <ClipboardList aria-hidden="true" strokeWidth={1.75} className="size-[1em] shrink-0" />
-          {HEADING}
-        </h1>
+        <h1 className="text-title-1">{HEADING}</h1>
         <p className="text-text-secondary">{INTRO}</p>
+        <HowThisWorks>
+          <p>{HOW_IT_WORKS}</p>
+        </HowThisWorks>
       </div>
 
       <form onSubmit={begin} className={panelClass}>

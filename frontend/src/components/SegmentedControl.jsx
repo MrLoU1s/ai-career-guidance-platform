@@ -4,7 +4,7 @@ import { useRef } from 'react'
  * A segmented control (design-system.md §7 and §17; T-09, T-20): two to five mutually exclusive segments of one or two words. The track
  * is `grouped` (the page's white inside a grouped card, §2.3 rule 5), `radius-control`, with a 2 px inset (a clear border, as the switch's); the chosen segment is `page`
  * with the control's edge and a 600 label; the others are text on the track, `fill` while pressed. Every segment is at least 44 px tall
- * and the segments share the width equally; at 200 % text a label wraps inside its segment rather than widening the row (T-27).
+ * and the segments share the width equally; when text grows (200 %) a segment keeps at least 5.5 rem, so the row wraps onto a second line of segments and a word is never broken in the middle (the look pass).
  *
  * Two kinds, by what the segments do:
  * - `choice` (the default): one value among a few, a radio group (Keep, Flip, Drop on a line of the say-back);
@@ -38,7 +38,7 @@ export function SegmentedControl({ label, options, value, onChange, kind = 'choi
       ref={track}
       role={views ? 'tablist' : 'radiogroup'}
       aria-label={label}
-      className={`flex w-full gap-1 rounded-control border-2 border-transparent bg-grouped in-[.bg-grouped]:bg-page ${className}`}
+      className={`flex w-full flex-wrap gap-1 rounded-control border-2 border-transparent bg-grouped in-[.bg-grouped]:bg-page ${className}`}
     >
       {options.map((option, index) => {
         const chosen = option.value === value
@@ -56,7 +56,7 @@ export function SegmentedControl({ label, options, value, onChange, kind = 'choi
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => move(event, index)}
             className={
-              'min-h-11 min-w-0 flex-1 rounded-control border px-3 py-1 text-center wrap-anywhere transition-colors ' +
+              'min-h-11 min-w-0 shrink grow basis-[5.5rem] rounded-control border px-2 py-1 text-center wrap-break-word hyphens-none transition-colors ' +
               'duration-(--duration-fast) ease-standard active:duration-0 disabled:cursor-not-allowed disabled:opacity-40 ' +
               (chosen ? 'border-edge bg-page font-semibold text-text' : 'border-transparent text-text active:bg-fill')
             }

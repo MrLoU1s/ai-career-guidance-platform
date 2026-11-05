@@ -24,6 +24,7 @@ import {
   CONFIRM_SAVING,
 } from '../chat/copy.js'
 import { describe } from '../errors.js'
+import { jobLabel } from '../jobLabel.js'
 import { FACET_DECLINED, FACET_KEEP, FACET_KEPT } from '../interestText.js'
 import { REMEMBERED, REMEMBER_BUTTON, REMEMBER_DECLINED, RULES_IN, RULES_OUT } from '../memoryText.js'
 import { Link } from 'react-router'
@@ -223,7 +224,7 @@ function LastReviewCard({ card }) {
       <h3 className={heading}>{CARD_LAST_REVIEW}</h3>
       {(card.jobTitle || card.careerTitle) && (
         <p>
-          {CARD_REVIEW_FOR} {card.jobTitle ?? card.careerTitle}
+          {CARD_REVIEW_FOR} {card.jobTitle ? jobLabel(card.jobTitle) : card.careerTitle}
         </p>
       )}
       {shown.length > 0 && (

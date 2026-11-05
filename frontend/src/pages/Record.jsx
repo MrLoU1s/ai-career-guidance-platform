@@ -18,6 +18,7 @@ import {
   updateRecordEntry,
 } from '../api.js'
 import { MAX_FILE_BYTES, TOO_LARGE } from '../coachingText.js'
+import { jobLabel } from '../jobLabel.js'
 import {
   ErrorMessage,
   PrimaryButton,
@@ -353,9 +354,9 @@ export function Record() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
+      <div className="flex max-w-content flex-col gap-2">
         <h1 className="text-title-1">{T.RECORD_HEADING}</h1>
-        <p className="max-w-reading">{T.RECORD_INTRO}</p>
+        <p className="text-text-secondary">{T.RECORD_INTRO}</p>
         <SectionSwitch label="CV sections" items={CV_SECTIONS} current={RECORD} />
       </div>
       <ErrorMessage>{failure}</ErrorMessage>
@@ -427,7 +428,7 @@ export function Record() {
 
       <section className={panelClass} aria-labelledby="entries">
         <h2 id="entries" tabIndex={-1} className="text-title-2">
-          {T.RECORD_HEADING}
+          {T.RECORD_ENTRIES_HEADING}
         </h2>
         {record.state === 'loading' && (
           <Loading what={T.LOADING_RECORD}>
@@ -590,7 +591,7 @@ export function Record() {
               <option value="">{T.VERSION_NO_JOB}</option>
               {jobs.map((job) => (
                 <option key={job.jobDescriptionId} value={job.jobDescriptionId}>
-                  {job.title}
+                  {jobLabel(job.title)}
                 </option>
               ))}
             </Select>

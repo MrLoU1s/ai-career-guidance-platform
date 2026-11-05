@@ -124,7 +124,9 @@ export function StudentLayout() {
     }
   }, [])
 
-  const barVisibleOnLaptop = claims > 0 || page.back !== undefined
+  // A top-level screen's heading already says where the student is, and the navigation shows it; a bar that repeated it was 44 px of the
+  // phone's height for nothing (the look pass, §22). The bar stays where it holds something: a back arrow, or the assistant's own controls.
+  const barHasContent = claims > 0 || page.back !== undefined
   const backTo = page.back === 'history' ? page.backTo : page.back
 
   return (
@@ -166,13 +168,13 @@ export function StudentLayout() {
                       to={tab.path}
                       aria-current={exact ? 'page' : current ? 'true' : undefined}
                       className={
-                        'flex min-h-[3.0625rem] flex-col items-center justify-center gap-1 rounded-control px-1 py-1 text-footnote font-semibold ' +
-                        'wrap-anywhere transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0 ' +
+                        'flex min-h-bar flex-col items-center justify-center gap-1 rounded-control px-1 py-1 text-bar font-semibold ' +
+                        'break-normal hyphens-none transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0 ' +
                         'lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-4 lg:py-2 lg:text-body ' +
                         (current ? 'text-action' : 'text-text-secondary lg:text-text')
                       }
                     >
-                      <Icon aria-hidden="true" strokeWidth={1.75} className="size-6 shrink-0 lg:size-[1.25em]" />
+                      <Icon aria-hidden="true" strokeWidth={1.75} className="size-bar-icon shrink-0 lg:size-[1.25em]" />
                       {tab.label}
                     </Link>
                   </li>
@@ -183,7 +185,7 @@ export function StudentLayout() {
           <div className="flex min-w-0 grow flex-col">
             <header
               className={`sticky top-0 z-30 border-b border-separator bg-page pt-[env(safe-area-inset-top)] ${
-                barVisibleOnLaptop ? '' : 'lg:hidden'
+                barHasContent ? '' : 'hidden'
               }`}
             >
               <div className="mx-auto flex min-h-11 w-full max-w-wide items-center gap-1 px-2 md:px-4">
@@ -192,7 +194,7 @@ export function StudentLayout() {
                     {page.back !== undefined && (
                       <BackLink to={backTo} history={page.back === 'history'} label={`Back to ${titleOf(backTo)}`} />
                     )}
-                    <p className="min-w-0 grow px-2 text-headline wrap-anywhere">{page.title}</p>
+                    <p className="min-w-0 grow truncate px-2 text-bar-title font-semibold">{page.title}</p>
                   </>
                 )}
                 {/* what a screen draws into the bar (ShellBar) lands here, among the bar's own items */}

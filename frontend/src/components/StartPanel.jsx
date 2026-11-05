@@ -8,6 +8,7 @@ import { FILL_IN_FORM, LEFT_OFF_COACHING, LEFT_OFF_HEADING, LEFT_OFF_INTERESTED,
 import { FLOWS } from '../chat/flows.js'
 import { formatWhen } from '../coachingText.js'
 import { STATUS_TAG } from '../interviewText.js'
+import { jobLabel } from '../jobLabel.js'
 import { CAREERS, PROFILE, coachingRunPath, interviewPath } from '../routes.js'
 import { Button, buttonClass } from './controls.jsx'
 
@@ -122,7 +123,7 @@ export function StartPanel({ onStart }) {
           <ul className="flex flex-col divide-y divide-separator">
             {run !== null && (
               <Row to={coachingRunPath(run.coachingRunId)} label={LEFT_OFF_COACHING}>
-                {[formatWhen(run.createdAt), run.jobTitle, run.career?.title].filter(Boolean).join(' · ')}
+                {[formatWhen(run.createdAt), run.jobTitle ? jobLabel(run.jobTitle) : null, run.career?.title].filter(Boolean).join(' · ')}
               </Row>
             )}
             {session !== null && (
