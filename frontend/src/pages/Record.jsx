@@ -32,6 +32,7 @@ import { EntrySummary } from '../components/EntrySummary.jsx'
 import { FileUpload } from '../components/FileUpload.jsx'
 import { UndoNotice, useUndo } from '../components/UndoNotice.jsx'
 import { describe } from '../errors.js'
+import { useDraft } from '../drafts.js'
 import * as T from '../recordText.js'
 
 const panelClass = 'flex max-w-content flex-col gap-4 rounded-card bg-grouped p-6'
@@ -92,9 +93,10 @@ function Field({ id, label, help, children }) {
 }
 
 /** The form for one entry: add or edit. Saving is the student's press; nothing is kept before it. */
-function EntryForm({ initial, heading, onSave, onCancel }) {
+function EntryForm({ initial, heading, onSave, onCancel, draftKey = null }) {
   const base = useId()
-  const [form, setForm] = useState(initial)
+  // what is typed is kept on the device until the entry is saved (T-21); nothing is sent before the student's press
+  const [form, setForm, clearForm] = useDraft(draftKey, { initial })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const set = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }))
@@ -106,7 +108,7 @@ function EntryForm({ initial, heading, onSave, onCancel }) {
     setError(null)
     try {
       await onSave(bodyOf(form))
-      setForm(EMPTY_FORM)
+      clearForm()
     } catch (failure) {
       setError(firstError(failure))
     } finally {
@@ -468,6 +470,7 @@ export function Record() {
                   <EntryForm
                     key={entry.id}
                     heading={T.FORM_EDIT_HEADING}
+                    draftKey={`record.edit.${entry.id}`}
                     initial={formOf(entry)}
                     onSave={async (body) => {
                       await updateRecordEntry(entry.id, body)
@@ -510,6 +513,7 @@ export function Record() {
         <EntryForm
           key={prefill ? `story-${prefill.memoryId}` : 'new'}
           heading={T.FORM_ADD_HEADING}
+          draftKey={prefill ? `record.story.${prefill.memoryId}` : 'record.new'}
           initial={prefill ? { ...EMPTY_FORM, lines: prefill.text } : EMPTY_FORM}
           onSave={add}
           onCancel={prefill ? () => setPrefill(null) : null}

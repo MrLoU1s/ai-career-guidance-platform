@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 
 import { askStreaming, getMessages, regenerateStreaming, startConversation, stopAnswer } from '../api.js'
 import { useAuth } from '../auth/AuthContext.jsx'
+import { notifyAttention } from '../attention.js'
 import { FALLBACK_MESSAGE, NETWORK_MESSAGE, describe } from '../errors.js'
 import { NO_ANSWER } from './copy.js'
 
@@ -183,6 +184,8 @@ export function ChatProvider({ children }) {
       busy.current = false
       setPending(null)
       setVersion((current) => current + 1)
+      // an answer that finishes while the tab is hidden marks the tab's title until the student is back (T-23, IX-31)
+      notifyAttention()
     },
     [navigate],
   )

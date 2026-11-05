@@ -71,6 +71,7 @@ import {
   theJobSays,
   yourLine,
 } from '../coachingText.js'
+import { pollAfter } from '../attention.js'
 import { describe } from '../errors.js'
 
 // FR-13 rule 7: "Add to my CV" saves this project to the record as suggested (and to the job's CV when the run was for one), on the
@@ -116,7 +117,11 @@ export function CvCoachingRun() {
 
   useEffect(() => {
     let current = true
-    let timer = null
+    // a hidden tab does not read: it reads once, when it is shown again (T-23)
+    let stopTimer = () => {}
+    const later = (ms) => {
+      stopTimer = pollAfter(ms, read)
+    }
     const read = () =>
       getCoachingRun(coachingRunId)
         .then((run) => {
@@ -125,7 +130,7 @@ export function CvCoachingRun() {
           }
           setView({ state: 'ready', run, error: null })
           if (run.status === 'RUNNING') {
-            timer = setTimeout(read, RUN_POLL_MS)
+            later(RUN_POLL_MS)
           }
         })
         .catch((error) => {
@@ -139,14 +144,14 @@ export function CvCoachingRun() {
               : { state: 'failed', run: previous.run, error: describe(error), status: error?.status ?? null },
           )
           if (error?.status !== 404) {
-            timer = setTimeout(read, RUN_POLL_MS * 2)
+            later(RUN_POLL_MS * 2)
           }
         })
     setView({ state: 'loading', run: null, error: null })
     read()
     return () => {
       current = false
-      clearTimeout(timer)
+      stopTimer()
     }
   }, [coachingRunId, reload])
 

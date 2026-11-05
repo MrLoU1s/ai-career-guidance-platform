@@ -16,6 +16,9 @@ import { Button, Checkbox, Radio, Select, choiceRowClass } from '../components/c
 import { MissingNote, useMissing } from '../components/missing.jsx'
 import { EmptyState, LoadFailed, Loading, Skeleton, SkeletonRows } from '../components/states.jsx'
 import { ErrorMessage, PrimaryButton, inputClass, rowClass, secondaryButtonClass } from '../components/ui.jsx'
+import { pollAfter } from '../attention.js'
+import { useDraft } from '../drafts.js'
+import { useBackground } from '../components/BackgroundWork.jsx'
 import { describe } from '../errors.js'
 import { INCLUDE_PROJECTS, INCLUDE_PROJECTS_HELP } from '../recordText.js'
 import {
@@ -29,6 +32,7 @@ import {
   INTRO,
   JOB_HELP,
   JOB_LABEL,
+  SESSIONS_POLL_MS,
   JOB_TEXT_LABEL,
   JOB_TITLE_LABEL,
   KEEP_JOB,
@@ -72,6 +76,7 @@ const panelClass = 'flex max-w-content flex-col gap-6 rounded-card bg-grouped p-
 export function Interview() {
   const location = useLocation()
   const navigate = useNavigate()
+  const { watch } = useBackground()
   const [requestedCareer] = useState(() => location.state?.careerId ?? null)
   const [careerId, setCareerId] = useState('')
   const [jobId, setJobId] = useState('')
@@ -91,8 +96,9 @@ export function Interview() {
   const [sessions, setSessions] = useState({ state: 'loading', items: [], earlier: [], error: null })
   const [progress, setProgress] = useState(null)
   const [adding, setAdding] = useState(false)
-  const [jobTitle, setJobTitle] = useState('')
-  const [jobText, setJobText] = useState('')
+  // a pasted job description is kept on the device until it is kept on the platform (T-21)
+  const [jobTitle, setJobTitle] = useDraft('interview.job-title')
+  const [jobText, setJobText] = useDraft('interview.job-text')
   const [keeping, setKeeping] = useState(false)
   const [starting, setStarting] = useState(false)
   const [alert, setAlert] = useState(null)
@@ -141,6 +147,18 @@ export function Interview() {
       .catch((error) => alive.current && setSessions({ state: 'failed', items: [], earlier: [], error: describe(error) }))
   }, [])
 
+  // a session being prepared shows as such and is read again until it is not, while the tab is shown (T-23)
+  useEffect(() => {
+    if (sessions.state !== 'ready' || !sessions.items.some((session) => session.status === 'PREPARING')) {
+      return undefined
+    }
+    return pollAfter(SESSIONS_POLL_MS, () =>
+      listInterviews()
+        .then((list) => alive.current && setSessions({ state: 'ready', items: list.sessions, earlier: list.earlier, error: null }))
+        .catch(() => alive.current && setSessions((previous) => ({ ...previous }))),
+    )
+  }, [sessions])
+
   useEffect(() => {
     alive.current = true
     loadCareers()
@@ -185,6 +203,8 @@ export function Interview() {
         exampleKind,
         includeProjects: hasProjects && includeProjects,
       })
+      // the student may leave while it is prepared: the shell tells them, on any screen, when it is ready (T-23)
+      watch('interview', created.interviewSessionId)
       navigate(`/interview/${created.interviewSessionId}`)
     } catch (error) {
       setAlert(describe(error))

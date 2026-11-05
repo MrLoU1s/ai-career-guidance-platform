@@ -4,6 +4,9 @@ import { afterEach, vi } from 'vitest'
 
 import { resetPlatformStatus } from '../platformStatus.js'
 
+// jsdom has no layout: a scroll is a note that it was asked for, not an error in the console
+window.scrollTo = vi.fn()
+
 afterEach(() => {
   cleanup()
   window.sessionStorage.clear()

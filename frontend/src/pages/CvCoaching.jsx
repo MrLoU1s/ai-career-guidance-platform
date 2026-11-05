@@ -50,9 +50,14 @@ import {
   deleteJobLabel,
   jobOption,
   pastRunLabel,
+  LIST_POLL_MS,
+  RUN_STATUS,
   COACH_FIRST,
   HOW_IT_WORKS,
 } from '../coachingText.js'
+import { pollAfter } from '../attention.js'
+import { useDraft } from '../drafts.js'
+import { useBackground } from '../components/BackgroundWork.jsx'
 import { describe } from '../errors.js'
 import { CV, CV_SECTIONS } from '../routes.js'
 import { SectionSwitch } from '../components/SectionSwitch.jsx'
@@ -66,6 +71,7 @@ const panelClass = 'flex max-w-content flex-col gap-6 rounded-card bg-grouped p-
 export function CvCoaching() {
   const location = useLocation()
   const navigate = useNavigate()
+  const { watch } = useBackground()
   const [file, setFile] = useState(null)
   // "Coach my CV for this career" on a recommendation arrives with the career in router state, not in the address; it is only a
   // request to choose it, checked against the active careers once they are loaded.
@@ -74,8 +80,9 @@ export function CvCoaching() {
   const [careers, setCareers] = useState({ state: 'loading', items: [], error: null })
   const [jobs, setJobs] = useState({ state: 'loading', items: [], error: null })
   const [jobId, setJobId] = useState('')
-  const [jobTitle, setJobTitle] = useState('')
-  const [jobText, setJobText] = useState('')
+  // a pasted job description is kept on the device until it is kept on the platform (T-21)
+  const [jobTitle, setJobTitle] = useDraft('coaching.job-title')
+  const [jobText, setJobText] = useDraft('coaching.job-text')
   const [jobError, setJobError] = useState(null)
   const [keeping, setKeeping] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -128,6 +135,18 @@ export function CvCoaching() {
       .then((items) => alive.current && setPast({ state: 'ready', items, error: null }))
       .catch((error) => alive.current && setPast({ state: 'failed', items: [], error: describe(error) }))
   }, [])
+
+  // a run at work shows as "Working" and is read again until it is not, while the tab is shown (T-23)
+  useEffect(() => {
+    if (past.state !== 'ready' || !past.items.some((run) => run.status === 'RUNNING')) {
+      return undefined
+    }
+    return pollAfter(LIST_POLL_MS, () =>
+      listCoachingRuns()
+        .then((items) => alive.current && setPast({ state: 'ready', items, error: null }))
+        .catch(() => alive.current && setPast((previous) => ({ ...previous }))),
+    )
+  }, [past])
 
   useEffect(() => {
     alive.current = true
@@ -204,6 +223,8 @@ export function CvCoaching() {
     setStarting(true)
     try {
       const started = await startCoaching(file, { careerId: careerId || null, jobDescriptionId: jobId || null })
+      // the student may leave while it works: the shell tells them, on any screen, when it is ready (T-23)
+      watch('coaching', started.coachingRunId)
       navigate(`/cv/${started.coachingRunId}`)
     } catch (error) {
       setFailure(describe(error))
@@ -398,7 +419,10 @@ export function CvCoaching() {
           <ul className="flex flex-col gap-2">
             {past.items.map((run) => (
               <li key={run.coachingRunId}>
-                <TextLink to={`/cv/${run.coachingRunId}`}>{pastRunLabel(run)}</TextLink>
+                <TextLink to={`/cv/${run.coachingRunId}`}>
+                  {pastRunLabel(run)}
+                  <span className="text-text-secondary"> · {RUN_STATUS[run.status] ?? run.status}</span>
+                </TextLink>
               </li>
             ))}
           </ul>

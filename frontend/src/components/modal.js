@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 
+import { openModalEntry } from '../historyState.js'
+
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled]), ' +
   '[tabindex]:not([tabindex="-1"])'
@@ -12,7 +14,8 @@ export function focusables(root) {
 /**
  * What every modal composite shares, the sheet and the drawer (design-system.md §7 and §17): focus moves in when it opens (to
  * `initialFocus()` when given, else to `fallback`), stays in while it is open (Tab and Shift+Tab wrap), Escape closes it, the page behind
- * does not scroll, and focus returns to what opened it when it closes (or to `returnFocus()`, when that is gone: a menu's item).
+ * does not scroll, and focus returns to what opened it when it closes (or to `returnFocus()`, when that is gone: a menu's item). Back
+ * closes it before it leaves the screen (T-22): it has an entry of its own in the history (`openModalEntry`).
  *
  * @returns `onKeyDown`, for the modal's outermost element
  */
@@ -23,6 +26,9 @@ export function useModal({ panel, fallback, initialFocus = null, returnFocus = n
   const first = useRef(initialFocus)
   const back = useRef(returnFocus)
   back.current = returnFocus
+
+  // Back closes the modal first; one closed on the page takes its history entry off again (T-22)
+  useEffect(() => openModalEntry(() => close.current()), [])
 
   // once, when the modal opens: a caller's inline `initialFocus` is a new function on every render and must not pull focus back
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
 import {
@@ -24,11 +24,39 @@ import { Checkbox, Radio, Select, choiceRowClass } from '../components/controls.
 import { SegmentedControl, tabId } from '../components/SegmentedControl.jsx'
 import { ConfirmSheet } from '../components/Sheet.jsx'
 import { LoadFailed, Loading, SkeletonCard } from '../components/states.jsx'
+import { useBackground } from '../components/BackgroundWork.jsx'
 import { describe } from '../errors.js'
+import { clearDraft, readDraft, sameValue, useDraft, writeDraft } from '../drafts.js'
 import * as T from '../recordText.js'
 import { EntrySummary } from '../components/EntrySummary.jsx'
 
 const panelClass = 'flex max-w-content flex-col gap-4 rounded-card bg-grouped p-6'
+
+/** How long the student can stop changing a CV before it is saved as it stands (T-21: "saving as they change"). */
+export const AUTOSAVE_MS = 1500
+
+/** A version as the screen edits it. */
+const specOf = (version) => ({
+  name: version?.name ?? '',
+  jobId: version?.jobDescriptionId ? String(version.jobDescriptionId) : '',
+  profile: version?.profile ?? '',
+  chosen: version?.entries ?? [],
+  wording: version?.wording ?? {},
+})
+
+/** What was kept on the device, where it still has the right shape; otherwise the server's. */
+function restoredSpec(server, kept) {
+  const valid =
+    kept !== null &&
+    typeof kept === 'object' &&
+    typeof kept.name === 'string' &&
+    typeof kept.jobId === 'string' &&
+    typeof kept.profile === 'string' &&
+    Array.isArray(kept.chosen) &&
+    kept.wording !== null &&
+    typeof kept.wording === 'object'
+  return valid ? { name: kept.name, jobId: kept.jobId, profile: kept.profile, chosen: kept.chosen, wording: kept.wording } : server
+}
 
 // Where the download's details are kept: this browser only (FR-13 rule 11; Decision 108(f)). Never sent anywhere but the file request.
 export const DETAILS_KEY = 'careerguidance.cvDetails'
@@ -134,6 +162,7 @@ function Preview({ profile, entries }) {
 export function CvVersion() {
   const { versionId } = useParams()
   const navigate = useNavigate()
+  const { watch } = useBackground()
   const [loaded, setLoaded] = useState({ state: 'loading', error: null })
   const [all, setAll] = useState([])
   const [jobs, setJobs] = useState([])
@@ -146,20 +175,26 @@ export function CvVersion() {
   const [status, setStatus] = useState(null)
   const [failure, setFailure] = useState(null)
   const [rewrite, setRewrite] = useState(null)
-  const [details, setDetails] = useState(loadDetails)
+  // what is typed for the file is kept on the device while the screen is closed and open again (T-21), and goes with the tab
+  const [initialDetails] = useState(loadDetails)
+  const [details, setDetails] = useDraft('cv.details', { initial: initialDetails })
   const [downloading, setDownloading] = useState(false)
   const [downloadError, setDownloadError] = useState(null)
   const [view, setView] = useState('contents')
+  const draftKey = `cv.${versionId}`
 
-  async function load() {
+  // `restore`: the screen is opening, so what the student typed and had not saved comes back; after a save the server's version is the truth
+  async function load(restore = false) {
     try {
       const [version, record] = await Promise.all([getCvVersion(versionId), getRecord()])
       setAll(record.entries)
-      setName(version.version.name)
-      setJobId(version.version.jobDescriptionId ? String(version.version.jobDescriptionId) : '')
-      setProfile(version.version.profile ?? '')
-      setChosen(version.version.entries)
-      setWording(version.version.wording ?? {})
+      const held = specOf(version.version)
+      const shown = restore ? restoredSpec(held, readDraft(draftKey)) : held
+      setName(shown.name)
+      setJobId(shown.jobId)
+      setProfile(shown.profile)
+      setChosen(shown.chosen)
+      setWording(shown.wording)
       setSavedVersion(version)
       setLoaded({ state: 'ready', error: null })
     } catch (error) {
@@ -168,11 +203,68 @@ export function CvVersion() {
   }
 
   useEffect(() => {
-    load()
+    load(true)
     listJobDescriptions()
       .then(setJobs)
       .catch(() => setJobs([]))
   }, [versionId])
+
+  // what is on the screen and not yet saved is kept on the device, and goes when the two agree (T-21)
+  const shownSpec = { name, jobId, profile, chosen, wording }
+  const savedSpec = specOf(savedVersion?.version)
+  const unsaved = loaded.state === 'ready' && savedVersion !== null && !sameValue(shownSpec, savedSpec)
+  useEffect(() => {
+    if (loaded.state !== 'ready' || savedVersion === null) {
+      return
+    }
+    if (unsaved) {
+      writeDraft(draftKey, shownSpec)
+    } else {
+      clearDraft(draftKey)
+    }
+  })
+
+  // The CV saves itself a moment after the student stops changing it, through the same route as "Save this CV", with "Saved." in place
+  // and without reading the version again, so nothing typed meanwhile is overwritten. A CV with no name is not sent (the server would
+  // refuse it), and one the server refused is not sent again until it changes.
+  const refused = useRef(null)
+  const [autosaving, setAutosaving] = useState(false)
+  const keep = useRef(null)
+  useEffect(() => {
+    const content = JSON.stringify(shownSpec)
+    if (!unsaved || autosaving || name.trim() === '' || refused.current === content) {
+      return undefined
+    }
+    const timer = setTimeout(() => keep.current?.(), AUTOSAVE_MS)
+    return () => clearTimeout(timer)
+  })
+  async function autosave() {
+    const sent = shownSpec
+    setAutosaving(true)
+    setFailure(null)
+    try {
+      await updateCvVersion(versionId, spec())
+      setSavedVersion((previous) => ({
+        ...previous,
+        version: {
+          ...previous.version,
+          name: sent.name,
+          jobDescriptionId: sent.jobId ? Number(sent.jobId) : null,
+          profile: sent.profile,
+          entries: sent.chosen,
+          wording: sent.wording,
+        },
+      }))
+      refused.current = null
+      setStatus(T.SAVED)
+    } catch (error) {
+      refused.current = JSON.stringify(sent)
+      setFailure(describe(error) ?? Object.values(error?.fieldErrors ?? {})[0] ?? null)
+    } finally {
+      setAutosaving(false)
+    }
+  }
+  keep.current = autosave
 
   const byId = Object.fromEntries(all.map((entry) => [entry.id, entry]))
   const held = chosen
@@ -309,6 +401,7 @@ export function CvVersion() {
     setFailure(null)
     try {
       const started = await coachCvVersion(versionId)
+      watch('coaching', started.coachingRunId)
       navigate(`/cv/${started.coachingRunId}`)
     } catch (error) {
       setFailure(describe(error))
@@ -317,7 +410,7 @@ export function CvVersion() {
 
   function retry() {
     setLoaded({ state: 'loading', error: null })
-    return load()
+    return load(true)
   }
 
   // a whole CV asks first, in a sheet (T-11); a failure is said inside the sheet, which stays open

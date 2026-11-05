@@ -9,7 +9,7 @@ import { END, END_TITLE, END_WARNING } from '../interviewText.js'
 import { reply, stubApi } from '../test/helpers.js'
 
 // The preparation is read again often in the tests, so they need not wait two and a half seconds.
-vi.mock('../interviewText.js', async (importOriginal) => ({ ...(await importOriginal()), PREPARE_POLL_MS: 20 }))
+vi.mock('../interviewText.js', async (importOriginal) => ({ ...(await importOriginal()), PREPARE_POLL_MS: 150 }))
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
 const at = '2026-10-28T10:00:00Z'

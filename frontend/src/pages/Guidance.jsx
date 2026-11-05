@@ -24,8 +24,10 @@ import { KeepCard } from '../components/KeepCard.jsx'
 import { FailedTurn, Message } from '../components/Message.jsx'
 import { ErrorMessage, inputClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
+import { useDraft } from '../drafts.js'
 import { arrivedIn, useChat } from '../chat/ChatContext.jsx'
 import { FLOWS } from '../chat/flows.js'
+import { HISTORY_BUTTON, HISTORY_COLUMN, HISTORY_TOGGLE, keyboardStops, moveInOrder } from '../chat/keyboardOrder.js'
 import { applyChange } from '../chat/profileChange.js'
 import {
   ANSWER_READY,
@@ -85,9 +87,25 @@ export function Guidance() {
   const [list, setList] = useState({ state: 'loading', items: [], error: null })
   const [thread, setThread] = useState({ state: conversationId ? 'loading' : 'ready', messages: [], error: null })
   // "Ask in chat" on the Recommendations screen arrives with an editable question for the box. It is only a draft:
-  // nothing is sent until the student presses Send, and it is not kept, so the history entry that carried it is
-  // cleared at once and a reload or a later visit starts with an empty box (G-c acceptance test 8).
-  const [text, setText] = useState(() => location.state?.draft ?? '')
+  // nothing is sent until the student presses Send, and it is not kept until they change it, so the history entry that carried it is
+  // cleared at once and a reload or a later visit starts with an empty box (G-c acceptance test 8). What the student types is kept on the
+  // device, one box for each conversation, and put back when they return (T-21; design-system.md §21).
+  // While the answer to a question asked from the empty assistant is written, the address moves to the conversation that question made;
+  // the box stays the new conversation's all that time, so the move cannot swap it under the student's fingers (the router commits the
+  // new address in its own transition, a render later than the screen's own state), and what they typed meanwhile is carried to the
+  // conversation when the answer ends.
+  const madeHere = useRef(null)
+  if (pending !== null && pending.fromNew && (conversationId === null || same(conversationId, pending.conversationId))) {
+    madeHere.current = pending.conversationId
+  }
+  const boxKey =
+    pending !== null && pending.fromNew && (conversationId === null || same(conversationId, pending.conversationId))
+      ? 'chat.new'
+      : `chat.${conversationId ?? 'new'}`
+  const [text, setText] = useDraft(boxKey, {
+    seed: location.state?.draft ?? null,
+    carry: (from, to) => from === 'chat.new' && madeHere.current !== null && to === `chat.${madeHere.current}`,
+  })
   const [alert, setAlert] = useState(null)
   // Three questions for a new conversation (item P3), from the student's own profile and recommendations. A failure
   // shows none: they are a convenience and nothing depends on them.
@@ -559,11 +577,19 @@ export function Guidance() {
     />
   )
 
+  // Tab from the box goes to the last answer's actions and then to the history, and Shift+Tab back (T-24). The history's button is in the
+  // shell's top bar, drawn up there from this screen, so its key presses arrive here through the portal; only the three stops are moved.
+  const keyboard = (event) => {
+    if (event.key === 'Tab') {
+      moveInOrder(event, keyboardStops({ composer: bar.current, columnShown: !historyHidden }))
+    }
+  }
+
   return (
-    <div className="flex grow flex-col gap-6 lg:flex-row lg:gap-8">
+    <div className="flex grow flex-col gap-6 lg:flex-row lg:gap-8" onKeyDown={keyboard}>
       {/* The history (T-29): a column from 1024 px that the student can hide; on a phone the same content is the drawer below. */}
       <aside
-        id="conversation-history"
+        id={HISTORY_COLUMN}
         aria-label="Conversations"
         className={`hidden w-[17.5rem] shrink-0 overflow-y-auto lg:sticky lg:top-12 lg:max-h-[calc(100dvh-3rem)] lg:self-start ${
           historyHidden ? '' : 'lg:block'
@@ -582,14 +608,15 @@ export function Guidance() {
             which is the screen's heading, a new conversation and its More menu. They are drawn up there; their state stays here. */}
         <ShellBar>
           <span className="lg:hidden">
-            <IconButton label={HISTORY_OPEN} icon={PanelLeft} aria-haspopup="dialog" onClick={() => setHistoryOpen(true)} />
+            <IconButton id={HISTORY_BUTTON} label={HISTORY_OPEN} icon={PanelLeft} aria-haspopup="dialog" onClick={() => setHistoryOpen(true)} />
           </span>
           <span className="hidden lg:inline-flex">
             <IconButton
+              id={HISTORY_TOGGLE}
               label={historyHidden ? HISTORY_SHOW : HISTORY_HIDE}
               icon={PanelLeft}
               aria-expanded={!historyHidden}
-              aria-controls="conversation-history"
+              aria-controls={HISTORY_COLUMN}
               onClick={() => setHistoryHidden((hidden) => !hidden)}
             />
           </span>

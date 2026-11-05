@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { getProfile, saveProfile } from '../api.js'
 import { LogOut } from 'lucide-react'
@@ -15,11 +15,32 @@ import { LoadFailed, Loading, SkeletonCard } from '../components/states.jsx'
 import { ErrorMessage, FieldError, inputClass } from '../components/ui.jsx'
 import { ASPIRATION_CONSENT, ASPIRATION_HINT, ASPIRATION_TITLE } from '../aspiration.js'
 import { describe } from '../errors.js'
+import { clearDraft, readDraft, sameValue, writeDraft } from '../drafts.js'
 import { PROFILE_LIMITS as LIMITS } from '../profileLimits.js'
 import { PROFILE_NOTICE, ROUTE_PREFERENCES } from '../routePreferences.js'
 import { Button, Checkbox, buttonClass, choiceRowClass } from '../components/controls.jsx'
 
 const EMPTY = { declaredSkills: [], interests: [], programme: '', courses: [], personalConstraints: [], aspiration: '' }
+
+/** Where the unsaved edits are kept on the device (T-21), and how long the student can stop typing before a section saves itself. */
+const DRAFT = 'profile'
+export const AUTOSAVE_MS = 1500
+
+const isList = (value) => Array.isArray(value) && value.every((item) => typeof item === 'string')
+
+/** What was kept on the device, field by field and only where it still has the right shape; the rest is what the server holds. */
+function restored(server, kept) {
+  if (kept === null || typeof kept !== 'object') {
+    return server
+  }
+  const next = { ...server }
+  for (const [field, value] of Object.entries(kept)) {
+    if (field in server && (Array.isArray(server[field]) ? isList(value) : typeof value === 'string')) {
+      next[field] = value
+    }
+  }
+  return next
+}
 
 /** What the server holds, as the screen edits it. The programme is one text; a missing one is an empty box. */
 function toDraft(profile) {
@@ -77,11 +98,18 @@ const KNOWN_PATHS = [
  * (so what is half typed in another section is neither sent nor lost).
  */
 const SECTIONS = {
-  skills: { label: 'Save skills', fields: ['declaredSkills'], paths: ['declaredSkills'] },
-  interests: { label: 'Save interests', fields: ['interests'], paths: ['interests'] },
-  course: { label: 'Save course history', fields: ['programme', 'courses'], paths: ['courseHistory.programme', 'courseHistory.courses'] },
-  constraints: { label: 'Save preferences', fields: ['personalConstraints'], paths: ['personalConstraints'] },
-  aspiration: { label: 'Save what you enjoy', fields: ['aspiration'], paths: ['aspiration'] },
+  skills: { label: 'Save skills', fields: ['declaredSkills'], paths: ['declaredSkills'], automatic: true },
+  interests: { label: 'Save interests', fields: ['interests'], paths: ['interests'], automatic: true },
+  course: {
+    label: 'Save course history',
+    fields: ['programme', 'courses'],
+    paths: ['courseHistory.programme', 'courseHistory.courses'],
+    automatic: true,
+  },
+  constraints: { label: 'Save preferences', fields: ['personalConstraints'], paths: ['personalConstraints'], automatic: true },
+  // the note about what the student enjoys is the one section whose consent line is a statement of what is kept (Decision 73): it is
+  // kept only when they press its Save, and what they have typed waits on the device until then
+  aspiration: { label: 'Save what you enjoy', fields: ['aspiration'], paths: ['aspiration'], automatic: false },
 }
 
 const pick = (draft, fields) => Object.fromEntries(fields.map((field) => [field, draft[field]]))
@@ -119,8 +147,10 @@ export function Profile() {
     setLoadError(null)
     getProfile()
       .then((profile) => {
-        setDraft(toDraft(profile))
-        setServer(toDraft(profile))
+        const held = toDraft(profile)
+        setServer(held)
+        // what the student typed and had not saved when they left comes back (T-21)
+        setDraft(restored(held, readDraft(DRAFT)))
         setLoad('ready')
       })
       .catch((failure) => {
@@ -144,6 +174,37 @@ export function Profile() {
     )
   }
 
+  // what is on the screen and not yet saved is kept on the device (T-21), and goes when the two agree
+  useEffect(() => {
+    if (load !== 'ready') {
+      return
+    }
+    if (sameValue(draft, server)) {
+      clearDraft(DRAFT)
+    } else {
+      writeDraft(DRAFT, draft)
+    }
+  }, [draft, server, load])
+
+  // The sections that are lists and ticks save themselves a moment after the student stops changing them (T-21, "saving as they
+  // change"), through the same Save, with "Saved" in place; a section whose content the server refused is not sent again until the
+  // student changes it.
+  const refused = useRef({})
+  const latest = useRef(null)
+  useEffect(() => {
+    if (load !== 'ready' || busy !== null) {
+      return undefined
+    }
+    const timers = Object.entries(SECTIONS)
+      .filter(([, { automatic }]) => automatic)
+      .filter(([name, { fields }]) => {
+        const content = JSON.stringify(pick(draft, fields))
+        return content !== JSON.stringify(pick(server, fields)) && refused.current[name] !== content
+      })
+      .map(([name]) => setTimeout(() => latest.current?.(name), AUTOSAVE_MS))
+    return () => timers.forEach(clearTimeout)
+  }, [draft, server, load, busy])
+
   async function save(name) {
     const { fields, paths } = SECTIONS[name]
     setBusy(name)
@@ -151,17 +212,24 @@ export function Profile() {
     setError(null)
     setFieldErrors((current) => Object.fromEntries(Object.entries(current).filter(([field]) => !inSection(field, paths))))
     try {
-      const profile = await saveProfile(toRequest({ ...server, ...pick(draft, fields) }))
+      const sent = pick(draft, fields)
+      const profile = await saveProfile(toRequest({ ...server, ...sent }))
       const now = toDraft(profile)
       setServer(now)
-      setDraft((current) => ({ ...current, ...pick(now, fields) }))
+      // the server's own wording of what was saved replaces the section, unless the student has kept typing meanwhile: those words are
+      // theirs and are saved on the next pause (T-21)
+      setDraft((current) => (sameValue(pick(current, fields), sent) ? { ...current, ...pick(now, fields) } : current))
       setSaved(name)
+      delete refused.current[name]
     } catch (failure) {
+      refused.current[name] = JSON.stringify(pick(draft, fields))
       setError({ section: name, message: describe(failure) })
       setFieldErrors((current) => ({ ...current, ...(failure.fieldErrors ?? {}) }))
     }
     setBusy(null)
   }
+
+  latest.current = save
 
   function togglePreference(id, ticked) {
     const next = ticked ? [...draft.personalConstraints, id] : draft.personalConstraints.filter((other) => other !== id)

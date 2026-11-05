@@ -2,7 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ChevronLeft } from 'lucide-react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 
+import { useAttention } from '../attention.js'
 import { platformAnswered } from '../platformStatus.js'
+import { useScrollRestoration } from '../scroll.js'
+import { BackgroundWork } from './BackgroundWork.jsx'
 import { ConsentGate } from './ConsentGate.jsx'
 import { IconButton, IconLink } from './controls.jsx'
 import { ErrorBoundary } from './ErrorBoundary.jsx'
@@ -62,6 +65,9 @@ export function StudentLayout() {
   const nav = useRef(null)
   const first = useRef(true)
 
+  // A new screen opens at its top and Back returns to where the student was (T-22); the assistant places its own view (design-system.md §8.4)
+  useScrollRestoration(!page.pinned)
+
   // A screen that draws its own top bar says so, and the default (back arrow and name) steps aside until it leaves.
   const claim = useCallback(() => {
     setClaims((count) => count + 1)
@@ -75,10 +81,13 @@ export function StudentLayout() {
   }, [location.pathname])
 
   // The page's title in the browser's tab and history (T-17, WCAG 2.4.2).
+  // A tab that is hidden while something finishes (an answer, a coaching run, a practice session) says so in its title until the student
+  // is back (T-23, IX-31).
+  const waiting = useAttention()
   const pageTitle = title ?? page.title
   useEffect(() => {
-    document.title = `${pageTitle} · ${SITE_NAME}`
-  }, [pageTitle])
+    document.title = `${waiting > 0 ? `(${waiting}) ` : ''}${pageTitle} · ${SITE_NAME}`
+  }, [pageTitle, waiting])
 
   // Focus goes to the new screen's heading, but not on the first draw (the page has just loaded) and not between two conversations of
   // the assistant, which is one screen whose conversation changed under the student's own hands (T-17).
@@ -120,7 +129,16 @@ export function StudentLayout() {
 
   return (
     <ConsentGate>
+      <BackgroundWork>
       <ShellContext.Provider value={shell}>
+        {/* the first stop on every screen: past the navigation and the bar, to the screen itself (T-24; WCAG 2.4.1) */}
+        <a
+          href="#main"
+          onClick={skipToContent}
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-control focus:bg-page focus:px-4 focus:py-3 focus:font-semibold focus:text-action focus:shadow-float"
+        >
+          Skip to content
+        </a>
         <div className="min-h-dvh lg:flex">
           <nav
             ref={nav}
@@ -181,7 +199,7 @@ export function StudentLayout() {
                 <div ref={setSlot} className="contents" />
               </div>
             </header>
-            <main id="main" className="flex grow flex-col pb-(--shell-bottom)">
+            <main id="main" tabIndex={-1} className="flex grow flex-col pb-(--shell-bottom) focus:outline-none">
               <div className={`mx-auto flex w-full max-w-wide grow flex-col px-4 md:px-6 ${page.pinned ? 'pt-6' : 'py-8'}`}>
                 {/* one banner when several calls fail because nothing answered, in place of a red line in every list (T-32) */}
                 <div className="empty:hidden pb-4">
@@ -196,8 +214,15 @@ export function StudentLayout() {
           </div>
         </div>
       </ShellContext.Provider>
+      </BackgroundWork>
     </ConsentGate>
   )
+}
+
+/** "Skip to content" (T-24): focus goes to the screen's own region, without a new entry in the history, which a link to "#main" would make. */
+function skipToContent(event) {
+  event.preventDefault()
+  document.getElementById('main')?.focus()
 }
 
 /** The back arrow of a sub-screen, in the top bar (T-04): to its parent, or, for a reference page, to wherever the student came from. */

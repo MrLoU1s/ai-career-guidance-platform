@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 
 import { useAuth } from '../auth/AuthContext.jsx'
-import { homeFor } from '../auth/session.js'
 import {
   ErrorMessage,
   FieldError,
@@ -24,8 +23,9 @@ export const restoreQuestion = (date) => `This account is due to be deleted on $
 // for every failure (FR-01 rule 7), and field messages appear under the field they name. "Forgot password?"
 // (FR-11) and "Create account" (FR-12) are the two links Figure 4.9 gains (Decision 53).
 export function SignIn() {
-  const { signIn, restore, notice } = useAuth()
+  const { signIn, restore, notice, returnAfterSignIn } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -43,7 +43,8 @@ export function SignIn() {
     setFieldErrors({})
     try {
       const session = await signIn(email, password, keepSignedIn)
-      navigate(homeFor(session.role), { replace: true })
+      // back to the address the student was on when they were turned away or their session ended (T-21), or the assistant
+      navigate(returnAfterSignIn(session.role, location.state?.from), { replace: true })
     } catch (failure) {
       if (failure?.code === 'deletion-scheduled' && failure.deletionDueAt) {
         setDueAt(failure.deletionDueAt)
@@ -62,7 +63,7 @@ export function SignIn() {
     setError(null)
     try {
       const session = await restore(email, password, keepSignedIn)
-      navigate(homeFor(session.role), { replace: true })
+      navigate(returnAfterSignIn(session.role, location.state?.from), { replace: true })
     } catch (failure) {
       setDueAt(null)
       setError(describe(failure))

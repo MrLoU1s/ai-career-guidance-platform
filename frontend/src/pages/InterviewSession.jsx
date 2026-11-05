@@ -8,7 +8,9 @@ import { MissingNote, useMissing } from '../components/missing.jsx'
 import { LoadFailed, Loading, SkeletonCard, SkeletonText } from '../components/states.jsx'
 import { ConfirmSheet } from '../components/Sheet.jsx'
 import { ErrorMessage, PrimaryButton, TextLink, inputClass, noteClass, secondaryButtonClass } from '../components/ui.jsx'
+import { pollAfter } from '../attention.js'
 import { describe } from '../errors.js'
+import { useDraft } from '../drafts.js'
 import { PROJECT_NOT_BUILT, PROJECT_QUESTION } from '../recordText.js'
 import {
   ANSWER_LABEL,
@@ -82,7 +84,8 @@ export function InterviewSession() {
   const [view, setView] = useState({ state: 'loading', session: null, error: null })
   // a count that reads the session again after a failed read ("Try again", T-32)
   const [reload, setReload] = useState(0)
-  const [text, setText] = useState('')
+  // the answer being written is kept on the device, one for each session, until it is sent (T-21)
+  const [text, setText] = useDraft(`interview.${sessionId}`)
   const [busy, setBusy] = useState(null)
   const [alert, setAlert] = useState(null)
   // ending is final, so it asks first in a sheet (T-11)
@@ -93,7 +96,11 @@ export function InterviewSession() {
 
   useEffect(() => {
     let current = true
-    let timer = null
+    // a hidden tab does not read: it reads once, when it is shown again (T-23)
+    let stopTimer = () => {}
+    const later = (ms) => {
+      stopTimer = pollAfter(ms, read)
+    }
     let preparing = false
     const read = () =>
       getInterview(sessionId)
@@ -104,7 +111,7 @@ export function InterviewSession() {
           setView({ state: 'ready', session, error: null })
           preparing = session.status === 'PREPARING'
           if (preparing) {
-            timer = setTimeout(read, PREPARE_POLL_MS)
+            later(PREPARE_POLL_MS)
           }
         })
         .catch((error) => {
@@ -113,7 +120,7 @@ export function InterviewSession() {
           }
           // A session already shown as being prepared stays on the screen; one read that failed is tried again a little later.
           if (preparing) {
-            timer = setTimeout(read, PREPARE_POLL_MS)
+            later(PREPARE_POLL_MS)
             return
           }
           setView((previous) => ({ state: error.status === 404 ? 'notfound' : 'failed', session: previous.session, error: describe(error) }))
@@ -122,7 +129,7 @@ export function InterviewSession() {
     read()
     return () => {
       current = false
-      clearTimeout(timer)
+      stopTimer()
     }
   }, [sessionId, reload])
 

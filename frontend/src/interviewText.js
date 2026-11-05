@@ -75,6 +75,9 @@ export const PREPARING_STAGES = {
 }
 export const PREPARING_NOTE = 'This takes up to a minute. You can leave this page; the session will be ready when you come back.'
 export const PREPARE_POLL_MS = 2500
+
+/** How often the list of sessions is read again while one of them is being prepared, and the student is looking (T-23). */
+export const SESSIONS_POLL_MS = 5000
 export const progressLine = (asked, planned) => `Question ${asked} of ${planned}`
 
 export const questionHeading = (number, planned, formatName) => `Question ${number} of ${planned} · ${formatName}`

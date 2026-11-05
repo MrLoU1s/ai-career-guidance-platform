@@ -72,3 +72,19 @@ function parse(raw) {
 export function homeFor(role) {
   return role === 'ADMINISTRATOR' ? '/admin' : '/assistant'
 }
+
+const NOT_RETURNED_TO = ['/', '/sign-in', '/create-account', '/forgot-password', '/set-password']
+
+/**
+ * Where a student goes after signing in again (T-21, IX-10): the address they were on, when it is a real address of their own area.
+ * Anything else (another role's address, the sign-in screens, a preview page, a value that is not an address of this site) is the
+ * role's home. The application builds the address itself, but it is checked all the same.
+ */
+export function returnPath(role, address) {
+  if (typeof address !== 'string' || !address.startsWith('/') || address.startsWith('//') || address.includes('\\')) {
+    return homeFor(role)
+  }
+  const path = address.split(/[?#]/)[0]
+  const own = role === 'ADMINISTRATOR' ? path === '/admin' || path.startsWith('/admin/') : !path.startsWith('/admin')
+  return own && !NOT_RETURNED_TO.includes(path) && !path.startsWith('/_preview') ? address : homeFor(role)
+}

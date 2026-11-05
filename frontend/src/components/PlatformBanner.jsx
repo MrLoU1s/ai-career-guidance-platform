@@ -4,7 +4,7 @@ import { usePlatformDown } from '../platformStatus.js'
 import { noteClass } from './ui.jsx'
 
 export const PLATFORM_DOWN = 'The platform is not answering.'
-export const PLATFORM_DOWN_HELP = 'What you have typed on this screen is still here. Try again in a moment.'
+export const PLATFORM_DOWN_HELP = 'What you have typed is kept. Try again in a moment.'
 
 /**
  * One banner when several calls fail because nothing answered (T-32; design-system.md §20), in place of a red line in every list. It is a

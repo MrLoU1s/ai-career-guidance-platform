@@ -152,6 +152,12 @@ const when = new Intl.DateTimeFormat('en-GB', {
 })
 /** "10 Oct 2026, 09:41", in the reader's own time zone. */
 export const formatWhen = (instant) => when.format(new Date(instant))
+/** What each run in the list says it is doing (T-23, ST-10): one word beside it, so a run at work, a finished one and one that stopped are told apart. */
+export const RUN_STATUS = { RUNNING: 'Working', DONE: 'Ready', FAILED: 'Interrupted' }
+
+/** How often the list is read again while one of its runs is at work, and the student is looking. */
+export const LIST_POLL_MS = 5000
+
 export const pastRunLabel = (run) => [formatWhen(run.createdAt), run.jobTitle, run.career?.title].filter(Boolean).join(' · ')
 
 /** How often a running run is read again. */
