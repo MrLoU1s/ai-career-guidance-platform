@@ -5,6 +5,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 // a CV version and an interview answer. It goes when the tab closes, when the student signs out, and when someone else signs in; a session
 // that ended on its own (a 401) keeps it, so signing in again finds the words where they were left. Nothing here is ever sent anywhere.
 
+/** How long a student can stop changing something before it saves itself (T-21: Profile and a CV version have no Save to forget). */
+export const AUTOSAVE_MS = 1500
+
 const PREFIX = 'careerguidance.draft.'
 const OWNER = `${PREFIX}owner`
 

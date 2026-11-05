@@ -5,8 +5,7 @@ import { MemoryRouter, Link, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from './App.jsx'
-import { AUTOSAVE_MS } from './pages/Profile.jsx'
-import { AUTOSAVE_MS as CV_AUTOSAVE_MS } from './pages/CvVersion.jsx'
+import { AUTOSAVE_MS } from './drafts.js'
 import { ASPIRATION_AUTOSAVE } from './aspiration.js'
 import { notifyAttention, pollAfter, resetAttention, useAttention } from './attention.js'
 import { returnPath, saveSession } from './auth/session.js'
@@ -469,7 +468,7 @@ describe('a CV version, the record and an interview answer keep what was typed (
     open('/cv/versions/5', routes())
     const name = await screen.findByRole('textbox', { name: 'Name of this CV' })
     await userEvent.type(name, ' 2')
-    await waitFor(() => expect(api.count('PUT /api/cv-versions/5')).toBe(1), { timeout: CV_AUTOSAVE_MS + 3000 })
+    await waitFor(() => expect(api.count('PUT /api/cv-versions/5')).toBe(1), { timeout: AUTOSAVE_MS + 3000 })
     expect(api.bodyOf('PUT /api/cv-versions/5').name).toBe('CV for Treasury trainee 2')
     expect(await screen.findByText('Saved.')).toBeInTheDocument()
     // the typed name is still what is shown, and the version was read once
@@ -488,7 +487,7 @@ describe('a CV version, the record and an interview answer keep what was typed (
   it('does not send a CV with no name', async () => {
     open('/cv/versions/5', routes())
     await userEvent.clear(await screen.findByRole('textbox', { name: 'Name of this CV' }))
-    await act(() => new Promise((done) => setTimeout(done, CV_AUTOSAVE_MS + 500)))
+    await act(() => new Promise((done) => setTimeout(done, AUTOSAVE_MS + 500)))
     expect(api.count('PUT /api/cv-versions/5')).toBe(0)
     expect(readDraft('cv.5')).toMatchObject({ name: '' })
   }, 15000)

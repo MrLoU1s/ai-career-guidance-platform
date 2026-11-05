@@ -15,16 +15,17 @@ import { LoadFailed, Loading, SkeletonCard } from '../components/states.jsx'
 import { ErrorMessage, FieldError, inputClass } from '../components/ui.jsx'
 import { ASPIRATION_AUTOSAVE, ASPIRATION_CONSENT, ASPIRATION_HINT, ASPIRATION_TITLE } from '../aspiration.js'
 import { describe } from '../errors.js'
-import { clearDraft, readDraft, sameValue, writeDraft } from '../drafts.js'
+import { AUTOSAVE_MS, clearDraft, readDraft, sameValue, writeDraft } from '../drafts.js'
 import { PROFILE_LIMITS as LIMITS } from '../profileLimits.js'
 import { PROFILE_NOTICE, ROUTE_PREFERENCES } from '../routePreferences.js'
-import { Button, Checkbox, buttonClass, choiceRowClass } from '../components/controls.jsx'
+import { Checkbox, buttonClass, choiceRowClass } from '../components/controls.jsx'
 
 const EMPTY = { declaredSkills: [], interests: [], programme: '', courses: [], personalConstraints: [], aspiration: '' }
 
-/** Where the unsaved edits are kept on the device (T-21), and how long the student can stop typing before a section saves itself. */
+/** Where the unsaved edits are kept on the device (T-21). */
 const DRAFT = 'profile'
-export const AUTOSAVE_MS = 1500
+/** How long after a save that got no answer (not one the server refused) it is tried again. */
+const RETRY_MS = 5000
 
 const isList = (value) => Array.isArray(value) && value.every((item) => typeof item === 'string')
 
@@ -93,39 +94,25 @@ const KNOWN_PATHS = [
 ]
 
 /**
- * The profile's five sections, each saved on its own (T-14; Decision 111): the fields of the draft each holds and the server's paths for
- * them. A section saved alone sends the whole profile through the existing `PUT /profile`, with every other section as it was last saved
- * (so what is half typed in another section is neither sent nor lost).
+ * The profile has no Save to forget (T-21; Muiyuro, 2026-11-05, after using the per-section Saves of Decision 121): everything on the screen,
+ * the note about what the student enjoys included, saves itself a moment after they stop changing it, through the existing `PUT /profile`.
+ * The sections are only where a change was made, so that "Saving…" and "Saved" stand under the section the student is working in.
  */
 const SECTIONS = {
-  skills: { label: 'Save skills', fields: ['declaredSkills'], paths: ['declaredSkills'], automatic: true },
-  interests: { label: 'Save interests', fields: ['interests'], paths: ['interests'], automatic: true },
-  course: {
-    label: 'Save course history',
-    fields: ['programme', 'courses'],
-    paths: ['courseHistory.programme', 'courseHistory.courses'],
-    automatic: true,
-  },
-  constraints: { label: 'Save preferences', fields: ['personalConstraints'], paths: ['personalConstraints'], automatic: true },
-  // the note about what the student enjoys saves itself like the rest (Muiyuro, 2026-11-05: forgetting to press Save lost the note); the
-  // screen says so beside its consent line, which is the one the assistant's card shares and is unchanged (Decision 73)
-  aspiration: { label: 'Save what you enjoy', fields: ['aspiration'], paths: ['aspiration'], automatic: true },
+  skills: ['declaredSkills'],
+  interests: ['interests'],
+  course: ['programme', 'courses'],
+  constraints: ['personalConstraints'],
+  aspiration: ['aspiration'],
 }
+const sectionOf = (changes) => Object.entries(SECTIONS).find(([, fields]) => fields.some((field) => field in changes))?.[0] ?? null
 
-const pick = (draft, fields) => Object.fromEntries(fields.map((field) => [field, draft[field]]))
-const inSection = (field, paths) => paths.some((path) => field === path || field.startsWith(`${path}[`))
-
-/** A section's own Save, and "Saved" in its place when it has been (T-14): the words stay in the page, so a screen reader hears them. */
-function SaveRow({ name, busy, saved, onSave }) {
+/** What the profile is doing with what the student changed, under the section they changed: the words stay in the page, so a screen reader hears them. */
+function SaveStatus({ name, busy, saved }) {
   return (
-    <div className="flex flex-wrap items-center gap-4">
-      <Button busy={busy === name} onClick={() => onSave(name)}>
-        {SECTIONS[name].label}
-      </Button>
-      <p role="status" className="text-text-secondary">
-        {saved === name ? 'Saved' : ''}
-      </p>
-    </div>
+    <p role="status" className="text-text-secondary">
+      {busy === name ? 'Saving…' : saved === name ? 'Saved' : ''}
+    </p>
   )
 }
 
@@ -137,8 +124,11 @@ export function Profile() {
   const [draft, setDraft] = useState(EMPTY)
   // what the server holds, as the screen edits it: a section saved alone sends the others as they were last saved
   const [server, setServer] = useState(EMPTY)
+  // the section the student last changed, which is where "Saving…" and "Saved" are said; busy is that section while a save is under way
   const [busy, setBusy] = useState(null)
   const [saved, setSaved] = useState(null)
+  const [where, setWhere] = useState(null)
+  const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState(null)
   const [fieldErrors, setFieldErrors] = useState({})
 
@@ -163,9 +153,10 @@ export function Profile() {
     fetchProfile()
   }, [fetchProfile])
 
-  // Any edit takes back "Profile saved." and the errors of the group edited: they were about the old text.
+  // Any edit takes back "Saved" and the errors of the group edited: they were about the old text.
   function edit(changes, ...paths) {
     setDraft((current) => ({ ...current, ...changes }))
+    setWhere(sectionOf(changes))
     setSaved(null)
     setFieldErrors((current) =>
       Object.fromEntries(
@@ -186,45 +177,47 @@ export function Profile() {
     }
   }, [draft, server, load])
 
-  // The sections that are lists and ticks save themselves a moment after the student stops changing them (T-21, "saving as they
-  // change"), through the same Save, with "Saved" in place; a section whose content the server refused is not sent again until the
-  // student changes it.
-  const refused = useRef({})
+  // What is on the screen saves itself a moment after the student stops changing it (T-21). The whole profile is sent, as the existing
+  // `PUT` takes it. Content the server refused (a 4xx) is not sent again until the student changes it; a save that got no answer, or a
+  // server error, is tried again after a few seconds.
+  const refused = useRef(null)
   const latest = useRef(null)
+  const retrying = useRef(null)
+  useEffect(() => () => clearTimeout(retrying.current), [])
   useEffect(() => {
-    if (load !== 'ready' || busy !== null) {
+    if (load !== 'ready' || busy !== null || sameValue(draft, server) || refused.current === JSON.stringify(draft)) {
       return undefined
     }
-    const timers = Object.entries(SECTIONS)
-      .filter(([, { automatic }]) => automatic)
-      .filter(([name, { fields }]) => {
-        const content = JSON.stringify(pick(draft, fields))
-        return content !== JSON.stringify(pick(server, fields)) && refused.current[name] !== content
-      })
-      .map(([name]) => setTimeout(() => latest.current?.(name), AUTOSAVE_MS))
-    return () => timers.forEach(clearTimeout)
-  }, [draft, server, load, busy])
+    const timer = setTimeout(() => latest.current?.(), AUTOSAVE_MS)
+    return () => clearTimeout(timer)
+  }, [draft, server, load, busy, attempt])
 
-  async function save(name) {
-    const { fields, paths } = SECTIONS[name]
-    setBusy(name)
+  async function save() {
+    const sent = draft
+    const here = where ?? 'skills'
+    setBusy(here)
     setSaved(null)
     setError(null)
-    setFieldErrors((current) => Object.fromEntries(Object.entries(current).filter(([field]) => !inSection(field, paths))))
+    setFieldErrors({})
     try {
-      const sent = pick(draft, fields)
-      const profile = await saveProfile(toRequest({ ...server, ...sent }))
+      const profile = await saveProfile(toRequest(sent))
       const now = toDraft(profile)
       setServer(now)
-      // the server's own wording of what was saved replaces the section, unless the student has kept typing meanwhile: those words are
-      // theirs and are saved on the next pause (T-21)
-      setDraft((current) => (sameValue(pick(current, fields), sent) ? { ...current, ...pick(now, fields) } : current))
-      setSaved(name)
-      delete refused.current[name]
+      // the server's own wording of what was saved replaces the screen's, unless the student has kept typing meanwhile: those words are
+      // theirs and are saved on the next pause
+      setDraft((current) => (sameValue(current, sent) ? now : current))
+      setSaved(here)
+      refused.current = null
     } catch (failure) {
-      refused.current[name] = JSON.stringify(pick(draft, fields))
-      setError({ section: name, message: describe(failure) })
-      setFieldErrors((current) => ({ ...current, ...(failure.fieldErrors ?? {}) }))
+      const answered = failure?.kind === 'http' && failure.status >= 400 && failure.status < 500
+      if (answered) {
+        refused.current = JSON.stringify(sent)
+      } else {
+        clearTimeout(retrying.current)
+        retrying.current = setTimeout(() => setAttempt((count) => count + 1), RETRY_MS)
+      }
+      setError({ section: here, message: describe(failure) })
+      setFieldErrors(failure.fieldErrors ?? {})
     }
     setBusy(null)
   }
@@ -241,8 +234,8 @@ export function Profile() {
     <div className="flex max-w-content flex-col gap-2">
       <h1 className="text-title-1">Your profile</h1>
       <p className="text-text-secondary">
-        Write these in your own words. Recommendations need at least a programme and one skill {'—'} less than that still saves. Each
-        section saves on its own.
+        Write these in your own words. Recommendations need at least a programme and one skill {'—'} less than that still saves.
+        Everything you change saves itself.
       </p>
     </div>
   )
@@ -283,7 +276,7 @@ export function Profile() {
   )
 
   const aboutSection = (name) => (error?.section === name ? error.message : null)
-  const saveRow = (name) => <SaveRow name={name} busy={busy} saved={saved} onSave={save} />
+  const saveRow = (name) => <SaveStatus name={name} busy={busy} saved={saved} />
 
   return (
     <div className="flex flex-col gap-6">

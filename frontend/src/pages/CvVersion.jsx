@@ -26,14 +26,12 @@ import { ConfirmSheet } from '../components/Sheet.jsx'
 import { LoadFailed, Loading, SkeletonCard } from '../components/states.jsx'
 import { useBackground } from '../components/BackgroundWork.jsx'
 import { describe } from '../errors.js'
-import { clearDraft, readDraft, sameValue, useDraft, writeDraft } from '../drafts.js'
+import { AUTOSAVE_MS, clearDraft, readDraft, sameValue, useDraft, writeDraft } from '../drafts.js'
 import * as T from '../recordText.js'
 import { EntrySummary } from '../components/EntrySummary.jsx'
 
 const panelClass = 'flex max-w-content flex-col gap-4 rounded-card bg-grouped p-6'
 
-/** How long the student can stop changing a CV before it is saved as it stands (T-21: "saving as they change"). */
-export const AUTOSAVE_MS = 1500
 
 /** A version as the screen edits it. */
 const specOf = (version) => ({
