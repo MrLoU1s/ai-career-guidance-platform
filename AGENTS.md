@@ -44,8 +44,11 @@ agent would otherwise infer. Read, in the documentation repository:
    non-output, exceptions, non-features and acceptance test** (Decision 27).
    §4.3.1 holds the use-case descriptions with their alternate flows.
 3. **`Documentation/Decisions/design-system.md`** — before any frontend work.
-   Teal `#0D9488` / amber `#D97706`, Lexend / Source Sans 3 (Decision 18).
-   Never fall back to default Tailwind `blue-600` or Inter.
+   Apple's look (Decisions 100(j) and 112(i)): neutral greys, one action colour
+   `#0066CC` for what can be pressed, red `#D70015` only for destruction and
+   errors; the system font on Apple devices and Inter elsewhere; every value a
+   token in `frontend/src/index.css`. Teal, amber, Lexend and Source Sans 3 are
+   retired, and Tailwind's default palette stays removed.
 4. **`Documentation/Decisions/session-state.md`** — where the work stands.
 5. **`Documentation/Proposal/Working-Docs/intelligent-assistant-design.md`** —
    before any work on the chat, interview practice or the assistant's flows.
