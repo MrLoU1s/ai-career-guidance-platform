@@ -148,6 +148,8 @@ export const CONSENT_SECTIONS = [
 
 export const CONSENT_CHECKBOX_LABEL =
   'I have read this statement and agree to my data being stored and used as described.'
+/** Said under the box when "Agree and continue" is pressed without it ticked (T-03: the button stays enabled and says what it needs). */
+export const CONSENT_NEEDED = 'Tick the box to say you agree first.'
 
 // What each bracketed marker in the text is waiting for. One entry per marker.
 export const CONSENT_OPEN_POINTS = [

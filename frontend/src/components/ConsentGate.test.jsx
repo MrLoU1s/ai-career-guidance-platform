@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
-import { CONSENT_CHECKBOX_LABEL, CONSENT_SECTIONS } from '../consent.js'
+import { CONSENT_CHECKBOX_LABEL, CONSENT_NEEDED, CONSENT_SECTIONS } from '../consent.js'
 import { reply, stubApi } from '../test/helpers.js'
 import { RECONSENT_TITLE } from './ConsentGate.jsx'
 
@@ -39,7 +39,18 @@ describe('the re-consent screen (Decision 90; v2 plan 6.3)', () => {
       expect(screen.getByText(section.heading)).toBeInTheDocument()
     }
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Agree and continue' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Agree and continue' })).toBeEnabled()
+  })
+
+  it('keeps "Agree and continue" enabled and, pressed with the box unticked, says so under it and records nothing (T-03)', async () => {
+    open({ 'GET /api/account/consent': reply(200, { version: 2, agreed: false }) })
+    await screen.findByRole('heading', { name: RECONSENT_TITLE })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Agree and continue' }))
+
+    expect(screen.getByText(CONSENT_NEEDED)).toBeInTheDocument()
+    expect(screen.getByRole('checkbox')).toHaveFocus()
+    expect(screen.getByRole('heading', { name: RECONSENT_TITLE })).toBeInTheDocument()
   })
 
   it('records the agreement only after the box is ticked, then shows the screens', async () => {

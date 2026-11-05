@@ -339,7 +339,7 @@ function SourcesRow({ messageId, retrievedFrom, webSources, onOpen }) {
           </li>
         ))}
       </ul>
-      <Link to="/sources" className="inline-flex min-h-11 items-center self-start text-subhead text-action underline-offset-4 hover:underline">
+      <Link to="/sources" className="inline-flex min-h-11 items-center self-start text-subhead text-action underline-offset-4 hover:underline rounded-control active:bg-fill active:duration-0">
         {CREDITS}
       </Link>
     </div>
@@ -382,7 +382,7 @@ function SourcesSheet({ messageId, retrievedFrom, webSources, focusId, onClose }
           </li>
         ))}
       </ol>
-      <Link to="/sources" className="mt-2 inline-flex min-h-11 items-center text-subhead text-action underline-offset-4 hover:underline">
+      <Link to="/sources" className="mt-2 inline-flex min-h-11 items-center text-subhead text-action underline-offset-4 hover:underline rounded-control active:bg-fill active:duration-0">
         {CREDITS}
       </Link>
     </Sheet>

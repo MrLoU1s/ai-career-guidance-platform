@@ -32,6 +32,10 @@ export const EXAMPLE_KINDS = [
 ]
 
 export const START = 'Start practice'
+/** Said beside the career when "Start practice" is pressed without one (T-03: the button stays enabled and says what it needs). */
+export const NEEDS_CAREER = 'Choose a career first.'
+/** Said beside the box when "Keep this job description" is pressed with nothing in it (T-03). */
+export const NEEDS_JOB_TEXT = 'Paste the job description first.'
 export const STARTING = 'Starting…'
 
 export const PAST_SESSIONS = 'Your practice sessions'
@@ -97,6 +101,8 @@ export const ANSWER_LABEL = 'Your answer'
 export const FOLLOW_UP_LABEL = 'Your answer to the follow-up'
 export const ANSWER_PLACEHOLDER = 'Write your answer here…'
 export const SEND_ANSWER = 'Send answer'
+/** Said under the box when "Send answer" is pressed with it empty (T-03: the button stays enabled and says what it needs). */
+export const NEEDS_ANSWER = 'Write your answer first, or skip the question.'
 export const SENDING = 'Reading your answer…'
 export const SKIP = 'Skip this question'
 export const MOVE_ON = 'Move on to the next question'

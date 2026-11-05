@@ -80,7 +80,7 @@ export function ForgotPassword() {
           />
           <FieldError id="email-error">{fieldErrors.email}</FieldError>
         </div>
-        <PrimaryButton type="submit" disabled={busy}>
+        <PrimaryButton type="submit" busy={busy}>
           {busy ? 'Sending…' : 'Send reset link'}
         </PrimaryButton>
         <TextLink to="/sign-in">Back to sign in</TextLink>

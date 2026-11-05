@@ -3,6 +3,7 @@ import { SendHorizontal } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 
 import { actInInterview, getInterview, strengthenAnswer } from '../api.js'
+import { MissingNote, useMissing } from '../components/missing.jsx'
 import { ErrorMessage, PrimaryButton, TextLink, inputClass, noteClass, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import { PROJECT_NOT_BUILT, PROJECT_QUESTION } from '../recordText.js'
@@ -29,6 +30,7 @@ import {
   PREPARING_STAGES,
   REPORT_HEADING,
   REPORT_NOT_ANSWERED,
+  NEEDS_ANSWER,
   SEND_ANSWER,
   SENDING,
   SESSION_LOADING,
@@ -72,6 +74,8 @@ export function InterviewSession() {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(null)
   const [alert, setAlert] = useState(null)
+  // "Send answer" says what it needs when pressed with the box empty (T-03)
+  const toSend = useMissing([{ field: 'answer', missing: text.trim() === '', say: NEEDS_ANSWER }])
   const bottom = useRef(null)
 
   useEffect(() => {
@@ -184,12 +188,11 @@ export function InterviewSession() {
   const ready = session?.status === 'READY'
   const followUp = session?.current?.followUp ?? null
   const currentQuestion = session?.questions?.find((q) => q.id === session?.current?.question) ?? null
-  const canSend = ready && busy === null && text.trim() !== '' && text.length <= max
 
   return (
     <div className="flex max-w-content flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <Link to="/interview" className="flex min-h-11 w-fit items-center rounded-control font-semibold text-text underline underline-offset-4 hover:bg-fill">
+        <Link to="/interview" className="flex min-h-11 w-fit items-center rounded-control font-semibold text-text underline underline-offset-4 hover:bg-fill active:bg-fill active:duration-0">
           {BACK_TO_LIST}
         </Link>
         {session !== null && (
@@ -246,7 +249,7 @@ export function InterviewSession() {
         <form
           onSubmit={(event) => {
             event.preventDefault()
-            if (canSend) {
+            if (busy === null && !toSend.check()) {
               move('answer', text.trim())
             }
           }}
@@ -271,16 +274,17 @@ export function InterviewSession() {
             value={text}
             disabled={busy !== null}
             placeholder={ANSWER_PLACEHOLDER}
-            aria-describedby="answer-count"
+            {...toSend.field('answer', 'answer-count')}
             onChange={(event) => setText(event.target.value)}
             className={`${inputClass} resize-y`}
           />
+          <MissingNote need={toSend} field="answer" />
           <p id="answer-count" className="text-subhead text-text-secondary">
             {charactersLeft(text.length, max)}
           </p>
           <div className="flex flex-wrap gap-3">
-            <PrimaryButton type="submit" disabled={!canSend} className="flex min-h-11 items-center gap-2">
-              <SendHorizontal aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
+            <PrimaryButton type="submit" busy={busy === 'answer'} disabled={busy !== null && busy !== 'answer'}>
+              {busy !== 'answer' && <SendHorizontal aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />}
               {busy === 'answer' ? SENDING : SEND_ANSWER}
             </PrimaryButton>
             <button

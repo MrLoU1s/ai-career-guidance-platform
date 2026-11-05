@@ -12,7 +12,7 @@ import { ASPIRATION_CONSENT, ASPIRATION_HINT, ASPIRATION_TITLE } from '../aspira
 import { describe } from '../errors.js'
 import { PROFILE_LIMITS as LIMITS } from '../profileLimits.js'
 import { PROFILE_NOTICE, ROUTE_PREFERENCES } from '../routePreferences.js'
-import { buttonClass } from '../components/controls.jsx'
+import { Checkbox, buttonClass, choiceRowClass } from '../components/controls.jsx'
 
 const EMPTY = { declaredSkills: [], interests: [], programme: '', courses: [], personalConstraints: [], aspiration: '' }
 
@@ -171,7 +171,7 @@ export function Profile() {
               that still saves.
             </p>
           </div>
-          <PrimaryButton type="submit" disabled={busy}>
+          <PrimaryButton type="submit" busy={busy}>
             {busy ? 'Saving…' : 'Save profile'}
           </PrimaryButton>
         </div>
@@ -242,13 +242,11 @@ export function Profile() {
             <fieldset className="flex flex-col gap-2">
               <legend className="sr-only">Route preferences</legend>
               {ROUTE_PREFERENCES.map((preference) => (
-                <label key={preference.id} htmlFor={`preference-${preference.id}`} className="flex items-start gap-2">
-                  <input
+                <label key={preference.id} htmlFor={`preference-${preference.id}`} className={choiceRowClass}>
+                  <Checkbox
                     id={`preference-${preference.id}`}
-                    type="checkbox"
                     checked={draft.personalConstraints.includes(preference.id)}
                     onChange={(event) => togglePreference(preference.id, event.target.checked)}
-                    className="mt-1 size-4 shrink-0 accent-action"
                   />
                   {preference.label}
                 </label>

@@ -44,7 +44,7 @@ import {
   STOP,
   STOPPING,
 } from '../chat/copy.js'
-import { buttonClass } from '../components/controls.jsx'
+import { ActionChip, buttonClass } from '../components/controls.jsx'
 
 /** A question can be at most this long (AskRequest.MAX_LENGTH, 2000 characters). */
 const MAX_QUESTION_LENGTH = 2000
@@ -592,16 +592,14 @@ export function Guidance() {
                   {starters.map((question) => (
                     <li key={question}>
                       {/* Only fills the box: nothing is sent until the student presses Send, as with "Ask in chat". */}
-                      <button
-                        type="button"
+                      <ActionChip
                         onClick={() => {
                           setText(question)
                           document.getElementById('question')?.focus()
                         }}
-                        className="min-h-11 rounded-full bg-grouped px-4 py-2 text-left text-action transition-colors duration-(--duration-fast) ease-standard hover:bg-fill"
                       >
                         {question}
-                      </button>
+                      </ActionChip>
                     </li>
                   ))}
                 </ul>

@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 
 import { acceptConsent, getConsent } from '../api.js'
 import { useAuth } from '../auth/AuthContext.jsx'
-import { CONSENT_CHECKBOX_LABEL } from '../consent.js'
+import { CONSENT_CHECKBOX_LABEL, CONSENT_NEEDED } from '../consent.js'
 import { describe } from '../errors.js'
 import { ConsentStatement } from './ConsentStatement.jsx'
+import { Checkbox, choiceRowClass } from './controls.jsx'
+import { MissingNote, useMissing } from './missing.jsx'
 import { Brand, ErrorMessage, PrimaryButton, cardClass, secondaryButtonClass } from './ui.jsx'
 
 export const RECONSENT_TITLE = 'The consent statement has changed'
@@ -27,6 +29,7 @@ export function ConsentGate({ children }) {
   const [agreed, setAgreed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const toAgree = useMissing([{ field: 'reconsent', missing: !agreed, say: CONSENT_NEEDED }])
 
   useEffect(() => {
     let live = true
@@ -40,6 +43,9 @@ export function ConsentGate({ children }) {
 
   async function accept(event) {
     event.preventDefault()
+    if (busy || toAgree.check()) {
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -65,18 +71,19 @@ export function ConsentGate({ children }) {
             <ErrorMessage>{error}</ErrorMessage>
           </div>
           <ConsentStatement id="reconsent-statement" titleId="reconsent-title" />
-          <label htmlFor="reconsent" className="flex items-start gap-2">
-            <input
-              id="reconsent"
-              type="checkbox"
-              checked={agreed}
-              onChange={(event) => setAgreed(event.target.checked)}
-              aria-describedby="reconsent-statement"
-              className="mt-1 size-4 shrink-0 accent-action"
-            />
-            {CONSENT_CHECKBOX_LABEL}
-          </label>
-          <PrimaryButton type="submit" disabled={busy || !agreed}>
+          <div className="flex flex-col gap-2">
+            <label htmlFor="reconsent" className={choiceRowClass}>
+              <Checkbox
+                id="reconsent"
+                checked={agreed}
+                onChange={(event) => setAgreed(event.target.checked)}
+                {...toAgree.field('reconsent', 'reconsent-statement')}
+              />
+              {CONSENT_CHECKBOX_LABEL}
+            </label>
+            <MissingNote need={toAgree} field="reconsent" />
+          </div>
+          <PrimaryButton type="submit" busy={busy}>
             {busy ? 'Saving…' : 'Agree and continue'}
           </PrimaryButton>
           <button type="button" className={secondaryButtonClass} onClick={signOut}>

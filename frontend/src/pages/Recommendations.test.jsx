@@ -438,7 +438,10 @@ describe('"Practise an interview" (UC-04 link; G-c point 7 and acceptance test 2
 
     await screen.findByRole('option', { name: 'Actuary' })
     expect(screen.getByLabelText('Career to practise for')).toHaveValue('')
-    expect(screen.getByRole('button', { name: 'Start practice' })).toBeDisabled()
+    // nothing is chosen, so Start practice says so when pressed and starts nothing (T-03)
+    await user.click(screen.getByRole('button', { name: 'Start practice' }))
+    expect(screen.getByText('Choose a career first.')).toBeInTheDocument()
+    expect(api.calls.some((call) => call.startsWith('POST /api/interviews'))).toBe(false)
   })
 })
 

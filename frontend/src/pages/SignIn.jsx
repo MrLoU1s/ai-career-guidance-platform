@@ -15,7 +15,7 @@ import {
 } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import { deletionDate } from '../components/AccountDeletionPanel.jsx'
-import { buttonClass } from '../components/controls.jsx'
+import { Checkbox, buttonClass, choiceRowClass } from '../components/controls.jsx'
 
 export const RESTORE_ACCOUNT = 'Restore my account'
 export const restoreQuestion = (date) => `This account is due to be deleted on ${date}. Restore it to sign in.`
@@ -128,17 +128,11 @@ export function SignIn() {
           />
           <FieldError id="password-error">{fieldErrors.password}</FieldError>
         </div>
-        <label htmlFor="keep-signed-in" className="flex items-center gap-2 text-text-secondary">
-          <input
-            id="keep-signed-in"
-            type="checkbox"
-            checked={keepSignedIn}
-            onChange={(event) => setKeepSignedIn(event.target.checked)}
-            className="size-4 accent-action"
-          />
+        <label htmlFor="keep-signed-in" className={choiceRowClass}>
+          <Checkbox id="keep-signed-in" checked={keepSignedIn} onChange={(event) => setKeepSignedIn(event.target.checked)} />
           Keep me signed in
         </label>
-        <PrimaryButton type="submit" disabled={busy}>
+        <PrimaryButton type="submit" busy={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
         </PrimaryButton>
         <div className="flex flex-wrap justify-between gap-4">

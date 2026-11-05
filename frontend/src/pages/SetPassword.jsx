@@ -21,6 +21,7 @@ import {
   cardClass,
   inputClass,
 } from '../components/ui.jsx'
+import { IconButton } from '../components/controls.jsx'
 import { describe } from '../errors.js'
 
 export const MISMATCH_MESSAGE = 'The two passwords do not match.'
@@ -156,7 +157,7 @@ export function SetPassword() {
         >
           <FieldError id="confirm-error">{mismatch ? MISMATCH_MESSAGE : null}</FieldError>
         </PasswordField>
-        <PrimaryButton type="submit" disabled={busy || !ready}>
+        <PrimaryButton type="submit" busy={busy} disabled={!ready}>
           {busy ? 'Saving…' : 'Set password'}
         </PrimaryButton>
       </form>
@@ -188,16 +189,15 @@ function PasswordField({ id, label, toggleName, autoComplete, value, onChange, o
           aria-describedby={describedBy}
           className={`${inputClass} pr-12`}
         />
-        <button
-          type="button"
+        {/* the show-password toggle as the contract's icon button (design-system.md §6.1: Eye, EyeOff), its pressed state included */}
+        <IconButton
+          label={shown ? `Hide ${toggleName}` : `Show ${toggleName}`}
+          icon={shown ? EyeOff : Eye}
           onClick={() => setShown((now) => !now)}
-          aria-label={shown ? `Hide ${toggleName}` : `Show ${toggleName}`}
           aria-pressed={shown}
           aria-controls={id}
-          className="absolute inset-y-0 right-0 flex min-h-11 min-w-11 items-center justify-center rounded-r-control text-text-secondary hover:text-text"
-        >
-          {shown ? <EyeOff aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" /> : <Eye aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />}
-        </button>
+          className="absolute top-0 right-0"
+        />
       </div>
       {children}
     </div>

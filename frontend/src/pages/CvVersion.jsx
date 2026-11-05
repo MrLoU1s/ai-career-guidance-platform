@@ -21,6 +21,7 @@ import {
   rowClass,
   secondaryButtonClass,
 } from '../components/ui.jsx'
+import { Checkbox, Radio, Select, choiceRowClass } from '../components/controls.jsx'
 import { describe } from '../errors.js'
 import * as T from '../recordText.js'
 import { EntrySummary } from '../components/EntrySummary.jsx'
@@ -323,14 +324,14 @@ export function CvVersion() {
         </label>
         <label className="flex flex-col gap-1">
           {T.VERSION_JOB}
-          <select className={inputClass} value={jobId} onChange={(e) => setJobId(e.target.value)}>
+          <Select value={jobId} onChange={(e) => setJobId(e.target.value)}>
             <option value="">{T.VERSION_NO_JOB}</option>
             {jobs.map((job) => (
               <option key={job.jobDescriptionId} value={job.jobDescriptionId}>
                 {job.title}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="flex flex-col gap-1">
           {T.PROFILE_LABEL}
@@ -360,8 +361,8 @@ export function CvVersion() {
           const included = chosen.includes(entry.id)
           return (
             <div key={entry.id} className={rowClass}>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={included} onChange={() => toggle(entry.id)} />
+              <label className={choiceRowClass}>
+                <Checkbox checked={included} onChange={() => toggle(entry.id)} />
                 <span>
                   {T.KIND_OPTIONS[entry.kind]}: {entry.title}
                 </span>
@@ -475,17 +476,17 @@ export function CvVersion() {
         </div>
         <fieldset className="flex flex-col gap-2">
           <legend>{T.REFEREES_LABEL}</legend>
-          <label className="flex items-center gap-2">
-            <input
-              type="radio"
+          <label className={choiceRowClass}>
+            <Radio
+              name="referees"
               checked={details.onRequest}
               onChange={() => setDetails((current) => ({ ...current, onRequest: true }))}
             />
             {T.REFEREES_ON_REQUEST}
           </label>
-          <label className="flex items-center gap-2">
-            <input
-              type="radio"
+          <label className={choiceRowClass}>
+            <Radio
+              name="referees"
               checked={!details.onRequest}
               onChange={() => setDetails((current) => ({ ...current, onRequest: false }))}
             />
@@ -522,7 +523,7 @@ export function CvVersion() {
             ))}
         </fieldset>
         <div className="flex flex-wrap gap-2">
-          <PrimaryButton type="button" disabled={downloading} onClick={() => download('pdf')}>
+          <PrimaryButton type="button" busy={downloading} onClick={() => download('pdf')}>
             {downloading ? T.DOWNLOADING : T.DOWNLOAD_PDF}
           </PrimaryButton>
           <button type="button" className={secondaryButtonClass} disabled={downloading} onClick={() => download('docx')}>

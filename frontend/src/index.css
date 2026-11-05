@@ -19,6 +19,8 @@
   --color-action-pressed: #00519f;
   --color-on-action: #ffffff;
   --color-danger: #d70015;
+  /* the red confirming button while pressed, as action-pressed is the blue's (added at 8C.4's primitives layer, §16): white 7.9:1 */
+  --color-danger-pressed: #a8000f;
   --color-edge: #86868b;
   --color-separator: #d2d2d7;
   --color-scrim: rgb(0 0 0 / 0.4);

@@ -28,7 +28,7 @@ import { FACET_DECLINED, FACET_KEEP, FACET_KEPT } from '../interestText.js'
 import { REMEMBERED, REMEMBER_BUTTON, REMEMBER_DECLINED, RULES_IN, RULES_OUT } from '../memoryText.js'
 import { Link } from 'react-router'
 
-import { Button } from './controls.jsx'
+import { Button, LabelChip } from './controls.jsx'
 import { EntrySummary } from './EntrySummary.jsx'
 import { KIND_OPTIONS, STATUS_BUTTON, STATUS_LABELS } from '../recordText.js'
 
@@ -57,7 +57,7 @@ const list = (value) => (Array.isArray(value) ? value.filter((item) => typeof it
 
 const heading = 'text-footnote font-semibold text-text-secondary'
 // A link inside a card: the action colour, with a 44 px target (design-system.md §2.3, §5).
-const cardLink = 'inline-flex min-h-11 items-center self-start text-subhead font-semibold text-action underline-offset-4 hover:underline'
+const cardLink = 'inline-flex min-h-11 items-center self-start text-subhead font-semibold text-action underline-offset-4 hover:underline rounded-control active:bg-fill active:duration-0'
 
 function CardLink({ to, state, children }) {
   return (
@@ -71,9 +71,9 @@ function Chips({ items }) {
   return (
     <ul className="flex flex-wrap gap-2">
       {items.map((item) => (
-        <li key={item} className="max-w-full rounded-full bg-page px-3 py-1 text-subhead text-text-secondary wrap-anywhere">
+        <LabelChip as="li" key={item}>
           {item}
-        </li>
+        </LabelChip>
       ))}
     </ul>
   )

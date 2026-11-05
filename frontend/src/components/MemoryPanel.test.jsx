@@ -8,6 +8,7 @@ import {
   MEMORY_CLEAR,
   MEMORY_CLEAR_CONFIRM,
   MEMORY_OFF_CONFIRM,
+  MEMORY_NEEDS_TEXT,
   MEMORY_SWITCH,
   MEMORY_UNAVAILABLE,
   MEMORY_UNAVAILABLE_KEPT,
@@ -55,7 +56,7 @@ describe('the "What I remember about you" panel (v2 plan 6.9, item 3.5; Decision
     expect(screen.queryByRole('button', { name: 'Edit: Must stay in Kisumu' })).not.toBeInTheDocument()
   })
 
-  it("changes an item's words, and sends nothing for an empty edit", async () => {
+  it("changes an item's words, and for an empty edit says what Save needs and sends nothing (T-03)", async () => {
     const api = open({
       'GET /api/memory': [reply(200, NOTES), reply(200, NOTES)],
       'PUT /api/memory/1': reply(204),
@@ -64,8 +65,12 @@ describe('the "What I remember about you" panel (v2 plan 6.9, item 3.5; Decision
     await userEvent.click(await screen.findByRole('button', { name: 'Edit: I want to work in Mombasa' }))
     const box = screen.getByRole('textbox', { name: 'Change the words' })
     await userEvent.clear(box)
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByText(MEMORY_NEEDS_TEXT)).toBeInTheDocument()
+    expect(box).toHaveFocus()
+    expect(api.count('PUT /api/memory/1')).toBe(0)
     await userEvent.type(box, 'I want to work in Kilifi')
+    expect(screen.queryByText(MEMORY_NEEDS_TEXT)).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(api.count('PUT /api/memory/1')).toBe(1)
@@ -96,13 +101,13 @@ describe('the "What I remember about you" panel (v2 plan 6.9, item 3.5; Decision
       'PUT /api/memory/switch': reply(200, { available: true, enabled: false, notes: [] }),
     })
 
-    await userEvent.click(await screen.findByRole('checkbox', { name: MEMORY_SWITCH }))
+    await userEvent.click(await screen.findByRole('switch', { name: MEMORY_SWITCH }))
     expect(api.count('PUT /api/memory/switch')).toBe(0)
     await userEvent.click(screen.getByRole('button', { name: MEMORY_OFF_CONFIRM }))
 
     expect(api.count('PUT /api/memory/switch')).toBe(1)
     expect(api.bodyOf('PUT /api/memory/switch')).toEqual({ enabled: false })
-    expect(await screen.findByRole('checkbox', { name: MEMORY_SWITCH })).not.toBeChecked()
+    expect(await screen.findByRole('switch', { name: MEMORY_SWITCH })).not.toBeChecked()
   })
 
   it('deletes all notes only after a second press', async () => {
@@ -122,7 +127,7 @@ describe('the "What I remember about you" panel (v2 plan 6.9, item 3.5; Decision
     open({ 'GET /api/memory': reply(200, { available: false, enabled: false, notes: [] }) })
 
     expect(await screen.findByText(MEMORY_UNAVAILABLE)).toBeInTheDocument()
-    expect(screen.queryByRole('checkbox', { name: MEMORY_SWITCH })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: MEMORY_SWITCH })).not.toBeInTheDocument()
   })
 
   it('with memory off on the server, still lists the notes kept before and deletes them (S1)', async () => {
@@ -137,7 +142,7 @@ describe('the "What I remember about you" panel (v2 plan 6.9, item 3.5; Decision
     })
 
     expect(await screen.findByText(`${MEMORY_UNAVAILABLE} ${MEMORY_UNAVAILABLE_KEPT}`)).toBeInTheDocument()
-    expect(screen.queryByRole('checkbox', { name: MEMORY_SWITCH })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: MEMORY_SWITCH })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Delete: I want to work in Mombasa' }))
     await userEvent.click(await screen.findByRole('button', { name: MEMORY_CLEAR }))
     await userEvent.click(screen.getByRole('button', { name: MEMORY_CLEAR_CONFIRM }))

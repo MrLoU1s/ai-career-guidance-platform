@@ -33,6 +33,10 @@ export const deleteJobLabel = (job) => `Delete the job description ${job.title}`
 
 export const SUBMIT = 'Coach my CV'
 export const NEEDS_TARGET = 'Choose a career, a job description, or both.'
+/** Said beside the file control when "Coach my CV" is pressed without a CV (T-03: the button stays enabled and says what it needs). */
+export const NEEDS_FILE = 'Choose your CV file first.'
+/** Said beside the box when "Keep this job description" is pressed with nothing in it (T-03). */
+export const NEEDS_JOB_TEXT = 'Paste the job description first.'
 
 /** The largest file the server reads (cv-coaching.max-bytes, 5 MB). A larger one is never sent. */
 export const MAX_FILE_BYTES = 5 * 1024 * 1024

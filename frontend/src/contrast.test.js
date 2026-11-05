@@ -41,6 +41,8 @@ describe('contrast (design-system.md §2.1)', () => {
     ['on-action', 'action', 'the primary button'],
     ['on-action', 'action-pressed', 'the primary button while pressed'],
     ['on-action', 'danger', 'a destructive confirmation, and a destructive button while pressed'],
+    ['on-action', 'danger-pressed', 'a destructive confirmation while pressed'],
+    ['page', 'action', "a chosen checkbox's tick, a chosen radio's centre"],
     ['on-action', 'text', 'Stop'],
     ['on-action', 'text-secondary', 'Stop while pressed'],
     ['danger', 'page', 'an error, and a destructive action'],

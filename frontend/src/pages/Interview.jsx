@@ -11,6 +11,8 @@ import {
   listJobDescriptions,
   startInterview,
 } from '../api.js'
+import { Button, Checkbox, Radio, Select, choiceRowClass } from '../components/controls.jsx'
+import { MissingNote, useMissing } from '../components/missing.jsx'
 import { ErrorMessage, PrimaryButton, inputClass, rowClass, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import { INCLUDE_PROJECTS, INCLUDE_PROJECTS_HELP } from '../recordText.js'
@@ -31,6 +33,8 @@ import {
   LOADING_CAREERS,
   LOADING_JOBS,
   LOADING_SESSIONS,
+  NEEDS_CAREER,
+  NEEDS_JOB_TEXT,
   NO_CAREERS,
   NO_JOB,
   NO_SESSIONS,
@@ -89,6 +93,9 @@ export function Interview() {
   const [keeping, setKeeping] = useState(false)
   const [starting, setStarting] = useState(false)
   const [alert, setAlert] = useState(null)
+  // what each press needs, said beside its field when pressed without it (T-03)
+  const toStart = useMissing([{ field: 'career', missing: careerId === '', say: NEEDS_CAREER }])
+  const toKeep = useMissing([{ field: 'job-text', missing: jobText.trim() === '', say: NEEDS_JOB_TEXT }])
 
   useEffect(() => {
     if (location.state?.careerId !== undefined) {
@@ -134,7 +141,7 @@ export function Interview() {
   }, [])
 
   async function keepJob() {
-    if (jobText.trim() === '' || keeping) {
+    if (keeping || toKeep.check()) {
       return
     }
     setAlert(null)
@@ -155,7 +162,7 @@ export function Interview() {
 
   async function begin(event) {
     event.preventDefault()
-    if (careerId === '' || starting) {
+    if (starting || toStart.check()) {
       return
     }
     setAlert(null)
@@ -196,12 +203,12 @@ export function Interview() {
             </p>
           )}
           {careers.state === 'ready' && careers.items.length === 0 && <p className="text-text-secondary">{NO_CAREERS}</p>}
-          <select
+          <Select
             id="career"
             value={careerId}
             disabled={starting || careers.state !== 'ready'}
+            {...toStart.field('career')}
             onChange={(event) => setCareerId(event.target.value)}
-            className={inputClass}
           >
             <option value="">{CHOOSE_CAREER}</option>
             {careers.items.map((career) => (
@@ -209,7 +216,8 @@ export function Interview() {
                 {career.title}
               </option>
             ))}
-          </select>
+          </Select>
+          <MissingNote need={toStart} field="career" />
         </div>
 
         <div className="flex flex-col gap-2">
@@ -225,13 +233,12 @@ export function Interview() {
             </p>
           )}
           <ErrorMessage>{jobs.error}</ErrorMessage>
-          <select
+          <Select
             id="job"
             aria-describedby="job-help"
             value={jobId}
             disabled={starting || jobs.state !== 'ready'}
             onChange={(event) => setJobId(event.target.value)}
-            className={inputClass}
           >
             <option value="">{NO_JOB}</option>
             {jobs.items.map((job) => (
@@ -239,7 +246,7 @@ export function Interview() {
                 {jobOption(job)}
               </option>
             ))}
-          </select>
+          </Select>
           {!adding && (
             <button type="button" className={`${secondaryButtonClass} w-fit`} onClick={() => setAdding(true)} disabled={starting}>
               {ADD_JOB}
@@ -259,16 +266,13 @@ export function Interview() {
                 rows={6}
                 value={jobText}
                 onChange={(event) => setJobText(event.target.value)}
+                {...toKeep.field('job-text')}
                 className={`${inputClass} resize-y`}
               />
-              <button
-                type="button"
-                className={`${secondaryButtonClass} w-fit`}
-                onClick={keepJob}
-                disabled={keeping || jobText.trim() === ''}
-              >
+              <MissingNote need={toKeep} field="job-text" />
+              <Button busy={keeping} onClick={keepJob} className="w-fit">
                 {KEEP_JOB}
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -276,29 +280,25 @@ export function Interview() {
         <fieldset className="flex flex-col gap-2" disabled={starting}>
           <legend className="font-semibold">{EXAMPLE_KIND_LABEL}</legend>
           {EXAMPLE_KINDS.map((kind) => (
-            <label key={kind.value} htmlFor={`example-kind-${kind.value || 'none'}`} className="flex min-h-11 items-center gap-2">
-              <input
+            <label key={kind.value} htmlFor={`example-kind-${kind.value || 'none'}`} className={choiceRowClass}>
+              <Radio
                 id={`example-kind-${kind.value || 'none'}`}
-                type="radio"
                 name="example-kind"
                 value={kind.value}
                 checked={exampleKind === kind.value}
                 onChange={() => setExampleKind(kind.value)}
-                className="size-4 shrink-0 accent-action"
               />
               {kind.label}
             </label>
           ))}
         </fieldset>
         {hasProjects && (
-          <label htmlFor="include-projects" className="flex min-h-11 items-start gap-2">
-            <input
+          <label htmlFor="include-projects" className={choiceRowClass}>
+            <Checkbox
               id="include-projects"
-              type="checkbox"
               checked={includeProjects}
               onChange={(event) => setIncludeProjects(event.target.checked)}
               disabled={starting}
-              className="mt-1 size-4 shrink-0 accent-action"
             />
             <span>
               <span className="font-semibold">{INCLUDE_PROJECTS}</span>
@@ -307,7 +307,7 @@ export function Interview() {
           </label>
         )}
         <div>
-          <PrimaryButton type="submit" disabled={careerId === '' || starting}>
+          <PrimaryButton type="submit" busy={starting}>
             {starting ? STARTING : START}
           </PrimaryButton>
         </div>
@@ -360,7 +360,7 @@ export function Interview() {
             <li key={session.interviewSessionId}>
               <Link
                 to={`/interview/${session.interviewSessionId}`}
-                className="block min-h-11 break-words rounded-control px-4 py-2 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill"
+                className="block min-h-11 break-words rounded-control px-4 py-2 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill active:bg-fill active:duration-0"
               >
                 {sessionLabel(session, started.format(new Date(session.createdAt)))}
                 <span className="text-text-secondary"> · {STATUS_TAG[session.status] ?? session.status}</span>
@@ -376,7 +376,7 @@ export function Interview() {
                 <li key={session.conversationId}>
                   <Link
                     to={`/interview/earlier/${session.conversationId}`}
-                    className="block min-h-11 break-words rounded-control px-4 py-2 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill"
+                    className="block min-h-11 break-words rounded-control px-4 py-2 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill active:bg-fill active:duration-0"
                   >
                     {earlierLabel(session, started.format(new Date(session.startedAt)))}
                   </Link>

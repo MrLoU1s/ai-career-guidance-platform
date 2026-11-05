@@ -24,6 +24,8 @@ export const MEMORY_KEEP = 'Keep'
 export const MEMORY_EDIT = 'Edit'
 export const MEMORY_SAVE = 'Save'
 export const MEMORY_EDIT_LABEL = 'Change the words'
+/** Said under the box when Save is pressed with it empty (T-03: Save stays enabled and says what it needs). */
+export const MEMORY_NEEDS_TEXT = 'Write the words first, or cancel.'
 export const MEMORY_CLEAR = 'Delete everything'
 export const MEMORY_CLEAR_WARNING = 'This deletes everything listed here and the summaries used to greet you. It cannot be undone.'
 export const MEMORY_CLEAR_CONFIRM = 'Delete it all'

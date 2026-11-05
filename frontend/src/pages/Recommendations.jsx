@@ -47,7 +47,7 @@ import {
   heading,
   setAsideNow,
 } from '../recommendationsText.js'
-import { buttonClass } from '../components/controls.jsx'
+import { LabelChip, buttonClass } from '../components/controls.jsx'
 
 // FR-04 / UC-04, screen S10 (Figure 4.12). Opening the screen is the request: the server ranks everything the student confirmed,
 // stores the result and sends back the careers in rank order. Each card shows the career's own fields and any route
@@ -381,7 +381,7 @@ function CareerExplanation({ career }) {
   return (
     <div className="flex flex-col gap-2">
       <button type="button" onClick={show} aria-expanded={state.state === 'ready'} aria-controls={regionId}
-        className="min-h-11 self-start py-2 text-left font-semibold text-action underline-offset-4 hover:underline">
+        className="min-h-11 self-start py-2 text-left font-semibold text-action underline-offset-4 hover:underline rounded-control active:bg-fill active:duration-0">
         {WHY_HEADING}
       </button>
       <div id={regionId}>
@@ -433,9 +433,9 @@ function SkillChips({ skills, label }) {
   return (
     <ul aria-label={label} className="flex flex-wrap gap-2">
       {skills.map((skill) => (
-        <li key={skill} className="rounded-full bg-grouped px-4 py-2 text-text in-[.bg-grouped]:bg-page">
+        <LabelChip as="li" key={skill}>
           {skill}
-        </li>
+        </LabelChip>
       ))}
     </ul>
   )
@@ -458,7 +458,7 @@ function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onT
           aria-expanded={isOpen}
           aria-controls={detailsId}
           onClick={() => onToggle(`${prefix}-${position}`)}
-          className="flex w-full flex-col gap-4 rounded-card px-6 py-4 text-left transition-colors duration-(--duration-fast) ease-standard hover:bg-fill"
+          className="flex w-full flex-col gap-4 rounded-card px-6 py-4 text-left transition-colors duration-(--duration-fast) ease-standard hover:bg-fill active:bg-fill active:duration-0"
         >
           {/* A fixed row, so the chevron stays at the right edge however long the title or industry is; the skills sit in the title's
               column, so they line up under it with no indent of their own. */}
@@ -478,9 +478,7 @@ function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onT
               {!isOpen && (
                 <span className="flex flex-wrap gap-2 text-body font-normal">
                   {career.requiredSkills.map((skill) => (
-                    <span key={skill} className="rounded-full bg-page px-4 py-2 text-text">
-                      {skill}
-                    </span>
+                    <LabelChip key={skill}>{skill}</LabelChip>
                   ))}
                 </span>
               )}

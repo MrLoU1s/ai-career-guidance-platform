@@ -10,6 +10,7 @@ import {
   cardClass,
   inputClass,
 } from '../components/ui.jsx'
+import { Checkbox, choiceRowClass } from '../components/controls.jsx'
 import { CONSENT_CHECKBOX_LABEL } from '../consent.js'
 import { ConsentStatement } from '../components/ConsentStatement.jsx'
 import { ResendButton } from '../components/ResendButton.jsx'
@@ -83,23 +84,21 @@ export function CreateAccount() {
         </div>
         <ConsentStatement />
         <div className="flex flex-col gap-2">
-          <label htmlFor="consent" className="flex items-start gap-2">
-            <input
+          <label htmlFor="consent" className={choiceRowClass}>
+            <Checkbox
               id="consent"
-              type="checkbox"
               checked={consent}
               onChange={(event) => setConsent(event.target.checked)}
               aria-invalid={Boolean(fieldErrors.consentAccepted)}
               aria-describedby={
                 fieldErrors.consentAccepted ? 'consent-statement consent-error' : 'consent-statement'
               }
-              className="mt-1 size-4 shrink-0 accent-action"
             />
             {CONSENT_CHECKBOX_LABEL}
           </label>
           <FieldError id="consent-error">{fieldErrors.consentAccepted}</FieldError>
         </div>
-        <PrimaryButton type="submit" disabled={busy}>
+        <PrimaryButton type="submit" busy={busy}>
           {busy ? 'Creating…' : 'Create account'}
         </PrimaryButton>
         <TextLink to="/sign-in">Back to sign in</TextLink>

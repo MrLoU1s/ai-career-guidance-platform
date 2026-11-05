@@ -106,6 +106,29 @@ describe('My record and CV (FR-13)', () => {
     })
   })
 
+  it('keeps an entry once when Keep is pressed twice before the reply (T-25, IX-05)', async () => {
+    const user = userEvent.setup()
+    let answer
+    open('/cv-coaching/record', {
+      'POST /api/record/split': reply(200, {
+        entries: [{ kind: 'skill', title: 'R', organisation: null, start: null, end: null, lines: [], status: null }],
+      }),
+      'POST /api/record/entries': () => new Promise((resolve) => (answer = resolve)),
+    })
+    await user.upload(await screen.findByLabelText('Choose a CV to divide'), new File(['%PDF-1.4'], 'cv.pdf', { type: 'application/pdf' }))
+    await screen.findByText('Entries found in your CV')
+
+    const keep = screen.getByRole('button', { name: 'Keep' })
+    await user.click(keep)
+    expect(keep).toHaveAttribute('aria-busy', 'true')
+    await user.click(keep)
+    expect(api.count('POST /api/record/entries')).toBe(1)
+
+    answer(reply(201, { id: 9, kind: 'skill', title: 'R' }))
+    await screen.findByText('Kept')
+    expect(api.count('POST /api/record/entries')).toBe(1)
+  })
+
   it('shows a story as a filled-in form, saved only on Save, from the story', async () => {
     const user = userEvent.setup()
     let saved = null

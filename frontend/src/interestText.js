@@ -34,6 +34,8 @@ export const NOT_SURE = 'Not sure'
 export const OWN_WORDS_LABEL = 'Or say it in your own words (optional)'
 // Decision 100(c): a chosen answer clears on a second tap.
 export const CLEAR_HINT = 'Tap a chosen answer again to clear it.'
+/** Said under the answers when Next is pressed with none (T-03: Next stays enabled and says what it needs). */
+export const NEEDS_ANSWER = 'Choose an answer, or put it in your own words.'
 export const MAX_OWN_WORDS = 300
 export const FINISH_NOW = 'Finish now'
 export const CONTINUE = 'Continue'
@@ -54,6 +56,10 @@ export const DROPPED = 'Dropped'
 export const SAVE_EDIT = 'Keep this version'
 export const CANCEL_EDIT = 'Cancel'
 export const EDIT_LABEL = 'Your version of this line'
+/** Said under a line being changed when Continue is pressed (T-03). */
+export const FINISH_EDIT_FIRST = 'Keep this version or cancel the change first.'
+/** Said under a line being changed when "Keep this version" is pressed with the box empty (T-03). */
+export const NEEDS_LINE = 'Write the line first, or cancel the change.'
 export const MAX_FACET = 160
 export const STRONG = 'clearly'
 export const MILD = 'a little'

@@ -1,7 +1,7 @@
 import { CircleAlert, Compass } from 'lucide-react'
 import { Link } from 'react-router'
 
-import { buttonClass } from './controls.jsx'
+import { Button, buttonClass, fieldClass } from './controls.jsx'
 
 // Shared pieces, styled only with the contract's tokens (design-system.md §11). Since 8C.4's tokens layer the button styles here are the
 // contract's own (controls.jsx), kept under their old names so that every screen moved with them; the primitives layer gives them the rest
@@ -28,7 +28,7 @@ export function TextLink({ to, children, ...rest }) {
     <Link
       to={to}
       {...rest}
-      className="rounded-control font-semibold text-action underline underline-offset-4 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill"
+      className="rounded-control font-semibold text-action underline underline-offset-4 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill active:bg-fill active:duration-0"
     >
       {children}
     </Link>
@@ -48,11 +48,15 @@ export function Brand() {
 /** The screen's one filled action (design-system.md §7: the primary button), as a style so that a link can wear it too. */
 export const primaryActionClass = buttonClass('primary')
 
-export function PrimaryButton({ children, className = '', ...props }) {
+/**
+ * The primary button, as the Button primitive (controls.jsx) with all its states: `busy` while the screen's request runs, and busy by
+ * itself when its `onClick` returns a promise (T-25). It submits by default, as a native button in a form does.
+ */
+export function PrimaryButton({ type = 'submit', children, ...props }) {
   return (
-    <button className={`${primaryActionClass} ${className}`} {...props}>
+    <Button kind="primary" type={type} {...props}>
       {children}
-    </button>
+    </Button>
   )
 }
 
@@ -103,13 +107,8 @@ export function FieldError({ id, children }) {
   )
 }
 
-/**
- * A text field: white, its edge 3.6:1 against white (a control's boundary needs 3:1), red when in error, at least 44 px tall. It may
- * shrink below its own width beside a button, so that a row of field and button fits at 200 % text (T-27).
- */
-export const inputClass =
-  'min-h-11 w-full min-w-0 rounded-control border border-edge bg-page px-4 py-2 text-text transition-colors duration-(--duration-fast) ' +
-  'ease-standard aria-[invalid=true]:border-danger'
+/** A text field (controls.jsx's `fieldClass`, design-system.md §7), under the name every screen already uses. */
+export const inputClass = fieldClass
 
 /** A quiet action beside a row or a form (design-system.md §7: the secondary button). Never the screen's one main action. */
 export const secondaryButtonClass = buttonClass('secondary')

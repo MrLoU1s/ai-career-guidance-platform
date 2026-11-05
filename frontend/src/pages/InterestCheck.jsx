@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 import { continueAfterInterestCheck, nextInterestQuestion, saveInterestResult } from '../api.js'
+import { Radio } from '../components/controls.jsx'
+import { MissingNote, useMissing } from '../components/missing.jsx'
 import { ErrorMessage, PrimaryButton, inputClass, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import {
@@ -11,6 +13,9 @@ import {
   CANCEL_EDIT,
   CHECK_HEADING,
   CLEAR_HINT,
+  FINISH_EDIT_FIRST,
+  NEEDS_ANSWER,
+  NEEDS_LINE,
   CONTINUE,
   DROP,
   DROPPED,
@@ -113,6 +118,12 @@ export function InterestCheck() {
   }, [phase, pending])
 
   const waiting = busy !== null
+  // what each press needs, said beside its field when pressed without it (T-03)
+  const toAnswer = useMissing([
+    { field: 'choice', missing: picked === null && ownWords.trim() === '', say: NEEDS_ANSWER, focus: 'choice-0' },
+  ])
+  const toContinue = useMissing([{ field: 'sayback-edit', missing: editing !== null, say: FINISH_EDIT_FIRST }])
+  const toKeepLine = useMissing([{ field: 'sayback-line', missing: draft.trim() === '', say: NEEDS_LINE, focus: 'sayback-edit' }])
 
   async function leave(outcome, destination) {
     if (origin.conversationId != null) {
@@ -195,7 +206,7 @@ export function InterestCheck() {
   async function answer(event) {
     event.preventDefault()
     const words = ownWords.trim()
-    if (waiting || (picked === null && words === '')) {
+    if (waiting || toAnswer.check()) {
       return
     }
     const entry = { id: pending.id }
@@ -274,7 +285,7 @@ export function InterestCheck() {
 
   function saveEdit(position) {
     const text = draft.trim()
-    if (text === '' || text.length > MAX_FACET) {
+    if (toKeepLine.check() || text.length > MAX_FACET) {
       return
     }
     setLines((current) =>
@@ -350,7 +361,7 @@ export function InterestCheck() {
           ))}
           {status}
           <div className="flex flex-wrap items-center gap-4">
-            <PrimaryButton type="button" disabled={waiting} onClick={start}>
+            <PrimaryButton type="button" busy={waiting} onClick={start}>
               {START}
             </PrimaryButton>
             {retry}
@@ -371,25 +382,24 @@ export function InterestCheck() {
               <div className="h-2 rounded-full bg-text-secondary" style={{ width: `${(pending.number / pending.of) * 100}%` }} />
             </div>
           </div>
-          <fieldset className="flex flex-col gap-2" disabled={waiting} aria-describedby="clear-hint">
+          <fieldset className="flex flex-col gap-2" disabled={waiting} aria-describedby={toAnswer.field('choice', 'clear-hint')['aria-describedby']}>
             <legend ref={heading} tabIndex={-1} className="mb-4 rounded-card text-title-2">
               {pending.type === 'activity' && <span className="block text-body font-normal text-text-secondary">{ACTIVITY_LEAD}</span>}
               {pending.text}
             </legend>
-            {options.map((option) => (
+            {options.map((option, index) => (
               <label
                 key={String(option.value)}
                 className={`flex min-h-11 cursor-pointer items-center gap-4 rounded-card px-4 py-2 transition-colors duration-(--duration-fast) ease-standard ${
                   picked === option.value ? 'bg-fill font-semibold' : 'bg-grouped active:bg-fill'
                 }`}
               >
-                <input
-                  type="radio"
+                <Radio
+                  id={`choice-${index}`}
                   name="choice"
                   checked={picked === option.value}
                   onChange={() => {}}
                   onClick={() => setPicked((current) => (current === option.value ? null : option.value))}
-                  className="size-4 shrink-0 accent-action"
                 />
                 {option.label}
               </label>
@@ -397,6 +407,7 @@ export function InterestCheck() {
             <p id="clear-hint" className="text-text-secondary">
               {CLEAR_HINT}
             </p>
+            <MissingNote need={toAnswer} field="choice" />
             <label className="mt-2 flex flex-col gap-2">
               <span className="text-text-secondary">{OWN_WORDS_LABEL}</span>
               <textarea
@@ -417,7 +428,7 @@ export function InterestCheck() {
               {FINISH_NOW}
             </button>
             {retry}
-            <PrimaryButton type="submit" disabled={waiting || (picked === null && ownWords.trim() === '')}>
+            <PrimaryButton type="submit" busy={waiting}>
               {NEXT}
             </PrimaryButton>
           </div>
@@ -441,16 +452,27 @@ export function InterestCheck() {
                   className={`flex flex-col gap-2 rounded-card px-4 py-4 ${line.status === 'kept' ? 'bg-fill' : 'bg-grouped'}`}
                 >
                   {editing === position ? (
+                    <>
                     <label className="flex flex-col gap-2">
                       <span className="text-text-secondary">{EDIT_LABEL}</span>
                       <textarea
+                        id="sayback-edit"
                         value={draft}
                         maxLength={MAX_FACET}
                         rows={2}
                         onChange={(event) => setDraft(event.target.value)}
+                        aria-invalid={toContinue.say('sayback-edit') !== null || toKeepLine.say('sayback-line') !== null || undefined}
+                        aria-describedby={
+                          [toContinue.field('sayback-edit')['aria-describedby'], toKeepLine.field('sayback-line')['aria-describedby']]
+                            .filter(Boolean)
+                            .join(' ') || undefined
+                        }
                         className={inputClass}
                       />
                     </label>
+                    <MissingNote need={toKeepLine} field="sayback-line" />
+                    <MissingNote need={toContinue} field="sayback-edit" />
+                    </>
                   ) : (
                     <p className={`font-semibold ${line.status === 'dropped' ? 'text-text-secondary line-through' : ''}`}>
                       {line.text}
@@ -475,12 +497,7 @@ export function InterestCheck() {
                   <div className="flex flex-wrap items-center gap-2">
                     {editing === position ? (
                       <>
-                        <button
-                          type="button"
-                          className={secondaryButtonClass}
-                          disabled={draft.trim() === ''}
-                          onClick={() => saveEdit(position)}
-                        >
+                        <button type="button" className={secondaryButtonClass} onClick={() => saveEdit(position)}>
                           {SAVE_EDIT}
                         </button>
                         <button type="button" className={secondaryButtonClass} onClick={() => setEditing(null)}>
@@ -543,7 +560,7 @@ export function InterestCheck() {
               {BACK}
             </button>
             {(lines !== null || leaning.length > 0) && (
-              <PrimaryButton type="button" disabled={waiting || editing !== null} onClick={() => setPhase('done')}>
+              <PrimaryButton type="button" busy={waiting} onClick={() => !toContinue.check() && setPhase('done')}>
                 {CONTINUE}
               </PrimaryButton>
             )}
@@ -561,7 +578,7 @@ export function InterestCheck() {
             <button type="button" className={secondaryButtonClass} disabled={waiting} onClick={back}>
               {BACK}
             </button>
-            <PrimaryButton type="button" disabled={waiting} onClick={leaveOut}>
+            <PrimaryButton type="button" busy={waiting} onClick={leaveOut}>
               {LEAVE_OUT}
             </PrimaryButton>
           </div>
@@ -578,7 +595,7 @@ export function InterestCheck() {
             <button type="button" className={secondaryButtonClass} disabled={waiting} onClick={() => setPhase('sayback')}>
               {BACK}
             </button>
-            <PrimaryButton type="button" disabled={waiting} onClick={finish}>
+            <PrimaryButton type="button" busy={waiting} onClick={finish}>
               {FINISH}
             </PrimaryButton>
           </div>

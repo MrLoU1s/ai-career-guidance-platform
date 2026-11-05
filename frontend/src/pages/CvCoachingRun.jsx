@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 
 import { addCoachingProject, getCoachingRun, startConversation } from '../api.js'
 import { ADDED_TO_CV, ADD_TO_CV, RECORD_LINK, addedToVersion } from '../recordText.js'
+import { LabelChip } from '../components/controls.jsx'
 import { ErrorMessage, TextLink, noteClass, secondaryButtonClass } from '../components/ui.jsx'
 import {
   ANALYSIS_NOTE,
@@ -309,9 +310,9 @@ function PartBody({ name, part, run }) {
               <p>{CAREER_GAP(part.careerGap.career)}</p>
               <ul className="flex flex-wrap gap-2">
                 {part.careerGap.skills.map((skill) => (
-                  <li key={skill} className="rounded-full bg-grouped px-4 py-2 text-text in-[.bg-grouped]:bg-page">
+                  <LabelChip as="li" key={skill}>
                     {skill}
-                  </li>
+                  </LabelChip>
                 ))}
               </ul>
             </div>

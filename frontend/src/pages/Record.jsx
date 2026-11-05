@@ -23,6 +23,7 @@ import {
   rowClass,
   secondaryButtonClass,
 } from '../components/ui.jsx'
+import { Button, Select } from '../components/controls.jsx'
 import { EntrySummary } from '../components/EntrySummary.jsx'
 import { describe } from '../errors.js'
 import * as T from '../recordText.js'
@@ -112,13 +113,13 @@ function EntryForm({ initial, heading, onSave, onCancel }) {
       <h3 className="text-title-3">{heading}</h3>
       <Field id={`${base}-kind`} label={T.FIELD_KIND}>
         {(props) => (
-          <select {...props} className={inputClass} value={form.kind} onChange={set('kind')}>
+          <Select {...props} value={form.kind} onChange={set('kind')}>
             {Object.entries(T.KIND_OPTIONS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         )}
       </Field>
       <Field id={`${base}-title`} label={T.FIELD_TITLE} help={T.FIELD_TITLE_HELP}>
@@ -154,18 +155,18 @@ function EntryForm({ initial, heading, onSave, onCancel }) {
       {form.kind === 'project' && (
         <Field id={`${base}-status`} label={T.FIELD_STATUS}>
           {(props) => (
-            <select {...props} className={inputClass} value={form.status} onChange={set('status')}>
+            <Select {...props} value={form.status} onChange={set('status')}>
               {Object.entries(T.STATUS_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
         </Field>
       )}
       <div className="flex flex-wrap gap-2">
-        <PrimaryButton type="submit" disabled={saving}>
+        <PrimaryButton type="submit" busy={saving}>
           {saving ? T.SAVING : T.SAVE}
         </PrimaryButton>
         {onCancel && (
@@ -360,9 +361,8 @@ export function Record() {
                   <p>{T.KEPT}</p>
                 ) : keptProposed[index] === 'skipped' ? null : (
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className={secondaryButtonClass} onClick={() => keepProposed(index)}>
-                      {T.KEEP}
-                    </button>
+                    {/* busy from the press until the reply, so a double tap keeps the entry once (T-25, IX-05) */}
+                    <Button onClick={() => keepProposed(index)}>{T.KEEP}</Button>
                     <button
                       type="button"
                       className={secondaryButtonClass}
@@ -423,8 +423,7 @@ export function Record() {
                     {entry.kind === 'project' && (
                       <label className="flex flex-col gap-1 text-subhead">
                         {T.FIELD_STATUS}
-                        <select
-                          className={inputClass}
+                        <Select
                           value={entry.status}
                           onChange={(event) => changeStatus(entry, event.target.value)}
                         >
@@ -433,7 +432,7 @@ export function Record() {
                               {label}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </label>
                     )}
                     <div className="flex flex-wrap gap-2">
@@ -509,14 +508,14 @@ export function Record() {
           </label>
           <label className="flex flex-col gap-1">
             {T.VERSION_JOB}
-            <select className={inputClass} value={versionJob} onChange={(e) => setVersionJob(e.target.value)}>
+            <Select value={versionJob} onChange={(e) => setVersionJob(e.target.value)}>
               <option value="">{T.VERSION_NO_JOB}</option>
               {jobs.map((job) => (
                 <option key={job.jobDescriptionId} value={job.jobDescriptionId}>
                   {job.title}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <PrimaryButton type="submit" className="self-start">
             {T.MAKE_VERSION}

@@ -65,7 +65,7 @@ export function Sources() {
       <button
         type="button"
         onClick={back}
-        className="self-start rounded-control font-semibold text-text underline underline-offset-4 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill"
+        className="self-start rounded-control font-semibold text-text underline underline-offset-4 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill active:bg-fill active:duration-0"
       >
         Back
       </button>

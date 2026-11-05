@@ -11,6 +11,8 @@ import {
   startCoaching,
   uploadJobDescription,
 } from '../api.js'
+import { Button, Radio, Select, choiceRowClass } from '../components/controls.jsx'
+import { MissingNote, useMissing } from '../components/missing.jsx'
 import { ErrorMessage, PrimaryButton, TextLink, inputClass, secondaryButtonClass } from '../components/ui.jsx'
 import {
   CAREER_HELP,
@@ -30,6 +32,8 @@ import {
   LOADING_JOBS,
   LOADING_PAST_RUNS,
   MAX_FILE_BYTES,
+  NEEDS_FILE,
+  NEEDS_JOB_TEXT,
   NEEDS_TARGET,
   NO_FILE,
   NO_JOB,
@@ -73,6 +77,12 @@ export function CvCoaching() {
   const [starting, setStarting] = useState(false)
   const fileInput = useRef(null)
   const jobFileInput = useRef(null)
+  // what each press needs, said beside its field when pressed without it (T-03)
+  const toStart = useMissing([
+    { field: 'cv-file', missing: file === null, say: NEEDS_FILE },
+    { field: 'cv-career', missing: careerId === '' && jobId === '', say: NEEDS_TARGET },
+  ])
+  const toKeep = useMissing([{ field: 'job-text', missing: jobText.trim() === '', say: NEEDS_JOB_TEXT }])
 
   useEffect(() => {
     if (location.state?.careerId !== undefined) {
@@ -112,6 +122,9 @@ export function CvCoaching() {
   }
 
   async function keepPasted() {
+    if (toKeep.check()) {
+      return
+    }
     setJobError(null)
     setKeeping(true)
     try {
@@ -159,16 +172,12 @@ export function CvCoaching() {
 
   async function onSubmit(event) {
     event.preventDefault()
-    if (file === null || starting) {
+    if (starting || toStart.check()) {
       return
     }
     // A file the server would refuse is not sent at all (the same 5 MB, the server's own words). The file stays chosen.
     if (file.size > MAX_FILE_BYTES) {
       setFailure(TOO_LARGE)
-      return
-    }
-    if (careerId === '' && jobId === '') {
-      setFailure(NEEDS_TARGET)
       return
     }
     setFailure(null)
@@ -206,7 +215,7 @@ export function CvCoaching() {
             id="cv-file"
             type="file"
             accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            aria-describedby="cv-file-help"
+            {...toStart.field('cv-file', 'cv-file-help')}
             disabled={starting}
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             className="peer sr-only"
@@ -224,6 +233,7 @@ export function CvCoaching() {
               {file === null ? NO_FILE : `${file.name} · ${formatSize(file.size)}`}
             </span>
           </div>
+          <MissingNote need={toStart} field="cv-file" />
           <p id="cv-file-help" className="text-text-secondary">
             {FILE_HELP}
           </p>
@@ -233,13 +243,12 @@ export function CvCoaching() {
           <label htmlFor="cv-career" className="font-semibold">
             {CAREER_LABEL}
           </label>
-          <select
+          <Select
             id="cv-career"
             value={careerId}
             disabled={starting || careers.state === 'loading'}
-            aria-describedby="cv-career-help"
+            {...toStart.field('cv-career', 'cv-career-help')}
             onChange={(event) => setCareerId(event.target.value)}
-            className={inputClass}
           >
             <option value="">{NO_TARGET_CAREER}</option>
             {careers.items.map((career) => (
@@ -247,7 +256,8 @@ export function CvCoaching() {
                 {career.title}
               </option>
             ))}
-          </select>
+          </Select>
+          <MissingNote need={toStart} field="cv-career" />
           {careers.state === 'loading' && (
             <p role="status" className="text-text-secondary">
               {LOADING_CAREERS}
@@ -270,16 +280,15 @@ export function CvCoaching() {
           {jobs.state === 'failed' && <ErrorMessage>{jobs.error}</ErrorMessage>}
           <ul className="flex flex-col gap-2">
             <li>
-              <label className="flex min-h-11 items-center gap-2">
-                <input type="radio" name="job" value="" checked={jobId === ''} onChange={() => setJobId('')} />
+              <label className={choiceRowClass}>
+                <Radio name="job" value="" checked={jobId === ''} onChange={() => setJobId('')} />
                 {NO_JOB}
               </label>
             </li>
             {jobs.items.map((job) => (
               <li key={job.jobDescriptionId} className="flex flex-wrap items-center justify-between gap-2">
-                <label className="flex min-h-11 min-w-0 items-center gap-2 break-words">
-                  <input
-                    type="radio"
+                <label className={choiceRowClass}>
+                  <Radio
                     name="job"
                     value={job.jobDescriptionId}
                     checked={jobId === String(job.jobDescriptionId)}
@@ -319,17 +328,14 @@ export function CvCoaching() {
               rows={6}
               value={jobText}
               onChange={(event) => setJobText(event.target.value)}
+              {...toKeep.field('job-text')}
               className={inputClass}
             />
+            <MissingNote need={toKeep} field="job-text" />
             <div className="flex flex-wrap gap-4">
-              <button
-                type="button"
-                disabled={keeping || jobText.trim() === ''}
-                onClick={keepPasted}
-                className={`${secondaryButtonClass} min-h-11`}
-              >
+              <Button busy={keeping} onClick={keepPasted}>
                 {KEEP_JOB}
-              </button>
+              </Button>
               <input
                 ref={jobFileInput}
                 id="job-file"
@@ -352,7 +358,7 @@ export function CvCoaching() {
         </fieldset>
 
         <div>
-          <PrimaryButton type="submit" disabled={file === null || starting}>
+          <PrimaryButton type="submit" busy={starting}>
             {SUBMIT}
           </PrimaryButton>
         </div>

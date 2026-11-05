@@ -16,6 +16,7 @@ import {
   MEMORY_INTRO,
   MEMORY_KEEP,
   MEMORY_LOADING,
+  MEMORY_NEEDS_TEXT,
   MEMORY_OFF_CONFIRM,
   MEMORY_OFF_EMPTY,
   MEMORY_OFF_WARNING,
@@ -31,6 +32,8 @@ import {
   sourceLabel,
 } from '../memoryText.js'
 import { ErrorMessage, destructiveButtonClass, inputClass, secondaryButtonClass } from './ui.jsx'
+import { Button, Switch } from './controls.jsx'
+import { MissingNote, useMissing } from './missing.jsx'
 
 /**
  * "What I remember about you" (v2 plan 6.9, item 3.5; Decision 93), on the Profile screen and linked from the chat as
@@ -48,6 +51,9 @@ export function MemoryPanel() {
   const [editing, setEditing] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  // Save on a changed note says what it needs when pressed with the box empty (T-03)
+  const editField = `memory-edit-${editing?.id}`
+  const toSave = useMissing([{ field: editField, missing: editing !== null && editing.text.trim() === '', say: MEMORY_NEEDS_TEXT }])
 
   const load = useCallback(() => {
     getMemory()
@@ -109,6 +115,9 @@ export function MemoryPanel() {
             className="flex flex-col gap-2"
             onSubmit={(event) => {
               event.preventDefault()
+              if (busy || toSave.check()) {
+                return
+              }
               act(() => editNote(note.id, editing.text))
             }}
           >
@@ -121,12 +130,14 @@ export function MemoryPanel() {
               maxLength={400}
               rows={2}
               onChange={(event) => setEditing({ id: note.id, text: event.target.value })}
+              {...toSave.field(editField)}
               className={inputClass}
             />
+            <MissingNote need={toSave} field={editField} />
             <div className="flex flex-wrap gap-2">
-              <button type="submit" disabled={busy || editing.text.trim() === ''} className={secondaryButtonClass}>
+              <Button type="submit" busy={busy}>
                 {MEMORY_SAVE}
-              </button>
+              </Button>
               <button type="button" disabled={busy} onClick={() => setEditing(null)} className={secondaryButtonClass}>
                 {MEMORY_CANCEL}
               </button>
@@ -161,7 +172,7 @@ export function MemoryPanel() {
               disabled={busy}
               aria-label={`${MEMORY_DELETE}: ${note.content}`}
               onClick={() => act(() => deleteNote(note.id))}
-              className={secondaryButtonClass}
+              className={destructiveButtonClass}
             >
               {MEMORY_DELETE}
             </button>
@@ -196,17 +207,9 @@ export function MemoryPanel() {
       {memory.state === 'ready' && (
         <>
           {memory.available && (
-            <label htmlFor="memory-switch" className="flex items-start gap-2 font-semibold">
-              <input
-                id="memory-switch"
-                type="checkbox"
-                checked={memory.enabled}
-                disabled={busy}
-                onChange={(event) => toggle(event.target.checked)}
-                className="mt-1 size-4 shrink-0 accent-action"
-              />
+            <Switch id="memory-switch" checked={memory.enabled} disabled={busy} onChange={toggle} className="font-semibold">
               {MEMORY_SWITCH}
-            </label>
+            </Switch>
           )}
           {memory.available && confirming === 'off' && (
             <div className="flex flex-wrap items-center gap-2">

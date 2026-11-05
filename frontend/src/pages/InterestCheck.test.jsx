@@ -8,6 +8,7 @@ import { saveSession } from '../auth/session.js'
 import {
   ACTIVITY_LEAD,
   CLEAR_HINT,
+  NEEDS_ANSWER,
   FLAT,
   INTRO_PARAGRAPHS,
   LEANING_HEADING,
@@ -129,12 +130,16 @@ describe('the interest check screen: the questions (Decision 102, R-5)', () => {
     const radios = screen.getAllByRole('radio')
     expect(radios.map((radio) => radio.closest('label').textContent)).toEqual([...QUESTIONS[0].choices, 'Not sure'])
     expect(screen.getByText(CLEAR_HINT)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
-    await choose('Going through figures')
+    // T-03: Next stays enabled; pressed with no answer it says so under the answers, moves focus to the first, and sends nothing
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled()
+    await press('Next')
+    expect(screen.getByText(NEEDS_ANSWER)).toBeInTheDocument()
+    expect(screen.getAllByRole('radio')[0]).toHaveFocus()
+    expect(api.count('POST /api/interests/next')).toBe(1)
+    await choose('Going through figures')
+    expect(screen.queryByText(NEEDS_ANSWER)).toBeNull()
     await choose('Going through figures')
     expect(screen.getByRole('radio', { name: 'Going through figures' })).not.toBeChecked()
-    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
     expect(sentTo(0)).toEqual({ asked: [], finish: false })
   })
 

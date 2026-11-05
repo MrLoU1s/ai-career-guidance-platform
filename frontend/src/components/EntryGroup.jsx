@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { X } from 'lucide-react'
 
-import { buttonClass } from './controls.jsx'
+import { LabelChip, buttonClass } from './controls.jsx'
 import { FieldError, inputClass } from './ui.jsx'
 
 /** A short look at an entry, so an error can say which one it is about without repeating a long text. */
@@ -44,22 +43,15 @@ export function EntryGroup({ id, title, entries, onChange, addLabel, hint, error
       {entries.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {entries.map((entry, index) => (
-            <li
+            <LabelChip
+              as="li"
               key={`${index}-${entry}`}
-              className={`flex items-center gap-2 rounded-full bg-page py-1 pr-2 pl-4 ${
-                entryErrors?.[index] ? 'border border-danger' : ''
-              }`}
+              error={Boolean(entryErrors?.[index])}
+              removeLabel={`Remove ${entry}`}
+              onRemove={() => onChange(entries.filter((_, i) => i !== index))}
             >
-              <span className="break-all">{entry}</span>
-              <button
-                type="button"
-                aria-label={`Remove ${entry}`}
-                onClick={() => onChange(entries.filter((_, i) => i !== index))}
-                className="rounded-control p-1 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill"
-              >
-                <X aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
-              </button>
-            </li>
+              {entry}
+            </LabelChip>
           ))}
         </ul>
       )}

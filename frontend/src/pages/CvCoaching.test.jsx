@@ -40,6 +40,36 @@ afterEach(() => {
 const cvFile = () => new File(['%PDF-1.4 a CV'], 'my-cv.pdf', { type: 'application/pdf' })
 
 describe('CV coaching: starting a run (Decision 98)', () => {
+  it('keeps "Coach my CV" enabled and, pressed with no CV, says so beside the file and sends nothing (T-03)', async () => {
+    const user = userEvent.setup()
+    open('/cv-coaching', { 'GET /api/job-descriptions': reply(200, []) })
+    await screen.findByRole('option', { name: 'Actuary' })
+
+    const submit = screen.getByRole('button', { name: text.SUBMIT })
+    expect(submit).toBeEnabled()
+    await user.click(submit)
+
+    expect(screen.getByText(text.NEEDS_FILE)).toBeInTheDocument()
+    expect(screen.getByLabelText(text.FILE_LABEL)).toHaveFocus()
+    expect(screen.getByLabelText(text.FILE_LABEL)).toHaveAttribute('aria-invalid', 'true')
+    expect(api.calls.filter((c) => c.startsWith('POST'))).toEqual([])
+
+    await user.upload(screen.getByLabelText(text.FILE_LABEL), cvFile())
+    expect(screen.queryByText(text.NEEDS_FILE)).not.toBeInTheDocument()
+  })
+
+  it('keeps "Keep this job description" enabled and, pressed with an empty box, says so beside it (T-03)', async () => {
+    const user = userEvent.setup()
+    open('/cv-coaching', { 'GET /api/job-descriptions': reply(200, []) })
+    await screen.findByRole('option', { name: 'Actuary' })
+
+    await user.click(screen.getByRole('button', { name: text.KEEP_JOB }))
+
+    expect(screen.getByText(text.NEEDS_JOB_TEXT)).toBeInTheDocument()
+    expect(screen.getByLabelText(text.JOB_TEXT_LABEL)).toHaveFocus()
+    expect(api.calls.filter((c) => c.startsWith('POST'))).toEqual([])
+  })
+
   it('needs a career or a job description, and says so without sending anything', async () => {
     const user = userEvent.setup()
     open('/cv-coaching', { 'GET /api/job-descriptions': reply(200, []) })
