@@ -9,7 +9,7 @@ import { AUTOSAVE_MS } from './drafts.js'
 import { ASPIRATION_AUTOSAVE } from './aspiration.js'
 import { notifyAttention, pollAfter, resetAttention, useAttention } from './attention.js'
 import { returnPath, saveSession } from './auth/session.js'
-import { HISTORY_BUTTON, HISTORY_COLUMN, keyboardStops, moveInOrder } from './chat/keyboardOrder.js'
+import { HISTORY_BUTTON, keyboardStops, moveInOrder } from './chat/keyboardOrder.js'
 import { Disclosure } from './components/Disclosure.jsx'
 import { focusables } from './components/modal.js'
 import { Sheet } from './components/Sheet.jsx'
@@ -360,10 +360,6 @@ describe('the keyboard (T-24)', () => {
     return (
       <div>
         <button id={HISTORY_BUTTON}>history</button>
-        <aside id={HISTORY_COLUMN}>
-          <a href="#one">one</a>
-          <a href="#two">two</a>
-        </aside>
         <ul>
           <li data-turn="answer">
             <button>older copy</button>
@@ -387,7 +383,7 @@ describe('the keyboard (T-24)', () => {
     const user = userEvent.setup()
     render(<Page />)
     const bar = document.getElementById('bar')
-    const onKeyDown = (event) => moveInOrder(event, keyboardStops({ composer: bar, columnShown: true }))
+    const onKeyDown = (event) => moveInOrder(event, keyboardStops({ composer: bar }))
     document.addEventListener('keydown', onKeyDown)
     try {
       screen.getByRole('button', { name: 'send' }).focus()
@@ -396,7 +392,7 @@ describe('the keyboard (T-24)', () => {
       await user.tab()
       expect(screen.getByRole('button', { name: 'regenerate' })).toHaveFocus()
       await user.tab()
-      // a phone and a laptop with the column hidden reach the history by its button; here the window is not wide, so it is the button
+      // the history is reached by the button that opens it (a drawer at every width, design-system.md §23)
       expect(screen.getByRole('button', { name: 'history' })).toHaveFocus()
       await user.tab({ shift: true })
       expect(screen.getByRole('button', { name: 'regenerate' })).toHaveFocus()
@@ -411,7 +407,7 @@ describe('the keyboard (T-24)', () => {
   it('leaves out a stop with nothing to reach', () => {
     render(<Page withAnswer={false} />)
     document.querySelectorAll('[data-turn="answer"]').forEach((turn) => turn.remove())
-    const stops = keyboardStops({ composer: document.getElementById('bar'), columnShown: false })
+    const stops = keyboardStops({ composer: document.getElementById('bar') })
     expect(stops).toHaveLength(2)
   })
 })

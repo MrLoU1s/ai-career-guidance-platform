@@ -123,11 +123,14 @@ describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
     expect(api.count('POST /api/recommendations')).toBe(1)
   })
 
-  it('has the filled Edit profile link to the profile, the way back for UC-04', async () => {
+  it('has a quiet Edit profile link to the profile, the way back for UC-04: a tonal pill, not the one filled button (Decision 125)', async () => {
     open(ranked())
     const link = await screen.findByRole('link', { name: EDIT_PROFILE })
     expect(link).toHaveAttribute('href', '/profile')
-    expect(link.className).toContain('bg-action')
+    expect(link.className).toContain('bg-grouped')
+    expect(link.className).toContain('rounded-full')
+    expect(link.className).not.toContain('bg-action')
+    expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('shows what sets a career apart: its knowledge areas, work activities and tools (Decision 98, D2)', async () => {

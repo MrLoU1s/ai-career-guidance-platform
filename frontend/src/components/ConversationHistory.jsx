@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react'
-import { Search } from 'lucide-react'
+import { Search, SquarePen } from 'lucide-react'
 import { Link } from 'react-router'
 
 import {
@@ -8,6 +8,7 @@ import {
   HISTORY_MATCHES,
   HISTORY_SEARCH,
   HISTORY_TITLE,
+  NEW_CONVERSATION,
   NO_CONVERSATIONS,
   RENAME,
   DELETE_CONVERSATION,
@@ -41,8 +42,8 @@ const same = (a, b) => String(a ?? '') === String(b ?? '')
  * The student's conversations (T-29, G-12; design-system.md §18): a search over the titles, then Today, Yesterday, Earlier this week and
  * one group for each month, newest first. Each row is a 44 px link to its conversation and a More menu of its own (Rename, Delete): the
  * menu acts on that row's conversation, not on the open one. Searching matches without case or accents and replaces the groups with one
- * list of matches. The same content fills the column beside the conversation from 1024 px and the drawer on a phone (`headingId` names
- * the heading focus returns to when a row has gone; `heading` is false in the drawer, whose own title says it).
+ * list of matches. It fills the drawer (design-system.md §23), under its own title, with "New conversation" first: the bar has the same
+ * action as an icon, and here it has words as well (`heading` is false in the drawer, whose own title says it).
  *
  * @param list `{ state, items, error }` as the screen loaded it
  * @param onNavigate called when a link is pressed (the drawer closes)
@@ -96,7 +97,18 @@ export function ConversationHistory({ list, activeId, heading = true, headingId,
   }
 
   return (
-    <div className="flex flex-col gap-4 p-4 lg:p-0">
+    <div className="flex flex-col gap-4 p-4">
+      <Link
+        to="/assistant"
+        onClick={() => {
+          onNavigate?.()
+          setTimeout(() => document.getElementById('question')?.focus(), 0)
+        }}
+        className="flex min-h-11 items-center gap-3 rounded-control bg-grouped px-3 py-2 font-semibold transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0"
+      >
+        <SquarePen aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0" />
+        {NEW_CONVERSATION}
+      </Link>
       {heading && (
         <h2 id={headingId} tabIndex={-1} className="text-headline">
           {HISTORY_TITLE}

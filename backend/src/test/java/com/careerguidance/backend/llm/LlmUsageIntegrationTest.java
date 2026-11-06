@@ -171,13 +171,15 @@ class LlmUsageIntegrationTest {
 
         mvc.perform(get("/api/account/consent").header(HttpHeaders.AUTHORIZATION, bearer(amara)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(User.CONSENT_VERSION))
-                .andExpect(jsonPath("$.agreed").value(false));
+                .andExpect(jsonPath("$.agreed").value(false))
+                // which version the account last agreed to, so the screen can say what changed since (Decision 126)
+                .andExpect(jsonPath("$.agreedVersion").value(1));
 
         mvc.perform(post("/api/account/consent").header(HttpHeaders.AUTHORIZATION, bearer(amara))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"accepted\": true}")).andExpect(status().isNoContent());
 
         mvc.perform(get("/api/account/consent").header(HttpHeaders.AUTHORIZATION, bearer(amara)))
-                .andExpect(jsonPath("$.agreed").value(true));
+                .andExpect(jsonPath("$.agreed").value(true)).andExpect(jsonPath("$.agreedVersion").value(User.CONSENT_VERSION));
         assertThat(jdbc.queryForObject("SELECT consented_at > now() - interval '1 minute' FROM users WHERE user_id = ?", Boolean.class,
                 amara.getId())).isTrue();
         assertThatCode(() -> gate.require(amara.getId())).doesNotThrowAnyException();

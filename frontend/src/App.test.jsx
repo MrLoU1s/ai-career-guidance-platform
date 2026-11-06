@@ -206,6 +206,8 @@ describe('the navigation (T-01; design-system.md §5 and §19)', () => {
     await assistantHeading()
     expect(document.title).toBe('Assistant · Career Guidance')
     await act(async () => {})
+    // the history is a drawer: opened from the menu button, a conversation in it is a link
+    await userEvent.click(await screen.findByRole('button', { name: 'Open your conversations' }))
     await userEvent.click(await screen.findByRole('link', { name: 'Choosing a career' }))
     await waitFor(() => expect(document.title).toBe('Choosing a career · Career Guidance'))
   })

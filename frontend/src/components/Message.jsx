@@ -8,6 +8,7 @@ import {
   Copy,
   CornerDownRight,
   Globe,
+  MessageCircle,
   Pencil,
   RotateCcw,
   Square,
@@ -164,7 +165,7 @@ function CopyAnswer({ content }) {
 /** The band where the server's own "From the web" line stands (Decision 92; design-system.md §8.2, item 1). */
 function WebBand() {
   return (
-    <div className="flex items-start gap-3 rounded-card bg-grouped px-4 py-3">
+    <div className="flex items-start gap-3 rounded-card bg-page px-4 py-3">
       <Globe aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0 text-text-secondary" />
       <p className="flex flex-col">
         <span className="text-subhead font-semibold">{WEB_BAND}</span>
@@ -181,7 +182,7 @@ function Marker({ label, children, onOpen }) {
       type="button"
       aria-label={label}
       onClick={onOpen}
-      className="relative ml-1 inline-flex min-w-6 items-center justify-center rounded-full bg-grouped px-1 align-baseline text-footnote font-semibold text-action after:absolute after:-inset-3 after:content-[''] active:bg-fill"
+      className="relative ml-1 inline-flex min-w-6 items-center justify-center rounded-full bg-page px-1 align-baseline text-footnote font-semibold text-action after:absolute after:-inset-x-3 after:-inset-y-4 after:content-[''] active:bg-fill"
     >
       {children}
     </button>
@@ -484,9 +485,9 @@ export function FailedTurn({ question = null, message, onRetry, disabled = false
 }
 
 /**
- * One turn of a conversation (Figure 4.11; design-system.md §8). The student's turn is a compact bubble on the right with Edit and its
- * versions under it. The assistant's turn sits on the page at the reading measure, with no bubble: the status line before its first word,
- * its words (the web band where the server's "From the web" line stands), its cards, its sources as chips that open a sheet, its state
+ * One turn of a conversation (Figure 4.11; design-system.md §8 and §23). The student's turn is a bubble on the right (`fill`) with Edit and
+ * its versions under it. The assistant's turn is the assistant's mark and a bubble on the left (`grouped`) holding its words: the status line
+ * before its first word and the web band where the server's "From the web" line stands are inside it; under it, on the page, its cards, its sources as chips that open a sheet, its state
  * ("Stopped", or "Connection lost. Trying again…"), then the action row (versions, Copy, Regenerate, the two ratings), the follow-up
  * questions as rows and the next steps as buttons, the last two under the latest answer only (K-04). While an answer is written
  * (`pending`) it is drawn in its final style and colour, the markers are held back until the stored message knows where they point, and
@@ -554,7 +555,7 @@ export function Message({
               }}
             />
           ) : (
-            <p className="rounded-card bg-grouped px-4 py-3 text-body whitespace-pre-line break-words">{content}</p>
+            <p className="rounded-bubble rounded-br-control bg-fill px-4 py-3 text-body whitespace-pre-line break-words">{content}</p>
           )}
         </article>
         {!editing && (canEdit || arrows) && (
@@ -655,13 +656,23 @@ export function Message({
   const working = pending && shown === ''
 
   return (
-    <li data-turn="answer" className="flex scroll-mt-12">
+    <li data-turn="answer" className="flex scroll-mt-12 flex-col gap-1 md:flex-row md:gap-2">
+      {/* the assistant's mark: the Assistant tab's own icon in a disc, above the bubble on a phone (where its width is the reader's) and beside it from
+          768 px, so a reader sees who is speaking and never takes it for a person */}
+      <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-text text-on-action md:mt-1">
+        <MessageCircle strokeWidth={1.75} className="size-4" />
+      </span>
       <article aria-labelledby={labelId} className="flex w-full max-w-reading min-w-0 flex-col gap-4 text-reading">
         <h3 id={labelId} className="sr-only">
           {ASSISTANT_SAID}
         </h3>
-        {working && !recovering && <StatusLine>{STEP_COPY[step] ?? PROGRESS}</StatusLine>}
-        <AnswerBody content={shown} {...markerProps} />
+        {(shown !== '' || (working && !recovering)) && (
+          // the words are in a bubble of their own; what hangs from them (cards, sources, actions, next steps) stands under it
+          <div className="flex flex-col gap-4 rounded-bubble rounded-bl-control bg-grouped px-4 py-3">
+            {working && !recovering && <StatusLine>{STEP_COPY[step] ?? PROGRESS}</StatusLine>}
+            <AnswerBody content={shown} {...markerProps} />
+          </div>
+        )}
         {!pending && <Cards cards={cards} onConfirm={onConfirm} />}
         {linked && <SourcesRow messageId={messageId} retrievedFrom={retrievedFrom} webSources={webSources} onOpen={setSheet} />}
         {/* the sources row's line is kept while the answer is written, when the assistant has searched the knowledge base (T-06) */}

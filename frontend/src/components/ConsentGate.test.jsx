@@ -7,6 +7,7 @@ import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
 import { CONSENT_CHECKBOX_LABEL, CONSENT_NEEDED, CONSENT_SECTIONS } from '../consent.js'
 import { reply, stubApi } from '../test/helpers.js'
+import { CONSENT_CHANGES, changesSince } from '../consentChanges.js'
 import { RECONSENT_TITLE } from './ConsentGate.jsx'
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
@@ -50,6 +51,22 @@ describe('the re-consent screen (Decision 90; v2 plan 6.3)', () => {
     expect(screen.queryByText('Before you create an account')).not.toBeInTheDocument()
   })
 
+  it('says what changed since the version the account last agreed to, one sentence for each version it missed (Decision 126)', async () => {
+    open({ 'GET /api/account/consent': reply(200, { version: 7, agreed: false, agreedVersion: 5 }) })
+
+    const changed = (await screen.findByRole('heading', { level: 2, name: 'What has changed' })).closest('section')
+    const sentences = [...changed.querySelectorAll('li')].map((item) => item.textContent)
+    expect(sentences).toEqual([CONSENT_CHANGES[6], CONSENT_CHANGES[7]])
+  })
+
+  it('says only the newest change, in a paragraph, when the server does not say which version the account agreed to', async () => {
+    open({ 'GET /api/account/consent': reply(200, { version: 7, agreed: false }) })
+
+    const changed = (await screen.findByRole('heading', { level: 2, name: 'What has changed' })).closest('section')
+    expect(changed.querySelectorAll('li')).toHaveLength(0)
+    expect(changed).toHaveTextContent(CONSENT_CHANGES[7])
+  })
+
   it('keeps "Agree and continue" enabled and, pressed with the box unticked, says so under it and records nothing (T-03)', async () => {
     open({ 'GET /api/account/consent': reply(200, { version: 2, agreed: false }) })
     await screen.findByRole('heading', { name: RECONSENT_TITLE })
@@ -89,5 +106,20 @@ describe('the re-consent screen (Decision 90; v2 plan 6.3)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Sign out instead' }))
 
     expect(api.count('POST /api/account/consent')).toBe(0)
+  })
+})
+
+describe('changesSince (Decision 126)', () => {
+  it('lists the versions after the one agreed to, up to the current one, oldest first', () => {
+    expect(changesSince(1, 7)).toEqual([2, 3, 4, 5, 6, 7].map((version) => CONSENT_CHANGES[version]))
+    expect(changesSince(6, 7)).toEqual([CONSENT_CHANGES[7]])
+  })
+
+  it('names a version that has no sentence of its own with a general one, never with nothing', () => {
+    expect(changesSince(7, 8)).toEqual(['The statement has changed. The full statement is below.'])
+  })
+
+  it('has a sentence for every version the platform has had since 2', () => {
+    expect(Object.keys(CONSENT_CHANGES).map(Number)).toEqual([2, 3, 4, 5, 6, 7])
   })
 })

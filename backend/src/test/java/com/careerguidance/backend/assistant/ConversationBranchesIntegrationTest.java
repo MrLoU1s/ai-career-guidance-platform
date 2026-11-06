@@ -347,6 +347,21 @@ class ConversationBranchesIntegrationTest {
         assertThat(listTitle(amara)).isEqualTo("Setting up my profile");
     }
 
+    @Test
+    void aConversationWithNoMessageIsNotListedUntilAQuestionIsAskedInIt() throws Exception {
+        long empty = start(amara);
+        assertThat(listSize(amara)).isZero();
+        // it is still the student's: the question can be asked in it, and then it is listed
+        ask(amara, empty, "What goes in a CV?");
+        assertThat(listSize(amara)).isEqualTo(1);
+        start(amara);
+        assertThat(listSize(amara)).isEqualTo(1);
+        // a flow's conversation begins with the assistant's first message, so it is listed at once
+        mvc.perform(post("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"flow\": \"onboarding\"}")).andExpect(status().isCreated());
+        assertThat(listSize(amara)).isEqualTo(2);
+    }
+
     // ---- authorisation ----------------------------------------------------------------------------------------------------------
 
     @Test
@@ -411,6 +426,11 @@ class ConversationBranchesIntegrationTest {
 
     private long messageId(String token, long conversation, int position) throws Exception {
         return ((Number) JsonPath.read(messages(token, conversation), "$[" + position + "].messageId")).longValue();
+    }
+
+    private int listSize(String token) throws Exception {
+        return JsonPath.<java.util.List<Object>>read(mvc.perform(get("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$").size();
     }
 
     private String listTitle(String token) throws Exception {

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight, ChevronUp, ListChecks, SquarePen } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronUp, ListChecks, UserRoundPen } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { explainCareer, markCareer, recommend, recommendCloseToNote, recommendLinkedToInterests } from '../api.js'
 import { CLOSE_HEADING, CLOSE_LOADING, CLOSE_NONE, CLOSE_SUBTITLE } from '../aspiration.js'
 import { INTERESTS } from '../routes.js'
-import { ErrorMessage, Notice, TextLink, noteClass, primaryActionClass } from '../components/ui.jsx'
+import { ErrorMessage, Notice, TextLink, noteClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import {
   CHECK_ENTRY_DESCRIPTION,
@@ -249,8 +249,14 @@ export function Recommendations() {
             <p>{SUBTITLE}</p>
           </HowThisWorks>
         </div>
-        <Link to="/profile" className={`${primaryActionClass} flex items-center gap-2`}>
-          <SquarePen aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
+        {/* A tonal pill, not a filled button (the look pass's open point, Decision 125): the careers are what this screen is for, and the way
+            back to what they are ranked from is a quiet second thing, as Apple's tinted style is for an action that is not the most likely
+            one (buttons.md › Style). The person-and-pencil mark says whose details are edited; the pencil alone was the new-conversation icon. */}
+        <Link
+          to="/profile"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-grouped px-4 text-subhead font-semibold text-action transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0"
+        >
+          <UserRoundPen aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
           {EDIT_PROFILE}
         </Link>
       </div>

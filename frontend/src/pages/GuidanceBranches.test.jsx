@@ -246,7 +246,8 @@ describe('rename and delete a conversation (Decision 112(f))', () => {
     await userEvent.type(name, 'My CV')
     await userEvent.click(screen.getByRole('button', { name: 'Save name' }))
     expect(api.bodyOf('PUT /api/conversations/2/title')).toEqual({ title: 'My CV' })
-    expect(await screen.findByRole('link', { name: 'My CV' })).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Open your conversations' }))
+    expect(await within(await screen.findByRole('dialog', { name: 'Your conversations' })).findByRole('link', { name: 'My CV' })).toBeInTheDocument()
   })
 
   it('asks first in a sheet, deletes on Delete conversation, and goes back to a new conversation (T-11)', async () => {

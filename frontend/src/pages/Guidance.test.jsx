@@ -9,6 +9,7 @@ import {
   EMPTY_THREAD,
   NEXT_IN_LINE,
   NOT_ANSWERED,
+  HISTORY_TITLE,
   NO_CONVERSATIONS,
   OTHER_CONVERSATION,
   PLACEHOLDER_FIRST,
@@ -70,6 +71,11 @@ afterEach(() => {
 const box = () => screen.getByLabelText('Your question')
 const send = () => screen.getByRole('button', { name: 'Send' })
 const thread = () => screen.getByRole('list', { name: 'Messages' })
+// The history is a drawer at every width (design-system.md §23): opened from the menu button, it is a dialog over the page.
+const openHistory = async () => {
+  await userEvent.click(await screen.findByRole('button', { name: 'Open your conversations' }))
+  return screen.findByRole('dialog', { name: HISTORY_TITLE })
+}
 
 /**
  * A new conversation, asked and answered, with the answer held back until the test releases it. The stub keeps the
@@ -102,7 +108,7 @@ describe('the conversation list (Figure 4.11; Decision 53, D2)', () => {
       'GET /api/conversations': reply(200, [conversation(2, 'What goes in a CV?'), conversation(1)]),
       'GET /api/conversations/2/messages': reply(200, [ask, answer]),
     })
-    const list = await screen.findByRole('complementary', { name: 'Conversations' })
+    const list = await openHistory()
     const open_ = await within(list).findByRole('link', { name: 'What goes in a CV?' })
     expect(open_).toHaveAttribute('href', '/assistant/2')
     expect(open_).toHaveAttribute('aria-current', 'page')
@@ -113,8 +119,8 @@ describe('the conversation list (Figure 4.11; Decision 53, D2)', () => {
 
   it('says so when there are none, and shows an empty conversation with the first-question wording', async () => {
     open('/assistant', { 'GET /api/conversations': reply(200, []) })
-    expect(await screen.findByText(NO_CONVERSATIONS)).toBeInTheDocument()
-    expect(screen.getByText(EMPTY_THREAD)).toBeInTheDocument()
+    expect(await screen.findByText(EMPTY_THREAD)).toBeInTheDocument()
+    expect(within(await openHistory()).getByText(NO_CONVERSATIONS)).toBeInTheDocument()
     expect(box()).toHaveAttribute('placeholder', PLACEHOLDER_FIRST)
     expect(api.count('GET /api/conversations/answer-status')).toBe(0)
   })
@@ -128,7 +134,7 @@ describe('the conversation list (Figure 4.11; Decision 53, D2)', () => {
     expect(screen.getByRole('link', { name: 'New conversation' })).toHaveAttribute('href', '/assistant')
     const names = (root) => within(root).getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent)
     // the conversation's controls are in the shell's top bar (T-02), outside the conversation's own region
-    expect(names(screen.getByRole('banner'))).toEqual(['Open your conversations', 'Hide your conversations', 'More for this conversation'])
+    expect(names(screen.getByRole('banner'))).toEqual(['Open your conversations', 'More for this conversation'])
     const buttons = names(screen.getByRole('region', { name: 'Conversation' }))
     // Decision 112(f) and E3 (Decision 100(i)); the turn of Sprint 8C.3 (design-system.md §8.2): the sources as chips, then the action
     // row's icons (Copy, the vote); no Regenerate under an answer the server does not mark as one that can be written again
@@ -263,12 +269,12 @@ describe('the thread (FR-03; Figure 4.11)', () => {
     })
     expect(await screen.findByRole('alert')).toHaveTextContent('Conversation not found.')
     expect(screen.queryByLabelText('Your question')).not.toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: 'What goes in a CV?' })).toBeInTheDocument()
+    expect(await within(await openHistory()).findByRole('link', { name: 'What goes in a CV?' })).toBeInTheDocument()
   })
 
   it('allows 2000 characters in a question and no more', async () => {
     open('/assistant', { 'GET /api/conversations': reply(200, []) })
-    await screen.findByText(NO_CONVERSATIONS)
+    await screen.findByText(EMPTY_THREAD)
     expect(box()).toHaveAttribute('maxlength', '2000')
   })
 })
@@ -277,7 +283,7 @@ describe('asking (NFR-10, NFR-11; Decision 35(e); Decision 53, D4)', () => {
   it('creates the conversation, disables sending while the answer comes, then shows the answer with its sources', async () => {
     const gate = deferred()
     open('/assistant', newConversationRoutes(gate))
-    await screen.findByText(NO_CONVERSATIONS)
+    await screen.findByText(EMPTY_THREAD)
 
     await userEvent.type(box(), 'What goes in a CV?{Enter}')
 
@@ -308,13 +314,13 @@ describe('asking (NFR-10, NFR-11; Decision 35(e); Decision 53, D4)', () => {
     expect(api.calls.indexOf('POST /api/conversations')).toBeLessThan(api.calls.indexOf('POST /api/conversations/7/messages'))
     expect(api.bodyOf('POST /api/conversations/7/messages')).toEqual({ question: 'What goes in a CV?' })
     // The list learns the new conversation's title from the server.
-    expect(await screen.findByRole('link', { name: 'What goes in a CV?' })).toHaveAttribute('aria-current', 'page')
+    expect(await within(await openHistory()).findByRole('link', { name: 'What goes in a CV?' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('sends with the button too, but not an empty or blank question', async () => {
     const gate = deferred()
     open('/assistant', newConversationRoutes(gate))
-    await screen.findByText(NO_CONVERSATIONS)
+    await screen.findByText(EMPTY_THREAD)
     // an empty or blank box: Send says what is missing beside the field, marks it, keeps focus there and sends nothing (T-03, T-07)
     expect(send()).toBeEnabled()
     await userEvent.click(send())
@@ -340,7 +346,7 @@ describe('asking (NFR-10, NFR-11; Decision 35(e); Decision 53, D4)', () => {
 
   it('starts a new line on Shift+Enter without sending', async () => {
     open('/assistant', { 'GET /api/conversations': reply(200, []) })
-    await screen.findByText(NO_CONVERSATIONS)
+    await screen.findByText(EMPTY_THREAD)
     await userEvent.type(box(), 'first line{Shift>}{Enter}{/Shift}second line')
     expect(box()).toHaveValue('first line\nsecond line')
     expect(api.count('POST /api/conversations')).toBe(0)
@@ -349,7 +355,7 @@ describe('asking (NFR-10, NFR-11; Decision 35(e); Decision 53, D4)', () => {
   it('says what the assistant is doing and never polls or admits slowness by a timer (Decision 92, plan M-22)', async () => {
     const gate = deferred()
     open('/assistant', newConversationRoutes(gate))
-    await screen.findByText(NO_CONVERSATIONS)
+    await screen.findByText(EMPTY_THREAD)
     await userEvent.type(box(), 'A question{Enter}')
     expect(await screen.findByText(PROGRESS)).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 1500))
@@ -515,7 +521,7 @@ describe('leaving and coming back while an answer is on its way', () => {
     open('/assistant', newConversationRoutes(gate, {
       'GET /api/profile': reply(200, { declaredSkills: [], interests: [], courseHistory: { programme: null, courses: [] }, personalConstraints: [] }),
     }))
-    await screen.findByText(NO_CONVERSATIONS)
+    await screen.findByText(EMPTY_THREAD)
     await userEvent.type(box(), 'What goes in a CV?{Enter}')
     await screen.findByText(PROGRESS)
 
@@ -532,7 +538,7 @@ describe('leaving and coming back while an answer is on its way', () => {
 
     // Back to the conversation itself: the progress is there again, and the answer arrives. The Profile screen also loads the
     // memory panel (item M3), so the shortened 400 ms "slow" mark may pass while away; either wording is the progress.
-    await userEvent.click(await screen.findByRole('link', { name: /^\d{1,2} [A-Z][a-z]{2,3} \d{4}|What goes in a CV\?/ }))
+    await userEvent.click(await within(await openHistory()).findByRole('link', { name: /^\d{1,2} [A-Z][a-z]{2,3} \d{4}|What goes in a CV\?/ }))
     expect(await screen.findByText((text) => text === PROGRESS || text === SLOW)).toBeInTheDocument()
     gate.resolve(reply(200, answer))
     expect(await screen.findByText('Start with your contact details.')).toBeInTheDocument()

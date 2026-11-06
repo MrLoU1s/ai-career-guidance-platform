@@ -125,7 +125,12 @@ public class ConversationService {
 
     public List<ConversationView> list(long userId) {
         // Guidance only: a practice session of version 1 is read on the interview screen (Decision 99)
-        List<Conversation> found = conversations.findByUserIdAndKindOrderByStartedAtDescIdDesc(userId, Conversation.Kind.GUIDANCE);
+        // A conversation with no message has no head: the screen creates one when the first question is asked, so a question that was
+        // refused or lost on its way (consent, budget, a failed connection) leaves one behind. It is not a conversation the student had,
+        // so it is not listed (8C.4, the assistant's redesign; Decision 125); it is still there for the question to be asked again in.
+        List<Conversation> found = conversations.findByUserIdAndKindOrderByStartedAtDescIdDesc(userId, Conversation.Kind.GUIDANCE).stream()
+                .filter(c -> c.getHeadMessageId() != null)
+                .toList();
         if (found.isEmpty()) {
             return List.of();
         }

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { acceptConsent, getConsent } from '../api.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { CONSENT_CHECKBOX_LABEL, CONSENT_NEEDED } from '../consent.js'
+import { CONSENT_CHANGES, changesSince } from '../consentChanges.js'
 import { describe } from '../errors.js'
 import { ConsentStatement } from './ConsentStatement.jsx'
 import { Checkbox, choiceRowClass } from './controls.jsx'
@@ -10,12 +11,10 @@ import { MissingNote, useMissing } from './missing.jsx'
 import { Brand, ErrorMessage, PrimaryButton, cardClass, secondaryButtonClass } from './ui.jsx'
 
 export const RECONSENT_TITLE = 'The consent statement has changed'
-// Version 7 (Decision 112(b)): what changed is said in one sentence under "What has changed"; the rest of the statement is as before. The
-// card cannot say it per version a student missed: the server tells it only whether the student has agreed to the current one (T-16).
+// What has changed is said under "What has changed", one sentence for each version the student has not agreed to (consentChanges.js): the
+// server tells the card which version the account last agreed to (Decision 126; T-16). The statement itself is below it, in full.
 export const RECONSENT_CHANGED_HEADING = 'What has changed'
-export const RECONSENT_CHANGED =
-  'You can now delete your account yourself. The statement says when a deleted account goes, and that copies of the database keep ' +
-  'its data for up to 30 days.'
+export const RECONSENT_CHANGED = CONSENT_CHANGES[7]
 export const RECONSENT_INTRO =
   'Read the statement below and agree to continue. Your account and everything saved in it are as you left them.'
 export const RECONSENT_STATEMENT_TITLE = 'The full statement'
@@ -31,6 +30,7 @@ export function ConsentGate({ children }) {
   const { signOut } = useAuth()
   const [state, setState] = useState('checking')
   const [agreed, setAgreed] = useState(false)
+  const [changes, setChanges] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const toAgree = useMissing([{ field: 'reconsent', missing: !agreed, say: CONSENT_NEEDED }])
@@ -38,7 +38,12 @@ export function ConsentGate({ children }) {
   useEffect(() => {
     let live = true
     getConsent()
-      .then((status) => live && setState(status?.agreed === false ? 'needed' : 'ok'))
+      .then((status) => {
+        if (live) {
+          setChanges(changesSince(status?.agreedVersion, status?.version))
+          setState(status?.agreed === false ? 'needed' : 'ok')
+        }
+      })
       .catch(() => live && setState('ok'))
     return () => {
       live = false
@@ -74,7 +79,15 @@ export function ConsentGate({ children }) {
             <h2 id="reconsent-changed" className="text-title-2">
               {RECONSENT_CHANGED_HEADING}
             </h2>
-            <p>{RECONSENT_CHANGED}</p>
+            {changes.length === 1 ? (
+              <p>{changes[0]}</p>
+            ) : (
+              <ul className="flex list-disc flex-col gap-2 pl-6">
+                {changes.map((sentence) => (
+                  <li key={sentence}>{sentence}</li>
+                ))}
+              </ul>
+            )}
           </section>
           <p>{RECONSENT_INTRO}</p>
           <div aria-live="polite">

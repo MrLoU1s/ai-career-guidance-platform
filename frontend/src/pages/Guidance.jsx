@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowDown, PanelLeft, SquarePen } from 'lucide-react'
+import { ArrowDown, Menu, MessageCircle, SquarePen } from 'lucide-react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 
 import {
@@ -27,7 +27,7 @@ import { describe } from '../errors.js'
 import { useDraft } from '../drafts.js'
 import { arrivedIn, useChat } from '../chat/ChatContext.jsx'
 import { FLOWS } from '../chat/flows.js'
-import { HISTORY_BUTTON, HISTORY_COLUMN, HISTORY_TOGGLE, keyboardStops, moveInOrder } from '../chat/keyboardOrder.js'
+import { HISTORY_BUTTON, keyboardStops, moveInOrder } from '../chat/keyboardOrder.js'
 import { applyChange } from '../chat/profileChange.js'
 import {
   ANSWER_READY,
@@ -39,10 +39,9 @@ import {
   DELETE_CONVERSATION,
   DELETE_TITLE,
   EMPTY_THREAD,
+  GREETING,
   THREAD_LOADING,
-  HISTORY_HIDE,
   HISTORY_OPEN,
-  HISTORY_SHOW,
   HISTORY_TITLE,
   JUMP_TO_LATEST,
   NEW_CONVERSATION,
@@ -54,7 +53,7 @@ import {
   SAVE_NAME,
   STARTERS_HEADING,
 } from '../chat/copy.js'
-import { ActionChip, Button, IconButton, IconLink } from '../components/controls.jsx'
+import { Button, IconButton, IconLink } from '../components/controls.jsx'
 import { OverflowMenu } from '../components/OverflowMenu.jsx'
 import { ConfirmSheet, Sheet } from '../components/Sheet.jsx'
 import { ShellBar, usePageTitle } from '../components/shell.jsx'
@@ -64,8 +63,7 @@ import { StartPanel } from '../components/StartPanel.jsx'
 /** A question can be at most this long (AskRequest.MAX_LENGTH, 2000 characters). */
 const MAX_QUESTION_LENGTH = 2000
 
-// where focus goes when the row a sheet was opened from has gone (a deleted conversation): the history's heading, in the drawer or the column
-const COLUMN_HEADING = 'history-heading'
+// where focus goes when the row a sheet was opened from has gone (a deleted conversation): the drawer's heading
 const DRAWER_HEADING = 'history-drawer-heading'
 
 const same = (a, b) => String(a ?? '') === String(b ?? '')
@@ -118,9 +116,8 @@ export function Guidance() {
   const bottom = useRef(null)
   // the composer's bar, pinned over the foot of the page: the thread's end is judged and scrolled to clear of it (T-07)
   const bar = useRef(null)
-  // The history (T-29): in the drawer on a phone, in a column from 1024 px that the student can hide.
+  // The history: in a drawer at every width (design-system.md §23), opened from the menu button at the bar's leading edge.
   const [historyOpen, setHistoryOpen] = useState(false)
-  const [historyHidden, setHistoryHidden] = useState(false)
   // Rename and delete (Decision 112(f)), of the open conversation from the bar's More menu and of any from its row's: which of the two is
   // open and for which conversation, the name being typed, and a count that reloads the list.
   const [managing, setManaging] = useState(null)
@@ -526,7 +523,7 @@ export function Guidance() {
       navigate('/assistant', { replace: true })
     }
   }, [managing, conversationId, navigate])
-  const afterRowGone = () => document.getElementById(historyOpen ? DRAWER_HEADING : COLUMN_HEADING)
+  const afterRowGone = () => document.getElementById(DRAWER_HEADING) ?? document.getElementById(HISTORY_BUTTON)
 
   // A button that begins a flow opens a new conversation that starts in it, with the assistant's first message already there.
   const start = useCallback(
@@ -577,49 +574,29 @@ export function Guidance() {
     />
   )
 
-  // Tab from the box goes to the last answer's actions and then to the history, and Shift+Tab back (T-24). The history's button is in the
-  // shell's top bar, drawn up there from this screen, so its key presses arrive here through the portal; only the three stops are moved.
+  // Tab from the box goes to the last answer's actions and then to the menu button that opens the history, and Shift+Tab back (T-24). The
+  // button is in the shell's top bar, drawn up there from this screen, so its key presses arrive here through the portal; only the three
+  // stops are moved.
   const keyboard = (event) => {
     if (event.key === 'Tab') {
-      moveInOrder(event, keyboardStops({ composer: bar.current, columnShown: !historyHidden }))
+      moveInOrder(event, keyboardStops({ composer: bar.current }))
     }
   }
 
   return (
-    <div className="flex grow flex-col gap-6 lg:flex-row lg:gap-8" onKeyDown={keyboard}>
-      {/* The history (T-29): a column from 1024 px that the student can hide; on a phone the same content is the drawer below. */}
-      <aside
-        id={HISTORY_COLUMN}
-        aria-label="Conversations"
-        className={`hidden w-[17.5rem] shrink-0 overflow-y-auto lg:sticky lg:top-12 lg:max-h-[calc(100dvh-3rem)] lg:self-start ${
-          historyHidden ? '' : 'lg:block'
-        }`}
-      >
-        {history({ headingId: COLUMN_HEADING })}
-      </aside>
+    <div className="flex grow flex-col" onKeyDown={keyboard}>
+      {/* The history is a drawer at every width: the rest of the screen darkens behind it (design-system.md §23). */}
       {historyOpen && (
         <Drawer title={HISTORY_TITLE} headingId={DRAWER_HEADING} onClose={() => setHistoryOpen(false)}>
           {history({ heading: false, onNavigate: () => setHistoryOpen(false) })}
         </Drawer>
       )}
 
-      <section aria-label="Conversation" className="flex min-w-0 grow flex-col">
+      <section aria-label="Conversation" className="mx-auto flex w-full min-w-0 max-w-content grow flex-col">
         {/* The shell's top bar carries the conversation's controls (T-02, T-17; design-system.md §19): the history, the conversation's title,
             which is the screen's heading, a new conversation and its More menu. They are drawn up there; their state stays here. */}
         <ShellBar>
-          <span className="lg:hidden">
-            <IconButton id={HISTORY_BUTTON} label={HISTORY_OPEN} icon={PanelLeft} aria-haspopup="dialog" onClick={() => setHistoryOpen(true)} />
-          </span>
-          <span className="hidden lg:inline-flex">
-            <IconButton
-              id={HISTORY_TOGGLE}
-              label={historyHidden ? HISTORY_SHOW : HISTORY_HIDE}
-              icon={PanelLeft}
-              aria-expanded={!historyHidden}
-              aria-controls={HISTORY_COLUMN}
-              onClick={() => setHistoryHidden((hidden) => !hidden)}
-            />
-          </span>
+          <IconButton id={HISTORY_BUTTON} label={HISTORY_OPEN} icon={Menu} aria-haspopup="dialog" onClick={() => setHistoryOpen(true)} />
           <h1 title={title} className="min-w-0 grow truncate px-2 text-bar-title font-semibold">
             {title}
           </h1>
@@ -636,7 +613,7 @@ export function Guidance() {
           )}
         </ShellBar>
 
-        <div className="flex grow flex-col gap-6 pt-0 pb-6">
+        <div className="flex grow flex-col gap-6 pt-4 pb-6">
           {view === 'loading' && (
             <Loading what={THREAD_LOADING}>
               <SkeletonThread />
@@ -650,28 +627,45 @@ export function Guidance() {
           )}
           {view === 'ready' && (
             <>
-              {!hasMessages && welcome && <p>{welcome}</p>}
-              {!hasMessages && conversationId === null && <StartPanel onStart={start} />}
-              {!hasMessages && <p className="text-text-secondary">{EMPTY_THREAD}</p>}
-              {!hasMessages && starters.length > 0 && (
-                <div className="flex flex-col gap-2">
-                  <h2 className="text-subhead font-semibold text-text-secondary">{STARTERS_HEADING}</h2>
-                  <ul aria-label={STARTERS_HEADING} className="flex flex-wrap gap-2">
-                    {starters.map((question) => (
-                      <li key={question}>
-                        {/* Only fills the box: nothing is sent until the student presses Send, as with "Ask in chat". */}
-                        <ActionChip
-                          onClick={() => {
-                            setText(question)
-                            document.getElementById('question')?.focus()
-                          }}
-                        >
-                          {question}
-                        </ActionChip>
-                      </li>
-                    ))}
-                  </ul>
+              {!hasMessages && (
+                // the empty assistant opens like a person would: who is speaking, a greeting (the model's own when memory has one), and what
+                // it can help with; its questions to start with follow (design-system.md §23)
+                <div className="flex flex-col items-center gap-2 pt-4 text-center">
+                  <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-full bg-text text-on-action">
+                    <MessageCircle strokeWidth={1.75} className="size-6" />
+                  </span>
+                  <p className="max-w-reading text-headline md:text-title-3">{welcome ?? GREETING}</p>
+                  <p className="max-w-reading text-subhead text-text-secondary">{EMPTY_THREAD}</p>
                 </div>
+              )}
+              {!hasMessages && conversationId === null && (
+                <StartPanel
+                  onStart={start}
+                  middle={
+                    starters.length > 0 ? (
+                      <section>
+                        <h2 className="sr-only">{STARTERS_HEADING}</h2>
+                        <ul aria-label={STARTERS_HEADING} className="flex flex-col gap-2">
+                          {starters.map((question) => (
+                            <li key={question}>
+                              {/* Only fills the box: nothing is sent until the student presses Send, as with "Ask in chat". */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setText(question)
+                                  document.getElementById('question')?.focus()
+                                }}
+                                className="flex min-h-11 w-full items-center rounded-bubble bg-grouped px-4 py-3 text-left text-action transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0"
+                              >
+                                {question}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    ) : null
+                  }
+                />
               )}
               {/* what the assistant is asking of the student comes after the questions to start with, so the first screen leads with asking (the look pass) */}
               {!hasMessages && <KeepCard items={suggested} />}

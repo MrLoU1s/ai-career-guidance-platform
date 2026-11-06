@@ -31,8 +31,11 @@ import jakarta.validation.constraints.NotNull;
 @PreAuthorize("hasRole('STUDENT')")
 public class ConsentController {
 
-    /** @param version the current statement's version; @param agreed whether this student has agreed to it */
-    public record ConsentStatus(int version, boolean agreed) {
+    /**
+     * @param version the current statement's version; @param agreed whether this student has agreed to it; @param agreedVersion the
+     *     version this student last agreed to (1 for an account made before version 2), so that the screen can say what changed since
+     */
+    public record ConsentStatus(int version, boolean agreed, int agreedVersion) {
     }
 
     public record ConsentRequest(
@@ -50,7 +53,7 @@ public class ConsentController {
     @GetMapping
     public ConsentStatus status(@AuthenticationPrincipal Jwt token) {
         User user = users.findById(Long.valueOf(token.getSubject())).orElseThrow();
-        return new ConsentStatus(User.CONSENT_VERSION, user.getConsentVersion() >= User.CONSENT_VERSION);
+        return new ConsentStatus(User.CONSENT_VERSION, user.getConsentVersion() >= User.CONSENT_VERSION, user.getConsentVersion());
     }
 
     /** The student agreed to the current statement; the time and the version are recorded, and nothing else changes. */

@@ -75,8 +75,10 @@ describe('a screen that is loading has its heading and a skeleton, never a bare 
       'GET /api/conversations': () => list.promise,
       'GET /api/conversations/3/messages': () => thread.promise,
     })
-    expect((await screen.findAllByText('Loading your conversations…')).length).toBeGreaterThan(0)
     expect(await screen.findByText('Loading the conversation…')).toBeInTheDocument()
+    // the history is a drawer (design-system.md §23): opened, it shows its own skeleton while its list is read
+    await userEvent.click(await screen.findByRole('button', { name: 'Open your conversations' }))
+    expect((await screen.findAllByText('Loading your conversations…')).length).toBeGreaterThan(0)
     list.resolve(reply(200, [{ conversationId: 3, title: 'Actuarial science', startedAt: '2026-11-05T09:00:00Z' }]))
     thread.resolve(reply(200, []))
     await waitFor(() => expect(screen.queryByText('Loading the conversation…')).not.toBeInTheDocument())
@@ -102,10 +104,12 @@ describe('a load that fails says why and has its own "Try again" (T-32)', () => 
       'GET /api/conversations': [reply(500, { status: 500, detail: 'The list failed.' }), reply(200, [])],
       'GET /api/conversations/3/messages': [reply(500, { status: 500, detail: 'The thread failed.' }), reply(200, [])],
     })
-    expect(await screen.findByText('The list failed.')).toBeInTheDocument()
     expect(await screen.findByText('The thread failed.')).toBeInTheDocument()
-    // each place has its own button: the first is the history's, the second the thread's
-    const [history, thread] = screen.getAllByRole('button', { name: 'Try again' })
+    await user.click(await screen.findByRole('button', { name: 'Open your conversations' }))
+    expect(await screen.findByText('The list failed.')).toBeInTheDocument()
+    // each place has its own button: the history's is in the drawer, the thread's in the conversation
+    const history = within(screen.getByRole('dialog', { name: 'Your conversations' })).getByRole('button', { name: 'Try again' })
+    const thread = within(screen.getByRole('region', { name: 'Conversation' })).getByRole('button', { name: 'Try again' })
     await user.click(history)
     await waitFor(() => expect(screen.queryByText('The list failed.')).not.toBeInTheDocument())
     expect(api.count('GET /api/conversations')).toBe(2)
@@ -193,7 +197,8 @@ describe('an empty place ends in the button its words name (T-15)', () => {
   it('an empty history: "Ask your first question" puts the student in the box', async () => {
     const user = userEvent.setup()
     open('/assistant', {})
-    const history = await screen.findByRole('complementary', { name: 'Conversations' })
+    await user.click(await screen.findByRole('button', { name: 'Open your conversations' }))
+    const history = await screen.findByRole('dialog', { name: 'Your conversations' })
     await user.click(await within(history).findByRole('link', { name: 'Ask your first question' }))
     await waitFor(() => expect(document.getElementById('question')).toHaveFocus())
   })

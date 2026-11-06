@@ -81,6 +81,9 @@
   --radius-*: initial;
   --radius-control: 0.5rem;
   --radius-card: 0.75rem;
+  /* a message's bubble and the box the question is written in (added at 8C.4's conversation redesign, §23): rounder than a card, with one
+     corner at `radius-control` where the turn comes from */
+  --radius-bubble: 1.25rem;
   --radius-full: 9999px;
 
   /* Content has no shadow; only what floats over it (§4.3). */

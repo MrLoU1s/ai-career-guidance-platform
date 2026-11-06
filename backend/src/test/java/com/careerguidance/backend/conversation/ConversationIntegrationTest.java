@@ -597,19 +597,18 @@ class ConversationIntegrationTest {
     // --- Decision 53, D2: a conversation is labelled by its first question ---------------------------------------
 
     @Test
-    void aConversationIsLabelledByItsFirstQuestionCutAtAWordAndAnEmptyOneHasNoTitle() throws Exception {
+    void aConversationIsLabelledByItsFirstQuestionCutAtAWordAndAnEmptyOneIsNotListed() throws Exception {
         String longQuestion = "I am in third year and I would like to know which routes into data analysis are realistic";
         long asked = start(amara);
         ask(amara, asked, longQuestion).andExpect(status().isOk());
         ask(amara, asked, UNCOVERED).andExpect(status().isOk()); // a later question does not change the label
-        long empty = start(amara);
+        start(amara); // no message: not a conversation the student had, so not listed (Decision 125)
 
         mvc.perform(get("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].conversationId").value(empty))
-                .andExpect(jsonPath("$[0].title").value(org.hamcrest.Matchers.nullValue()))
-                .andExpect(jsonPath("$[1].conversationId").value(asked))
-                .andExpect(jsonPath("$[1].title").value("I am in third year and I would like to know which routes\u2026"));
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].conversationId").value(asked))
+                .andExpect(jsonPath("$[0].title").value("I am in third year and I would like to know which routes\u2026"));
     }
 
     @Test
@@ -618,9 +617,9 @@ class ConversationIntegrationTest {
         String baraka = studentToken("baraka@strathmore.edu");
         start(baraka);
 
+        // his own list holds none of hers, and his empty conversation is not listed yet
         mvc.perform(get("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + baraka))
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].title").value(org.hamcrest.Matchers.nullValue()));
+                .andExpect(jsonPath("$.length()").value(0));
     }
 
     // --- Decision 53, D5: the caller's own question, waiting or being answered ---------------------------------
@@ -729,6 +728,7 @@ class ConversationIntegrationTest {
         long older = start(amara);
         ask(amara, older, COVERED).andExpect(status().isOk());
         long newer = start(amara);
+        ask(amara, newer, COVERED).andExpect(status().isOk());
 
         mvc.perform(get("/api/conversations").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
                 .andExpect(jsonPath("$[0].conversationId").value(newer))

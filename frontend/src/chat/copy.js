@@ -3,8 +3,10 @@
 
 export const EMPTY_THREAD =
   'Ask about careers, courses, skills, CVs or interviews. Answers show where their facts come from.'
-export const PLACEHOLDER_FIRST = 'Ask a career question…'
-export const PLACEHOLDER_FOLLOW_UP = 'Ask a follow-up question…'
+// the first thing the empty assistant says when it has no greeting of its own to give (design-system.md §23)
+export const GREETING = 'Hello. What would you like help with today?'
+export const PLACEHOLDER_FIRST = 'Ask me a career question…'
+export const PLACEHOLDER_FOLLOW_UP = 'Ask a follow-up…'
 export const NO_CONVERSATIONS = 'No conversations yet.'
 // T-15 (Sprint 8C.4, layer 6): the history while it loads, and the button an empty history ends in, which puts the student in the box
 export const HISTORY_LOADING = 'Loading your conversations…'
@@ -99,8 +101,6 @@ export const WRITE_FIRST = 'Write your question first.'
 export const SEND_WHEN_DONE = 'You can send this when the answer is finished.'
 export const HISTORY_TITLE = 'Your conversations'
 export const HISTORY_OPEN = 'Open your conversations'
-export const HISTORY_HIDE = 'Hide your conversations'
-export const HISTORY_SHOW = 'Show your conversations'
 export const HISTORY_SEARCH = 'Search conversations'
 export const HISTORY_MATCHES = 'Matching conversations'
 export const historyNone = (query) => `No conversation matches “${query}”.`

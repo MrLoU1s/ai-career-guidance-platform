@@ -382,11 +382,17 @@ function PartBody({ name, part, run }) {
                 )}
                 <AddToCv index={index} />
                 {p.data && (
-                  <p>
-                    <span className="font-semibold">{DATA_FROM}:</span>{' '}
-                    <a href={p.data.url} target="_blank" rel="noreferrer noopener" className="text-action underline underline-offset-4">
+                  // the link is a row of its own, 44 px tall (the look pass's open point, Decision 125), the publisher beside it
+                  <p className="flex flex-wrap items-center gap-x-1">
+                    <span className="font-semibold">{DATA_FROM}:</span>
+                    <a
+                      href={p.data.url}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className="inline-flex min-h-11 items-center rounded-control text-action underline underline-offset-4 active:bg-fill active:duration-0"
+                    >
                       {p.data.name}
-                    </a>{' '}
+                    </a>
                     <span className="text-text-secondary">({p.data.publisher})</span>
                   </p>
                 )}

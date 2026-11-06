@@ -28,7 +28,8 @@ function grow(box) {
 
 /**
  * The composer (T-07, P-08, CV-03; design-system.md §18): the box a question is written in, pinned to the foot of the screen above the
- * tab bar on a phone (`--shell-bottom`, which already holds the bottom safe area) and above the bottom safe area on a laptop, in a bar of its own under a hairline. One field that grows from one
+ * tab bar on a phone (`--shell-bottom`, which already holds the bottom safe area) and above the bottom safe area on a laptop, a rounded box
+ * (`radius-bubble`, with its edge, §23) on the page's own white, the thread passing behind the bar. One field that grows from one
  * line to six and then scrolls inside itself, with a round 44 px Send at its trailing corner that becomes Stop in the same place while this
  * conversation's answer is written. Typing is never blocked, only sending waits: while an answer is written, words typed meanwhile say
  * they can be sent when it is finished. Send stays enabled with nothing to send and, pressed, says so beside the field and keeps focus
@@ -47,10 +48,18 @@ export const Composer = forwardRef(function Composer(
   const need = useMissing([{ field: id, missing: value.trim() === '', say: WRITE_FIRST }])
 
   useLayoutEffect(() => grow(box.current), [value])
+  // The box is fitted when the text changes, when the window does and, through a ruler (one line of the box's own text, never seen), when
+  // the text size does: a student who sets the size while the page is open sees the box follow it, not a line clipped until they type.
+  const ruler = useRef(null)
   useEffect(() => {
     const regrow = () => grow(box.current)
     window.addEventListener('resize', regrow)
-    return () => window.removeEventListener('resize', regrow)
+    const watch = typeof ResizeObserver === 'undefined' || !ruler.current ? null : new ResizeObserver(regrow)
+    watch?.observe(ruler.current)
+    return () => {
+      window.removeEventListener('resize', regrow)
+      watch?.disconnect()
+    }
   }, [])
 
   function submit(event) {
@@ -64,19 +73,22 @@ export const Composer = forwardRef(function Composer(
   return (
     <div
       ref={bar}
-      className="sticky bottom-(--shell-bottom) z-30 -mx-4 border-t border-separator bg-page px-4 md:-mx-6 md:px-6 lg:mx-0 lg:px-0 lg:pb-[env(safe-area-inset-bottom)]"
+      className="sticky bottom-(--shell-bottom) z-30 -mx-4 bg-page px-4 md:-mx-6 md:px-6 lg:mx-0 lg:px-0 lg:pb-[env(safe-area-inset-bottom)]"
     >
       {floating}
-      <form onSubmit={submit} className="flex flex-col gap-2 py-3">
+      <form onSubmit={submit} className="flex flex-col gap-2 pt-2 pb-3">
         {status}
         {answering && value.trim() !== '' && <p className="text-subhead text-text-secondary">{SEND_WHEN_DONE}</p>}
         <div
           className={
-            'flex items-end gap-2 rounded-card border border-edge bg-page py-1 pr-1 pl-4 transition-colors duration-(--duration-fast) ' +
+            'relative flex items-end gap-2 rounded-bubble border border-edge bg-page py-1 pr-1 pl-4 transition-colors duration-(--duration-fast) ' +
             'ease-standard has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 ' +
             'has-[textarea:focus-visible]:outline-action has-[textarea[aria-invalid=true]]:border-danger'
           }
         >
+          <span ref={ruler} aria-hidden="true" className="invisible absolute -z-10 text-body">
+            M
+          </span>
           <label htmlFor={id} className="sr-only">
             {label}
           </label>

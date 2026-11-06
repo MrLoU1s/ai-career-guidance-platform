@@ -29,11 +29,11 @@ function Row({ to, label, children }) {
     <li>
       <Link
         to={to}
-        className="flex min-h-11 items-center gap-4 rounded-control py-2 transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0"
+        className="flex min-h-11 items-center gap-4 rounded-control px-4 py-2 transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0"
       >
         <span className="flex min-w-0 grow flex-col">
-          <span className="text-subhead text-text-secondary">{label}</span>
-          <span className="wrap-anywhere">{children}</span>
+          <span className="text-footnote text-text-secondary">{label}</span>
+          <span className="text-subhead wrap-anywhere">{children}</span>
         </span>
         <ChevronRight aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0 text-text-secondary" />
       </Link>
@@ -48,8 +48,10 @@ function Row({ to, label, children }) {
  * screens already hold, each read on its own, so one that fails leaves only its line out; with nothing to show it shows nothing.
  *
  * @param onStart begins a flow the server named (the assistant's own `start`)
+ * @param middle what stands between the next step and "Continue where you left off": the questions to start with, which are the screen's
+ *   purpose and so come before what the student left (design-system.md §23)
  */
-export function StartPanel({ onStart }) {
+export function StartPanel({ onStart, middle = null }) {
   const [next, setNext] = useState(null)
   const [run, setRun] = useState(null)
   const [session, setSession] = useState(null)
@@ -117,10 +119,11 @@ export function StartPanel({ onStart }) {
           </Link>
         </section>
       )}
+      {middle}
       {resumes && (
-        <section aria-label={LEFT_OFF_HEADING} className="flex flex-col gap-1">
-          <h2 className="text-subhead font-semibold text-text-secondary">{LEFT_OFF_HEADING}</h2>
-          <ul className="flex flex-col divide-y divide-separator">
+        <section aria-label={LEFT_OFF_HEADING} className="flex flex-col gap-1 rounded-card bg-grouped py-3">
+          <h2 className="px-4 text-subhead font-semibold text-text-secondary">{LEFT_OFF_HEADING}</h2>
+          <ul className="flex flex-col">
             {run !== null && (
               <Row to={coachingRunPath(run.coachingRunId)} label={LEFT_OFF_COACHING}>
                 {[formatWhen(run.createdAt), run.jobTitle ? jobLabel(run.jobTitle) : null, run.career?.title].filter(Boolean).join(' · ')}
