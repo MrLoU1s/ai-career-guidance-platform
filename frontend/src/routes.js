@@ -20,6 +20,7 @@ export const CV = '/cv'
 export const RECORD = '/cv/record'
 export const INTERVIEW = '/interview'
 export const PROFILE = '/profile'
+export const SETTINGS = '/settings'
 
 /** The CV tab's two sections (T-04; Decision 111): coaching a CV, and the record and CVs built from it. */
 export const CV_SECTIONS = [
@@ -33,12 +34,12 @@ export const cvVersionPath = (versionId) => `${CV}/versions/${versionId}`
 export const interviewPath = (sessionId) => `${INTERVIEW}/${sessionId}`
 
 /**
- * The product's name, written once for the screens (the brand line, the sidebar's head) and its short form, which every page carries in its
- * tab's title ("Careers · Career Guidance"). Decision 113(g) left the choice of a name to the wording layer; it is Muiyuro's, so this
- * is the one place to change it (the emails' name is the backend's `AccountMailer`, the page's own title is `index.html`).
+ * The product's name, written once for the screens (the brand line, the sidebar's head), and the same word as the short form every page
+ * carries in its tab's title ("Careers · TunzaCV"). Muiyuro chose it on 2026-11-06 (Decision 129); the other places it stands are the
+ * backend's `AccountMailer` (the emails) and `index.html` (the page's own title).
  */
-export const PRODUCT_NAME = 'Career Guidance Platform'
-export const SITE_NAME = 'Career Guidance'
+export const PRODUCT_NAME = 'TunzaCV'
+export const SITE_NAME = 'TunzaCV'
 
 /**
  * What the shell knows of each screen: its title (the tab's title, and the top bar's words on a phone), the area it belongs to (the
@@ -60,6 +61,8 @@ export const PAGES = [
   { path: `${INTERVIEW}/earlier/:conversationId`, title: 'Earlier practice', area: INTERVIEW, back: INTERVIEW },
   { path: `${INTERVIEW}/:sessionId`, title: 'Practice session', area: INTERVIEW, back: INTERVIEW },
   { path: PROFILE, title: 'Profile', area: PROFILE },
+  // a page of the Profile area, reached from the Profile and the sidebar's foot (design-system.md §24); not a sixth tab
+  { path: SETTINGS, title: 'Settings', area: PROFILE, back: PROFILE },
 ]
 
 /** An address nothing answers (T-17: "Page not found", with a way home). */

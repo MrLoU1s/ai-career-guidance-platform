@@ -44,7 +44,7 @@ describe('the re-consent screen (Decision 90; v2 plan 6.3)', () => {
   })
 
   it('opens on what has changed, and calls the statement the full statement, not a thing "before you create an account" (T-16)', async () => {
-    open({ 'GET /api/account/consent': reply(200, { version: 7, agreed: false }) })
+    open({ 'GET /api/account/consent': reply(200, { version: 8, agreed: false }) })
 
     expect(await screen.findByRole('heading', { level: 2, name: 'What has changed' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'The full statement' })).toBeInTheDocument()
@@ -52,19 +52,19 @@ describe('the re-consent screen (Decision 90; v2 plan 6.3)', () => {
   })
 
   it('says what changed since the version the account last agreed to, one sentence for each version it missed (Decision 126)', async () => {
-    open({ 'GET /api/account/consent': reply(200, { version: 7, agreed: false, agreedVersion: 5 }) })
+    open({ 'GET /api/account/consent': reply(200, { version: 8, agreed: false, agreedVersion: 6 }) })
 
     const changed = (await screen.findByRole('heading', { level: 2, name: 'What has changed' })).closest('section')
     const sentences = [...changed.querySelectorAll('li')].map((item) => item.textContent)
-    expect(sentences).toEqual([CONSENT_CHANGES[6], CONSENT_CHANGES[7]])
+    expect(sentences).toEqual([CONSENT_CHANGES[7], CONSENT_CHANGES[8]])
   })
 
   it('says only the newest change, in a paragraph, when the server does not say which version the account agreed to', async () => {
-    open({ 'GET /api/account/consent': reply(200, { version: 7, agreed: false }) })
+    open({ 'GET /api/account/consent': reply(200, { version: 8, agreed: false }) })
 
     const changed = (await screen.findByRole('heading', { level: 2, name: 'What has changed' })).closest('section')
     expect(changed.querySelectorAll('li')).toHaveLength(0)
-    expect(changed).toHaveTextContent(CONSENT_CHANGES[7])
+    expect(changed).toHaveTextContent(CONSENT_CHANGES[8])
   })
 
   it('keeps "Agree and continue" enabled and, pressed with the box unticked, says so under it and records nothing (T-03)', async () => {
@@ -111,15 +111,15 @@ describe('the re-consent screen (Decision 90; v2 plan 6.3)', () => {
 
 describe('changesSince (Decision 126)', () => {
   it('lists the versions after the one agreed to, up to the current one, oldest first', () => {
-    expect(changesSince(1, 7)).toEqual([2, 3, 4, 5, 6, 7].map((version) => CONSENT_CHANGES[version]))
-    expect(changesSince(6, 7)).toEqual([CONSENT_CHANGES[7]])
+    expect(changesSince(1, 8)).toEqual([2, 3, 4, 5, 6, 7, 8].map((version) => CONSENT_CHANGES[version]))
+    expect(changesSince(7, 8)).toEqual([CONSENT_CHANGES[8]])
   })
 
   it('names a version that has no sentence of its own with a general one, never with nothing', () => {
-    expect(changesSince(7, 8)).toEqual(['The statement has changed. The full statement is below.'])
+    expect(changesSince(8, 9)).toEqual(['The statement has changed. The full statement is below.'])
   })
 
   it('has a sentence for every version the platform has had since 2', () => {
-    expect(Object.keys(CONSENT_CHANGES).map(Number)).toEqual([2, 3, 4, 5, 6, 7])
+    expect(Object.keys(CONSENT_CHANGES).map(Number)).toEqual([2, 3, 4, 5, 6, 7, 8])
   })
 })

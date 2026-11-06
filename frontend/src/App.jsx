@@ -24,6 +24,7 @@ import { InterviewEarlier } from './pages/InterviewEarlier.jsx'
 import { InterviewSession } from './pages/InterviewSession.jsx'
 import { NotFound } from './pages/NotFound.jsx'
 import { Profile } from './pages/Profile.jsx'
+import { Settings } from './pages/Settings.jsx'
 import { Recommendations } from './pages/Recommendations.jsx'
 import { Record } from './pages/Record.jsx'
 import { SetPassword } from './pages/SetPassword.jsx'
@@ -160,6 +161,7 @@ export function App() {
               <Route path="/interview/earlier/:conversationId" element={<InterviewEarlier />} />
               <Route path="/interview/:sessionId" element={<InterviewSession />} />
               <Route path="/profile" element={<Profile />} />
+              <Route path="/settings" element={<Settings />} />
               {/* The old addresses, kept so that a bookmark, an old message's link or a card's saved link still arrives (IA-09; Decision 98
                   for /cv-review). The Dashboard is gone (T-02): the assistant is the first screen. */}
               <Route path="/dashboard" element={<Moved to="/assistant" />} />

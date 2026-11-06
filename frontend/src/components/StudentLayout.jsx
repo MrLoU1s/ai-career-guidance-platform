@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft } from 'lucide-react'
+import { ChevronLeft, Settings } from 'lucide-react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
 
 import { useAttention } from '../attention.js'
@@ -11,7 +11,7 @@ import { IconButton, IconLink } from './controls.jsx'
 import { ErrorBoundary } from './ErrorBoundary.jsx'
 import { PlatformBanner } from './PlatformBanner.jsx'
 import { ShellContext } from './shell.jsx'
-import { ASSISTANT, PRODUCT_NAME, SITE_NAME, TABS, pageFor, titleOf } from '../routes.js'
+import { ASSISTANT, PRODUCT_NAME, SETTINGS, SITE_NAME, TABS, pageFor, titleOf } from '../routes.js'
 
 /**
  * Moves focus to the new screen's heading after a navigation (T-17), unless the student has already put it somewhere that outlived the
@@ -178,6 +178,21 @@ export function StudentLayout() {
                 )
               })}
             </ul>
+            {/* Settings, at the sidebar's foot from 1024 px (design-system.md §24): the gear is what a student looks for, and a phone reaches it
+                from the Profile, since a tab bar holds five areas and no more */}
+            <div className="hidden lg:mt-auto lg:block lg:border-t lg:border-separator lg:pt-2">
+              <Link
+                to={SETTINGS}
+                aria-current={location.pathname === SETTINGS ? 'page' : undefined}
+                className={
+                  'flex min-h-11 items-center gap-3 rounded-control px-4 py-2 transition-colors duration-(--duration-fast) ease-standard ' +
+                  `active:bg-fill active:duration-0 ${location.pathname === SETTINGS ? 'font-semibold text-action' : 'text-text'}`
+                }
+              >
+                <Settings aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0" />
+                Settings
+              </Link>
+            </div>
           </nav>
           <div className="flex min-w-0 grow flex-col">
             <header

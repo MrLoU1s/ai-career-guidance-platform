@@ -127,12 +127,12 @@ const SECTIONS = [
 /** The CV as code will lay it out, with placeholders for the details typed at download. */
 function Preview({ profile, entries }) {
   return (
-    <div className="flex flex-col gap-2 rounded-card bg-page p-4 font-document">
+    <div className="flex flex-col gap-2 rounded-card bg-sheet p-4 font-document text-print">
       <p className="text-title-3">{T.PREVIEW_NAME}</p>
       <p className="text-subhead">{T.PREVIEW_CONTACT}</p>
       {profile?.trim() && (
         <>
-          <p className="mt-2 border-b border-text font-semibold">Profile</p>
+          <p className="mt-2 border-b border-print font-semibold">Profile</p>
           <p className="text-subhead">{profile}</p>
         </>
       )}
@@ -143,7 +143,7 @@ function Preview({ profile, entries }) {
         }
         return (
           <div key={kind} className="flex flex-col gap-1">
-            <p className="mt-2 border-b border-text font-semibold">{heading}</p>
+            <p className="mt-2 border-b border-print font-semibold">{heading}</p>
             {kind === 'skill' ? (
               <p className="text-subhead">{held.map((entry) => entry.title).join(', ')}</p>
             ) : (

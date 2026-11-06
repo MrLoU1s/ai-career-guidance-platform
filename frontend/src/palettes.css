@@ -1,0 +1,136 @@
+/*
+ * The palettes (design-system.md §24; Decision 128): the colours of the interface, one set for each of four looks: Warm (the default) and Plain,
+ * each in light and in dark. index.css names every colour token once (`--color-page` and the rest) and reads it from here, so a screen never
+ * knows which look it is in. Which look applies:
+ *   - the palette is `data-palette` on the page's root (absent means Warm; "plain" is the neutral grey and blue of the first redesign);
+ *   - the mode is `data-mode` on the root: absent or "auto" follows the device (prefers-color-scheme), "light" and "dark" are the student's choice.
+ * `appearance.js` sets both from what the student chose in Settings, and /appearance-init.js sets them before the first paint, so a student
+ * who chose dark never sees a white flash.
+ *
+ * Every pair of colours that is ever drawn together is checked in contrast.test.js for each of the four looks (text 4.5:1, a control's
+ * edge and the focus ring 3:1), computed from the hex values below, so that a changed value is checked and a dark look cannot be unreadable.
+ * The rules after the media queries name no root, so that Settings' small previews of a look can carry the two attributes on an element of
+ * their own and show it whatever look the page is in. The `@palette` comments are what that test reads: one per set of values, with the same name here and there.
+ *
+ * Warm: sand paper tones with a deep green for what can be pressed (the growth in "Tunza", to care for and nurture), and a green that lifts
+ * to a light mint in dark. Plain: the neutral greys and the blue of the first redesign. Red stays for destruction and errors in all four.
+ */
+
+/* @palette warm-light */
+:root,
+[data-palette='warm'] {
+  color-scheme: light;
+  --theme-page: #faf8f4;
+  --theme-grouped: #f2eee6;
+  --theme-fill: #e6e0d4;
+  --theme-text: #1f1c17;
+  --theme-text-secondary: #5d5549;
+  --theme-action: #0b6b4f;
+  --theme-action-pressed: #07503a;
+  --theme-on-action: #ffffff;
+  --theme-danger: #b3261e;
+  --theme-danger-pressed: #8c1d18;
+  --theme-edge: #877d6e;
+  --theme-separator: #ddd5c6;
+  --theme-scrim: rgb(24 18 10 / 0.4);
+  --theme-shadow: 0 0 0 0.5px rgb(24 18 10 / 0.14), 0 8px 24px rgb(24 18 10 / 0.12);
+}
+
+/* @palette warm-dark */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode='light']) {
+    color-scheme: dark;
+    --theme-page: #171512;
+    --theme-grouped: #211e1a;
+    --theme-fill: #2e2a24;
+    --theme-text: #f2eee6;
+    --theme-text-secondary: #b5ac9d;
+    --theme-action: #4fc79b;
+    --theme-action-pressed: #78dab4;
+    --theme-on-action: #0b2a20;
+    --theme-danger: #ff8a80;
+    --theme-danger-pressed: #ffb0a8;
+    --theme-edge: #8a8272;
+    --theme-separator: #3a352d;
+    --theme-scrim: rgb(0 0 0 / 0.6);
+    --theme-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 8px 24px rgb(0 0 0 / 0.5);
+  }
+}
+
+/* @palette warm-dark */
+[data-mode='dark'] {
+  color-scheme: dark;
+  --theme-page: #171512;
+  --theme-grouped: #211e1a;
+  --theme-fill: #2e2a24;
+  --theme-text: #f2eee6;
+  --theme-text-secondary: #b5ac9d;
+  --theme-action: #4fc79b;
+  --theme-action-pressed: #78dab4;
+  --theme-on-action: #0b2a20;
+  --theme-danger: #ff8a80;
+  --theme-danger-pressed: #ffb0a8;
+  --theme-edge: #8a8272;
+  --theme-separator: #3a352d;
+  --theme-scrim: rgb(0 0 0 / 0.6);
+  --theme-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 8px 24px rgb(0 0 0 / 0.5);
+}
+
+/* @palette plain-light */
+[data-palette='plain'] {
+  color-scheme: light;
+  --theme-page: #ffffff;
+  --theme-grouped: #f5f5f7;
+  --theme-fill: #e8e8ed;
+  --theme-text: #1d1d1f;
+  --theme-text-secondary: #636366;
+  --theme-action: #0066cc;
+  --theme-action-pressed: #00519f;
+  --theme-on-action: #ffffff;
+  --theme-danger: #d70015;
+  --theme-danger-pressed: #a8000f;
+  --theme-edge: #86868b;
+  --theme-separator: #d2d2d7;
+  --theme-scrim: rgb(0 0 0 / 0.4);
+  --theme-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 8px 24px rgb(0 0 0 / 0.12);
+}
+
+/* @palette plain-dark */
+@media (prefers-color-scheme: dark) {
+  :root[data-palette='plain']:not([data-mode='light']) {
+    color-scheme: dark;
+    --theme-page: #121214;
+    --theme-grouped: #1c1c1e;
+    --theme-fill: #2c2c2e;
+    --theme-text: #f5f5f7;
+    --theme-text-secondary: #a1a1a6;
+    --theme-action: #4da3ff;
+    --theme-action-pressed: #7dbbff;
+    --theme-on-action: #06223f;
+    --theme-danger: #ff6b64;
+    --theme-danger-pressed: #ff9a94;
+    --theme-edge: #8e8e93;
+    --theme-separator: #38383a;
+    --theme-scrim: rgb(0 0 0 / 0.6);
+    --theme-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 8px 24px rgb(0 0 0 / 0.5);
+  }
+}
+
+/* @palette plain-dark */
+[data-palette='plain'][data-mode='dark'] {
+  color-scheme: dark;
+  --theme-page: #121214;
+  --theme-grouped: #1c1c1e;
+  --theme-fill: #2c2c2e;
+  --theme-text: #f5f5f7;
+  --theme-text-secondary: #a1a1a6;
+  --theme-action: #4da3ff;
+  --theme-action-pressed: #7dbbff;
+  --theme-on-action: #06223f;
+  --theme-danger: #ff6b64;
+  --theme-danger-pressed: #ff9a94;
+  --theme-edge: #8e8e93;
+  --theme-separator: #38383a;
+  --theme-scrim: rgb(0 0 0 / 0.6);
+  --theme-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 8px 24px rgb(0 0 0 / 0.5);
+}

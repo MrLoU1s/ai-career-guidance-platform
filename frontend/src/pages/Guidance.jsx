@@ -592,7 +592,7 @@ export function Guidance() {
         </Drawer>
       )}
 
-      <section aria-label="Conversation" className="mx-auto flex w-full min-w-0 max-w-content grow flex-col">
+      <section aria-label="Conversation" className="mx-auto flex w-full min-w-0 max-w-conversation grow flex-col">
         {/* The shell's top bar carries the conversation's controls (T-02, T-17; design-system.md §19): the history, the conversation's title,
             which is the screen's heading, a new conversation and its More menu. They are drawn up there; their state stays here. */}
         <ShellBar>
@@ -669,7 +669,7 @@ export function Guidance() {
               )}
               {/* what the assistant is asking of the student comes after the questions to start with, so the first screen leads with asking (the look pass) */}
               {!hasMessages && <KeepCard items={suggested} />}
-              <ul aria-label="Messages" className="flex flex-col gap-4">
+              <ul aria-label="Messages" className="transcript flex flex-col gap-4">
                 {shownMessages.map((message, index) => (
                   <Message
                     key={message.messageId}

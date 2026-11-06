@@ -7,8 +7,12 @@ import { BrowserRouter } from 'react-router'
 // match, so an Apple device never downloads it. Lexend and Source Sans 3 left at 8C.4's tokens layer.
 import '@fontsource-variable/inter'
 import './index.css'
+import { startAppearance } from './appearance.js'
 
 import { App } from './App.jsx'
+
+// the student's choices in Settings > Appearance (design-system.md §24), applied again here so that the font and the browser's colour follow them
+startAppearance()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

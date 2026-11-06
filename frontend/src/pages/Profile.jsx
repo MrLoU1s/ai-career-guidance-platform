@@ -1,24 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { getProfile, saveProfile } from '../api.js'
-import { LogOut } from 'lucide-react'
+import { Settings } from 'lucide-react'
+import { Link } from 'react-router'
 
-import { useAuth } from '../auth/AuthContext.jsx'
 import { EntryGroup } from '../components/EntryGroup.jsx'
 import { InterestPanel } from '../components/InterestPanel.jsx'
 import { PicturePanel } from '../components/PicturePanel.jsx'
 import { MemoryPanel } from '../components/MemoryPanel.jsx'
 import { StoriesPanel } from '../components/StoriesPanel.jsx'
-import { SessionsPanel } from '../components/SessionsPanel.jsx'
-import { AccountDeletionPanel } from '../components/AccountDeletionPanel.jsx'
 import { LoadFailed, Loading, SkeletonCard } from '../components/states.jsx'
 import { ErrorMessage, FieldError, inputClass } from '../components/ui.jsx'
 import { ASPIRATION_AUTOSAVE, ASPIRATION_CONSENT, ASPIRATION_HINT, ASPIRATION_TITLE } from '../aspiration.js'
 import { describe } from '../errors.js'
 import { AUTOSAVE_MS, clearDraft, readDraft, sameValue, writeDraft } from '../drafts.js'
 import { PROFILE_LIMITS as LIMITS } from '../profileLimits.js'
+import { SETTINGS } from '../routes.js'
 import { PROFILE_NOTICE, ROUTE_PREFERENCES } from '../routePreferences.js'
-import { Checkbox, buttonClass, choiceRowClass } from '../components/controls.jsx'
+import { Checkbox, choiceRowClass } from '../components/controls.jsx'
 
 const EMPTY = { declaredSkills: [], interests: [], programme: '', courses: [], personalConstraints: [], aspiration: '' }
 
@@ -231,12 +230,22 @@ export function Profile() {
 
   // The heading is drawn in every state, at the same place, so the screen always has its one h1 and focus on it survives the load (T-17).
   const head = (
-    <div className="flex max-w-content flex-col gap-2">
-      <h1 className="text-title-1">Your profile</h1>
-      <p className="text-text-secondary">
-        Write these in your own words. Recommendations need at least a programme and one skill {'—'} less than that still saves.
-        Everything you change saves itself.
-      </p>
+    <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex max-w-content flex-col gap-2">
+        <h1 className="text-title-1">Your profile</h1>
+        <p className="text-text-secondary">
+          Write these in your own words. Recommendations need at least a programme and one skill {'—'} less than that still saves.
+          Everything you change saves itself.
+        </p>
+      </div>
+      {/* Settings, the way a phone reaches it (design-system.md §24): how the app looks and the account, which left this screen */}
+      <Link
+        to={SETTINGS}
+        className="inline-flex min-h-11 items-center gap-2 rounded-full bg-grouped px-4 text-subhead font-semibold text-action transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0"
+      >
+        <Settings aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
+        Settings
+      </Link>
     </div>
   )
   if (load === 'loading') {
@@ -414,27 +423,6 @@ export function Profile() {
       <InterestPanel />
       <MemoryPanel />
       <StoriesPanel />
-      <AccountPanel />
-      <SessionsPanel />
-      <AccountDeletionPanel />
     </div>
-  )
-}
-
-/** Sign out (T-01): it left the navigation, which is five areas, for the account section of Profile. */
-function AccountPanel() {
-  const { signOut } = useAuth()
-  return (
-    <section aria-labelledby="account-title" className="flex flex-col gap-3 rounded-card bg-grouped p-6">
-      <h2 id="account-title" className="text-title-2">
-        Account
-      </h2>
-      <div>
-        <button type="button" onClick={() => signOut()} className={`${buttonClass('secondary')} gap-2`}>
-          <LogOut aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
-          Sign out
-        </button>
-      </div>
-    </section>
   )
 }

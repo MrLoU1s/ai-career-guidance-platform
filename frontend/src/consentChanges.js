@@ -21,6 +21,8 @@ export const CONSENT_CHANGES = {
   7:
     'You can now delete your account yourself. The statement says when a deleted account goes, and that copies of the database keep ' +
     'its data for up to 30 days.',
+  8:
+    'Deleting your account is now done in Settings, which you reach from your Profile. Nothing about what is kept or sent has changed.',
 }
 
 /** Said when a version in between has no sentence of its own, so a student is never shown nothing under "What has changed". */

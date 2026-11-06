@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./palettes.css";
 
 /*
  * The contract's tokens (design-system.md §11; Decision 115), defined once. Every colour, type size, weight, radius, shadow, easing and
@@ -8,32 +9,43 @@
  * Contrast (WCAG 2.2, computed from these hex values in contrast.test.js): on page, text 16.8:1, text-secondary 6.0:1, action 5.6:1,
  * danger 5.4:1, white on action 5.6:1; edge 3.6:1 (a control's boundary needs 3:1); separator 1.5:1 is decoration only.
  */
-@theme {
+@theme inline {
+  /* What is read from a variable at the element it is used on, so that a preview carrying its own look can show it (§24): the colours, the
+     two typefaces. Everything else is in the block after this one, whose text sizes the conversation's `.transcript` rescales. */
   --color-*: initial;
-  --color-page: #ffffff;
-  --color-grouped: #f5f5f7;
-  --color-fill: #e8e8ed;
-  --color-text: #1d1d1f;
-  --color-text-secondary: #636366;
-  --color-action: #0066cc;
-  --color-action-pressed: #00519f;
-  --color-on-action: #ffffff;
-  --color-danger: #d70015;
-  /* the red confirming button while pressed, as action-pressed is the blue's (added at 8C.4's primitives layer, §16): white 7.9:1 */
-  --color-danger-pressed: #a8000f;
-  --color-edge: #86868b;
-  --color-separator: #d2d2d7;
-  --color-scrim: rgb(0 0 0 / 0.4);
+  /* The colours are read from palettes.css, which holds four sets (Warm and Plain, each in light and dark) and says which applies (§24):
+     a screen uses `bg-page`, `text-text` and the rest and never knows the look. Contrast is checked for every set, in contrast.test.js. */
+  --color-page: var(--theme-page);
+  --color-grouped: var(--theme-grouped);
+  --color-fill: var(--theme-fill);
+  --color-text: var(--theme-text);
+  --color-text-secondary: var(--theme-text-secondary);
+  --color-action: var(--theme-action);
+  --color-action-pressed: var(--theme-action-pressed);
+  --color-on-action: var(--theme-on-action);
+  --color-danger: var(--theme-danger);
+  /* the red confirming button while pressed, as action-pressed is the action colour's (added at 8C.4's primitives layer, §16) */
+  --color-danger-pressed: var(--theme-danger-pressed);
+  --color-edge: var(--theme-edge);
+  --color-separator: var(--theme-separator);
+  --color-scrim: var(--theme-scrim);
+  /* A document shown inside the interface stays a white sheet printed in black in every look: the CV's preview is what will be downloaded (§24) */
+  --color-sheet: #ffffff;
+  --color-print: #000000;
 
   /* The system font on Apple devices, Inter (self-hosted, main.jsx) everywhere else (§3.1). */
   --font-*: initial;
-  --font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable", sans-serif;
+  --font-sans: var(--font-ui-active);
+  /* what the assistant's answers are drawn in: the student's choice in Settings (§24), the interface's own by default */
+  --font-response: var(--font-response-active);
   /* Two faces for documents shown inside the interface, never for the interface itself (added at 8C.4's tokens layer, §14): the CV's
      preview in the face it is downloaded in (black Times New Roman, Sprint 7B), and the lines software reads from a CV (Sprint 7A).
      Both are system fonts, so nothing is downloaded. */
   --font-document: "Times New Roman", Times, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
 
+@theme {
   /* Apple's text styles at iOS's sizes, in rem so text follows the browser's size setting (§3.2). A style with one weight carries it. */
   --text-*: initial;
   --text-title-1: 1.75rem;
@@ -88,7 +100,7 @@
 
   /* Content has no shadow; only what floats over it (§4.3). */
   --shadow-*: initial;
-  --shadow-float: 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 8px 24px rgb(0 0 0 / 0.12);
+  --shadow-float: var(--theme-shadow);
 
   --ease-*: initial;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -99,17 +111,67 @@
 
   --container-*: initial;
   --container-reading: 34em;
+  /* the conversation's column and an answer's measure: the student's choice of width in Settings (§24) sets them */
+  --container-conversation: var(--conversation-width);
+  --container-answer: var(--answer-measure);
   --container-content: 45rem;
   --container-wide: 60rem;
 }
 
 /* Durations are read as `duration-(--duration-fast)`: Tailwind has no theme namespace for them, so they live here (§4.5). */
 :root {
+  /* the three typefaces a student can choose for the interface and for the assistant's answers (Settings, §24): the system font on Apple
+     devices and Inter elsewhere; a serif from the device's own (nothing is downloaded); and Atkinson Hyperlegible, made for low vision, which
+     appearance.js fetches only when it is chosen */
+  --stack-standard: -apple-system, BlinkMacSystemFont, "Inter Variable", sans-serif;
+  --stack-readable: "Iowan Old Style", "Charter", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --stack-clear: "Atkinson Hyperlegible Next Variable", -apple-system, BlinkMacSystemFont, "Inter Variable", sans-serif;
+  --font-ui-active: var(--stack-standard);
+  --font-response-active: var(--stack-standard);
+  --conversation-width: 45rem;
+  --answer-measure: 34em;
+  /* the conversation's text is scaled by this (Settings, §24); 1 is the contract's sizes */
+  --transcript-scale: 1;
   --duration-fast: 120ms;
   --duration-standard: 240ms;
   /* The height the navigation takes at the foot of a phone, written by the student shell as it measures the bar (0 where the navigation
      is a sidebar): what is pinned above the bar (the composer, the undo notice) and the page's own end clear it (§19). */
   --shell-bottom: 0px;
+}
+
+/* What the student chose in Settings > Appearance, written by appearance.js as attributes of the root (§24). */
+:root[data-font-ui='readable'] { --font-ui-active: var(--stack-readable); }
+:root[data-font-ui='clear'] { --font-ui-active: var(--stack-clear); }
+:root[data-font-response='readable'] { --font-response-active: var(--stack-readable); }
+:root[data-font-response='clear'] { --font-response-active: var(--stack-clear); }
+:root[data-width='narrow'] { --conversation-width: 36rem; --answer-measure: 30em; }
+:root[data-width='wide'] { --conversation-width: 60rem; --answer-measure: 46em; }
+:root[data-text='small'] { --transcript-scale: 0.9; }
+:root[data-text='large'] { --transcript-scale: 1.15; }
+:root[data-text='largest'] { --transcript-scale: 1.3; }
+
+/* The conversation's text sizes, scaled by `--transcript-scale` inside the thread only (the rest of the screen keeps the contract's sizes and
+   the browser's own text size, which still applies on top). The utilities read these variables, so overriding them here scales every
+   `text-body`, `text-reading`, `text-subhead` and the rest drawn in a message, and their line heights with them. */
+/* a choice card sets its label in the face it offers (Settings, §24) */
+.face-readable {
+  font-family: var(--stack-readable);
+}
+.face-clear {
+  font-family: var(--stack-clear);
+}
+
+.transcript {
+  --text-body: calc(1.0625rem * var(--transcript-scale));
+  --text-body--line-height: calc(1.375rem * var(--transcript-scale));
+  --text-reading: calc(1.0625rem * var(--transcript-scale));
+  --text-reading--line-height: calc(1.625rem * var(--transcript-scale));
+  --text-headline: calc(1.0625rem * var(--transcript-scale));
+  --text-headline--line-height: calc(1.375rem * var(--transcript-scale));
+  --text-subhead: calc(0.9375rem * var(--transcript-scale));
+  --text-subhead--line-height: calc(1.25rem * var(--transcript-scale));
+  --text-footnote: calc(0.8125rem * var(--transcript-scale));
+  --text-footnote--line-height: calc(1.125rem * var(--transcript-scale));
 }
 
 /* A spinner turns; under reduced motion it stands still and its words carry the state (design-system.md §4.5). */
@@ -183,5 +245,14 @@
       animation-duration: 0ms !important;
       animation-iteration-count: 1 !important;
     }
+  }
+
+  /* the student's own choice to reduce motion in Settings, as the device's setting does (§24) */
+  :root[data-motion='reduced'] *,
+  :root[data-motion='reduced'] *::before,
+  :root[data-motion='reduced'] *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

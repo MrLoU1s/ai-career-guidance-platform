@@ -66,9 +66,9 @@ public class User {
      * version 2 (Decision 93(h)), 4 the interest check written by the model and the facets kept from it (Decision 95(g)), 5 the
      * adaptive interest check and the stored picture of the work the student wants (Decision 102(m), item 6C.6), 6 the record and the
      * CV versions made from it (FR-13), 7 a student's own deletion of their account and the 30 days backups keep data (Decision
-     * 112(b)). Raised in the same change as the statement's text, so an older account is asked again.
+     * 112(b)), 8 that deleting an account is done in Settings, reached from the Profile, not on the Profile itself (Decision 128). Raised in the same change as the statement's text, so an older account is asked again.
      */
-    public static final int CONSENT_VERSION = 7;
+    public static final int CONSENT_VERSION = 8;
 
     protected User() {
         // for JPA

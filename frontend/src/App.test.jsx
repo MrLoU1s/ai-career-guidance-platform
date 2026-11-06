@@ -135,7 +135,7 @@ describe('an address nothing answers (T-17, IA-17)', () => {
     renderAt(path)
     expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
-    expect(document.title).toBe('Page not found · Career Guidance')
+    expect(document.title).toBe('Page not found · TunzaCV')
     await userEvent.click(screen.getByRole('link', { name: 'Go to the assistant' }))
     expect(await assistantHeading()).toBeInTheDocument()
     expect(where()).toBe('/assistant')
@@ -155,14 +155,16 @@ describe('the navigation (T-01; design-system.md §5 and §19)', () => {
     await assistantHeading()
     const nav = screen.getByRole('navigation', { name: 'Main' })
     const links = within(nav).getAllByRole('link')
-    // the first link is the product's name, which heads the sidebar and goes home
-    expect(links.slice(1).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+    // the first link is the product's name, which heads the sidebar and goes home; the last is Settings, at the sidebar's foot (§24)
+    expect(links.slice(1, 6).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Assistant', '/assistant'],
       ['Careers', '/careers'],
       ['CV', '/cv'],
       ['Interview', '/interview'],
       ['Profile', '/profile'],
     ])
+    expect(links).toHaveLength(7)
+    expect([links[6].textContent, links[6].getAttribute('href')]).toEqual(['Settings', '/settings'])
     expect(nav.textContent).not.toContain('Not available yet')
     expect(nav.querySelector('[aria-disabled="true"]')).toBeNull()
     // Sign out and the Dashboard are not in it
@@ -193,7 +195,7 @@ describe('the navigation (T-01; design-system.md §5 and §19)', () => {
     const heading = await screen.findByRole('heading', { level: 1, name: 'CV coaching' })
     expect(where()).toBe('/cv')
     await waitFor(() => expect(heading).toHaveFocus())
-    expect(document.title).toBe('CV · Career Guidance')
+    expect(document.title).toBe('CV · TunzaCV')
   })
 
   it('has a title for every route, set from the route and, for a conversation, from its own name (T-17, WCAG 2.4.2)', async () => {
@@ -204,12 +206,12 @@ describe('the navigation (T-01; design-system.md §5 and §19)', () => {
     signedInAs('STUDENT')
     renderAt('/assistant')
     await assistantHeading()
-    expect(document.title).toBe('Assistant · Career Guidance')
+    expect(document.title).toBe('Assistant · TunzaCV')
     await act(async () => {})
     // the history is a drawer: opened from the menu button, a conversation in it is a link
     await userEvent.click(await screen.findByRole('button', { name: 'Open your conversations' }))
     await userEvent.click(await screen.findByRole('link', { name: 'Choosing a career' }))
-    await waitFor(() => expect(document.title).toBe('Choosing a career · Career Guidance'))
+    await waitFor(() => expect(document.title).toBe('Choosing a career · TunzaCV'))
   })
 
   it('has no brand line in a phone\'s header: the product\'s name heads the sidebar only', async () => {
@@ -217,8 +219,8 @@ describe('the navigation (T-01; design-system.md §5 and §19)', () => {
     signedInAs('STUDENT')
     renderAt('/assistant')
     await assistantHeading()
-    expect(within(screen.getByRole('banner')).queryByText('Career Guidance Platform')).not.toBeInTheDocument()
-    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByText('Career Guidance Platform')).toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).queryByText('TunzaCV')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByText('TunzaCV')).toBeInTheDocument()
   })
 })
 
@@ -297,11 +299,11 @@ describe('a sub-screen has a way back in the top bar (T-04)', () => {
 })
 
 describe('sign-out and ended sessions (FR-01 rules 4, 5 and 8)', () => {
-  it('signs a student out from Profile by discarding the token, with no server call', async () => {
-    stub = stubApi({ 'GET /api/profile': reply(200, {}), 'GET /api/record': reply(200, { entries: [], stories: [] }) })
+  it('signs a student out from Settings by discarding the token, with no server call', async () => {
+    stub = stubApi({ 'GET /api/account/deletion': reply(200, { deletionDueAt: null }) })
     signedInAs('STUDENT', true)
-    renderAt('/profile')
-    await screen.findByRole('heading', { level: 1, name: 'Your profile' })
+    renderAt('/settings')
+    await screen.findByRole('heading', { level: 1, name: 'Settings' })
     const callsBefore = stub.calls.length
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(loadSession()).toBeNull()

@@ -1,3 +1,7 @@
+// VERSION 8 (Sprint 8C.4, Decision 128; User.CONSENT_VERSION is 8): deleting an account, which is how a student withdraws, is done in Settings,
+// reached from the Profile screen, because Settings took the account's panels off the Profile. Only the sentence that says where changed;
+// what is kept, sent and deleted is as version 7 says.
+//
 // The consent statement shown at registration (DR-06; FR-12 rule 4; Decision 41(c); Decision 53, D9). The memory sentences
 // are Decision 80(a)'s, added with the memory they describe (design record item M3, Part 14 O2).
 //
@@ -140,7 +144,7 @@ export const CONSENT_SECTIONS = [
   {
     heading: 'Withdrawing.',
     text:
-      'You may withdraw at any time by deleting your account from your Profile screen; it is then deleted as described above. ' +
+      'You may withdraw at any time by deleting your account in Settings, which you reach from your Profile screen; it is then deleted as described above. ' +
       'You do not need to withdraw to delete what the assistant remembers, a conversation or anything else you saved: each can ' +
       'be deleted on its own. Withdrawing deletes everything, your summaries included.',
   },

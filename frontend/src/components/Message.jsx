@@ -463,7 +463,7 @@ export function FailedTurn({ question = null, message, onRetry, disabled = false
     <>
       {question && <Message sender="STUDENT" content={question} pending />}
       <li data-turn="answer" className="flex scroll-mt-12">
-        <article aria-labelledby={labelId} className="flex w-full max-w-reading flex-col gap-3">
+        <article aria-labelledby={labelId} className="flex w-full max-w-answer flex-col gap-3">
           <h3 id={labelId} className="sr-only">
             {ASSISTANT_SAID}
           </h3>
@@ -662,13 +662,13 @@ export function Message({
       <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-text text-on-action md:mt-1">
         <MessageCircle strokeWidth={1.75} className="size-4" />
       </span>
-      <article aria-labelledby={labelId} className="flex w-full max-w-reading min-w-0 flex-col gap-4 text-reading">
+      <article aria-labelledby={labelId} className="flex w-full max-w-answer min-w-0 flex-col gap-4 text-reading">
         <h3 id={labelId} className="sr-only">
           {ASSISTANT_SAID}
         </h3>
         {(shown !== '' || (working && !recovering)) && (
           // the words are in a bubble of their own; what hangs from them (cards, sources, actions, next steps) stands under it
-          <div className="flex flex-col gap-4 rounded-bubble rounded-bl-control bg-grouped px-4 py-3">
+          <div className="flex flex-col gap-4 rounded-bubble rounded-bl-control bg-grouped px-4 py-3 font-response">
             {working && !recovering && <StatusLine>{STEP_COPY[step] ?? PROGRESS}</StatusLine>}
             <AnswerBody content={shown} {...markerProps} />
           </div>

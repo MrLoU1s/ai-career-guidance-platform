@@ -44,11 +44,12 @@ agent would otherwise infer. Read, in the documentation repository:
    non-output, exceptions, non-features and acceptance test** (Decision 27).
    §4.3.1 holds the use-case descriptions with their alternate flows.
 3. **`Documentation/Decisions/design-system.md`** — before any frontend work.
-   Apple's look (Decisions 100(j) and 112(i)): neutral greys, one action colour
-   `#0066CC` for what can be pressed, red `#D70015` only for destruction and
-   errors; the system font on Apple devices and Inter elsewhere; every value a
-   token in `frontend/src/index.css`. Teal, amber, Lexend and Source Sans 3 are
-   retired, and Tailwind's default palette stays removed.
+   Two looks, Warm (the default: sand paper tones and one deep green for what can be pressed) and Plain
+   (neutral greys and `#0066CC`), each in light and dark following the device unless the student chooses in
+   Settings (Decisions 128 and 129; the product is **TunzaCV**); red only for destruction and errors; the system
+   font on Apple devices and Inter elsewhere, or the typeface the student chose; every value a token, the colours
+   in `frontend/src/palettes.css` and the rest in `frontend/src/index.css`, and every pair of colours checked for
+   contrast in each look. Tailwind's default palette stays removed.
 4. **`Documentation/Decisions/session-state.md`** — where the work stands.
 5. **`Documentation/Proposal/Working-Docs/intelligent-assistant-design.md`** —
    before any work on the chat, interview practice or the assistant's flows.

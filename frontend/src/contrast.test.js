@@ -9,11 +9,29 @@ import { describe, expect, it } from 'vitest'
 
 const SRC = import.meta.dirname
 const css = readFileSync(join(SRC, 'index.css'), 'utf8')
+const palettes = readFileSync(join(SRC, 'palettes.css'), 'utf8')
 
-function token(name) {
-  const match = css.match(new RegExp(`--color-${name}:\\s*(#[0-9a-fA-F]{6})`))
-  expect(match, `--color-${name} is defined in index.css`).not.toBeNull()
-  return match[1]
+// The four looks (Warm and Plain, each in light and dark; design-system.md §24). palettes.css marks each set of values with an `@palette`
+// comment, and a look that has two rules (the device's setting and the student's choice) has the same values in both, which is checked too.
+const NAMES = ['warm-light', 'warm-dark', 'plain-light', 'plain-dark']
+const MARK = '/* @palette '
+const VALUE = /--theme-([a-z-]+):\s*(#[0-9a-fA-F]{6})/g
+
+function valuesOf(part) {
+  const found = {}
+  for (const match of part.matchAll(VALUE)) {
+    found[match[1]] = match[2]
+  }
+  return found
+}
+
+const looks = {}
+for (const name of NAMES) {
+  looks[name] = palettes
+    .split(MARK)
+    .slice(1)
+    .filter((part) => part.startsWith(`${name} */`))
+    .map(valuesOf)
 }
 
 function luminance(hex) {
@@ -27,7 +45,20 @@ function contrast(foreground, background) {
   return (lighter + 0.05) / (darker + 0.05)
 }
 
-describe('contrast (design-system.md §2.1)', () => {
+describe.each(NAMES)('contrast of the %s look (design-system.md §2.1 and §24)', (name) => {
+  const [colours] = looks[name]
+  const token = (key) => {
+    expect(colours[key], `--theme-${key} is defined for ${name}`).toBeDefined()
+    return colours[key]
+  }
+
+  it('has the same values wherever palettes.css sets it', () => {
+    expect(looks[name].length).toBeGreaterThan(0)
+    for (const other of looks[name]) {
+      expect(other).toEqual(colours)
+    }
+  })
+
   it.each([
     ['text', 'page', 'all primary text'],
     ['text', 'grouped', "the student's turn, cards, chips"],
@@ -43,7 +74,7 @@ describe('contrast (design-system.md §2.1)', () => {
     ['on-action', 'danger', 'a destructive confirmation, and a destructive button while pressed'],
     ['on-action', 'danger-pressed', 'a destructive confirmation while pressed'],
     ['page', 'action', "a chosen checkbox's tick, a chosen radio's centre"],
-    ['on-action', 'text', 'Stop'],
+    ['on-action', 'text', 'Stop, and the mark of the assistant'],
     ['on-action', 'text-secondary', 'Stop while pressed'],
     ['danger', 'page', 'an error, and a destructive action'],
     ['danger', 'grouped', 'a destructive button'],
@@ -60,13 +91,23 @@ describe('contrast (design-system.md §2.1)', () => {
     expect(contrast(token(foreground), token(background))).toBeGreaterThanOrEqual(3)
   })
 
-  it('keeps red off the pressed grey, where it falls below 4.5:1 (§2.3, rule 1)', () => {
-    // the reason for the rule, so that a token change which lifts it is noticed; source-rules.test.js refuses the pairing in the code
-    expect(contrast(token('danger'), token('fill'))).toBeLessThan(4.5)
-  })
-
   it('treats the separator as decoration only: it is never text and never a control edge', () => {
     expect(contrast(token('separator'), token('page'))).toBeLessThan(3)
+  })
+})
+
+describe('the Plain light look keeps red off the pressed grey (§2.3, rule 1)', () => {
+  it('has red below 4.5:1 on fill, the reason for the rule, so that a token change which lifts it is noticed', () => {
+    // source-rules.test.js refuses the pairing in the code
+    expect(contrast(looks['plain-light'][0].danger, looks['plain-light'][0].fill)).toBeLessThan(4.5)
+  })
+})
+
+describe('the index (design-system.md §2.1 and §24)', () => {
+  it('reads every colour from palettes.css and defines none of its own but the sheet and its print', () => {
+    for (const [, value] of css.matchAll(/--color-([a-z-]+):\s*([^;]+);/g).map((m) => [m[1], m[2]])) {
+      expect(value).toMatch(/^var\(--theme-[a-z-]+\)$|^#(?:ffffff|000000)$/)
+    }
   })
 
   it('sets placeholder text in the secondary text colour at full strength, not the browser default', () => {

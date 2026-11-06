@@ -61,7 +61,7 @@ class AccountMailer {
     }
 
     /** What the platform is, said once in the first message a student receives. */
-    static final String PLATFORM = "the Career Guidance Platform, a careers assistant for Kenyan university students built as a "
+    static final String PLATFORM = "TunzaCV, a careers assistant for Kenyan university students built as a "
             + "final-year research project at Strathmore University";
 
     /**
@@ -81,7 +81,7 @@ class AccountMailer {
                     "If you did not ask for an account, you can ignore this email: no one can use the account without this link.");
             case ALREADY_REGISTERED -> String.join("\n\n",
                     "Hello,",
-                    "Someone, probably you, tried to create an account with this address on the Career Guidance Platform. "
+                    "Someone, probably you, tried to create an account with this address on TunzaCV. "
                             + "You already have one, so no new account was made.",
                     "If you have forgotten your password, choose a new one here:",
                     link,
@@ -89,7 +89,7 @@ class AccountMailer {
                     "If this was not you, you can ignore this email: your password has not changed.");
             case RESET -> String.join("\n\n",
                     "Hello,",
-                    "Someone, probably you, asked to reset the password of your account on the Career Guidance Platform.",
+                    "Someone, probably you, asked to reset the password of your account on TunzaCV.",
                     "To choose a new password, use this link:",
                     link,
                     expiry,

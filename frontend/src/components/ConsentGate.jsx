@@ -14,7 +14,7 @@ export const RECONSENT_TITLE = 'The consent statement has changed'
 // What has changed is said under "What has changed", one sentence for each version the student has not agreed to (consentChanges.js): the
 // server tells the card which version the account last agreed to (Decision 126; T-16). The statement itself is below it, in full.
 export const RECONSENT_CHANGED_HEADING = 'What has changed'
-export const RECONSENT_CHANGED = CONSENT_CHANGES[7]
+export const RECONSENT_CHANGED = CONSENT_CHANGES[8]
 export const RECONSENT_INTRO =
   'Read the statement below and agree to continue. Your account and everything saved in it are as you left them.'
 export const RECONSENT_STATEMENT_TITLE = 'The full statement'

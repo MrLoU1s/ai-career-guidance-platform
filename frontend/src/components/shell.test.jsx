@@ -204,7 +204,7 @@ describe('the shell (T-01, T-02, T-04, T-17; design-system.md §19)', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/cv/record')
   })
 
-  it('gathers what the platform keeps about the student in Profile, each under its own heading, then the account (T-04, T-01)', async () => {
+  it('gathers what the platform keeps about the student in Profile, each under its own heading, and leaves the account to Settings (T-04, T-01; §24)', async () => {
     open('/profile', {
       'GET /api/profile': reply(200, {}),
       'GET /api/record': reply(200, { entries: [], stories: [{ memoryId: 4, text: 'A story' }] }),
@@ -212,13 +212,21 @@ describe('the shell (T-01, T-02, T-04, T-17; design-system.md §19)', () => {
     await screen.findByRole('heading', { level: 1, name: 'Your profile' })
     await screen.findByRole('region', { name: 'Stories you kept' })
     const names = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
-    expect(names).toEqual(expect.arrayContaining(['The work I want', 'Your interest check', 'What I remember about you', 'Stories you kept', 'Account', 'Signed-in devices', 'Delete your account']))
+    expect(names).toEqual(expect.arrayContaining(['The work I want', 'Your interest check', 'What I remember about you', 'Stories you kept']))
+    expect(names).not.toEqual(expect.arrayContaining(['Account']))
+    expect(names).not.toContain('Signed-in devices')
+    expect(names).not.toContain('Delete your account')
     const at = (name) => names.indexOf(name)
     expect(at('The work I want')).toBeLessThan(at('Your interest check'))
     expect(at('Your interest check')).toBeLessThan(at('What I remember about you'))
     expect(at('What I remember about you')).toBeLessThan(at('Stories you kept'))
-    expect(at('Stories you kept')).toBeLessThan(at('Account'))
-    expect(at('Account')).toBeLessThan(at('Delete your account'))
+  })
+
+  it('gathers how the app looks and the account in Settings, in that order (§24)', async () => {
+    open('/settings', { 'GET /api/account/deletion': reply(200, { deletionDueAt: null }) })
+    await screen.findByRole('heading', { level: 1, name: 'Settings' })
+    const names = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+    expect(names).toEqual(['Appearance', 'Account', 'Signed-in devices', 'Delete your account'])
   })
 })
 
