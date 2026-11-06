@@ -74,10 +74,10 @@ describe('role routing (NFR-05, client half; the specification rule R5)', () => 
     expect(screen.queryByText(/Signed in as an administrator/)).not.toBeInTheDocument()
   })
 
-  it('links the three administrator screens (Decisions 54, 55, 56)', () => {
+  it('links the three administrator screens (Decisions 54, 55, 56)', async () => {
     signedInAs('ADMINISTRATOR')
     renderAt('/admin')
-    const main = screen.getByRole('main')
+    const main = await screen.findByRole('main')
     expect(within(main).getByText('Choose an administrator function.')).toBeInTheDocument()
     expect(within(main).getByRole('link', { name: 'Accounts' })).toHaveAttribute('href', '/admin/accounts')
     expect(within(main).getByRole('link', { name: 'Personal data' })).toHaveAttribute('href', '/admin/personal-data')

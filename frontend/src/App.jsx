@@ -4,32 +4,37 @@ import { Route, Routes, useLocation } from 'react-router'
 import { AuthProvider } from './auth/AuthContext.jsx'
 import { ChatProvider } from './chat/ChatContext.jsx'
 import { HomeRedirect, RequireRole, SignedOutOnly } from './auth/guards.jsx'
-import { AdminLayout } from './components/AdminLayout.jsx'
 import { ErrorBoundary } from './components/ErrorBoundary.jsx'
 import { Moved } from './components/Moved.jsx'
 import { StudentLayout } from './components/StudentLayout.jsx'
-import { AdminAccounts } from './pages/AdminAccounts.jsx'
-import { AdminDatasets } from './pages/AdminDatasets.jsx'
-import { AdminHome } from './pages/AdminHome.jsx'
-import { AdminPersonalData } from './pages/AdminPersonalData.jsx'
+import { lazyScreen } from './lazyScreen.jsx'
 import { CreateAccount } from './pages/CreateAccount.jsx'
 import { CvCoaching } from './pages/CvCoaching.jsx'
-import { CvCoachingRun } from './pages/CvCoachingRun.jsx'
-import { CvVersion } from './pages/CvVersion.jsx'
-import { ForgotPassword } from './pages/ForgotPassword.jsx'
 import { Guidance } from './pages/Guidance.jsx'
-import { InterestCheck } from './pages/InterestCheck.jsx'
-import { Interview } from './pages/Interview.jsx'
-import { InterviewEarlier } from './pages/InterviewEarlier.jsx'
-import { InterviewSession } from './pages/InterviewSession.jsx'
-import { NotFound } from './pages/NotFound.jsx'
-import { Profile } from './pages/Profile.jsx'
-import { Settings } from './pages/Settings.jsx'
-import { Recommendations } from './pages/Recommendations.jsx'
+import { ForgotPassword } from './pages/ForgotPassword.jsx'
 import { Record } from './pages/Record.jsx'
 import { SetPassword } from './pages/SetPassword.jsx'
+import { NotFound } from './pages/NotFound.jsx'
+import { Profile } from './pages/Profile.jsx'
+import { Recommendations } from './pages/Recommendations.jsx'
 import { SignIn } from './pages/SignIn.jsx'
-import { Sources } from './pages/Sources.jsx'
+
+// Screens fetched when first opened (Sprint 8C.5; design-system.md §25): the administrator's and the student's seldom-used ones stay out of the
+// first download. The sign-in screens, the record and the emailed link's screen are not among them: SetPassword must take the token out of the
+// address the moment the page opens, not after a file has come.
+const AdminAccounts = lazyScreen(() => import('./pages/AdminAccounts.jsx'), 'AdminAccounts')
+const AdminDatasets = lazyScreen(() => import('./pages/AdminDatasets.jsx'), 'AdminDatasets')
+const AdminHome = lazyScreen(() => import('./pages/AdminHome.jsx'), 'AdminHome')
+const AdminLayout = lazyScreen(() => import('./components/AdminLayout.jsx'), 'AdminLayout')
+const AdminPersonalData = lazyScreen(() => import('./pages/AdminPersonalData.jsx'), 'AdminPersonalData')
+const CvCoachingRun = lazyScreen(() => import('./pages/CvCoachingRun.jsx'), 'CvCoachingRun')
+const CvVersion = lazyScreen(() => import('./pages/CvVersion.jsx'), 'CvVersion')
+const InterestCheck = lazyScreen(() => import('./pages/InterestCheck.jsx'), 'InterestCheck')
+const Interview = lazyScreen(() => import('./pages/Interview.jsx'), 'Interview')
+const InterviewEarlier = lazyScreen(() => import('./pages/InterviewEarlier.jsx'), 'InterviewEarlier')
+const InterviewSession = lazyScreen(() => import('./pages/InterviewSession.jsx'), 'InterviewSession')
+const Settings = lazyScreen(() => import('./pages/Settings.jsx'), 'Settings')
+const Sources = lazyScreen(() => import('./pages/Sources.jsx'), 'Sources')
 
 // Sprint 8C.3's preview of the assistant's turn (Decision 114(f)): development builds only. In a production build import.meta.env.DEV
 // is false, so the route and the dynamic import are both dropped and the preview's code never ships.

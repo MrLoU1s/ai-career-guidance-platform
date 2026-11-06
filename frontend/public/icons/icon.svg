@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- TunzaCV (Decision 129; design-system.md section 25). "Tunza" is Swahili for to care for, to nurture. A full-bleed square: the system
+       masks the corners. The product's one deep green, a T in the sand of the Warm look's page, and a leaf growing from the stem. -->
+  <rect width="1024" height="1024" fill="#0b6b4f"/>
+  <rect x="232" y="288" width="560" height="120" rx="60" fill="#faf8f4"/>
+  <rect x="452" y="288" width="120" height="500" rx="60" fill="#faf8f4"/>
+  <path d="M572 640 C572 500 660 452 800 468 C800 608 724 686 572 640 Z" fill="#4fc79b"/>
+</svg>

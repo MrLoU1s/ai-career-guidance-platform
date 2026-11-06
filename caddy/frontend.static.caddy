@@ -1,12 +1,19 @@
 # The production build, served from this image's /srv (frontend/Dockerfile, stage `web`).
 root * /srv
 
-# Vite names its bundles by content hash, so they never change under one name: cache them for a year. index.html names the
-# current bundles, so it is always checked again.
+# Vite names its bundles by content hash, so they never change under one name: cache them for a year (Cloudflare keeps them at its edge
+# too). Everything else is checked again each time: index.html names the current bundles, and the manifest, the icons and the appearance
+# script keep one name across releases (an ETag answers "not modified" with no body, so a repeat visit costs a few hundred bytes). The icons
+# are the one thing allowed a day, because a new mark is a rare release and a phone's home-screen icon is fetched only when installing.
 @hashed path /assets/*
 header @hashed Cache-Control "public, max-age=31536000, immutable"
-@shell not path /assets/*
+@icons path /icons/* /favicon.ico
+header @icons Cache-Control "public, max-age=86400"
+@shell not path /assets/* /icons/* /favicon.ico
 header @shell Cache-Control "no-cache"
+# The manifest has an extension some servers do not know; its own type is what lets a browser read it as one.
+@manifest path /manifest.webmanifest
+header @manifest Content-Type "application/manifest+json"
 
 # A route of the single-page app (/guidance, /profile) is not a file: it gets index.html and the router takes over.
 try_files {path} /index.html
