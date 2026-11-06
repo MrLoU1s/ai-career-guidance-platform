@@ -1,25 +1,25 @@
 package com.careerguidance.backend.profile;
 
 /**
- * FR-02's caps: each entry has a length and each list a maximum count, "set so the combined profile
- * text stays within the selected embedding model's input limit" (G-f point 1).
+ * FR-02's caps: each entry has a length and each list a maximum count. They were set at G-f point 1 "so the combined profile text stays
+ * within the selected embedding model's input limit", against the smaller candidate encoder, all-MiniLM-L6-v2, which truncates beyond 256
+ * word pieces: 8 skills and 5 interests. The encoder was then frozen as nomic-embed-text, whose context is 2,048 tokens (`ollama show`),
+ * eight times as much, and the values were left as they were, marked provisional. Decision 127 (2026-11-06, at Muiyuro's word) raises
+ * skills and interests to 30 each: the profile's skills and interests are what the ranking is shaped by, and a student with more than
+ * eight of either was being told to throw some away.
  *
  * <p>Personal constraints have no caps because they are no longer text: they are a subset of the route
  * preferences in {@code curation-rules.json} (Decision 46; {@link RoutePreferences}), and they are never
  * encoded into the profile vector, so they take no part in this budget.
  *
- * <p><b>Provisional.</b> These were set against the smaller candidate encoder, all-MiniLM-L6-v2, which truncates
- * beyond 256 word pieces, before the encoder was frozen (nomic-embed-text, task 5.1.b). They have not been re-set
- * against it and may be conservative for it, which is safe (conformance item #26). The worst case here is 760
- * characters, below the roughly 980 a career's encoded text may reach, so a profile and a career share one
- * budget. FR-02 acceptance test 3 is still to be measured with the real tokenizer, and these values revisited then.
+ * <p>The worst case here is 2,420 characters, about 600 to 800 tokens, under half of the encoder's context, so a profile always fits.
  */
 public final class ProfileLimits {
 
-    public static final int MAX_SKILLS = 8;
+    public static final int MAX_SKILLS = 30;
     public static final int MAX_SKILL_LENGTH = 30;
 
-    public static final int MAX_INTERESTS = 5;
+    public static final int MAX_INTERESTS = 30;
     public static final int MAX_INTEREST_LENGTH = 40;
 
     public static final int MAX_PROGRAMME_LENGTH = 80;

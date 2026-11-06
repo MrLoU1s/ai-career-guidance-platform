@@ -6,9 +6,9 @@
 // Note there is no minimum length, whatever Figure 4.15 draws ("2-40 characters"): the API has none.
 
 export const PROFILE_LIMITS = {
-  maxSkills: 8,
+  maxSkills: 30,
   maxSkillLength: 30,
-  maxInterests: 5,
+  maxInterests: 30,
   maxInterestLength: 40,
   maxProgrammeLength: 80,
   maxCourses: 6,

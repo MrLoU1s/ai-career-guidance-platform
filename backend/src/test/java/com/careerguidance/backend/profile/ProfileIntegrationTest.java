@@ -291,8 +291,9 @@ class ProfileIntegrationTest {
 
     @Test
     void theCapsWorstCaseStaysInsideTheSharedBudget() {
-        // Personal constraints are ids and are never encoded (Decision 46), so they add nothing to the budget.
-        assertThat(ProfileLimits.WORST_CASE_CHARACTERS).isEqualTo(760).isLessThan(80 + 400 + 300 + 200);
+        // Personal constraints are ids and are never encoded (Decision 46), so they add nothing to the budget. 30 skills and 30 interests
+        // (Decision 127): the worst case stays under half of the encoder's 2,048 tokens, at a pessimistic 3 characters to a token.
+        assertThat(ProfileLimits.WORST_CASE_CHARACTERS).isEqualTo(2420).isLessThan(2048 * 3 / 2);
     }
 
     // --- helpers ------------------------------------------------------------------------------------------
