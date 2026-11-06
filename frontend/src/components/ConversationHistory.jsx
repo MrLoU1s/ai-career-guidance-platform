@@ -7,6 +7,7 @@ import {
   HISTORY_LOADING,
   HISTORY_MATCHES,
   HISTORY_SEARCH,
+  HISTORY_SEARCH_PLACEHOLDER,
   HISTORY_TITLE,
   NEW_CONVERSATION,
   NO_CONVERSATIONS,
@@ -120,7 +121,7 @@ export function ConversationHistory({ list, activeId, heading = true, headingId,
           id={searchId}
           type="search"
           aria-label={HISTORY_SEARCH}
-          placeholder={HISTORY_SEARCH}
+          placeholder={HISTORY_SEARCH_PLACEHOLDER}
           autoComplete="off"
           enterKeyHint="search"
           value={query}

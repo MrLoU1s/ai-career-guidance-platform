@@ -584,6 +584,11 @@ embeds. Everything about the model is in `app.llm` (`application.yml`) except th
   `oci-growfs`. Without Gemma the images are what fill it (`docker system df`). If the volume is ever enlarged in the console,
   growing it needs a kernel rescan *before* `sudo /usr/libexec/oci-growfs -y` — growfs alone does nothing, because the kernel
   still sees the old size.
+- **The icons and the manifest.** `index.html`, `manifest.webmanifest` and `appearance-init.js` are re-checked on every visit (`no-cache`); the
+  hashed bundles are kept for a year; the icons under `/icons/` and `/favicon.ico` for a day (`caddy/frontend.static.caddy`). A new mark
+  therefore reaches a phone that has already installed the app within a day, and a browser tab within a day too; Cloudflare caches by the
+  same headers, so nothing needs purging. After a release that changes the guide the backend re-imports the knowledge base once and
+  answers 503 on `/actuator/health` until it has (about eight minutes on the server): wait for the health check, do not restart it.
 
 ## Not yet configured
 

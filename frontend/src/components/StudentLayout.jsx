@@ -150,7 +150,7 @@ export function StudentLayout() {
           >
             <Link
               to={ASSISTANT}
-              className="hidden rounded-control px-4 py-2 text-headline wrap-anywhere transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0 lg:block"
+              className="hidden min-h-11 items-center rounded-control px-4 py-2 text-headline wrap-anywhere transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0 lg:flex"
             >
               {PRODUCT_NAME}
             </Link>

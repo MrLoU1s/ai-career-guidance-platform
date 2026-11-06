@@ -235,7 +235,7 @@ export function Interview() {
             </Loading>
           )}
           {careers.state === 'failed' && (
-            <LoadFailed what="The careers" onRetry={loadCareers}>
+            <LoadFailed what="The list of careers" onRetry={loadCareers}>
               {careers.error}
             </LoadFailed>
           )}

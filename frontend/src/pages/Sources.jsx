@@ -34,7 +34,7 @@ export function Sources() {
         </Loading>
       )}
       {credits.state === 'failed' && (
-        <LoadFailed what="The sources" onRetry={load}>
+        <LoadFailed what="The list of sources" onRetry={load}>
           {credits.error}
         </LoadFailed>
       )}

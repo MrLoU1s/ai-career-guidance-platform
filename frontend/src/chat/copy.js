@@ -102,6 +102,8 @@ export const SEND_WHEN_DONE = 'You can send this when the answer is finished.'
 export const HISTORY_TITLE = 'Your conversations'
 export const HISTORY_OPEN = 'Open your conversations'
 export const HISTORY_SEARCH = 'Search conversations'
+// the same search, in the words that fit the drawer's 248 px at the largest text ("Search conversations" was cut at its last letter)
+export const HISTORY_SEARCH_PLACEHOLDER = 'Search titles'
 export const HISTORY_MATCHES = 'Matching conversations'
 export const historyNone = (query) => `No conversation matches “${query}”.`
 export const moreFor = (label) => `More for ${label}`
