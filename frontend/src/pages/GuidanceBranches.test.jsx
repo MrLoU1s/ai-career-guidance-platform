@@ -267,8 +267,8 @@ describe('rename and delete a conversation (Decision 112(f))', () => {
     const sheet = screen.getByRole('dialog', { name: DELETE_TITLE })
     expect(within(sheet).getByText(DELETE_CONFIRM)).toBeInTheDocument()
     // Cancel is where focus starts, so Enter pressed by habit deletes nothing; it closes and focus returns to the menu's button
-    expect(within(sheet).getByRole('button', { name: 'Cancel' })).toHaveFocus()
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+    expect(within(sheet).getByRole('button', { name: 'Keep it' })).toHaveFocus()
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Keep it' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(more).toHaveFocus()
     expect(api.count('DELETE /api/conversations/2')).toBe(0)

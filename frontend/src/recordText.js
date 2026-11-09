@@ -84,6 +84,7 @@ export const SHOW_FEWER = 'Show fewer'
 export const showMore = (n) => `Show ${n} more`
 export const editEntry = (title) => `Edit ${title}`
 export const closeKind = (title) => `Close ${title}`
+export const KEEP_IT = 'Keep it'
 export const ADD_ENTRY = 'Add an entry'
 export const ADD_LABELS = {
   education: 'Add education',

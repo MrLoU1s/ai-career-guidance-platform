@@ -428,8 +428,8 @@ describe('My record and CV (FR-13)', () => {
     const sheet = screen.getByRole('dialog', { name: 'Edit the entry' })
     await user.click(within(sheet).getByRole('button', { name: 'Delete' }))
     expect(within(sheet).getByText('Delete “BSc Statistics”? You can undo it for a few seconds afterwards.')).toBeInTheDocument()
-    // Cancel is the first of the pair and takes the question back; the second is the quiet clay Delete
-    await user.click(within(within(sheet).getByRole('group', { name: 'Delete' })).getByRole('button', { name: 'Cancel' }))
+    // Keep it is the first of the pair and takes the question back; the second is the quiet clay Delete
+    await user.click(within(within(sheet).getByRole('group', { name: 'Delete' })).getByRole('button', { name: 'Keep it' }))
     expect(within(sheet).queryByText(/You can undo it/)).not.toBeInTheDocument()
     await user.click(within(sheet).getByRole('button', { name: 'Delete' }))
     await user.click(within(within(sheet).getByRole('group', { name: 'Delete' })).getByRole('button', { name: 'Delete' }))
@@ -462,7 +462,7 @@ describe('My record and CV (FR-13)', () => {
     await user.click(await screen.findByRole('button', { name: DELETE_VERSION }))
     const sheet = screen.getByRole('dialog', { name: DELETE_VERSION_TITLE })
     expect(within(sheet).getByText(DELETE_VERSION_WARNING)).toBeInTheDocument()
-    await user.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Keep it' }))
     expect(api.count('DELETE /api/cv-versions/5')).toBe(0)
 
     await user.click(screen.getByRole('button', { name: DELETE_VERSION }))

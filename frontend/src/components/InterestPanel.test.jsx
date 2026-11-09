@@ -191,7 +191,7 @@ describe('the interest check on the Profile screen (Decision 83(c), (g)(2))', ()
     const section = await panel()
     await userEvent.click(await within(section).findByRole('button', { name: 'Delete my interest check result' }))
 
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Keep it' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(within(section).getByText('Taken on 22 October 2026')).toBeInTheDocument()

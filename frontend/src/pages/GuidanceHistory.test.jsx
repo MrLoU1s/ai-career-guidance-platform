@@ -149,8 +149,8 @@ describe('the history (T-29)', () => {
     await user.click(history.getByRole('button', { name: 'More for Interview questions' }))
     await user.click(screen.getByRole('menuitem', { name: 'Delete conversation' }))
     const sheet = screen.getByRole('dialog', { name: DELETE_TITLE })
-    expect(within(sheet).getByRole('button', { name: 'Cancel' })).toHaveFocus()
-    await user.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+    expect(within(sheet).getByRole('button', { name: 'Keep it' })).toHaveFocus()
+    await user.click(within(sheet).getByRole('button', { name: 'Keep it' }))
     expect(api.count('DELETE /api/conversations/4')).toBe(0)
 
     await user.click(history.getByRole('button', { name: 'More for Interview questions' }))

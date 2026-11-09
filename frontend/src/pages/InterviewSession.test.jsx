@@ -211,8 +211,8 @@ describe('A practice session, version 2 (FR-06; Decision 99)', { timeout: 30_000
     await user.click(await screen.findByRole('button', { name: END }))
     const sheet = screen.getByRole('dialog', { name: END_TITLE })
     expect(within(sheet).getByText(END_WARNING)).toBeInTheDocument()
-    expect(within(sheet).getByRole('button', { name: 'Cancel' })).toHaveFocus()
-    await user.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+    expect(within(sheet).getByRole('button', { name: 'Keep practising' })).toHaveFocus()
+    await user.click(within(sheet).getByRole('button', { name: 'Keep practising' }))
     expect(sent).toBeNull()
 
     await user.click(screen.getByRole('button', { name: END }))

@@ -45,9 +45,9 @@ describe('Delete my account (FR-14 rules 1 and 2)', () => {
     // the confirming sheet names what goes and the date, starts on Cancel, and nothing is sent until the red button is pressed
     const sheet = await screen.findByRole('dialog', { name: DELETE_ACCOUNT_TITLE })
     expect(within(sheet).getByText(deletionWarning(deletionDate(due)))).toBeInTheDocument()
-    expect(within(sheet).getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    expect(within(sheet).getByRole('button', { name: 'Keep my account' })).toHaveFocus()
     expect(api.count('POST /api/account/deletion')).toBe(0)
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Keep my account' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(api.count('POST /api/account/deletion')).toBe(0)
 

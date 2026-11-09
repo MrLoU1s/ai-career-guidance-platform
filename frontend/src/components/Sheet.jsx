@@ -8,8 +8,8 @@ import { Button, IconButton } from './controls.jsx'
 import { useModal } from './modal.js'
 import { ErrorMessage } from './ui.jsx'
 
-/** The words of every confirming sheet's second button (design-system.md §6.1: a confirmation is always words). */
-export const CANCEL = 'Cancel'
+/** The words of a confirming sheet's safe button (design-system.md §6.1: a confirmation is always words). Muiyuro chose "Keep it" over "Cancel" (Decision 131); a sheet whose thing is not an item says its own (`keep`). */
+export const KEEP = 'Keep it'
 
 /**
  * A sheet (design-system.md §7; `sheets.md › Best practices`): supplementary content over the screen, one at a time. On a phone it rises
@@ -69,13 +69,13 @@ export function Badge({ icon: Icon }) {
 /**
  * The sheet that asks before something whole goes for good (T-11, Decision 111(a)(6); design-system.md §17 and §26, Decision 131): a whole
  * CV, ending a practice, a conversation, everything remembered. It opens on a clay badge with the thing's icon (`icon`, the trash unless
- * it is something else that ends), names what goes (`children`), then offers two buttons of the same weight side by side: "Cancel" (`action-
- * sheets.md › Best practices`: "provide a Cancel button that lets people reject an action that might destroy data") and the action in
- * words (`confirm`, never "OK") in clay. Focus starts on Cancel, the safe choice, so Enter pressed by habit destroys nothing. Pressed, the
+ * it is something else that ends), names what goes (`children`), then offers two buttons of the same weight side by side: "Keep it" (or the words that fit, `keep`; `action-sheets.md › Best practices` asks for
+ * a button that lets people reject an action that might destroy data, and Muiyuro preferred these words to "Cancel") and the action in
+ * words (`confirm`, never "OK") in clay. Focus starts on the safe button, so Enter pressed by habit destroys nothing. Pressed, the
  * clay button is busy until `onConfirm` settles; a failure is said inside the sheet, which stays open so the student can try again or
  * cancel. On success the caller closes it (usually by navigating away or reloading what it shows).
  */
-export function ConfirmSheet({ title, confirm, onConfirm, onClose, returnFocus = null, icon = TrashIcon, children }) {
+export function ConfirmSheet({ title, confirm, onConfirm, onClose, returnFocus = null, icon = TrashIcon, keep = KEEP, children }) {
   const [failure, setFailure] = useState(null)
   const cancelId = useId()
   const focusCancel = useCallback(() => document.getElementById(cancelId), [cancelId])
@@ -96,10 +96,10 @@ export function ConfirmSheet({ title, confirm, onConfirm, onClose, returnFocus =
       initialFocus={focusCancel}
       returnFocus={returnFocus}
       footer={
-        // Cancel first, on the left, and the same size as the clay button beside it: the safe choice is as easy to press as the other
+        // the safe button first, on the left, and the same size as the clay button beside it: the safe choice is as easy to press as the other
         <div className="grid grid-cols-2 gap-2">
           <Button id={cancelId} onClick={onClose}>
-            {CANCEL}
+            {keep}
           </Button>
           <Button kind="destructive-confirm" onClick={press}>
             {confirm}

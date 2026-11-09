@@ -245,6 +245,7 @@ export function MemoryPanel() {
               title={MEMORY_OFF_TITLE}
               confirm={MEMORY_OFF_CONFIRM}
               icon={PowerOff}
+              keep="Keep it on"
               onConfirm={() => confirmed(() => setMemorySwitch(false))}
               onClose={() => setConfirming(null)}
               returnFocus={() => document.getElementById('memory-switch')}

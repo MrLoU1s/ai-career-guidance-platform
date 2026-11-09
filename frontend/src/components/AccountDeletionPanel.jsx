@@ -64,6 +64,7 @@ export function AccountDeletionPanel() {
         <ConfirmSheet
           title={DELETE_ACCOUNT_TITLE}
           confirm={DELETE_ACCOUNT}
+          keep="Keep my account"
           onConfirm={confirm}
           onClose={() => setDue(null)}
           returnFocus={() => button.current}

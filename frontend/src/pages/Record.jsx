@@ -211,7 +211,7 @@ function DeleteEntry({ entry, onDelete }) {
     <div role="group" aria-label={T.DELETE} className="flex flex-col gap-3 border-t border-separator pt-3">
       <p className="font-semibold">{T.deleteQuestion(entry.title)}</p>
       <div className="grid grid-cols-2 gap-2">
-        <Button onClick={() => setAsking(false)}>{T.CANCEL}</Button>
+        <Button onClick={() => setAsking(false)}>{T.KEEP_IT}</Button>
         <Button kind="destructive-confirm" onClick={() => onDelete(entry)}>
           <TrashIcon aria-hidden="true" className="size-[1.25em]" />
           {T.DELETE}

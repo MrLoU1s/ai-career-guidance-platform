@@ -336,6 +336,7 @@ export function InterviewSession() {
           title={END_TITLE}
           confirm={END}
           icon={CircleStop}
+          keep="Keep practising"
           onClose={() => setEnding(false)}
           onConfirm={async () => {
             // the move says any failure on the page itself, under the sheet, which then closes either way
