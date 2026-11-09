@@ -23,7 +23,8 @@ import {
   dayOf,
   takenOn,
 } from '../interestText.js'
-import { buttonClass } from './controls.jsx'
+import { TrashIcon } from './AnimatedIcons.jsx'
+import { IconButton, buttonClass } from './controls.jsx'
 import { ConfirmSheet } from './Sheet.jsx'
 import { LoadFailed, Loading, SkeletonText } from './states.jsx'
 import { ErrorMessage, destructiveButtonClass } from './ui.jsx'
@@ -46,9 +47,7 @@ function FacetList({ facets, onDelete }) {
             className="flex flex-wrap items-center justify-between gap-4 py-3"
           >
             <span className="min-w-0 break-words">{facet.content}</span>
-            <button type="button" onClick={() => onDelete(facet.id)} className={destructiveButtonClass}>
-              {PANEL_FACET_DELETE}
-            </button>
+            <IconButton label={PANEL_FACET_DELETE} icon={TrashIcon} destructive onClick={() => onDelete(facet.id)} />
           </li>
         ))}
       </ul>

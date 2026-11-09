@@ -77,7 +77,14 @@ describe.each(NAMES)('contrast of the %s look (design-system.md §2.1 and §24)'
     ['on-action', 'text', 'Stop, and the mark of the assistant'],
     ['on-action', 'text-secondary', 'Stop while pressed'],
     ['danger', 'page', 'an error, and a destructive action'],
-    ['danger', 'grouped', 'a destructive button'],
+    ['danger', 'grouped', 'an error in a card'],
+    // Decision 131: a deletion is clay, a quieter red, and the notice after a small deletion is a dark pill in every look (§26)
+    ['clay', 'page', "a deletion's icon in a menu, and its words"],
+    ['clay', 'grouped', 'the quiet delete button, and the confirming button of a sheet'],
+    ['clay', 'fill', 'the quiet delete button while it rests on the pressed grey'],
+    ['on-clay', 'clay', 'the quiet delete button while pressed'],
+    ['on-toast', 'toast', 'the words of the notice after a small deletion'],
+    ['toast-action', 'toast', 'Undo, and the trash beside the words'],
   ])('%s on %s is at least 4.5:1 (%s)', (foreground, background) => {
     expect(contrast(token(foreground), token(background))).toBeGreaterThanOrEqual(4.5)
   })
@@ -87,7 +94,9 @@ describe.each(NAMES)('contrast of the %s look (design-system.md §2.1 and §24)'
     ['edge', 'grouped'],
     ['action', 'page'],
     ['action', 'grouped'],
-  ])("%s on %s is at least 3:1 (a control's boundary; the focus ring)", (foreground, background) => {
+    ['clay', 'clay-tint'],
+    ['toast-action', 'toast'],
+  ])("%s on %s is at least 3:1 (a control's boundary; the focus ring; a badge's icon)", (foreground, background) => {
     expect(contrast(token(foreground), token(background))).toBeGreaterThanOrEqual(3)
   })
 

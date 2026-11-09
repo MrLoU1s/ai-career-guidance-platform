@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { TrashIcon } from '../components/AnimatedIcons.jsx'
 import { useLocation, useNavigate } from 'react-router'
 
 import {
@@ -332,7 +332,7 @@ export function CvCoaching() {
                   />
                   {jobOption(job)}
                 </label>
-                <IconButton label={deleteJobLabel(job)} icon={Trash2} destructive onClick={() => removeJob(job)} />
+                <IconButton label={deleteJobLabel(job)} icon={TrashIcon} destructive onClick={() => removeJob(job)} />
               </li>
             ))}
           </ul>

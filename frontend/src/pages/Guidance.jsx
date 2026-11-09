@@ -53,6 +53,7 @@ import {
   SAVE_NAME,
   STARTERS_HEADING,
 } from '../chat/copy.js'
+import { PenIcon } from '../components/AnimatedIcons.jsx'
 import { Button, IconButton, IconLink } from '../components/controls.jsx'
 import { OverflowMenu } from '../components/OverflowMenu.jsx'
 import { ConfirmSheet, Sheet } from '../components/Sheet.jsx'
@@ -606,7 +607,7 @@ export function Guidance() {
               label={CONVERSATION_MORE}
               disabled={pending !== null}
               items={[
-                { label: RENAME, onSelect: () => current && manage('rename', current) },
+                { label: RENAME, icon: PenIcon, onSelect: () => current && manage('rename', current) },
                 { label: DELETE_CONVERSATION, destructive: true, onSelect: () => current && manage('delete', current) },
               ]}
             />

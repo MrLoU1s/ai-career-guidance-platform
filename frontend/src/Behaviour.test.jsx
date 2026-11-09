@@ -514,6 +514,7 @@ describe('a CV version, the record and an interview answer keep what was typed (
   it("brings the record's form back as it was", async () => {
     const record = { 'GET /api/record': reply(200, { entries: [], stories: [] }), 'GET /api/cv-versions': reply(200, []), 'GET /api/job-descriptions': reply(200, []), 'POST /api/record/entries': reply(201, {}) }
     const first = open('/cv/record', record)
+    await userEvent.click(await screen.findByRole('button', { name: 'Add an entry' }))
     await userEvent.type(await screen.findByLabelText(/^Title/), 'Treasury attachment')
     expect(readDraft('record.new')).toMatchObject({ title: 'Treasury attachment' })
     first.unmount()

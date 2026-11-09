@@ -22,7 +22,9 @@ import {
   sourceOf,
 } from '../pictureText.js'
 import { LoadFailed, Loading, SkeletonRows } from './states.jsx'
-import { ErrorMessage, destructiveButtonClass, secondaryButtonClass } from './ui.jsx'
+import { TrashIcon } from './AnimatedIcons.jsx'
+import { IconButton } from './controls.jsx'
+import { ErrorMessage, secondaryButtonClass } from './ui.jsx'
 import { UndoNotice, useUndo } from './UndoNotice.jsx'
 
 /** One kind of work in the picture, with what it came from and the controls that change or remove it. */
@@ -50,9 +52,7 @@ function WorkEntry({ entry, direction, busy, onChange, onRemove }) {
         >
           {entry.strength === 'strong' ? MAKE_MILD : MAKE_STRONG}
         </button>
-        <button type="button" disabled={busy} className={destructiveButtonClass} onClick={() => onRemove(entry.id)}>
-          {REMOVE}
-        </button>
+        <IconButton label={REMOVE} icon={TrashIcon} destructive disabled={busy} onClick={() => onRemove(entry.id)} />
       </div>
     </li>
   )
@@ -168,9 +168,7 @@ export function PicturePanel() {
                     className="flex flex-wrap items-center justify-between gap-4 py-3"
                   >
                     <span className="min-w-0 break-words">{fact.content}</span>
-                    <button type="button" disabled={busy} onClick={() => remove(fact.id)} className={destructiveButtonClass}>
-                      {REMOVE}
-                    </button>
+                    <IconButton label={REMOVE} icon={TrashIcon} destructive disabled={busy} onClick={() => remove(fact.id)} />
                   </li>
                 ))}
               </ul>

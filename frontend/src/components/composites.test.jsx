@@ -62,6 +62,18 @@ describe('the undo notice (T-11)', () => {
     expect(screen.queryByText('Kilifi')).not.toBeInTheDocument()
   })
 
+  it('is a dark pill: the trash, the words, and Undo as a round icon button with a ring that shows the time left (Decision 131)', () => {
+    render(<Notes />)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Kilifi' }))
+    const pill = screen.getByRole('status').firstElementChild
+    expect(pill.className).toContain('bg-toast')
+    expect(pill.className).toContain('text-on-toast')
+    const undo = within(pill).getByRole('button', { name: UNDO })
+    // no word on it: the icon and the ring, with the name for assistive technology
+    expect(undo).toHaveTextContent('')
+    expect(undo.querySelector('circle.undo-time')).not.toBeNull()
+  })
+
   it('brings the item back on Undo and sends nothing', async () => {
     vi.useFakeTimers()
     const commit = vi.fn(() => Promise.resolve())
@@ -152,6 +164,22 @@ describe('the confirming sheet (T-11)', () => {
       </>
     )
   }
+
+  it('opens on a clay badge and offers Cancel and the clay button side by side, the same size, Cancel first (Decision 131, quiet)', async () => {
+    const user = userEvent.setup()
+    render(<Asking onConfirm={vi.fn()} />)
+    await user.click(screen.getByRole('button', { name: 'Delete this CV' }))
+    const sheet = screen.getByRole('dialog', { name: 'Delete this CV?' })
+    expect(sheet.querySelector('.bg-clay-tint')).not.toBeNull()
+    const cancel = within(sheet).getByRole('button', { name: 'Cancel' })
+    const confirm = within(sheet).getByRole('button', { name: 'Delete this CV' })
+    expect(cancel.parentElement).toBe(confirm.parentElement)
+    expect(cancel.parentElement.className).toContain('grid-cols-2')
+    expect(cancel.compareDocumentPosition(confirm) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // clay on the same quiet fill as Cancel, never the alarm red filled in
+    expect(confirm.className).toContain('text-clay')
+    expect(confirm.className).not.toContain('bg-danger')
+  })
 
   it('names what goes, starts on Cancel, and gives focus back to what opened it when cancelled or escaped', async () => {
     const user = userEvent.setup()

@@ -51,6 +51,41 @@ describe('the re-consent screen (Decision 90; v2 plan 6.3)', () => {
     expect(screen.queryByText('Before you create an account')).not.toBeInTheDocument()
   })
 
+  // Decision 131: the statement is the same words, dressed so that it is not one long block: a summary first, nine headings that open, and the
+  // way to agree kept at the foot of the screen
+  it('opens on a summary and the first section, keeps the others closed, and opens every one on request', async () => {
+    const user = userEvent.setup()
+    open({ 'GET /api/account/consent': reply(200, { version: 8, agreed: false }) })
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'In short' })).toBeInTheDocument()
+    expect(screen.getByText(/not the statement/)).toBeInTheDocument()
+    const first = screen.getByRole('button', { name: CONSENT_SECTIONS[0].heading })
+    const second = screen.getByRole('button', { name: CONSENT_SECTIONS[1].heading })
+    expect(first).toHaveAttribute('aria-expanded', 'true')
+    expect(second).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText(CONSENT_SECTIONS[0].text)).toBeVisible()
+    expect(screen.getByText(CONSENT_SECTIONS[1].text)).not.toBeVisible()
+
+    await user.click(second)
+    expect(screen.getByText(CONSENT_SECTIONS[1].text)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Open all' }))
+    for (const section of CONSENT_SECTIONS) {
+      expect(screen.getByText(section.text)).toBeVisible()
+    }
+    await user.click(screen.getByRole('button', { name: 'Close all' }))
+    expect(screen.getByText(CONSENT_SECTIONS[0].text)).not.toBeVisible()
+  })
+
+  it('keeps the checkbox and "Agree and continue" together in one bar at the foot, with "Sign out instead" after the statement', async () => {
+    open({ 'GET /api/account/consent': reply(200, { version: 8, agreed: false }) })
+
+    const agree = await screen.findByRole('button', { name: 'Agree and continue' })
+    const bar = agree.closest('.sticky')
+    expect(bar).not.toBeNull()
+    expect(bar).toContainElement(screen.getByLabelText(CONSENT_CHECKBOX_LABEL))
+    expect(bar).not.toContainElement(screen.getByRole('button', { name: 'Sign out instead' }))
+  })
+
   it('says what changed since the version the account last agreed to, one sentence for each version it missed (Decision 126)', async () => {
     open({ 'GET /api/account/consent': reply(200, { version: 8, agreed: false, agreedVersion: 6 }) })
 

@@ -22,12 +22,12 @@ const KINDS = {
   'secondary-on-grouped': 'bg-page text-action active:bg-fill',
   // words only
   plain: 'bg-transparent text-action active:bg-fill',
-  // a destructive action's label (4.9:1 on grouped); pressed, the red fill with a white label (5.4:1), because red on the pressed grey is
-  // 4.4:1 and red never sits on fill (design-system.md §2.3, rule 1; §15)
-  destructive: 'bg-grouped text-danger active:bg-danger active:text-on-action in-[.bg-grouped]:bg-page',
-  // the confirming button of a sheet that destroys something: the red fill, a white label (5.4:1); pressed, the darker red, as the primary
-  // button takes the darker blue (design-system.md §16)
-  'destructive-confirm': 'bg-danger text-on-action active:bg-danger-pressed',
+  // a deletion, quiet (Decision 131; design-system.md §26): the label in clay on the same fill as a secondary button, so it is clear and
+  // not alarming; pressed, the clay fill with its own label, as red was filled before. Red is for errors only now.
+  destructive: 'bg-grouped text-clay active:bg-clay active:text-on-clay in-[.bg-grouped]:bg-page',
+  // the confirming button of a sheet that destroys something: clay on the grouped fill, the same weight as Cancel beside it, so neither
+  // shouts and the safe choice is as easy to press as the other (Decision 131, option B "quiet"; §26); pressed, the clay fill
+  'destructive-confirm': 'bg-grouped text-clay active:bg-clay active:text-on-clay',
 }
 
 export function buttonClass(kind = 'secondary', extra = '') {
@@ -110,10 +110,10 @@ export const Button = forwardRef(function Button(
 /**
  * An icon-only button (design-system.md §6.1): an action everyone reads from its icon, in a bar or repeated on many items. It always has
  * a spoken name, and the same name as its `title` so a pointer shows it. 44 px, a round pressed fill, the icon in text-secondary unless
- * it is `selected`, when it takes the action colour; `destructive` gives it the red of a deletion.
+ * it is `selected`, when it takes the action colour; `destructive` gives it the clay of a deletion (Decision 131).
  */
 export function iconButtonClass({ selected = false, destructive = false, className = '' } = {}) {
-  const tone = destructive ? 'text-danger active:bg-danger active:text-on-action' : selected ? 'text-action active:bg-fill' : 'text-text-secondary active:bg-fill'
+  const tone = destructive ? 'text-clay active:bg-clay active:text-on-clay hover:bg-fill' : selected ? 'text-action active:bg-fill' : 'text-text-secondary active:bg-fill'
   return (
     'inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors duration-(--duration-fast) ' +
     `ease-standard active:duration-0 disabled:cursor-not-allowed disabled:opacity-40 ${tone} ${className}`

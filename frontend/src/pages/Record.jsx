@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { Plus } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router'
 
 import { EmptyState, LoadFailed, Loading, SkeletonRows } from '../components/states.jsx'
@@ -12,28 +13,22 @@ import {
   listCvVersions,
   listJobDescriptions,
   saveRecordEntry,
-  setProjectStatus,
   splitCv,
   startConversation,
   updateRecordEntry,
 } from '../api.js'
 import { MAX_FILE_BYTES, TOO_LARGE } from '../coachingText.js'
 import { jobLabel } from '../jobLabel.js'
-import {
-  ErrorMessage,
-  PrimaryButton,
-  TextLink,
-  destructiveButtonClass,
-  inputClass,
-  rowClass,
-  secondaryButtonClass,
-} from '../components/ui.jsx'
+import { ErrorMessage, PrimaryButton, TextLink, inputClass, rowClass, secondaryButtonClass } from '../components/ui.jsx'
+import { TrashIcon } from '../components/AnimatedIcons.jsx'
 import { Button, Select } from '../components/controls.jsx'
 import { EntrySummary } from '../components/EntrySummary.jsx'
 import { FileUpload } from '../components/FileUpload.jsx'
+import { RecordPanel, RecordTiles } from '../components/RecordSections.jsx'
+import { Sheet } from '../components/Sheet.jsx'
 import { UndoNotice, useUndo } from '../components/UndoNotice.jsx'
 import { describe } from '../errors.js'
-import { useDraft } from '../drafts.js'
+import { readDraft, useDraft } from '../drafts.js'
 import * as T from '../recordText.js'
 
 const panelClass = 'flex max-w-content flex-col gap-4 rounded-card bg-grouped p-6'
@@ -93,7 +88,7 @@ function Field({ id, label, help, children }) {
   )
 }
 
-/** The form for one entry: add or edit. Saving is the student's press; nothing is kept before it. */
+/** The form for one entry: add or edit, inside the entry's sheet. Saving is the student's press; nothing is kept before it. */
 function EntryForm({ initial, heading, onSave, onCancel, draftKey = null }) {
   const base = useId()
   // what is typed is kept on the device until the entry is saved (T-21); nothing is sent before the student's press
@@ -119,7 +114,6 @@ function EntryForm({ initial, heading, onSave, onCancel, draftKey = null }) {
 
   return (
     <form onSubmit={save} className="flex flex-col gap-3" aria-label={heading}>
-      <h3 className="text-title-3">{heading}</h3>
       <Field id={`${base}-kind`} label={T.FIELD_KIND}>
         {(props) => (
           <Select {...props} value={form.kind} onChange={set('kind')}>
@@ -179,13 +173,51 @@ function EntryForm({ initial, heading, onSave, onCancel, draftKey = null }) {
           {saving ? T.SAVING : T.SAVE}
         </PrimaryButton>
         {onCancel && (
-          <button type="button" className={secondaryButtonClass} onClick={onCancel}>
+          <button
+            type="button"
+            className={secondaryButtonClass}
+            onClick={() => {
+              // Cancel is the student's word to let it go; closing the sheet any other way keeps what was typed (T-21)
+              clearForm()
+              onCancel()
+            }}
+          >
             {T.CANCEL}
           </button>
         )}
       </div>
       <ErrorMessage>{error}</ErrorMessage>
     </form>
+  )
+}
+
+/**
+ * Delete, inside the entry's sheet (Decision 131): the quiet clay button with the trash, which asks once more in the sheet itself, in the
+ * same quiet pair as every confirmation, and then the entry goes at once and the notice offers five seconds to undo it.
+ */
+function DeleteEntry({ entry, onDelete }) {
+  const [asking, setAsking] = useState(false)
+  if (!asking) {
+    return (
+      <div className="border-t border-separator pt-3">
+        <Button kind="destructive" onClick={() => setAsking(true)}>
+          <TrashIcon aria-hidden="true" className="size-[1.25em]" />
+          {T.DELETE}
+        </Button>
+      </div>
+    )
+  }
+  return (
+    <div role="group" aria-label={T.DELETE} className="flex flex-col gap-3 border-t border-separator pt-3">
+      <p className="font-semibold">{T.deleteQuestion(entry.title)}</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button onClick={() => setAsking(false)}>{T.CANCEL}</Button>
+        <Button kind="destructive-confirm" onClick={() => onDelete(entry)}>
+          <TrashIcon aria-hidden="true" className="size-[1.25em]" />
+          {T.DELETE}
+        </Button>
+      </div>
+    </div>
   )
 }
 
@@ -202,7 +234,10 @@ export function Record() {
   })
   const [versions, setVersions] = useState([])
   const [jobs, setJobs] = useState([])
-  const [editing, setEditing] = useState(null)
+  // the kind open under the tiles (undefined: the first that has entries; null: none), and the entry's sheet ({ entry } to edit, { kind } to add)
+  const [active, setActive] = useState(undefined)
+  // a half-typed new entry from before a reload comes back open, as the form always did (T-21)
+  const [sheet, setSheet] = useState(() => (readDraft('record.new') ? { kind: null } : null))
   // a kept story opened from Profile arrives in the add form, as one pressed here does (T-04)
   const [prefill, setPrefill] = useState(() => (location.state?.story ? { ...location.state.story, source: 'story' } : null))
   const [proposed, setProposed] = useState({
@@ -312,16 +347,6 @@ export function Record() {
     }
   }
 
-  async function changeStatus(entry, status) {
-    setFailure(null)
-    try {
-      await setProjectStatus(entry.id, status)
-      await load()
-    } catch (error) {
-      setFailure(firstError(error))
-    }
-  }
-
   function remove(entry) {
     setFailure(null)
     undo.remove({
@@ -351,6 +376,14 @@ export function Record() {
 
   const shown = record.entries.filter((entry) => !undo.hides(entry.id))
   const byKind = Object.keys(T.KIND_LABELS).map((kind) => [kind, shown.filter((entry) => entry.kind === kind)])
+  const activeKind = active === undefined ? (byKind.find(([, entries]) => entries.length > 0)?.[0] ?? null) : active
+  // a story from Profile, or pressed here, opens the add sheet already filled in (T-04)
+  const sheetNow = sheet ?? (prefill ? { kind: null } : null)
+
+  function closeSheet() {
+    setSheet(null)
+    setPrefill(null)
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -426,10 +459,18 @@ export function Record() {
         </button>
       </section>
 
-      <section className={panelClass} aria-labelledby="entries">
-        <h2 id="entries" tabIndex={-1} className="text-title-2">
-          {T.RECORD_ENTRIES_HEADING}
-        </h2>
+      <section aria-labelledby="entries" className="flex max-w-content flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="entries" tabIndex={-1} className="text-title-2">
+            {T.RECORD_ENTRIES_HEADING}
+          </h2>
+          {record.state === 'ready' && (
+            <Button onClick={() => setSheet({ kind: activeKind })}>
+              <Plus aria-hidden="true" strokeWidth={2.2} className="size-[1.125em]" />
+              {T.ADD_ENTRY}
+            </Button>
+          )}
+        </div>
         {record.state === 'loading' && (
           <Loading what={T.LOADING_RECORD}>
             <SkeletonRows rows={3} />
@@ -440,7 +481,7 @@ export function Record() {
             {record.error}
           </LoadFailed>
         )}
-        {/* an empty record ends in the buttons its words name (T-15); the form to add an entry is the next thing below */}
+        {/* an empty record ends in the buttons its words name (T-15) */}
         {record.state === 'ready' && shown.length === 0 && (
           <EmptyState
             action={
@@ -461,64 +502,24 @@ export function Record() {
             {T.EMPTY_RECORD}
           </EmptyState>
         )}
-        {byKind
-          .filter(([, entries]) => entries.length > 0)
-          .map(([kind, entries]) => (
-            <div key={kind} className="flex flex-col gap-3">
-              <h3 className="text-title-3">{T.KIND_LABELS[kind]}</h3>
-              {entries.map((entry) =>
-                editing === entry.id ? (
-                  <EntryForm
-                    key={entry.id}
-                    heading={T.FORM_EDIT_HEADING}
-                    draftKey={`record.edit.${entry.id}`}
-                    initial={formOf(entry)}
-                    onSave={async (body) => {
-                      await updateRecordEntry(entry.id, body)
-                      setEditing(null)
-                      await load()
-                    }}
-                    onCancel={() => setEditing(null)}
-                  />
-                ) : (
-                  <div key={entry.id} className={rowClass}>
-                    <EntrySummary entry={entry} />
-                    {entry.kind === 'project' && (
-                      <label className="flex flex-col gap-1 text-subhead">
-                        {T.FIELD_STATUS}
-                        <Select
-                          value={entry.status}
-                          onChange={(event) => changeStatus(entry, event.target.value)}
-                        >
-                          {Object.entries(T.STATUS_LABELS).map(([value, label]) => (
-                            <option key={value} value={value}>
-                              {label}
-                            </option>
-                          ))}
-                        </Select>
-                      </label>
-                    )}
-                    <div className="flex flex-wrap gap-2">
-                      <button type="button" className={secondaryButtonClass} onClick={() => setEditing(entry.id)}>
-                        {T.EDIT}
-                      </button>
-                      <button type="button" className={destructiveButtonClass} onClick={() => remove(entry)}>
-                        {T.DELETE}
-                      </button>
-                    </div>
-                  </div>
-                ),
-              )}
-            </div>
-          ))}
-        <EntryForm
-          key={prefill ? `story-${prefill.memoryId}` : 'new'}
-          heading={T.FORM_ADD_HEADING}
-          draftKey={prefill ? `record.story.${prefill.memoryId}` : 'record.new'}
-          initial={prefill ? { ...EMPTY_FORM, lines: prefill.text } : EMPTY_FORM}
-          onSave={add}
-          onCancel={prefill ? () => setPrefill(null) : null}
-        />
+        {record.state === 'ready' && shown.length > 0 && (
+          <>
+            <RecordTiles groups={byKind} active={activeKind} onChoose={setActive} controls="record-panel" />
+            {activeKind ? (
+              <RecordPanel
+                key={activeKind}
+                id="record-panel"
+                kind={activeKind}
+                entries={byKind.find(([kind]) => kind === activeKind)[1]}
+                onEdit={(entry) => setSheet({ entry })}
+                onAdd={(kind) => setSheet({ kind })}
+                onClose={() => setActive(null)}
+              />
+            ) : (
+              <p className="text-subhead text-text-secondary">{T.CHOOSE_KIND}</p>
+            )}
+          </>
+        )}
       </section>
 
       {record.stories.length > 0 && (
@@ -601,6 +602,48 @@ export function Record() {
           </PrimaryButton>
         </form>
       </section>
+      {sheetNow?.entry && (
+        <Sheet tall title={T.FORM_EDIT_HEADING} onClose={closeSheet}>
+          <div className="flex flex-col gap-4">
+            <EntryForm
+              heading={T.FORM_EDIT_HEADING}
+              draftKey={`record.edit.${sheetNow.entry.id}`}
+              initial={formOf(sheetNow.entry)}
+              onSave={async (body) => {
+                await updateRecordEntry(sheetNow.entry.id, body)
+                closeSheet()
+                await load()
+              }}
+              onCancel={closeSheet}
+            />
+            <DeleteEntry
+              entry={sheetNow.entry}
+              onDelete={(entry) => {
+                closeSheet()
+                remove(entry)
+              }}
+            />
+          </div>
+        </Sheet>
+      )}
+      {sheetNow && !sheetNow.entry && (
+        <Sheet tall title={T.FORM_ADD_HEADING} onClose={closeSheet}>
+          <EntryForm
+            key={prefill ? `story-${prefill.memoryId}` : 'new'}
+            heading={T.FORM_ADD_HEADING}
+            draftKey={prefill ? `record.story.${prefill.memoryId}` : 'record.new'}
+            initial={prefill ? { ...EMPTY_FORM, lines: prefill.text } : { ...EMPTY_FORM, kind: sheetNow.kind ?? EMPTY_FORM.kind }}
+            onSave={async (body) => {
+              await add(body)
+              if (!prefill) {
+                setActive(body.kind)
+              }
+              closeSheet()
+            }}
+            onCancel={closeSheet}
+          />
+        </Sheet>
+      )}
       <UndoNotice undo={undo} />
     </div>
   )

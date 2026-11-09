@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { Button } from './controls.jsx'
+import { Trash2, Undo2 } from 'lucide-react'
 
 /** How long a small deletion can be undone (T-11, Decision 111(a)(6)): five seconds. */
 export const UNDO_MS = 5000
@@ -142,19 +142,23 @@ export function useUndo({ returnFocus = null } = {}) {
 }
 
 /**
- * The notice itself (design-system.md §7): `page` with the float shadow, one line of words and the plain "Undo", at the foot of the
- * screen above the safe area, entering in `duration-fast`. Its words are announced politely; the live region is always there, so the
- * first deletion is read out too. When the pressed control went with its row, focus moves to Undo, so a keyboard user is one key from
- * bringing it back; when the notice closes with focus inside it, focus moves to `useUndo`'s `returnFocus()`.
+ * The notice itself (design-system.md §7 and §26; Decision 131): a compact toast pill, dark in every look, at the foot of the screen above the
+ * safe area: the trash, one line of words, and Undo as a round icon button (`Undo2`, named "Undo" for assistive technology) with a ring
+ * around it that empties over the five seconds, so the time left is seen without a number. The time stops while a pointer rests on the
+ * notice, and so does the ring. Its words are announced politely; the live region is always there, so the first deletion is read out too.
+ * When the pressed control went with its row, focus moves to Undo, so a keyboard user is one key from bringing it back; when the notice
+ * closes with focus inside it, focus moves to `useUndo`'s `returnFocus()`.
  */
 export function UndoNotice({ undo }) {
   const { shown, undo: restore, pause, resume, pending, box } = undo.notice
   const button = useRef(null)
+  const [paused, setPaused] = useState(false)
 
   useEffect(() => {
     if (shown === null) {
       return undefined
     }
+    setPaused(false)
     const hadFocus = pending.current?.hadFocus
     // after the row has gone from the page: focus that went with it is on the body now
     const frame = requestAnimationFrame(() => {
@@ -176,17 +180,35 @@ export function UndoNotice({ undo }) {
         <div
           key={shown.serial}
           ref={box}
-          onPointerEnter={pause}
-          onPointerLeave={resume}
+          onPointerEnter={() => {
+            setPaused(true)
+            pause()
+          }}
+          onPointerLeave={() => {
+            setPaused(false)
+            resume()
+          }}
           className={
-            'pointer-events-auto flex min-h-11 max-w-content items-center gap-4 rounded-card bg-page py-1 pr-2 pl-4 shadow-float ' +
+            `${paused ? 'undo-paused ' : ''}pointer-events-auto flex min-h-14 max-w-content items-center gap-3 rounded-bubble bg-toast py-1 pr-1 pl-4 text-on-toast shadow-float ` +
             'transition-opacity duration-(--duration-fast) ease-standard starting:opacity-0'
           }
         >
-          <span className="min-w-0 wrap-anywhere">{shown.words}</span>
-          <Button ref={button} kind="plain" onClick={restore} className="shrink-0">
-            {UNDO}
-          </Button>
+          <Trash2 aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0 text-toast-action" />
+          <span className="min-w-0 font-semibold wrap-anywhere">{shown.words}</span>
+          <button
+            ref={button}
+            type="button"
+            aria-label={UNDO}
+            title={UNDO}
+            onClick={restore}
+            className="relative flex size-11 shrink-0 items-center justify-center rounded-full text-toast-action transition-colors duration-(--duration-fast) ease-standard active:duration-0"
+          >
+            <svg aria-hidden="true" viewBox="0 0 44 44" className="absolute inset-0 size-11 -rotate-90">
+              <circle cx="22" cy="22" r="18" fill="none" strokeWidth="2.5" className="stroke-toast-ring" />
+              <circle cx="22" cy="22" r="18" fill="none" strokeWidth="2.5" strokeLinecap="round" className="undo-time stroke-toast-action" />
+            </svg>
+            <Undo2 aria-hidden="true" strokeWidth={1.9} className="relative size-5" />
+          </button>
         </div>
       )}
     </div>

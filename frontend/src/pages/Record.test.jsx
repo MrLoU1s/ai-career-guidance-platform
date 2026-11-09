@@ -329,20 +329,121 @@ describe('My record and CV (FR-13)', () => {
   })
 
 
-  it('deletes an entry at once with Undo, and sends the request only when the student leaves the screen (T-11)', async () => {
+  it('shows the record as tiles with a count each, opens the first part that has entries, and one part at a time (Decision 131)', async () => {
+    const user = userEvent.setup()
+    open('/cv/record')
+    const entries = await screen.findByRole('region', { name: RECORD_ENTRIES_HEADING })
+    const tiles = within(entries).getByRole('group', { name: 'Parts of your record' })
+    expect(within(tiles).getAllByRole('button').map((tile) => tile.textContent)).toEqual([
+      'Education1 entry',
+      'Work and attachments0 entries',
+      'Projects1 entry',
+      'Activities and volunteering0 entries',
+      'Certifications0 entries',
+      'Skills0 entries',
+    ])
+    // education is the first with entries, so it is open: its entry and nothing of the projects
+    expect(within(tiles).getByRole('button', { name: /^Education/ })).toHaveAttribute('aria-pressed', 'true')
+    const panel = within(entries).getByRole('region', { name: 'Education' })
+    expect(within(panel).getByText('BSc Statistics')).toBeInTheDocument()
+    expect(within(entries).queryByText('Budget absorption dashboard')).not.toBeInTheDocument()
+
+    await user.click(within(tiles).getByRole('button', { name: /^Projects/ }))
+    expect(within(entries).getByRole('region', { name: 'Projects' })).toBeInTheDocument()
+    expect(within(entries).queryByRole('region', { name: 'Education' })).not.toBeInTheDocument()
+    expect(within(entries).getByText('Budget absorption dashboard')).toBeInTheDocument()
+    // a project shows where it stands; only the student changes that
+    expect(within(entries).getByText('Suggested (not started)')).toBeInTheDocument()
+
+    // pressing the open tile closes it
+    await user.click(within(tiles).getByRole('button', { name: /^Projects/ }))
+    expect(within(entries).queryByRole('region', { name: 'Projects' })).not.toBeInTheDocument()
+    expect(within(entries).getByText('Choose a part above to see what is in it.')).toBeInTheDocument()
+  })
+
+  it('shows the first two points of an entry and says how many more there are', async () => {
+    const user = userEvent.setup()
+    const many = { ...EDUCATION, lines: ['One', 'Two', 'Three', 'Four'] }
+    open('/cv/record', { 'GET /api/record': reply(200, { entries: [many], stories: [], maxEntries: 60 }) })
+    const entries = await screen.findByRole('region', { name: RECORD_ENTRIES_HEADING })
+    expect(await within(entries).findByText('Two')).toBeInTheDocument()
+    expect(within(entries).queryByText('Three')).not.toBeInTheDocument()
+    await user.click(within(entries).getByRole('button', { name: 'Show 2 more' }))
+    expect(within(entries).getByText('Four')).toBeInTheDocument()
+    await user.click(within(entries).getByRole('button', { name: 'Show fewer' }))
+    expect(within(entries).queryByText('Three')).not.toBeInTheDocument()
+  })
+
+  it('edits an entry in its sheet: the form is filled in and nothing is sent until Save', async () => {
+    const user = userEvent.setup()
+    let sent = null
+    open('/cv/record', {
+      'PUT /api/record/entries/3': (init) => {
+        sent = JSON.parse(init.body)
+        return reply(200, { ...EDUCATION, ...sent })
+      },
+    })
+    await user.click(await screen.findByRole('button', { name: 'Edit BSc Statistics' }))
+    const sheet = screen.getByRole('dialog', { name: 'Edit the entry' })
+    const form = within(sheet).getByRole('form', { name: 'Edit the entry' })
+    expect(within(form).getByLabelText('Title')).toHaveValue('BSc Statistics')
+    expect(sent).toBeNull()
+    await user.clear(within(form).getByLabelText('Title'))
+    await user.type(within(form).getByLabelText('Title'), 'BSc Actuarial Science')
+    await user.click(within(form).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(sent).toMatchObject({ title: 'BSc Actuarial Science', kind: 'education' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('adds from the open part with its kind already chosen, saved only on Save', async () => {
+    const user = userEvent.setup()
+    let saved = null
+    open('/cv/record', {
+      'POST /api/record/entries': (init) => {
+        saved = JSON.parse(init.body)
+        return reply(201, { ...saved, id: 11 })
+      },
+    })
+    const entries = await screen.findByRole('region', { name: RECORD_ENTRIES_HEADING })
+    await user.click(within(entries).getByRole('button', { name: /^Skills/ }))
+    expect(within(entries).getByText('Nothing here yet. Add your first skill.')).toBeInTheDocument()
+    await user.click(within(entries).getByRole('button', { name: 'Add a skill' }))
+    const form = within(screen.getByRole('dialog', { name: 'Add an entry' })).getByRole('form', { name: 'Add an entry' })
+    expect(within(form).getByLabelText('Kind')).toHaveValue('skill')
+    expect(saved).toBeNull()
+    await user.type(within(form).getByLabelText('Title'), 'Python')
+    await user.click(within(form).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(saved).toMatchObject({ kind: 'skill', title: 'Python', source: 'form' }))
+  })
+
+  it('deletes from the entry\'s sheet: it asks once there, then the entry goes at once with Undo, and the request is sent only when the student leaves the screen (T-11)', async () => {
     const user = userEvent.setup()
     const view = open('/cv/record', { 'DELETE /api/record/entries/3': reply(204) })
     const entries = await screen.findByRole('region', { name: RECORD_ENTRIES_HEADING })
-    await within(entries).findByText(/BSc Statistics/)
+    await within(entries).findByText('BSc Statistics')
+    // no entry carries a delete button of its own: delete lives in the sheet
+    expect(within(entries).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
 
-    await user.click(within(entries).getAllByRole('button', { name: 'Delete' })[0])
-    expect(within(entries).queryByText(/BSc Statistics/)).not.toBeInTheDocument()
+    await user.click(within(entries).getByRole('button', { name: 'Edit BSc Statistics' }))
+    const sheet = screen.getByRole('dialog', { name: 'Edit the entry' })
+    await user.click(within(sheet).getByRole('button', { name: 'Delete' }))
+    expect(within(sheet).getByText('Delete “BSc Statistics”? You can undo it for a few seconds afterwards.')).toBeInTheDocument()
+    // Cancel is the first of the pair and takes the question back; the second is the quiet clay Delete
+    await user.click(within(within(sheet).getByRole('group', { name: 'Delete' })).getByRole('button', { name: 'Cancel' }))
+    expect(within(sheet).queryByText(/You can undo it/)).not.toBeInTheDocument()
+    await user.click(within(sheet).getByRole('button', { name: 'Delete' }))
+    await user.click(within(within(sheet).getByRole('group', { name: 'Delete' })).getByRole('button', { name: 'Delete' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(within(entries).queryByText('BSc Statistics')).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(ENTRY_DELETED)
     await user.click(screen.getByRole('button', { name: UNDO }))
-    expect(within(entries).getByText(/BSc Statistics/)).toBeInTheDocument()
+    expect(within(entries).getByText('BSc Statistics')).toBeInTheDocument()
     expect(api.count('DELETE /api/record/entries/3')).toBe(0)
 
-    await user.click(within(entries).getAllByRole('button', { name: 'Delete' })[0])
+    await user.click(within(entries).getByRole('button', { name: 'Edit BSc Statistics' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+    await user.click(within(within(screen.getByRole('dialog')).getByRole('group', { name: 'Delete' })).getByRole('button', { name: 'Delete' }))
     view.unmount()
     await waitFor(() => expect(api.count('DELETE /api/record/entries/3')).toBe(1))
   })

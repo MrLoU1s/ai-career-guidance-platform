@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { SendHorizontal } from 'lucide-react'
+import { CircleStop, SendHorizontal } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 
 import { actInInterview, getInterview, strengthenAnswer } from '../api.js'
@@ -335,6 +335,7 @@ export function InterviewSession() {
         <ConfirmSheet
           title={END_TITLE}
           confirm={END}
+          icon={CircleStop}
           onClose={() => setEnding(false)}
           onConfirm={async () => {
             // the move says any failure on the page itself, under the sheet, which then closes either way

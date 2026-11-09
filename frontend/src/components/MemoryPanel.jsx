@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { PowerOff } from 'lucide-react'
 import { useLocation } from 'react-router'
 
 import { clearNotes, deleteNote, editNote, getMemory, keepNote, setMemorySwitch } from '../api.js'
@@ -35,7 +36,8 @@ import {
   sourceLabel,
 } from '../memoryText.js'
 import { ErrorMessage, destructiveButtonClass, inputClass, secondaryButtonClass } from './ui.jsx'
-import { Button, Switch } from './controls.jsx'
+import { PenIcon, TrashIcon } from './AnimatedIcons.jsx'
+import { Button, IconButton, Switch } from './controls.jsx'
 import { MissingNote, useMissing } from './missing.jsx'
 import { ConfirmSheet } from './Sheet.jsx'
 import { LoadFailed, Loading, SkeletonRows } from './states.jsx'
@@ -190,25 +192,14 @@ export function MemoryPanel() {
               </button>
             )}
             {note.status !== 'RETIRED' && (
-              <button
-                type="button"
+              <IconButton
+                label={`${MEMORY_EDIT}: ${note.content}`}
+                icon={PenIcon}
                 disabled={busy}
-                aria-label={`${MEMORY_EDIT}: ${note.content}`}
                 onClick={() => setEditing({ id: note.id, text: note.content })}
-                className={secondaryButtonClass}
-              >
-                {MEMORY_EDIT}
-              </button>
+              />
             )}
-            <button
-              type="button"
-              disabled={busy}
-              aria-label={`${MEMORY_DELETE}: ${note.content}`}
-              onClick={() => remove(note)}
-              className={destructiveButtonClass}
-            >
-              {MEMORY_DELETE}
-            </button>
+            <IconButton label={`${MEMORY_DELETE}: ${note.content}`} icon={TrashIcon} destructive disabled={busy} onClick={() => remove(note)} />
           </div>
         )}
       </li>
@@ -253,6 +244,7 @@ export function MemoryPanel() {
             <ConfirmSheet
               title={MEMORY_OFF_TITLE}
               confirm={MEMORY_OFF_CONFIRM}
+              icon={PowerOff}
               onConfirm={() => confirmed(() => setMemorySwitch(false))}
               onClose={() => setConfirming(null)}
               returnFocus={() => document.getElementById('memory-switch')}

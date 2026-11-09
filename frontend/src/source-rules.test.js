@@ -69,6 +69,11 @@ describe('source rules', () => {
     expect(offenders(scripts, /(?<![\w/&])#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/)).toEqual([])
   })
 
+  it('draws a deletion in clay and never fills one with the red of an error (Decision 131: red is for errors only)', () => {
+    expect(offenders(scripts, /active:bg-danger(?!-pressed)|(?<![\w-])bg-danger(?![\w-])/)).toEqual([])
+    expect(offenders(scripts, /destructive.*text-danger|text-danger.*destructive/)).toEqual([])
+  })
+
   it('names none of the tokens the contract replaced (Decision 18: teal, amber, tint, ink and the rest)', () => {
     const old = utility('(?:bg|text|border|ring|outline|divide|accent|fill|stroke|from|to|via|placeholder)-(?:primary|secondary|accent|on-accent|tint|ink|surface|muted-bg|muted-ink|border-tint|destructive)')
     expect(offenders(scripts, old)).toEqual([])

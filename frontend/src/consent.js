@@ -150,6 +150,20 @@ export const CONSENT_SECTIONS = [
   },
 ]
 
+// Added after VERSION 8, in the redesign (Decision 131; design-system.md §26): a short summary above the statement, so that a student can see
+// the shape of what they are agreeing to before reading it. It is not the statement and says so: nothing in CONSENT_SECTIONS changed, so
+// User.CONSENT_VERSION stays 8. Each point restates a sentence the statement makes (the store, Fireworks AI and the masking, no training, the
+// 14 and 30 days); a test holds each to its source. Muiyuro read and approved the wording on 2026-11-09.
+export const CONSENT_SUMMARY_TITLE = 'In short'
+export const CONSENT_SUMMARY_POINTS = [
+  'We store your email, profile, conversations, CVs and what the assistant remembers about you, on one server.',
+  'Your questions go to an AI service outside Kenya (Fireworks AI), with contact details hidden and never your name.',
+  'Your data is never used to train any model.',
+  'You can delete your account in Settings at any time. It is deleted 14 days later, and copies of the database can keep it up to 30 days more.',
+]
+export const CONSENT_SUMMARY_NOTE =
+  'A summary to help you read, not the statement. What you agree to is the full statement below.'
+
 export const CONSENT_CHECKBOX_LABEL =
   'I have read this statement and agree to my data being stored and used as described.'
 /** Said under the box when "Agree and continue" is pressed without it ticked (T-03: the button stays enabled and says what it needs). */

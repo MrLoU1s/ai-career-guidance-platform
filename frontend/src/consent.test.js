@@ -5,9 +5,41 @@ import {
   CONSENT_INTRO,
   CONSENT_OPEN_POINTS,
   CONSENT_SECTIONS,
+  CONSENT_SUMMARY_NOTE,
+  CONSENT_SUMMARY_POINTS,
 } from './consent.js'
 
 const fullText = [CONSENT_INTRO, ...CONSENT_SECTIONS.map((section) => `${section.heading} ${section.text}`)].join('\n')
+
+// Decision 131: the summary above the statement is not the statement. Each of its points restates what the statement says, and a number it
+// gives is a number the statement gives, so the two cannot drift apart without this saying so.
+describe('the summary above the consent statement (Decision 131)', () => {
+  const summary = CONSENT_SUMMARY_POINTS.join(' ')
+
+  it('says it is a summary and not the statement', () => {
+    expect(CONSENT_SUMMARY_NOTE).toMatch(/not the statement/)
+    expect(CONSENT_SUMMARY_NOTE).toMatch(/full statement/)
+  })
+
+  it('restates the statement: where it is kept, who is sent it, that it trains nothing, and the 14 and 30 days', () => {
+    expect(summary).toContain('Fireworks AI')
+    expect(fullText).toContain('Fireworks AI')
+    expect(summary).toMatch(/never used to train any model/)
+    expect(fullText).toContain('It is never used to train any model')
+    expect(summary).toContain('14 days')
+    expect(fullText).toContain('14 days')
+    expect(summary).toContain('30 days')
+    expect(fullText).toContain('30 days')
+    expect(summary).toContain('Settings')
+    expect(fullText).toContain('deleting your account in Settings')
+  })
+
+  it('gives no number the statement does not give', () => {
+    for (const number of summary.match(/\d+/g) ?? []) {
+      expect(fullText, `the statement says ${number}`).toContain(number)
+    }
+  })
+})
 
 describe('the consent statement (DR-06; Decision 53, D9)', () => {
   it('covers each point the specification lists, in its order', () => {

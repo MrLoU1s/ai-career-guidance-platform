@@ -18,6 +18,7 @@ import {
 } from '../chat/copy.js'
 import { groupConversations } from '../chat/historyGroups.js'
 import { MEMORY_LINK } from '../memoryText.js'
+import { PenIcon } from './AnimatedIcons.jsx'
 import { fieldClass } from './controls.jsx'
 import { fold } from './fold.js'
 import { OverflowMenu } from './OverflowMenu.jsx'
@@ -89,7 +90,7 @@ export function ConversationHistory({ list, activeId, heading = true, headingId,
           label={moreFor(label)}
           disabled={disabled}
           items={[
-            { label: RENAME, onSelect: () => onRename(conversation) },
+            { label: RENAME, icon: PenIcon, onSelect: () => onRename(conversation) },
             { label: DELETE_CONVERSATION, destructive: true, onSelect: () => onDelete(conversation) },
           ]}
         />

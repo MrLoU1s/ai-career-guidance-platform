@@ -26,6 +26,15 @@
   --color-danger: var(--theme-danger);
   /* the red confirming button while pressed, as action-pressed is the action colour's (added at 8C.4's primitives layer, §16) */
   --color-danger-pressed: var(--theme-danger-pressed);
+  /* a deletion's colour (Decision 131): a quiet clay, its tint for a button's fill, and the label on clay while pressed */
+  --color-clay: var(--theme-clay);
+  --color-clay-tint: var(--theme-clay-tint);
+  --color-on-clay: var(--theme-on-clay);
+  /* the notice after a small deletion: a dark pill, its words, its Undo, and the ring that shows the time left */
+  --color-toast: var(--theme-toast);
+  --color-on-toast: var(--theme-on-toast);
+  --color-toast-action: var(--theme-toast-action);
+  --color-toast-ring: var(--theme-toast-ring);
   --color-edge: var(--theme-edge);
   --color-separator: var(--theme-separator);
   --color-scrim: var(--theme-scrim);
@@ -179,6 +188,81 @@
   to {
     transform: rotate(360deg);
   }
+}
+
+/* The two icons that move (components/AnimatedIcons.jsx; §26): the trash's lid lifts and the pen tilts and underlines while the button that
+   holds them is focused with a keyboard or pressed, and, where there is a pointer, hovered. A phone has no hover, so it sees them on the
+   press. Reduced motion stops every transition below (the rules in the base layer). */
+.icon-lid,
+.icon-pen {
+  transform-box: view-box;
+  transition: transform var(--duration-standard) var(--ease-standard);
+}
+.icon-lid {
+  transform-origin: 5.5px 7px;
+}
+.icon-pen {
+  transform-origin: 12px 12px;
+}
+.icon-bars {
+  transition: opacity var(--duration-standard) var(--ease-standard);
+}
+.icon-scribble {
+  stroke-dasharray: 14;
+  stroke-dashoffset: 14;
+  transition: stroke-dashoffset var(--duration-standard) var(--ease-standard);
+}
+:is(button, a):is(:focus-visible, :active) .icon-lid {
+  transform: translate(1px, -1.6px) rotate(-22deg);
+}
+:is(button, a):is(:focus-visible, :active) .icon-bars {
+  opacity: 0.35;
+}
+:is(button, a):is(:focus-visible, :active) .icon-pen {
+  transform: rotate(-12deg) translate(0.6px, -0.6px);
+}
+:is(button, a):is(:focus-visible, :active) .icon-scribble {
+  stroke-dashoffset: 0;
+}
+@media (hover: hover) {
+  :is(button, a):hover .icon-lid {
+    transform: translate(1px, -1.6px) rotate(-22deg);
+  }
+  :is(button, a):hover .icon-bars {
+    opacity: 0.35;
+  }
+  :is(button, a):hover .icon-pen {
+    transform: rotate(-12deg) translate(0.6px, -0.6px);
+  }
+  :is(button, a):hover .icon-scribble {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* The time left to undo a small deletion (components/UndoNotice.jsx; §26): a ring that empties over the five seconds. Under reduced motion it
+   stands half full and the words carry the state; the notice itself says "Undo" to assistive technology, not a number. */
+@keyframes undo-drain {
+  to {
+    stroke-dashoffset: 113.1;
+  }
+}
+.undo-time {
+  stroke-dasharray: 113.1;
+  stroke-dashoffset: 0;
+  animation: undo-drain var(--undo-ms, 5000ms) linear forwards;
+}
+.undo-paused .undo-time {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .undo-time {
+    animation: none;
+    stroke-dashoffset: 56;
+  }
+}
+:root[data-motion='reduced'] .undo-time {
+  animation: none;
+  stroke-dashoffset: 56;
 }
 
 @layer base {

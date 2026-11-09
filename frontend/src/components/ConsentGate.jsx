@@ -8,7 +8,7 @@ import { describe } from '../errors.js'
 import { ConsentStatement } from './ConsentStatement.jsx'
 import { Checkbox, choiceRowClass } from './controls.jsx'
 import { MissingNote, useMissing } from './missing.jsx'
-import { Brand, ErrorMessage, PrimaryButton, cardClass, secondaryButtonClass } from './ui.jsx'
+import { Brand, ErrorMessage, PrimaryButton, secondaryButtonClass } from './ui.jsx'
 
 export const RECONSENT_TITLE = 'The consent statement has changed'
 // What has changed is said under "What has changed", one sentence for each version the student has not agreed to (consentChanges.js): the
@@ -73,7 +73,7 @@ export function ConsentGate({ children }) {
     <main className="flex min-h-dvh flex-col items-center px-4 py-12">
       <div className="flex w-full max-w-reading flex-col gap-8">
         <Brand />
-        <form noValidate onSubmit={accept} className={cardClass}>
+        <form noValidate onSubmit={accept} className="flex flex-col gap-6 rounded-card bg-grouped p-4 sm:p-8">
           <h1 className="text-title-1">{RECONSENT_TITLE}</h1>
           <section aria-labelledby="reconsent-changed" className="flex flex-col gap-2">
             <h2 id="reconsent-changed" className="text-title-2">
@@ -94,6 +94,8 @@ export function ConsentGate({ children }) {
             <ErrorMessage>{error}</ErrorMessage>
           </div>
           <ConsentStatement id="reconsent-statement" titleId="reconsent-title" title={RECONSENT_STATEMENT_TITLE} />
+          {/* the way to agree stays at the foot of the screen while the statement is read (Decision 131), so it is never a long scroll away */}
+          <div className="sticky bottom-0 -mx-4 flex flex-col gap-3 border-t border-separator bg-grouped px-4 py-3 sm:-mx-8 sm:px-8">
           <div className="flex flex-col gap-2">
             <label htmlFor="reconsent" className={choiceRowClass}>
               <Checkbox
@@ -109,6 +111,7 @@ export function ConsentGate({ children }) {
           <PrimaryButton type="submit" busy={busy}>
             {busy ? 'Saving…' : 'Agree and continue'}
           </PrimaryButton>
+          </div>
           <button type="button" className={secondaryButtonClass} onClick={signOut}>
             Sign out instead
           </button>

@@ -129,9 +129,11 @@ describe('the interest check on the Profile screen (Decision 83(c), (g)(2))', ()
     const section = await panel()
     const kept = await within(section).findByRole('list', { name: PANEL_FACETS })
     expect(within(kept).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Prefers building new systems to keeping them runningDelete',
-      'Wants outdoor, hands-on work with animalsDelete',
+      'Prefers building new systems to keeping them running',
+      'Wants outdoor, hands-on work with animals',
     ])
+    // each line's delete is an icon button, named in words (Decision 131)
+    expect(within(kept).getAllByRole('button', { name: 'Delete' })).toHaveLength(2)
 
     await userEvent.click(within(kept).getAllByRole('button', { name: 'Delete' })[0])
 

@@ -13,7 +13,9 @@
  * their own and show it whatever look the page is in. The `@palette` comments are what that test reads: one per set of values, with the same name here and there.
  *
  * Warm: sand paper tones with a deep green for what can be pressed (the growth in "Tunza", to care for and nurture), and a green that lifts
- * to a light mint in dark. Plain: the neutral greys and the blue of the first redesign. Red stays for destruction and errors in all four.
+ * to a light mint in dark. Plain: the neutral greys and the blue of the first redesign. Red stays for errors in all four; a deletion is drawn in
+ * clay, a quieter brick (clay, clay-tint, on-clay), so that a button that deletes is clear and not alarming (Decision 131). The notice after a
+ * small deletion is an toast pill (toast, on-toast, toast-action, and toast-ring for the time left), a dark surface in both modes.
  */
 
 /* @palette warm-light */
@@ -30,6 +32,13 @@
   --theme-on-action: #ffffff;
   --theme-danger: #b3261e;
   --theme-danger-pressed: #8c1d18;
+  --theme-clay: #9e3b2c;
+  --theme-clay-tint: #eadcd3;
+  --theme-on-clay: #ffffff;
+  --theme-toast: #2b2822;
+  --theme-on-toast: #faf8f4;
+  --theme-toast-action: #7fe0bb;
+  --theme-toast-ring: #4a453b;
   --theme-edge: #877d6e;
   --theme-separator: #ddd5c6;
   --theme-scrim: rgb(24 18 10 / 0.4);
@@ -50,6 +59,13 @@
     --theme-on-action: #0b2a20;
     --theme-danger: #ff8a80;
     --theme-danger-pressed: #ffb0a8;
+    --theme-clay: #f0a090;
+    --theme-clay-tint: #3e302b;
+    --theme-on-clay: #2a0f0a;
+    --theme-toast: #3a352d;
+    --theme-on-toast: #f2eee6;
+    --theme-toast-action: #4fc79b;
+    --theme-toast-ring: #5a5447;
     --theme-edge: #8a8272;
     --theme-separator: #3a352d;
     --theme-scrim: rgb(0 0 0 / 0.6);
@@ -70,6 +86,13 @@
   --theme-on-action: #0b2a20;
   --theme-danger: #ff8a80;
   --theme-danger-pressed: #ffb0a8;
+  --theme-clay: #f0a090;
+  --theme-clay-tint: #3e302b;
+  --theme-on-clay: #2a0f0a;
+  --theme-toast: #3a352d;
+  --theme-on-toast: #f2eee6;
+  --theme-toast-action: #4fc79b;
+  --theme-toast-ring: #5a5447;
   --theme-edge: #8a8272;
   --theme-separator: #3a352d;
   --theme-scrim: rgb(0 0 0 / 0.6);
@@ -89,6 +112,13 @@
   --theme-on-action: #ffffff;
   --theme-danger: #d70015;
   --theme-danger-pressed: #a8000f;
+  --theme-clay: #a8382d;
+  --theme-clay-tint: #f4e1de;
+  --theme-on-clay: #ffffff;
+  --theme-toast: #1d1d1f;
+  --theme-on-toast: #f5f5f7;
+  --theme-toast-action: #8fc4ff;
+  --theme-toast-ring: #48484a;
   --theme-edge: #86868b;
   --theme-separator: #d2d2d7;
   --theme-scrim: rgb(0 0 0 / 0.4);
@@ -109,6 +139,13 @@
     --theme-on-action: #06223f;
     --theme-danger: #ff6b64;
     --theme-danger-pressed: #ff9a94;
+    --theme-clay: #ff9d94;
+    --theme-clay-tint: #3d2b2a;
+    --theme-on-clay: #2a0a08;
+    --theme-toast: #38383a;
+    --theme-on-toast: #f5f5f7;
+    --theme-toast-action: #66b0ff;
+    --theme-toast-ring: #636366;
     --theme-edge: #8e8e93;
     --theme-separator: #38383a;
     --theme-scrim: rgb(0 0 0 / 0.6);
@@ -129,6 +166,13 @@
   --theme-on-action: #06223f;
   --theme-danger: #ff6b64;
   --theme-danger-pressed: #ff9a94;
+  --theme-clay: #ff9d94;
+  --theme-clay-tint: #3d2b2a;
+  --theme-on-clay: #2a0a08;
+  --theme-toast: #38383a;
+  --theme-on-toast: #f5f5f7;
+  --theme-toast-action: #66b0ff;
+  --theme-toast-ring: #636366;
   --theme-edge: #8e8e93;
   --theme-separator: #38383a;
   --theme-scrim: rgb(0 0 0 / 0.6);

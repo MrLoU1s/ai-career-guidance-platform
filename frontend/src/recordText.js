@@ -30,7 +30,7 @@ export const STATUS_LABELS = {
 }
 
 export const EMPTY_RECORD =
-  'Your record is empty. Start from a CV, tell the assistant about something you did, or add an entry below.'
+  'Your record is empty. Start from a CV, tell the assistant about something you did, or add an entry.'
 // T-15 (Sprint 8C.4, layer 6): what the record says while it loads, and the buttons its empty places end in
 export const LOADING_RECORD = 'Loading your record…'
 export const EMPTY_START_FROM_CV = 'Start from a CV'
@@ -74,6 +74,36 @@ export const EDIT = 'Edit'
 export const DELETE = 'Delete'
 /** The undo notice's words after an entry of the record is deleted (T-11). */
 export const ENTRY_DELETED = 'Entry deleted.'
+
+// Decision 131 (Sprint 8C.5, after the redesign): the record as tiles, one kind open at a time, each entry's sheet holding its form and its delete.
+export const TILES_LABEL = 'Parts of your record'
+export const CHOOSE_KIND = 'Choose a part above to see what is in it.'
+export const TAP_TO_EDIT = 'Press an entry to edit it'
+export const EMPTY_KIND = 'Nothing here yet'
+export const SHOW_FEWER = 'Show fewer'
+export const showMore = (n) => `Show ${n} more`
+export const editEntry = (title) => `Edit ${title}`
+export const closeKind = (title) => `Close ${title}`
+export const ADD_ENTRY = 'Add an entry'
+export const ADD_LABELS = {
+  education: 'Add education',
+  work: 'Add work or an attachment',
+  project: 'Add a project',
+  activity: 'Add an activity',
+  certification: 'Add a certification',
+  skill: 'Add a skill',
+}
+const NOUNS = {
+  education: 'qualification',
+  work: 'job or attachment',
+  project: 'project',
+  activity: 'activity',
+  certification: 'certification',
+  skill: 'skill',
+}
+export const emptyKind = (kind) => `Nothing here yet. Add your first ${NOUNS[kind]}.`
+/** Asked inside the entry's sheet before it goes; the entry can then be brought back for five seconds. */
+export const deleteQuestion = (title) => `Delete “${title}”? You can undo it for a few seconds afterwards.`
 
 export const STORIES_HEADING = 'Stories you kept'
 export const STORIES_HELP =

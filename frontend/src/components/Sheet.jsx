@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
 import { FALLBACK_MESSAGE, describe } from '../errors.js'
+import { TrashIcon } from './AnimatedIcons.jsx'
 import { Button, IconButton } from './controls.jsx'
 import { useModal } from './modal.js'
 import { ErrorMessage } from './ui.jsx'
@@ -15,9 +16,10 @@ export const CANCEL = 'Cancel'
  * from the bottom and stops at about six tenths of the screen, its content scrolling inside; from 1024 px it is a centred panel. It is
  * modal (`useModal`): focus moves in (to `initialFocus` when given, else the sheet's heading), stays in while it is open, Escape and the
  * Close button and the scrim close it, and focus returns to what opened it (or to `returnFocus()`). The page behind does not scroll.
- * `footer` is a row pinned under the scrolling content (a confirmation's buttons), so the actions never scroll out of reach.
+ * `footer` is a row pinned under the scrolling content (a confirmation's buttons), so the actions never scroll out of reach. `tall` lets a
+ * sheet that holds a form rise to about nine tenths of a phone's screen (the record's entry form, §26) instead of six.
  */
-export function Sheet({ title, onClose, initialFocus = null, returnFocus = null, footer = null, children }) {
+export function Sheet({ title, onClose, initialFocus = null, returnFocus = null, footer = null, tall = false, children }) {
   const panel = useRef(null)
   const heading = useRef(null)
   const titleId = useId()
@@ -36,7 +38,7 @@ export function Sheet({ title, onClose, initialFocus = null, returnFocus = null,
         aria-modal="true"
         aria-labelledby={titleId}
         className={
-          'relative flex max-h-[60dvh] w-full flex-col rounded-t-card bg-page pb-[env(safe-area-inset-bottom)] shadow-float ' +
+          `relative flex ${tall ? 'max-h-[90dvh]' : 'max-h-[60dvh]'} w-full flex-col rounded-t-card bg-page pb-[env(safe-area-inset-bottom)] shadow-float ` +
           'transition-[translate,opacity] duration-(--duration-standard) ease-standard starting:translate-y-full ' +
           'lg:max-h-[80dvh] lg:max-w-content lg:rounded-card lg:starting:translate-y-0 lg:starting:opacity-0'
         }
@@ -55,15 +57,25 @@ export function Sheet({ title, onClose, initialFocus = null, returnFocus = null,
   )
 }
 
+/** The round badge that opens a confirming sheet and says, before a word is read, what kind of thing is about to happen. */
+export function Badge({ icon: Icon }) {
+  return (
+    <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-full bg-clay-tint text-clay">
+      <Icon strokeWidth={1.75} className="size-6" />
+    </span>
+  )
+}
+
 /**
- * The sheet that asks before something whole goes for good (T-11, Decision 111(a)(6); design-system.md §17): a whole CV, ending a
- * practice, a conversation, everything remembered. It names what goes (`children`), then the action in words on the red confirming
- * button (`confirm`, never "OK") and "Cancel" (`action-sheets.md › Best practices`: "provide a Cancel button that lets people reject an
- * action that might destroy data"). Focus starts on Cancel, the safe choice, so Enter pressed by habit destroys nothing. Pressed, the
- * red button is busy until `onConfirm` settles; a failure is said inside the sheet, which stays open so the student can try again or
+ * The sheet that asks before something whole goes for good (T-11, Decision 111(a)(6); design-system.md §17 and §26, Decision 131): a whole
+ * CV, ending a practice, a conversation, everything remembered. It opens on a clay badge with the thing's icon (`icon`, the trash unless
+ * it is something else that ends), names what goes (`children`), then offers two buttons of the same weight side by side: "Cancel" (`action-
+ * sheets.md › Best practices`: "provide a Cancel button that lets people reject an action that might destroy data") and the action in
+ * words (`confirm`, never "OK") in clay. Focus starts on Cancel, the safe choice, so Enter pressed by habit destroys nothing. Pressed, the
+ * clay button is busy until `onConfirm` settles; a failure is said inside the sheet, which stays open so the student can try again or
  * cancel. On success the caller closes it (usually by navigating away or reloading what it shows).
  */
-export function ConfirmSheet({ title, confirm, onConfirm, onClose, returnFocus = null, children }) {
+export function ConfirmSheet({ title, confirm, onConfirm, onClose, returnFocus = null, icon = TrashIcon, children }) {
   const [failure, setFailure] = useState(null)
   const cancelId = useId()
   const focusCancel = useCallback(() => document.getElementById(cancelId), [cancelId])
@@ -84,18 +96,19 @@ export function ConfirmSheet({ title, confirm, onConfirm, onClose, returnFocus =
       initialFocus={focusCancel}
       returnFocus={returnFocus}
       footer={
-        // Cancel first in the reading order; on a phone the red button stands above it, from 1024 px Cancel sits on its left
-        <div className="flex flex-col-reverse gap-2 lg:flex-row lg:justify-end">
-          <Button id={cancelId} onClick={onClose} className="w-full lg:w-auto">
+        // Cancel first, on the left, and the same size as the clay button beside it: the safe choice is as easy to press as the other
+        <div className="grid grid-cols-2 gap-2">
+          <Button id={cancelId} onClick={onClose}>
             {CANCEL}
           </Button>
-          <Button kind="destructive-confirm" onClick={press} className="w-full lg:w-auto">
+          <Button kind="destructive-confirm" onClick={press}>
             {confirm}
           </Button>
         </div>
       }
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col items-start gap-3">
+        <Badge icon={icon} />
         {children}
         <div aria-live="polite">
           <ErrorMessage>{failure}</ErrorMessage>
