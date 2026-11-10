@@ -190,6 +190,22 @@
   }
 }
 
+/* The three dots of a message being read (components/interview/Messages.jsx): they dim and light in turn; with reduced motion the base layer's
+   rules stop them and the words beside them carry the state. */
+@keyframes typing-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+.typing-dot {
+  animation: typing-dot 1.2s infinite;
+}
+
 /* The two icons that move (components/AnimatedIcons.jsx; §26): the trash's lid lifts and the pen tilts and underlines while the button that
    holds them is focused with a keyboard or pressed, and, where there is a pointer, hovered. A phone has no hover, so it sees them on the
    press. Reduced motion stops every transition below (the rules in the base layer). */

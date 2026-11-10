@@ -1,84 +1,70 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CircleStop, SendHorizontal } from 'lucide-react'
+import { ChevronDown, CircleStop, Plus, SkipForward } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 
 import { actInInterview, getInterview, strengthenAnswer } from '../api.js'
-import { Disclosure } from '../components/Disclosure.jsx'
-import { MissingNote, useMissing } from '../components/missing.jsx'
+import { Composer } from '../components/Composer.jsx'
+import { buttonClass } from '../components/controls.jsx'
+import { AnswerBubble, FeedbackMessage, OutcomeIcon, Point, QuestionMessage, SourceList, SystemPill, TurnLines, Typing } from '../components/interview/Messages.jsx'
+import { OverflowMenu } from '../components/OverflowMenu.jsx'
+import { HeaderActions, usePageHeader, usePageTitle } from '../components/shell.jsx'
 import { LoadFailed, Loading, SkeletonCard, SkeletonText } from '../components/states.jsx'
 import { ConfirmSheet } from '../components/Sheet.jsx'
-import { ErrorMessage, PrimaryButton, TextLink, inputClass, noteClass, secondaryButtonClass } from '../components/ui.jsx'
+import { ErrorMessage, TextLink } from '../components/ui.jsx'
 import { pollAfter } from '../attention.js'
 import { describe } from '../errors.js'
 import { useDraft } from '../drafts.js'
-import { PROJECT_NOT_BUILT, PROJECT_QUESTION } from '../recordText.js'
 import {
   ANSWER_LABEL,
   ANSWER_PLACEHOLDER,
   BACK_TO_LIST,
-  COVERED,
-  COVERED_BEFORE,
-  DRAW_FROM,
-  DRAW_ON,
+  BY_QUESTION,
   END,
   END_TITLE,
-  END_WARNING,
-  EXAMPLE_NOTE,
   FINISHED_NOTE,
   FOLLOW_UP_LABEL,
-  HOW_FIELD,
   MISSED,
-  MOVED_ON,
   MOVE_ON,
+  MOVE_ON_SHORT,
+  NEW_PRACTICE,
   NOTHING_TO_WORK_ON,
-  PLACEHOLDER_NOTE,
   PREPARE_POLL_MS,
   PREPARING_NOTE,
   PREPARING_STAGES,
-  BY_QUESTION,
   REPORT_HEADING,
-  answeredOf,
-  coveredCount,
   REPORT_NOT_ANSWERED,
-  NEEDS_ANSWER,
   SEND_ANSWER,
-  SENDING,
   SESSION_LOADING,
   SESSION_TITLE,
   SKIP,
-  SKIPPED,
-  SOURCE_PREFIX,
+  SKIP_SHORT,
   START_ANOTHER,
   STRONG,
-  STRONGER,
-  STRONGER_WORKING,
-  TESTS,
   TO_WORK_ON,
-  WORDING_DROPPED,
-  YOUR_ANSWER,
+  answeredOf,
   charactersLeft,
-  exampleHeading,
+  coveredCount,
+  endWarning,
   followUpLabel,
   forJob,
-  methodHeading,
-  progressLine,
   questionHeading,
   sessionHeading,
-  sourceName,
   storiesOffered,
-  theJobSays,
-  youSaid,
 } from '../interviewText.js'
 
 const panelClass = 'flex flex-col gap-3 rounded-card bg-grouped p-4 sm:p-6'
 
-// FR-06 / UC-06, version 2 (Decision 99). One practice session. While it is being prepared the screen reads it every few seconds;
-// leaving and coming back loses nothing. Then each question is shown in turn, with the requirement it tests and how the field
-// interviews; the student answers, skips, moves on from a follow-up or ends. Each answer comes back with the points it covered (with
-// the student's own words), the points a strong answer would also cover (with their sources), a note on the method and, at most twice,
-// a follow-up. The points are never shown before the answer: the server does not send them. An answer that gets no reply because the
-// connection stalled is checked against the stored session before anything is sent again. There is no score, grade, readiness,
-// voice or "ideal answer": the screen shows only what the server sent, as plain text through React's escaping.
+/** How many questions the student has answered: a question counts once, however many follow-ups it had. */
+const answeredQuestions = (turns) => new Set(turns.filter((turn) => turn.kind === 'answer').map((turn) => turn.question)).size
+
+// FR-06 / UC-06, version 2 (Decision 99), drawn as a chat (the redesign, phase 2). One practice session. While it is being prepared the
+// screen reads it every few seconds; leaving and coming back loses nothing. Then it is a transcript: the interviewer asks, the student
+// answers in the composer, the feedback arrives as the next message. Skip sits in the composer; ending is in the header's More menu behind a
+// sheet. Each answer comes back with the points it covered (with the student's own words), the points a strong answer would also cover
+// (with their sources), a note on the method and, at most twice, a follow-up. The points are never shown before the answer: the server does
+// not send them. An answer that gets no reply because the connection stalled is checked against the stored session before anything is
+// sent again. There is no score, grade, readiness, voice or "ideal answer": the screen shows only what the server sent, as plain text
+// through React's escaping.
 export function InterviewSession() {
   const { sessionId } = useParams()
   const [view, setView] = useState({ state: 'loading', session: null, error: null })
@@ -88,10 +74,10 @@ export function InterviewSession() {
   const [text, setText] = useDraft(`interview.${sessionId}`)
   const [busy, setBusy] = useState(null)
   const [alert, setAlert] = useState(null)
+  // the words just sent, shown as the student's message while the answer is being read
+  const [sent, setSent] = useState(null)
   // ending is final, so it asks first in a sheet (T-11)
   const [ending, setEnding] = useState(false)
-  // "Send answer" says what it needs when pressed with the box empty (T-03)
-  const toSend = useMissing([{ field: 'answer', missing: text.trim() === '', say: NEEDS_ANSWER }])
   const bottom = useRef(null)
 
   useEffect(() => {
@@ -135,10 +121,19 @@ export function InterviewSession() {
 
   const session = view.session
   const turns = session?.turns ?? []
+  const ready = session?.status === 'READY'
+  const answered = answeredQuestions(turns)
+
+  // The header says whose practice this is, how far it has got and offers End in its More menu (the redesign's pushed and live header).
+  usePageTitle(session !== null ? sessionHeading(session.career.title) : null)
+  usePageHeader({
+    subtitle: session?.jobTitle ? forJob(session.jobTitle) : null,
+    progress: ready ? { done: answered, total: session.planned } : null,
+  })
 
   useEffect(() => {
     bottom.current?.scrollIntoView?.({ block: 'end' })
-  }, [turns.length])
+  }, [turns.length, sent])
 
   // One move. A reply that never came (a stalled connection) may still have been stored: the session is read again, and if it moved
   // on, that is the answer; only otherwise is the reason shown and the words put back in the box.
@@ -149,6 +144,9 @@ export function InterviewSession() {
       }
       setAlert(null)
       setBusy(action)
+      if (action === 'answer') {
+        setSent(words)
+      }
       const seen = session.turns.length
       try {
         const next = await actInInterview(sessionId, { seen, action, text: words })
@@ -172,9 +170,10 @@ export function InterviewSession() {
         setAlert(describe(error))
       } finally {
         setBusy(null)
+        setSent(null)
       }
     },
-    [session, busy, sessionId],
+    [session, busy, sessionId, setText],
   )
 
   const strengthen = useCallback(
@@ -207,27 +206,46 @@ export function InterviewSession() {
 
   const sources = new Map((session?.sources ?? []).map((source) => [source.id, source]))
   const max = session?.maxAnswerChars ?? 6000
-  const ready = session?.status === 'READY'
   const followUp = session?.current?.followUp ?? null
   const currentQuestion = session?.questions?.find((q) => q.id === session?.current?.question) ?? null
+  const lastTurn = turns[turns.length - 1] ?? null
+
+  const transcript = (
+    <ol aria-label="The practice so far" className="flex flex-col gap-4">
+      {(session?.questions ?? []).map((question) => (
+        <li key={question.id} aria-label={questionHeading(question.number, session.planned, question.formatName)} className="flex flex-col gap-4">
+          <QuestionMessage question={question} planned={session.planned} current={ready && question.id === currentQuestion?.id} />
+          {turns
+            .filter((turn) => turn.question === question.id)
+            .map((turn) => (
+              <div key={turn.n} className="flex flex-col gap-4">
+                <TurnLines turn={turn} />
+                {turn.feedback && (
+                  <FeedbackMessage
+                    turn={turn}
+                    sources={sources}
+                    onStronger={() => strengthen(turn.n)}
+                    strengthening={busy === `stronger-${turn.n}`}
+                    disabled={busy !== null}
+                    onNext={ready && followUp !== null && turn === lastTurn ? () => move('move-on') : null}
+                  />
+                )}
+              </div>
+            ))}
+        </li>
+      ))}
+    </ol>
+  )
 
   return (
-    <div className="flex max-w-content flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <Link to="/interview" className="flex min-h-11 w-fit items-center rounded-control font-semibold text-text underline underline-offset-4 hover:bg-fill active:bg-fill active:duration-0">
-          {BACK_TO_LIST}
-        </Link>
-        {/* the heading is drawn in every state, so the screen always has its one h1 (T-17); the route's own until the career arrives */}
-        <h1 className="text-title-1">{session !== null ? sessionHeading(session.career.title) : SESSION_TITLE}</h1>
-        {session !== null && (
-          <>
-            {session.jobTitle && <p className="text-text-secondary">{forJob(session.jobTitle)}</p>}
-            {ready && currentQuestion !== null && (
-              <p className="text-text-secondary">{progressLine(currentQuestion.number, session.planned)}</p>
-            )}
-          </>
-        )}
-      </div>
+    <div className="flex max-w-content flex-col gap-4">
+      {/* the heading is drawn in every state, so the screen always has its one h1 (T-17); the header above carries it for the eye */}
+      <h1 className="sr-only">{session !== null ? sessionHeading(session.career.title) : SESSION_TITLE}</h1>
+      {ready && (
+        <HeaderActions>
+          <OverflowMenu label="More" items={[{ label: END, icon: CircleStop, destructive: true, onSelect: () => setEnding(true) }]} />
+        </HeaderActions>
+      )}
 
       {view.state === 'loading' && (
         <Loading what={SESSION_LOADING}>
@@ -254,83 +272,58 @@ export function InterviewSession() {
         </div>
       )}
 
-      {(session?.questions ?? []).map((question) => (
-        <section key={question.id} aria-label={questionHeading(question.number, session.planned, question.formatName)} className="flex flex-col gap-3">
-          <QuestionCard question={question} planned={session.planned} current={ready && question.id === currentQuestion?.id} />
-          {turns
-            .filter((turn) => turn.question === question.id)
-            .map((turn) => (
-              <Turn
-                key={turn.n}
-                turn={turn}
-                sources={sources}
-                onStronger={() => strengthen(turn.n)}
-                strengthening={busy === `stronger-${turn.n}`}
-                disabled={busy !== null}
-              />
-            ))}
-        </section>
-      ))}
+      {session?.status === 'FINISHED' && session.report ? (
+        <Report report={session.report} sources={sources} alert={alert} planned={session.planned} transcript={transcript} />
+      ) : (
+        <>
+          {transcript}
+          {sent !== null && <AnswerBubble>{sent}</AnswerBubble>}
+          {busy === 'answer' && <Typing />}
+        </>
+      )}
       <div ref={bottom} />
 
       {ready && (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (busy === null && !toSend.check()) {
-              move('answer', text.trim())
-            }
-          }}
-          className="flex flex-col gap-3"
-        >
-          <div aria-live="polite">
-            <ErrorMessage>{alert}</ErrorMessage>
-          </div>
-          {followUp !== null && (
-            <p className={noteClass}>
-              <span className="font-semibold">{followUpLabel(followUp.kind)}: </span>
-              {followUp.text}
-            </p>
-          )}
-          <label htmlFor="answer" className="font-semibold">
-            {followUp !== null ? FOLLOW_UP_LABEL : ANSWER_LABEL}
-          </label>
-          <textarea
-            id="answer"
-            rows={6}
-            maxLength={max}
-            value={text}
-            disabled={busy !== null}
-            placeholder={ANSWER_PLACEHOLDER}
-            {...toSend.field('answer', 'answer-count')}
-            onChange={(event) => setText(event.target.value)}
-            className={`${inputClass} resize-y`}
-          />
-          <MissingNote need={toSend} field="answer" />
-          <p id="answer-count" className="text-subhead text-text-secondary">
-            {charactersLeft(text.length, max)}
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <PrimaryButton type="submit" busy={busy === 'answer'} disabled={busy !== null && busy !== 'answer'}>
-              {busy !== 'answer' && <SendHorizontal aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />}
-              {busy === 'answer' ? SENDING : SEND_ANSWER}
-            </PrimaryButton>
+        <Composer
+          id="answer"
+          label={followUp !== null ? FOLLOW_UP_LABEL : ANSWER_LABEL}
+          value={text}
+          onChange={setText}
+          onSend={() => move('answer', text.trim())}
+          placeholder={ANSWER_PLACEHOLDER}
+          maxLength={max}
+          sendLabel={SEND_ANSWER}
+          sendBlocked={busy !== null}
+          disabledWhenEmpty
+          status={
+            <>
+              <div aria-live="polite">
+                <ErrorMessage>{alert}</ErrorMessage>
+              </div>
+              {followUp !== null && (
+                <p className="text-subhead text-text-secondary">
+                  <span className="font-semibold">{followUpLabel(followUp.kind)}: </span>
+                  {followUp.text}
+                </p>
+              )}
+            </>
+          }
+          count={charactersLeft(text.length, max)}
+          leading={
             <button
               type="button"
-              className={`${secondaryButtonClass} min-h-11`}
+              aria-label={followUp !== null ? MOVE_ON : SKIP}
+              title={followUp !== null ? MOVE_ON : SKIP}
               disabled={busy !== null}
               onClick={() => move(followUp !== null ? 'move-on' : 'skip')}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-subhead font-semibold text-text-secondary active:bg-fill disabled:opacity-40"
             >
-              {followUp !== null ? MOVE_ON : SKIP}
+              <SkipForward aria-hidden="true" strokeWidth={1.75} className="size-4" />
+              {followUp !== null ? MOVE_ON_SHORT : SKIP_SHORT}
             </button>
-            <button type="button" className={`${secondaryButtonClass} min-h-11`} disabled={busy !== null} onClick={() => setEnding(true)}>
-              {END}
-            </button>
-          </div>
-        </form>
+          }
+        />
       )}
-
-      {session?.status === 'FINISHED' && session.report && <Report report={session.report} sources={sources} alert={alert} />}
       {ending && (
         <ConfirmSheet
           title={END_TITLE}
@@ -344,264 +337,134 @@ export function InterviewSession() {
             setEnding(false)
           }}
         >
-          <p>{END_WARNING}</p>
+          <p>{endWarning(answered, session?.planned ?? 0)}</p>
         </ConfirmSheet>
       )}
     </div>
   )
 }
 
-function QuestionCard({ question, planned, current }) {
+/** The summary's ring: the share of the planned questions answered. A picture of progress, not a score (FR-06): it has its count beside it. */
+function Ring({ done, total }) {
+  const circumference = 2 * Math.PI * 9
   return (
-    <div className={panelClass}>
-      <h2 className="text-subhead font-semibold text-text-secondary">
-        {questionHeading(question.number, planned, question.formatName)}
-      </h2>
-      <p className="text-title-3">{question.text}</p>
-      {question.project && (
-        <div className="flex flex-col gap-1 text-subhead">
-          <p className="text-text-secondary">
-            {PROJECT_QUESTION}
-            {question.project.title}
-          </p>
-          {question.project.status !== 'built' && (
-            <p role="note" className={noteClass}>
-              {PROJECT_NOT_BUILT}
-            </p>
-          )}
-        </div>
-      )}
-      {question.requirement && (
-        <p className="text-subhead text-text-secondary">
-          {TESTS}: {question.requirement}
-          {question.requirementQuote ? `. ${theJobSays(question.requirementQuote)}` : ''}
-        </p>
-      )}
-      {current && question.drawOn?.length > 0 && (
-        <div className={`flex flex-col gap-1 ${noteClass}`}>
-          <p className="font-semibold">{DRAW_ON}</p>
-          <ul className="flex flex-col gap-1">
-            {question.drawOn.map((item) => (
-              <li key={`${item.from}-${item.text}`}>
-                <span className="text-subhead text-text-secondary">{DRAW_FROM[item.from] ?? item.from}: </span>
-                {item.text}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {question.formatSources?.length > 0 && (
-        <p className="text-footnote text-text-secondary">
-          {HOW_FIELD}:{' '}
-          {question.formatSources.map((source, i) => (
-            <span key={source.url}>
-              {i > 0 ? '; ' : ''}
-              <a href={source.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
-                {source.publisher}
-              </a>
-            </span>
-          ))}
-        </p>
-      )}
-    </div>
-  )
-}
-
-function SourceList({ ids, sources }) {
-  const named = (ids ?? []).map((id) => sources.get(id)).filter(Boolean)
-  if (named.length === 0) {
-    return null
-  }
-  return (
-    <span className="text-subhead text-text-secondary">
-      {' '}
-      ({SOURCE_PREFIX}{' '}
-      {named.map((source, i) => (
-        <span key={source.id}>
-          {i > 0 ? '; ' : ''}
-          {source.url ? (
-            <a href={source.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
-              {sourceName(source)}
-            </a>
-          ) : (
-            sourceName(source)
-          )}
-        </span>
-      ))}
-      )
-    </span>
-  )
-}
-
-function Turn({ turn, sources, onStronger, strengthening, disabled }) {
-  const feedback = turn.feedback
-  return (
-    <div className="flex flex-col gap-3">
-      {turn.followUp && (
-        <p className="text-subhead text-text-secondary">
-          {followUpLabel('dig')}: {turn.followUp}
-        </p>
-      )}
-      {turn.kind === 'skip' && <p className="text-text-secondary">{SKIPPED}</p>}
-      {turn.kind === 'moved-on' && <p className="text-text-secondary">{MOVED_ON}</p>}
-      {(turn.kind === 'answer' || turn.kind === 'distress') && (
-        <div className="ml-auto max-w-[85%] whitespace-pre-wrap break-words rounded-card bg-grouped px-4 py-3 in-[.bg-grouped]:bg-page lg:max-w-[75%]">
-          <p className="sr-only">{YOUR_ANSWER}</p>
-          {turn.text}
-        </div>
-      )}
-      {turn.kind === 'distress' && <p className={noteClass}>{turn.reply}</p>}
-      {feedback && (
-        <div className={panelClass}>
-          {feedback.covered.length > 0 && (
-            <div>
-              <h3 className="font-semibold">{COVERED}</h3>
-              <ul className="list-disc pl-6">
-                {feedback.covered.map((point) => (
-                  <li key={point.point}>
-                    {point.text}
-                    <span className="block text-subhead text-text-secondary">{youSaid(point.quote)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {feedback.coveredBefore?.length > 0 && (
-            <div>
-              <h3 className="font-semibold">{COVERED_BEFORE}</h3>
-              <ul className="list-disc pl-6">
-                {feedback.coveredBefore.map((point) => (
-                  <li key={point.point}>{point.text}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {feedback.missed.length > 0 && (
-            <div>
-              <h3 className="font-semibold">{MISSED}</h3>
-              <ul className="list-disc pl-6">
-                {feedback.missed.map((point) => (
-                  <li key={point.point}>
-                    {point.text}
-                    <SourceList ids={point.sources} sources={sources} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {feedback.method && (
-            <div>
-              <h3 className="font-semibold">{methodHeading(feedback.method.label)}</h3>
-              {feedback.method.parts?.length > 0 && <p className="text-subhead text-text-secondary">{feedback.method.parts.join(' · ')}</p>}
-              <p>{feedback.method.note}</p>
-            </div>
-          )}
-          {feedback.strong && (
-            <div>
-              <h3 className="font-semibold">{STRONG}</h3>
-              <p>{feedback.strong}</p>
-            </div>
-          )}
-          {feedback.illustration && (
-            <details className={noteClass}>
-              <summary className="min-h-11 cursor-pointer font-semibold">{exampleHeading(feedback.illustration.method)}</summary>
-              <p className="mt-2">{feedback.illustration.text}</p>
-              <p className="mt-1 text-subhead text-text-secondary">{EXAMPLE_NOTE}</p>
-            </details>
-          )}
-          {feedback.wordingDropped && <p className="text-subhead text-text-secondary">{WORDING_DROPPED}</p>}
-          {turn.stronger?.text && (
-            <div className={noteClass}>
-              <h3 className="font-semibold">{turn.stronger.heading}</h3>
-              <p className="whitespace-pre-wrap">{turn.stronger.text}</p>
-              {/* Decision 100(e): a version that goes beyond the answer says so, in the server's words */}
-              {turn.stronger.notice && (
-                <p role="note" className="mt-2 font-semibold">
-                  {turn.stronger.notice}
-                </p>
-              )}
-              <p className="mt-1 text-subhead text-text-secondary">{PLACEHOLDER_NOTE}</p>
-            </div>
-          )}
-          {turn.stronger?.refused && <p className="text-text-secondary">{turn.stronger.refused}</p>}
-          {turn.canStrengthen && (
-            <button type="button" className={`${secondaryButtonClass} min-h-11 w-fit`} onClick={onStronger} disabled={disabled}>
-              {strengthening ? STRONGER_WORKING : STRONGER}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-12 shrink-0">
+      <circle cx="12" cy="12" r="9" fill="none" stroke="var(--color-fill)" strokeWidth="3" />
+      <circle
+        cx="12"
+        cy="12"
+        r="9"
+        fill="none"
+        stroke="var(--color-action)"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeDasharray={circumference}
+        strokeDashoffset={circumference * (1 - (total > 0 ? done / total : 0))}
+        transform="rotate(-90 12 12)"
+      />
+    </svg>
   )
 }
 
 /**
- * The session's report, in sections (T-09): what to work on first, since that is what the student comes for; then each question, closed on
- * its text and a count of what the answer covered, opening on a tap into what it covered, what a strong answer adds and what was strong.
- * There is no score anywhere (FR-06).
+ * The session's report (T-09): a summary tile with its ring; what to work on, in the same ✓ and ○ language as the practice; then each
+ * question as a row whose icon is its outcome, closed on a count of its points and opening on a tap into what it covered, what a strong
+ * answer adds and what was strong. New practice leads on. There is no score anywhere (FR-06).
  */
-function Report({ report, sources, alert }) {
+function Report({ report, sources, alert, planned, transcript }) {
+  const answered = report.questions.filter((row) => row.answered).length
   return (
-    <section aria-label={REPORT_HEADING} className={panelClass}>
+    <section aria-label={REPORT_HEADING} className="flex flex-col gap-4">
       <ErrorMessage>{alert}</ErrorMessage>
-      <h2 className="text-title-2">{REPORT_HEADING}</h2>
-      <p>{FINISHED_NOTE}</p>
-      <p className="text-headline">{answeredOf(report.questions.filter((row) => row.answered).length, report.questions.length)}</p>
-      <section aria-labelledby="report-work-on" className="flex flex-col gap-2 rounded-card bg-page p-4">
-        <h3 id="report-work-on" className="font-semibold">
+      <div className="flex items-center gap-4 rounded-card bg-grouped p-4">
+        <Ring done={answered} total={planned ?? report.questions.length} />
+        <div className="flex min-w-0 flex-col">
+          <h2 className="text-headline">{REPORT_HEADING}</h2>
+          <p className="font-semibold">{answeredOf(answered, report.questions.length)}</p>
+          <p className="text-subhead text-text-secondary">{FINISHED_NOTE}</p>
+        </div>
+      </div>
+      <section aria-labelledby="report-work-on" className="flex flex-col gap-2">
+        <h3 id="report-work-on" className="text-footnote font-semibold text-text-secondary">
           {TO_WORK_ON}
         </h3>
-        {report.toWorkOn.length === 0 ? (
-          <p>{NOTHING_TO_WORK_ON}</p>
-        ) : (
-          <ul className="list-disc pl-6">
-            {report.toWorkOn.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        )}
+        <div className="rounded-card bg-grouped px-4 py-3">
+          {report.toWorkOn.length === 0 ? (
+            <p>{NOTHING_TO_WORK_ON}</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {report.toWorkOn.map((item) => (
+                <Point key={item}>{item}</Point>
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
-      <h3 className="text-title-3">{BY_QUESTION}</h3>
-      <ol className="flex list-decimal flex-col gap-2 pl-6">
-        {report.questions.map((row, index) => (
-          <li key={row.question}>
-            <Disclosure
-              titleId={`report-question-${index}`}
-              title={row.text}
-              level="h4"
-              titleClass="text-headline"
-              status={row.answered ? coveredCount(row.covered.length, row.missed.length) : REPORT_NOT_ANSWERED}
-              className="bg-page"
-            >
-              {row.answered && row.covered.length > 0 && (
-                <p>
-                  {COVERED}: {row.covered.map((point) => point.text).join('; ')}
-                </p>
-              )}
-              {row.answered && row.missed.length > 0 && (
-                <p>
-                  {MISSED}:{' '}
-                  {row.missed.map((point, i) => (
-                    <span key={point.point}>
-                      {i > 0 ? '; ' : ''}
-                      {point.text}
-                      <SourceList ids={point.sources} sources={sources} />
+      <section className="flex flex-col gap-2">
+        <h3 className="text-footnote font-semibold text-text-secondary">{BY_QUESTION}</h3>
+        <ol className="overflow-hidden rounded-card bg-grouped">
+          {report.questions.map((row, index) => (
+            <li key={row.question} className={index > 0 ? 'border-t border-separator' : ''}>
+              <details className="group">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-2 active:bg-fill [&::-webkit-details-marker]:hidden">
+                  <OutcomeIcon row={row} />
+                  <span className="flex min-w-0 grow flex-col">
+                    <h4 id={`report-question-${index}`} className="wrap-anywhere">
+                      {row.text}
+                    </h4>
+                    <span className="text-subhead text-text-secondary">
+                      {row.answered ? coveredCount(row.covered.length, row.missed.length) : REPORT_NOT_ANSWERED}
                     </span>
-                  ))}
-                </p>
-              )}
-              {row.answered && row.strong && (
-                <p className="text-text-secondary">
-                  {STRONG}: {row.strong}
-                </p>
-              )}
-              {!row.answered && <p className="text-text-secondary">{REPORT_NOT_ANSWERED}</p>}
-            </Disclosure>
-          </li>
-        ))}
-      </ol>
+                  </span>
+                  <ChevronDown aria-hidden="true" strokeWidth={1.75} className="size-5 shrink-0 text-text-secondary transition-transform duration-(--duration-fast) group-open:rotate-180" />
+                </summary>
+                <div className="flex flex-col gap-2 px-4 pb-4 pl-12">
+                  {row.answered && row.covered.length > 0 && (
+                    <ul className="flex flex-col gap-1">
+                      {row.covered.map((point) => (
+                        <Point key={point.point} done>
+                          {point.text}
+                        </Point>
+                      ))}
+                    </ul>
+                  )}
+                  {row.answered && row.missed.length > 0 && (
+                    <ul className="flex flex-col gap-1">
+                      {row.missed.map((point) => (
+                        <Point key={point.point}>
+                          <span className="sr-only">{MISSED}: </span>
+                          {point.text}
+                          <SourceList ids={point.sources} sources={sources} />
+                        </Point>
+                      ))}
+                    </ul>
+                  )}
+                  {row.answered && row.strong && (
+                    <p className="text-text-secondary">
+                      {STRONG}: {row.strong}
+                    </p>
+                  )}
+                  {!row.answered && <p className="text-text-secondary">{REPORT_NOT_ANSWERED}</p>}
+                </div>
+              </details>
+            </li>
+          ))}
+        </ol>
+      </section>
       {report.storiesOffered > 0 && <p>{storiesOffered(report.storiesOffered)}</p>}
-      <TextLink to="/interview">{START_ANOTHER}</TextLink>
+      <div className="flex flex-wrap gap-3">
+        <Link to="/interview" className={buttonClass('primary', 'grow')}>
+          <Plus aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
+          {NEW_PRACTICE}
+        </Link>
+      </div>
+      <details className="group">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold text-action [&::-webkit-details-marker]:hidden">
+          Read the whole practice
+          <ChevronDown aria-hidden="true" strokeWidth={1.75} className="size-4 transition-transform duration-(--duration-fast) group-open:rotate-180" />
+        </summary>
+        <div className="pt-3">{transcript}</div>
+      </details>
     </section>
   )
 }

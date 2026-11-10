@@ -58,7 +58,7 @@ export const earlierLabel = (session, formatted) => `${session.careerTitle ?? 'A
 // I6: progress across sessions, by rule from the finished sessions: no score.
 export const PROGRESS_HEADING = 'Your practice so far'
 export const PRACTISED = 'What you have practised'
-export const RETURNING = 'Points that keep coming back'
+export const RETURNING = 'Keeps coming back'
 export const RETURNING_HELP = 'In two or more sessions, your answers on these left out points a strong answer covers.'
 export const sessionsCount = (n) => `${n} ${n === 1 ? 'session' : 'sessions'}`
 
@@ -103,7 +103,7 @@ export const exampleHeading = (method) => `An example by a fictional candidate (
 export const EXAMPLE_NOTE = 'It shows the shape of an answer. Use your own experience, never these words.'
 export const SOURCE_PREFIX = 'From'
 export const WORDING_DROPPED = 'Part of the feedback was left out because it did not keep to the rules for feedback.'
-export const STRONGER = 'Show me a stronger version'
+export const STRONGER = 'Show a stronger version'
 export const STRONGER_WORKING = 'Writing…'
 export const PLACEHOLDER_NOTE = 'Replace anything in square brackets with what really happened, or leave it out.'
 
@@ -115,10 +115,17 @@ export const SEND_ANSWER = 'Send answer'
 export const NEEDS_ANSWER = 'Write your answer first, or skip the question.'
 export const SENDING = 'Reading your answer…'
 export const SKIP = 'Skip this question'
+export const SKIP_SHORT = 'Skip'
+export const MOVE_ON_SHORT = 'Move on'
+export const NEXT_QUESTION = 'Next question'
+export const WHY_ASKED = 'Why this is asked'
 export const MOVE_ON = 'Move on to the next question'
 export const END = 'End the practice'
 /** The sheet that asks before a practice ends (T-11): ending is final, so it asks first, in words that say what happens. */
 export const END_TITLE = 'End the practice?'
+/** What the sheet says it will do, with how far the student has got and that what they did is kept (the redesign's phase 2). */
+export const endWarning = (answered, planned) =>
+  `${answered} of ${planned} answered. Your answers and the feedback are kept and you get your report. The questions you have not reached are left out, and a finished practice cannot be taken up again.`
 export const END_WARNING =
   'The questions you have not reached are left out, and you get your report on the ones you answered. A finished practice cannot be taken up again.'
 export const charactersLeft = (length, max) => `${length.toLocaleString('en-GB')} of ${max.toLocaleString('en-GB')} characters`
@@ -134,6 +141,8 @@ export const storiesOffered = (n) =>
     : `${n} stories you told are waiting for you to keep, under What I remember about you on your Profile.`
 export const FINISHED_NOTE = 'This practice session is finished. Your answers and the feedback are kept here.'
 export const START_ANOTHER = 'Start another practice'
+export const NEW_PRACTICE = 'New practice'
+export const TYPING = 'Reading your answer'
 
 /** A source of a point, named for the student from the session's list. */
 export function sourceName(source) {

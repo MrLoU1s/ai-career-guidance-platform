@@ -98,14 +98,14 @@ describe('Interview practice, version 2: starting a session (FR-06; Decision 99)
       }),
     })
     const list = await screen.findByRole('region', { name: 'Your practice sessions' })
-    expect(await within(list).findByRole('link', { name: /Software Engineer · .* · 4 of 6 answered/ })).toHaveAttribute(
+    expect(await within(list).findByRole('link', { name: /Software Engineer.*4 of 6 answered/ })).toHaveAttribute(
       'href',
       '/interview/9',
     )
     expect(list.textContent).toContain('finished')
     expect(within(list).getByRole('link', { name: /Actuary/ })).toHaveAttribute('href', '/interview/earlier/3')
     const progress = await screen.findByRole('region', { name: 'Your practice so far' })
-    expect(within(progress).getByText('Points that keep coming back')).toBeInTheDocument()
+    expect(within(progress).getByText('Keeps coming back')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/score|readiness|\bready\b|%/i)
   })
 })

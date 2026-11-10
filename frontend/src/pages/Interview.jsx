@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import {
@@ -12,7 +13,7 @@ import {
 } from '../api.js'
 import { CareerPicker } from '../components/CareerPicker.jsx'
 import { HowThisWorks } from '../components/HowThisWorks.jsx'
-import { Button, Checkbox, Radio, Select, choiceRowClass } from '../components/controls.jsx'
+import { Button, Checkbox, Select, choiceRowClass } from '../components/controls.jsx'
 import { MissingNote, useMissing } from '../components/missing.jsx'
 import { EmptyState, LoadFailed, Loading, Skeleton, SkeletonRows } from '../components/states.jsx'
 import { ErrorMessage, PrimaryButton, inputClass, rowClass, secondaryButtonClass } from '../components/ui.jsx'
@@ -55,7 +56,6 @@ import {
   STATUS_TAG,
   earlierLabel,
   jobOption,
-  sessionLabel,
   sessionsCount,
   PRACTISE_FIRST,
 } from '../interviewText.js'
@@ -68,6 +68,8 @@ const started = new Intl.DateTimeFormat('en-GB', {
   minute: '2-digit',
 })
 
+const rowLinkClass =
+  'flex min-h-14 items-center gap-3 px-4 py-2 transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0'
 const panelClass = 'flex max-w-content flex-col gap-6 rounded-card bg-grouped p-6'
 
 // FR-06 / UC-06, version 2 (Decision 99). The student chooses one of the active careers (no career, no session) and, if they wish,
@@ -315,19 +317,28 @@ export function Interview() {
         </div>
 
         <fieldset className="flex flex-col gap-2" disabled={starting}>
-          <legend className="font-semibold">{EXAMPLE_KIND_LABEL}</legend>
-          {EXAMPLE_KINDS.map((kind) => (
-            <label key={kind.value} htmlFor={`example-kind-${kind.value || 'none'}`} className={choiceRowClass}>
-              <Radio
-                id={`example-kind-${kind.value || 'none'}`}
-                name="example-kind"
-                value={kind.value}
-                checked={exampleKind === kind.value}
-                onChange={() => setExampleKind(kind.value)}
-              />
-              {kind.label}
-            </label>
-          ))}
+          <legend className="mb-2 font-semibold">{EXAMPLE_KIND_LABEL}</legend>
+          {/* the choices are chips: real radios, so the keyboard and assistive technology work as they always do, drawn as the chosen one filled */}
+          <div className="flex flex-wrap gap-2">
+            {EXAMPLE_KINDS.map((kind) => (
+              <label
+                key={kind.value}
+                htmlFor={`example-kind-${kind.value || 'none'}`}
+                className="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-page px-4 text-subhead transition-colors duration-(--duration-fast) ease-standard has-[:checked]:bg-action has-[:checked]:text-on-action has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-action"
+              >
+                <input
+                  id={`example-kind-${kind.value || 'none'}`}
+                  type="radio"
+                  name="example-kind"
+                  value={kind.value}
+                  checked={exampleKind === kind.value}
+                  onChange={() => setExampleKind(kind.value)}
+                  className="sr-only"
+                />
+                {kind.label}
+              </label>
+            ))}
+          </div>
         </fieldset>
         {hasProjects && (
           <label htmlFor="include-projects" className={choiceRowClass}>
@@ -351,27 +362,26 @@ export function Interview() {
       </form>
 
       {progress !== null && progress.sessions > 0 && (
-        <section aria-label={PROGRESS_HEADING} className={panelClass}>
-          <h2 className="text-title-2">{PROGRESS_HEADING}</h2>
-          {progress.practised.length > 0 && (
-            <div className="flex flex-col gap-1">
-              <h3 className="font-semibold">{PRACTISED}</h3>
-              <ul className="list-disc pl-6">
-                {progress.practised.map((item) => (
-                  <li key={item.requirement}>
+        <section aria-label={PROGRESS_HEADING} className="flex max-w-content flex-col gap-4">
+          {progress.returning.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h2 className="text-footnote font-semibold text-text-secondary">{RETURNING}</h2>
+              <p className="text-subhead text-text-secondary">{RETURNING_HELP}</p>
+              <ul className="flex flex-wrap gap-2">
+                {progress.returning.map((item) => (
+                  <li key={item.requirement} className="rounded-full bg-grouped px-4 py-2 text-subhead">
                     {item.requirement} <span className="text-text-secondary">· {sessionsCount(item.sessions)}</span>
                   </li>
                 ))}
               </ul>
             </div>
           )}
-          {progress.returning.length > 0 && (
-            <div className="flex flex-col gap-1">
-              <h3 className="font-semibold">{RETURNING}</h3>
-              <p className="text-subhead text-text-secondary">{RETURNING_HELP}</p>
-              <ul className="list-disc pl-6">
-                {progress.returning.map((item) => (
-                  <li key={item.requirement}>
+          {progress.practised.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="text-footnote font-semibold text-text-secondary">{PRACTISED}</h3>
+              <ul className="flex flex-wrap gap-2">
+                {progress.practised.map((item) => (
+                  <li key={item.requirement} className="rounded-full bg-grouped px-4 py-2 text-subhead">
                     {item.requirement} <span className="text-text-secondary">· {sessionsCount(item.sessions)}</span>
                   </li>
                 ))}
@@ -411,30 +421,36 @@ export function Interview() {
             {NO_SESSIONS}
           </EmptyState>
         )}
-        <ul className="flex flex-col gap-1">
-          {sessions.items.map((session) => (
-            <li key={session.interviewSessionId}>
-              <Link
-                to={`/interview/${session.interviewSessionId}`}
-                className="block min-h-11 break-words rounded-control px-4 py-2 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill active:bg-fill active:duration-0"
-              >
-                {sessionLabel(session, started.format(new Date(session.createdAt)))}
-                <span className="text-text-secondary"> · {STATUS_TAG[session.status] ?? session.status}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {sessions.items.length > 0 && (
+          <ul className="overflow-hidden rounded-card bg-grouped">
+            {sessions.items.map((session, index) => (
+              <li key={session.interviewSessionId} className={index > 0 ? 'border-t border-separator' : ''}>
+                <Link to={`/interview/${session.interviewSessionId}`} className={rowLinkClass}>
+                  <span className="flex min-w-0 grow flex-col">
+                    <span className="wrap-anywhere">
+                      {session.career.title}
+                      {session.jobTitle ? ` (${session.jobTitle})` : ''}
+                    </span>
+                    <span className="text-subhead text-text-secondary">
+                      {session.answered} of {session.planned} answered · {STATUS_TAG[session.status] ?? session.status}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-subhead text-text-secondary">{started.format(new Date(session.createdAt))}</span>
+                  <ChevronRight aria-hidden="true" strokeWidth={1.75} className="size-5 shrink-0 text-text-secondary" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
         {sessions.earlier.length > 0 && (
           <>
             <h3 className="mt-4 text-subhead font-semibold text-text-secondary">{EARLIER_SESSIONS}</h3>
-            <ul className="flex flex-col gap-1">
-              {sessions.earlier.map((session) => (
-                <li key={session.conversationId}>
-                  <Link
-                    to={`/interview/earlier/${session.conversationId}`}
-                    className="block min-h-11 break-words rounded-control px-4 py-2 transition-colors duration-(--duration-fast) ease-standard hover:bg-fill active:bg-fill active:duration-0"
-                  >
-                    {earlierLabel(session, started.format(new Date(session.startedAt)))}
+            <ul className="overflow-hidden rounded-card bg-grouped">
+              {sessions.earlier.map((session, index) => (
+                <li key={session.conversationId} className={index > 0 ? 'border-t border-separator' : ''}>
+                  <Link to={`/interview/earlier/${session.conversationId}`} className={rowLinkClass}>
+                    <span className="min-w-0 grow wrap-anywhere">{earlierLabel(session, started.format(new Date(session.startedAt)))}</span>
+                    <ChevronRight aria-hidden="true" strokeWidth={1.75} className="size-5 shrink-0 text-text-secondary" />
                   </Link>
                 </li>
               ))}

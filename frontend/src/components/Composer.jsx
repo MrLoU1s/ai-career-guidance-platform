@@ -39,9 +39,13 @@ function grow(box) {
  * @param status what sits above the field in the bar (a failure to send, the note that another conversation is being answered)
  * @param floating what floats over the thread from the bar's top edge ("Jump to latest")
  * @param ref the bar, so the screen can keep the thread's end clear of it
+ * @param leading a small control inside the box's own bar, beside Send (the practice's "Skip"); with it the box is stacked: the field above, the bar below
+ * @param count words that show in that bar while something is typed (a character count), never when the field is empty
+ * @param disabledWhenEmpty Send is dimmed and does nothing while nothing is written (a screen where a way round exists, such as Skip)
+ * @param sendLabel the Send button's spoken name
  */
 export const Composer = forwardRef(function Composer(
-  { id = 'question', label, value, onChange, onSend, placeholder, maxLength, answering = false, stopping = false, onStop, sendBlocked = false, status = null, floating = null },
+  { id = 'question', label, value, onChange, onSend, placeholder, maxLength, answering = false, stopping = false, onStop, sendBlocked = false, status = null, floating = null, sendLabel = 'Send', leading = null, count = null, disabledWhenEmpty = false },
   bar,
 ) {
   const box = useRef(null)
@@ -70,6 +74,31 @@ export const Composer = forwardRef(function Composer(
     onSend()
   }
 
+  const stacked = leading !== null || count !== null
+  const empty = value.trim() === ''
+  const send = answering ? (
+    <button
+      type="button"
+      onClick={onStop}
+      disabled={stopping}
+      aria-label={stopping ? STOPPING : STOP}
+      title={stopping ? STOPPING : STOP}
+      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-text text-on-action transition-colors duration-(--duration-fast) ease-standard active:bg-text-secondary active:duration-0 disabled:cursor-not-allowed disabled:opacity-40"
+    >
+      <Square aria-hidden="true" strokeWidth={1.75} fill="currentColor" className="size-[0.875em]" />
+    </button>
+  ) : (
+    <button
+      type="submit"
+      disabled={sendBlocked || (disabledWhenEmpty && empty)}
+      aria-label={sendLabel}
+      title={sendLabel}
+      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-action text-on-action transition-colors duration-(--duration-fast) ease-standard active:bg-action-pressed active:duration-0 disabled:cursor-not-allowed disabled:opacity-40"
+    >
+      <ArrowUp aria-hidden="true" strokeWidth={2} className="size-[1.25em]" />
+    </button>
+  )
+
   return (
     <div
       ref={bar}
@@ -81,9 +110,9 @@ export const Composer = forwardRef(function Composer(
         {answering && value.trim() !== '' && <p className="text-subhead text-text-secondary">{SEND_WHEN_DONE}</p>}
         <div
           className={
-            'relative flex items-end gap-2 rounded-bubble border border-edge bg-page py-1 pr-1 pl-4 transition-colors duration-(--duration-fast) ' +
+            `relative flex ${stacked ? 'flex-col rounded-card' : 'items-end gap-2 rounded-bubble pr-1 pl-4'} border border-edge bg-page transition-colors duration-(--duration-fast) ` +
             'ease-standard has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 ' +
-            'has-[textarea:focus-visible]:outline-action has-[textarea[aria-invalid=true]]:border-danger'
+            `has-[textarea:focus-visible]:outline-action has-[textarea[aria-invalid=true]]:border-danger ${stacked ? '' : 'py-1'}`
           }
         >
           <span ref={ruler} aria-hidden="true" className="invisible absolute -z-10 text-body">
@@ -108,29 +137,16 @@ export const Composer = forwardRef(function Composer(
               }
             }}
             {...need.field(id)}
-            className="block min-h-11 min-w-0 grow resize-none overflow-y-hidden bg-transparent py-3 text-body text-text focus-visible:outline-none"
+            className={`block min-h-11 min-w-0 grow resize-none overflow-y-hidden bg-transparent py-3 text-body text-text focus-visible:outline-none ${stacked ? 'w-full px-4' : ''}`}
           />
-          {answering ? (
-            <button
-              type="button"
-              onClick={onStop}
-              disabled={stopping}
-              aria-label={stopping ? STOPPING : STOP}
-              title={stopping ? STOPPING : STOP}
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-text text-on-action transition-colors duration-(--duration-fast) ease-standard active:bg-text-secondary active:duration-0 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Square aria-hidden="true" strokeWidth={1.75} fill="currentColor" className="size-[0.875em]" />
-            </button>
+          {stacked ? (
+            <div className="flex items-center gap-1 pr-1 pb-1 pl-1">
+              {leading}
+              <span className="ml-auto mr-2 text-footnote text-text-secondary tabular-nums">{value === '' ? null : count}</span>
+              {send}
+            </div>
           ) : (
-            <button
-              type="submit"
-              disabled={sendBlocked}
-              aria-label="Send"
-              title="Send"
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-action text-on-action transition-colors duration-(--duration-fast) ease-standard active:bg-action-pressed active:duration-0 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ArrowUp aria-hidden="true" strokeWidth={2} className="size-[1.25em]" />
-            </button>
+            send
           )}
         </div>
         <MissingNote need={need} field={id} />
