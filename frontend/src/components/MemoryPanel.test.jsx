@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
@@ -49,24 +49,40 @@ function open(routes) {
 }
 
 describe('the "What I remember about you" panel (v2 plan 6.9, item 3.5; Decision 93)', () => {
-  it('lists suggestions first, then kept items under their kind, then those no longer current', async () => {
+  it('lists suggestions first, then kept items under their kind, with the ones no longer current in their own view', async () => {
     open({ 'GET /api/memory': reply(200, NOTES) })
 
     expect(await screen.findByRole('list', { name: 'Suggested from your conversations' })).toHaveTextContent('Worried about maths')
     expect(screen.getByRole('list', { name: 'Goals' })).toHaveTextContent('I want to work in Mombasa')
     expect(screen.getByRole('list', { name: 'Goals' })).toHaveTextContent('In your own words.')
     expect(screen.getByRole('list', { name: 'Progress' })).toHaveTextContent('From what you did on the platform.')
-    expect(screen.getByRole('list', { name: 'No longer current' })).toHaveTextContent('Must stay in Kisumu')
-    expect(screen.queryByRole('button', { name: 'Edit: Must stay in Kisumu' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Must stay in Kisumu')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: 'No longer current · 1' }))
+    expect(screen.getByRole('list', { name: 'Limits on your plans' })).toHaveTextContent('Must stay in Kisumu')
+    await userEvent.click(screen.getByRole('button', { name: 'More: Must stay in Kisumu' }))
+    const sheet = screen.getByRole('dialog')
+    expect(within(sheet).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+    expect(within(sheet).getByRole('button', { name: 'Delete' })).toBeInTheDocument()
   })
 
-  it("changes an item's words, and for an empty edit says what Save needs and sends nothing (T-03)", async () => {
+  it('filters by category chip, each with its count', async () => {
+    open({ 'GET /api/memory': reply(200, NOTES) })
+    const goal = await screen.findByRole('button', { name: /^Goalss*1$/ })
+    expect(screen.getByRole('button', { name: 'All', pressed: true })).toBeInTheDocument()
+    await userEvent.click(goal)
+    expect(goal).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('I want to work in Mombasa')).toBeInTheDocument()
+    expect(screen.queryByText('Looked at Actuary')).not.toBeInTheDocument()
+  })
+
+  it("changes an item's words in a sheet, and for an empty edit says what Save needs and sends nothing (T-03)", async () => {
     const api = open({
       'GET /api/memory': [reply(200, NOTES), reply(200, NOTES)],
       'PUT /api/memory/1': reply(204),
     })
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit: I want to work in Mombasa' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'More: I want to work in Mombasa' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
     const box = screen.getByRole('textbox', { name: 'Change the words' })
     await userEvent.clear(box)
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -82,31 +98,42 @@ describe('the "What I remember about you" panel (v2 plan 6.9, item 3.5; Decision
     expect(api.unexpected).toEqual([])
   })
 
-  it('marks a pending suggestion as unused until kept, and deletes or keeps one', async () => {
+  it('marks a kept item as no longer current from its sheet', async () => {
+    const api = open({
+      'GET /api/memory': [reply(200, NOTES), reply(200, NOTES)],
+      'POST /api/memory/1/retire': reply(204),
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'More: I want to work in Mombasa' }))
+    await userEvent.click(screen.getByRole('button', { name: /^No longer current/ }))
+    expect(api.count('POST /api/memory/1/retire')).toBe(1)
+    expect(api.unexpected).toEqual([])
+  })
+
+  it('keeps a suggestion with a tick and dismisses one with a cross, which can be undone (T-11)', async () => {
     const api = open({
       'GET /api/memory': reply(200, NOTES),
-      'DELETE /api/memory/1': reply(204),
+      'DELETE /api/memory/2': reply(204),
       'POST /api/memory/2/keep': reply(204),
     })
 
-    expect(await screen.findByText('I want to work in Mombasa')).toBeInTheDocument()
+    expect(await screen.findByText('Worried about maths')).toBeInTheDocument()
     expect(screen.getByText('Suggested from a conversation. Not used until you keep it.')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Keep' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Keep: Worried about maths' }))
     expect(api.count('POST /api/memory/2/keep')).toBe(1)
 
-    // T-11: one item goes at once with Undo, and nothing is sent while it can be brought back
-    await userEvent.click(screen.getByRole('button', { name: 'Delete: I want to work in Mombasa' }))
-    expect(screen.queryByText('I want to work in Mombasa')).not.toBeInTheDocument()
+    // one item goes at once with Undo, and nothing is sent while it can be brought back
+    await userEvent.click(screen.getByRole('button', { name: 'Do not keep: Worried about maths' }))
+    expect(screen.queryByText('Worried about maths')).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(MEMORY_DELETED)
     await userEvent.click(screen.getByRole('button', { name: UNDO }))
-    expect(await screen.findByText('I want to work in Mombasa')).toBeInTheDocument()
-    expect(api.count('DELETE /api/memory/1')).toBe(0)
+    expect(await screen.findByText('Worried about maths')).toBeInTheDocument()
+    expect(api.count('DELETE /api/memory/2')).toBe(0)
 
-    // deleted again, and the student leaves the screen: the request is sent then
-    await userEvent.click(screen.getByRole('button', { name: 'Delete: I want to work in Mombasa' }))
-    expect(api.count('DELETE /api/memory/1')).toBe(0)
+    // dismissed again, and the student leaves the screen: the request is sent then
+    await userEvent.click(screen.getByRole('button', { name: 'Do not keep: Worried about maths' }))
+    expect(api.count('DELETE /api/memory/2')).toBe(0)
     api.unmount()
-    await waitFor(() => expect(api.count('DELETE /api/memory/1')).toBe(1))
+    await waitFor(() => expect(api.count('DELETE /api/memory/2')).toBe(1))
     expect(api.unexpected).toEqual([])
   })
 
@@ -158,7 +185,8 @@ describe('the "What I remember about you" panel (v2 plan 6.9, item 3.5; Decision
 
     expect(await screen.findByText(`${MEMORY_UNAVAILABLE} ${MEMORY_UNAVAILABLE_KEPT}`)).toBeInTheDocument()
     expect(screen.queryByRole('switch', { name: MEMORY_SWITCH })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Delete: I want to work in Mombasa' }))
+    await userEvent.click(screen.getByRole('button', { name: 'More: I want to work in Mombasa' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
     await userEvent.click(await screen.findByRole('button', { name: MEMORY_CLEAR }))
     expect(screen.getByRole('dialog', { name: MEMORY_CLEAR_TITLE })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: MEMORY_CLEAR_CONFIRM }))

@@ -303,6 +303,16 @@ public class JdbcMemoryStore implements MemoryStore {
 
     @Override
     @Transactional
+    public boolean markNoLongerCurrent(long userId, long itemId) {
+        boolean kept = find(userId, itemId).filter((item) -> item.status() == Memory.Status.KEPT).isPresent();
+        if (kept) {
+            retire(userId, itemId);
+        }
+        return kept;
+    }
+
+    @Override
+    @Transactional
     public boolean keep(long userId, long itemId) {
         Memory item = find(userId, itemId).filter(Memory::pending).orElse(null);
         if (item == null) {

@@ -172,7 +172,7 @@ export function ConversationHistory({ list, activeId, heading = true, headingId,
         </Group>
       ))}
       <div>
-        <TextLink to="/you#memory" onClick={onNavigate}>
+        <TextLink to="/settings/memory" onClick={onNavigate}>
           {MEMORY_LINK}
         </TextLink>
       </div>

@@ -68,6 +68,8 @@ export const PAGES = [
   { path: `${PROFILE}/limits`, title: 'Limits on your plans', area: PROFILE, back: PROFILE },
   { path: `${PROFILE}/stories`, title: 'Stories for interviews', area: PROFILE, back: PROFILE },
   { path: `${PROFILE}/interests`, title: 'Interest check', area: PROFILE, back: PROFILE },
+  // reached from the You hub and from Settings: its arrow goes back to wherever the student came from
+  { path: `${SETTINGS}/memory`, title: 'Memory', area: PROFILE, back: 'history', backTo: PROFILE },
   // a page of the Profile area, reached from the Profile and the sidebar's foot (design-system.md §24); not a sixth tab
   { path: SETTINGS, title: 'Settings', area: PROFILE, back: PROFILE },
 ]

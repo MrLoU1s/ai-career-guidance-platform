@@ -146,6 +146,17 @@ public class MemoryController {
         return ResponseEntity.noContent().build();
     }
 
+    /** The student marks one of their own kept items as no longer current: it stays listed for their record and is never used. */
+    @PostMapping("/{id}/retire")
+    public ResponseEntity<Void> retire(@AuthenticationPrincipal Jwt token, @PathVariable long id) {
+        long userId = ownerOf(token);
+        if (!memory.markNoLongerCurrent(userId, id)) {
+            return ResponseEntity.notFound().build();
+        }
+        events.publishEvent(new PictureReader.Changed(userId));
+        return ResponseEntity.noContent().build();
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@AuthenticationPrincipal Jwt token, @PathVariable long id) {
         return memory.delete(ownerOf(token), id) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();

@@ -223,6 +223,9 @@ public interface MemoryStore {
     /** Keeps a pending item, applying its proposal; false if it is not the student's own pending item. */
     boolean keep(long userId, long itemId);
 
+    /** The student marks one of their own kept items no longer current (the memory screen's "No longer current"); false if it is not their own kept item. */
+    boolean markNoLongerCurrent(long userId, long itemId);
+
     /**
      * Changes the text of one of the student's own pending or kept items; a kept item becomes their own words. False if it is not
      * theirs, is retired, or the words are empty once cleaned.

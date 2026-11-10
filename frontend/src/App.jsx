@@ -38,6 +38,7 @@ const YouInterests = lazyScreen(() => import('./pages/YouPractice.jsx'), 'YouInt
 const YouLimits = lazyScreen(() => import('./pages/YouLimits.jsx'), 'YouLimits')
 const YouStories = lazyScreen(() => import('./pages/YouPractice.jsx'), 'YouStories')
 const YouWork = lazyScreen(() => import('./pages/YouWork.jsx'), 'YouWork')
+const Memory = lazyScreen(() => import('./pages/Memory.jsx'), 'Memory')
 const Settings = lazyScreen(() => import('./pages/Settings.jsx'), 'Settings')
 const Sources = lazyScreen(() => import('./pages/Sources.jsx'), 'Sources')
 
@@ -178,6 +179,7 @@ export function App() {
               <Route path="/you/interests" element={<YouInterests />} />
               <Route path="/profile" element={<Moved to="/you" />} />
               <Route path="/settings" element={<Settings />} />
+              <Route path="/settings/memory" element={<Memory />} />
               {/* The old addresses, kept so that a bookmark, an old message's link or a card's saved link still arrives (IA-09; Decision 98
                   for /cv-review). The Dashboard is gone (T-02): the assistant is the first screen. */}
               <Route path="/dashboard" element={<Moved to="/assistant" />} />

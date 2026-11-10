@@ -424,6 +424,8 @@ export const rememberNote = (content, kind, rulings = {}) =>
     },
   })
 export const editNote = (id, content) => request(`/memory/${encodeURIComponent(id)}`, { method: 'PUT', body: { content } })
+// The memory screen's "No longer current": one of the student's own kept items stays listed and is never used again.
+export const retireNote = (id) => request(`/memory/${encodeURIComponent(id)}/retire`, { method: 'POST' })
 export const keepNote = (id) => request(`/memory/${encodeURIComponent(id)}/keep`, { method: 'POST' })
 export const deleteNote = (id) => request(`/memory/${encodeURIComponent(id)}`, { method: 'DELETE' })
 export const clearNotes = () => request('/memory', { method: 'DELETE' })

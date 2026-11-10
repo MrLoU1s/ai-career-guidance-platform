@@ -430,6 +430,13 @@ class MemoryIntegrationTest {
         ask(amara, start(amara), "What goes in a CV?");
         assertThat(memoryBlock(chat.lastSystem())).contains("- Goal: Wants to work in Mombasa");
 
+        // the student marks it no longer current (the memory screen): only their own kept item, and it is then never used
+        mvc.perform(post("/api/memory/" + id + "/retire").header(HttpHeaders.AUTHORIZATION, "Bearer " + brian)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/memory/" + id + "/retire").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)).andExpect(status().isNoContent());
+        mvc.perform(post("/api/memory/" + id + "/retire").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)).andExpect(status().isNotFound());
+        ask(amara, start(amara), "What goes in a CV?");
+        assertThat(memoryBlock(chat.lastSystem())).doesNotContain("Wants to work in Mombasa");
+
         digest.digest(amaraId, finished);
         assertThat(memoryModel.prompts).as("a conversation already read is not read again").hasSize(1);
         memory.delete(amaraId, id);
