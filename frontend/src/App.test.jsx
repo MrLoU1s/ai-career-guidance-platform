@@ -161,7 +161,7 @@ describe('the navigation (T-01; design-system.md §5 and §19)', () => {
       ['Careers', '/careers'],
       ['CV', '/cv'],
       ['Interview', '/interview'],
-      ['Profile', '/profile'],
+      ['You', '/you'],
     ])
     expect(links).toHaveLength(7)
     expect([links[6].textContent, links[6].getAttribute('href')]).toEqual(['Settings', '/settings'])
@@ -266,7 +266,7 @@ describe('the addresses follow the tabs, and the old ones redirect (IA-09; triag
       </MemoryRouter>,
     )
     await screen.findByRole('heading', { level: 1, name: 'Your profile' })
-    expect(where()).toBe('/profile#memory')
+    expect(where()).toBe('/you#memory')
   })
 })
 

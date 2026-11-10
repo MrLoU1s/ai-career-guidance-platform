@@ -6,7 +6,7 @@ const MODULES = {
   RECOMMENDATIONS: '/careers',
   CV_REVIEW: '/cv',
   INTERVIEW: '/interview',
-  PROFILE: '/profile',
+  PROFILE: '/you',
   // The interest check (Decision 83): a screen of its own, opened from the exploration conversation.
   INTERESTS: '/careers/interests',
 }

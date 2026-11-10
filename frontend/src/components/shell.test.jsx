@@ -122,7 +122,7 @@ describe('the empty assistant: the next step and "Continue where you left off" (
       'GET /api/conversations/31/messages': reply(200, []),
     })
     const next = await screen.findByRole('region', { name: 'Suggested next step' })
-    expect(within(next).getByRole('link', { name: 'Fill in the form instead' })).toHaveAttribute('href', '/profile')
+    expect(within(next).getByRole('link', { name: 'Fill in the form instead' })).toHaveAttribute('href', '/you')
     await userEvent.click(within(next).getByRole('button', { name: 'Set up your profile by answering a few questions' }))
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/assistant/31'))
     expect(api.bodyOf('POST /api/conversations')).toEqual({ flow: 'onboarding' })
@@ -191,7 +191,7 @@ describe('the shell (T-01, T-02, T-04, T-17; design-system.md §19)', () => {
   })
 
   it('shows Stories you kept in Profile, each opening the record with the story in its form (T-04)', async () => {
-    open('/profile', {
+    open('/you', {
       'GET /api/profile': reply(200, {}),
       'GET /api/record': reply(200, { entries: [], stories: [{ memoryId: 4, text: 'Led the hostel clean-water drive' }] }),
       'GET /api/cv-versions': reply(200, []),
@@ -205,7 +205,7 @@ describe('the shell (T-01, T-02, T-04, T-17; design-system.md §19)', () => {
   })
 
   it('gathers what the platform keeps about the student in Profile, each under its own heading, and leaves the account to Settings (T-04, T-01; §24)', async () => {
-    open('/profile', {
+    open('/you', {
       'GET /api/profile': reply(200, {}),
       'GET /api/record': reply(200, { entries: [], stories: [{ memoryId: 4, text: 'A story' }] }),
     })
@@ -249,7 +249,7 @@ describe('the route table the shell reads', () => {
     ['/interview', 'Interview'],
     ['/interview/9', 'Practice session'],
     ['/interview/earlier/4', 'Earlier practice'],
-    ['/profile', 'Profile'],
+    ['/you', 'You'],
     ['/sources', 'Sources and credits'],
     ['/nowhere', 'Page not found'],
   ])('titles %s "%s"', (path, title) => {

@@ -10,7 +10,7 @@ export const TABS = [
   { label: 'Careers', path: '/careers', icon: Compass },
   { label: 'CV', path: '/cv', icon: FileText },
   { label: 'Interview', path: '/interview', icon: Handshake },
-  { label: 'Profile', path: '/profile', icon: CircleUser },
+  { label: 'You', path: '/you', icon: CircleUser, avatar: true },
 ]
 
 export const ASSISTANT = '/assistant'
@@ -19,7 +19,7 @@ export const INTERESTS = '/careers/interests'
 export const CV = '/cv'
 export const RECORD = '/cv/record'
 export const INTERVIEW = '/interview'
-export const PROFILE = '/profile'
+export const PROFILE = '/you'
 export const SETTINGS = '/settings'
 
 /** The CV tab's two sections (T-04; Decision 111): coaching a CV, and the record and CVs built from it. */
@@ -60,13 +60,16 @@ export const PAGES = [
   { path: INTERVIEW, title: 'Interview', area: INTERVIEW },
   { path: `${INTERVIEW}/earlier/:conversationId`, title: 'Earlier practice', area: INTERVIEW, back: INTERVIEW },
   { path: `${INTERVIEW}/:sessionId`, title: 'Practice session', area: INTERVIEW, back: INTERVIEW },
-  { path: PROFILE, title: 'Profile', area: PROFILE },
+  { path: PROFILE, title: 'You', area: PROFILE },
   // a page of the Profile area, reached from the Profile and the sidebar's foot (design-system.md §24); not a sixth tab
   { path: SETTINGS, title: 'Settings', area: PROFILE, back: PROFILE },
 ]
 
 /** An address nothing answers (T-17: "Page not found", with a way home). */
-export const NOT_FOUND = { title: 'Page not found', area: null }
+export const NOT_FOUND = { title: 'Page not found', area: null, back: ASSISTANT }
+
+/** Whether a page is one of the five areas' own screens (the root header) and not a screen pushed from one (the pushed header with Back). */
+export const isRoot = (page) => (page.back === undefined && page.area === page.path) || page.path === `${ASSISTANT}/:conversationId?`
 
 /** The page an address is, or the not-found page. */
 export function pageFor(pathname) {

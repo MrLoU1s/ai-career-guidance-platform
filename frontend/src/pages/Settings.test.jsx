@@ -43,7 +43,7 @@ afterEach(() => {
 
 describe('reaching Settings', () => {
   it('is a link on the Profile, with the gear, and the Profile no longer holds the account', async () => {
-    open('/profile', { 'GET /api/record': reply(200, { entries: [], stories: [] }) })
+    open('/you', { 'GET /api/record': reply(200, { entries: [], stories: [] }) })
     const main = within(await screen.findByRole('main'))
     const link = await main.findByRole('link', { name: 'Settings' })
     expect(link).toHaveAttribute('href', '/settings')
@@ -57,8 +57,8 @@ describe('reaching Settings', () => {
   it('has its heading, its arrow back to the Profile in the bar, and leaves the Profile tab marked', async () => {
     open()
     expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back to Profile' })).toHaveAttribute('href', '/profile')
-    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Profile' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('link', { name: 'Back to You' })).toHaveAttribute('href', '/you')
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'You' })).toHaveAttribute('aria-current', 'true')
     expect(document.title).toBe('Settings · TunzaCV')
   })
 })

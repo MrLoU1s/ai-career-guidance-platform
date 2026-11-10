@@ -253,7 +253,7 @@ export function Recommendations() {
             back to what they are ranked from is a quiet second thing, as Apple's tinted style is for an action that is not the most likely
             one (buttons.md › Style). The person-and-pencil mark says whose details are edited; the pencil alone was the new-conversation icon. */}
         <Link
-          to="/profile"
+          to="/you"
           className="inline-flex min-h-11 items-center gap-2 rounded-full bg-grouped px-4 text-subhead font-semibold text-action transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0"
         >
           <UserRoundPen aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
@@ -291,7 +291,7 @@ export function Recommendations() {
             <EmptyAction to={INTERESTS} state={{ back: '/careers', done: '/careers' }}>
               {PANEL_TAKE}
             </EmptyAction>
-            <EmptyAction to="/profile">{ADD_TO_PROFILE}</EmptyAction>
+            <EmptyAction to="/you">{ADD_TO_PROFILE}</EmptyAction>
           </div>
         </>
       )}

@@ -309,7 +309,7 @@ describe('background work (T-23)', () => {
     window.sessionStorage.setItem('careerguidance.draft.watching', JSON.stringify([{ kind: 'coaching', id: '12' }]))
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
-      open('/profile', {
+      open('/you', {
         'GET /api/profile': reply(200, { declaredSkills: [], interests: [], courseHistory: { programme: null, courses: [] }, personalConstraints: [] }),
         'GET /api/cv-coaching': reply(200, [{ coachingRunId: 12, createdAt: '2026-11-05T09:00:00Z', status: 'DONE', career: null, jobTitle: 'Analyst' }]),
       })
@@ -343,7 +343,7 @@ describe('background work (T-23)', () => {
 
 describe('the keyboard (T-24)', () => {
   it('has "Skip to content" as the first stop, and it moves focus to the screen without a new history entry', async () => {
-    open('/profile', { 'GET /api/profile': reply(200, { declaredSkills: [], interests: [], courseHistory: { programme: null, courses: [] }, personalConstraints: [] }) })
+    open('/you', { 'GET /api/profile': reply(200, { declaredSkills: [], interests: [], courseHistory: { programme: null, courses: [] }, personalConstraints: [] }) })
     await screen.findByRole('heading', { level: 1, name: 'Your profile' })
     const user = userEvent.setup()
     document.body.focus()
@@ -417,7 +417,7 @@ describe('the profile keeps what was typed and saves the lists as they change (T
 
   it('puts back what was typed and not saved, and saves a list a moment after it stops changing', async () => {
     writeDraft('profile', { declaredSkills: ['SQL'], interests: [], programme: '', courses: [], personalConstraints: [], aspiration: '' })
-    open('/profile', {
+    open('/you', {
       'GET /api/profile': reply(200, EMPTY),
       'PUT /api/profile': (init) => reply(200, { ...EMPTY, declaredSkills: JSON.parse(init.body).declaredSkills }),
     })
@@ -431,7 +431,7 @@ describe('the profile keeps what was typed and saves the lists as they change (T
   }, 15000)
 
   it('saves the note about what the student enjoys by itself too, and says so beside its consent line', async () => {
-    open('/profile', {
+    open('/you', {
       'GET /api/profile': reply(200, EMPTY),
       'PUT /api/profile': (init) => reply(200, { ...EMPTY, aspiration: JSON.parse(init.body).aspiration }),
     })

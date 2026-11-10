@@ -165,7 +165,8 @@ export function App() {
               <Route path="/interview" element={<Interview />} />
               <Route path="/interview/earlier/:conversationId" element={<InterviewEarlier />} />
               <Route path="/interview/:sessionId" element={<InterviewSession />} />
-              <Route path="/profile" element={<Profile />} />
+              <Route path="/you" element={<Profile />} />
+              <Route path="/profile" element={<Moved to="/you" />} />
               <Route path="/settings" element={<Settings />} />
               {/* The old addresses, kept so that a bookmark, an old message's link or a card's saved link still arrives (IA-09; Decision 98
                   for /cv-review). The Dashboard is gone (T-02): the assistant is the first screen. */}

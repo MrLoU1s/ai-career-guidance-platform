@@ -69,7 +69,7 @@ describe('the interest check on the Profile screen (Decision 83(c), (g)(2))', ()
 
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/careers/interests'))
     // it comes back to the Profile screen, whether finished or not
-    expect(screen.getByTestId('where')).toHaveTextContent('"back":"/profile","done":"/profile"')
+    expect(screen.getByTestId('where')).toHaveTextContent('"back":"/you","done":"/you"')
   })
 
   it('shows an earlier Mini-IP result as its six scores out of 20, says the new check replaces it, and links to take the check again', async () => {

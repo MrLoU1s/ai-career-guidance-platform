@@ -5,7 +5,7 @@ import { destinationOf } from './actions.js'
 describe('where a next-step button may go (item A2)', () => {
   it('goes to a module of the application by name, never by an address from the server', () => {
     expect(destinationOf({ kind: 'OPEN', target: 'RECOMMENDATIONS', label: 'See my recommendations' })).toEqual({ to: '/careers' })
-    expect(destinationOf({ kind: 'OPEN', target: 'PROFILE', label: 'Open my profile' })).toEqual({ to: '/profile' })
+    expect(destinationOf({ kind: 'OPEN', target: 'PROFILE', label: 'Open my profile' })).toEqual({ to: '/you' })
     expect(destinationOf({ kind: 'OPEN', target: 'https://example.com', label: 'x' })).toBeNull()
     expect(destinationOf({ kind: 'OPEN', target: '__proto__', label: 'x' })).toBeNull()
     expect(destinationOf({ kind: 'OPEN', target: 'toString', label: 'x' })).toBeNull()
@@ -28,7 +28,7 @@ describe('where a next-step button may go (item A2)', () => {
   })
 
   it('never carries a career into a module that takes none', () => {
-    expect(destinationOf({ kind: 'OPEN', target: 'PROFILE', label: 'Open my profile', careerId: 'C014' })).toEqual({ to: '/profile' })
+    expect(destinationOf({ kind: 'OPEN', target: 'PROFILE', label: 'Open my profile', careerId: 'C014' })).toEqual({ to: '/you' })
   })
 
   it('leaves out a button that has no words or a kind this version does not know', () => {

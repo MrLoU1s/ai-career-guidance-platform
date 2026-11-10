@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, Settings } from 'lucide-react'
-import { Link, Outlet, useLocation, useNavigate } from 'react-router'
+import { Settings } from 'lucide-react'
+import { Link, Outlet, useLocation } from 'react-router'
 
 import { useAttention } from '../attention.js'
 import { platformAnswered } from '../platformStatus.js'
 import { useScrollRestoration } from '../scroll.js'
 import { BackgroundWork } from './BackgroundWork.jsx'
 import { ConsentGate } from './ConsentGate.jsx'
-import { IconButton, IconLink } from './controls.jsx'
 import { ErrorBoundary } from './ErrorBoundary.jsx'
+import { PageHeader } from './PageHeader.jsx'
 import { PlatformBanner } from './PlatformBanner.jsx'
+import { UserAvatar } from './UserAvatar.jsx'
 import { ShellContext } from './shell.jsx'
-import { ASSISTANT, PRODUCT_NAME, SETTINGS, SITE_NAME, TABS, pageFor, titleOf } from '../routes.js'
+import { ASSISTANT, PRODUCT_NAME, PROFILE, SETTINGS, SITE_NAME, TABS, isRoot, pageFor, titleOf } from '../routes.js'
 
 /**
  * Moves focus to the new screen's heading after a navigation (T-17), unless the student has already put it somewhere that outlived the
@@ -59,6 +60,8 @@ export function StudentLayout() {
   const [slot, setSlot] = useState(null)
   const [claims, setClaims] = useState(0)
   const [title, setTitle] = useState(null)
+  const [subtitle, setSubtitle] = useState(null)
+  const [progress, setProgress] = useState(null)
   const nav = useRef(null)
   const first = useRef(true)
 
@@ -70,7 +73,7 @@ export function StudentLayout() {
     setClaims((count) => count + 1)
     return () => setClaims((count) => count - 1)
   }, [])
-  const shell = useMemo(() => ({ slot, claim, setTitle }), [slot, claim])
+  const shell = useMemo(() => ({ slot, claim, setTitle, setSubtitle, setProgress }), [slot, claim])
 
   // Another screen's calls decide afresh whether the platform is answering (T-32): what failed on the last one is not held against this.
   useEffect(() => {
@@ -121,10 +124,13 @@ export function StudentLayout() {
     }
   }, [])
 
-  // A top-level screen's heading already says where the student is, and the navigation shows it; a bar that repeated it was 44 px of the
-  // phone's height for nothing (the look pass, §22). The bar stays where it holds something: a back arrow, or the assistant's own controls.
-  const barHasContent = claims > 0 || page.back !== undefined
+  // Every screen has the one header (the redesign, phase 1): the root variant on the five areas, the pushed one with Back on every screen
+  // reached from them, and the live one while a task shows its progress. The assistant is pinned and draws its own controls into it.
+  const root = isRoot(page)
+  const variant = root ? 'root' : progress ? 'live' : 'pushed'
+  const barHasContent = claims > 0 || !page.pinned
   const backTo = page.back === 'history' ? page.backTo : page.back
+  const back = !root && page.back !== undefined ? { to: backTo, history: page.back === 'history', label: `Back to ${titleOf(backTo)}` } : null
 
   return (
     <ConsentGate>
@@ -171,7 +177,11 @@ export function StudentLayout() {
                         (current ? 'text-action' : 'text-text-secondary lg:text-text')
                       }
                     >
-                      <Icon aria-hidden="true" strokeWidth={1.75} className="size-bar-icon shrink-0 lg:size-[1.25em]" />
+                      {tab.avatar ? (
+                        <UserAvatar size="sm" ring={current} className="lg:size-[1.25em]" />
+                      ) : (
+                        <Icon aria-hidden="true" strokeWidth={1.75} className="size-bar-icon shrink-0 lg:size-[1.25em]" />
+                      )}
                       {tab.label}
                     </Link>
                   </li>
@@ -196,22 +206,19 @@ export function StudentLayout() {
           </nav>
           <div className="flex min-w-0 grow flex-col">
             <header
-              className={`sticky top-0 z-30 border-b border-separator bg-page pt-[env(safe-area-inset-top)] ${
-                barHasContent ? '' : 'hidden'
-              }`}
+              className={`sticky top-0 z-30 border-b border-separator bg-page pt-[env(safe-area-inset-top)] ${barHasContent ? '' : 'hidden'}`}
             >
-              <div className="mx-auto flex min-h-11 w-full max-w-wide items-center gap-1 px-2 md:px-4">
-                {claims === 0 && (
-                  <>
-                    {page.back !== undefined && (
-                      <BackLink to={backTo} history={page.back === 'history'} label={`Back to ${titleOf(backTo)}`} />
-                    )}
-                    <p className="min-w-0 grow truncate px-2 text-bar-title font-semibold">{page.title}</p>
-                  </>
-                )}
-                {/* what a screen draws into the bar (ShellBar) lands here, among the bar's own items */}
-                <div ref={setSlot} className="contents" />
-              </div>
+              <PageHeader
+                variant={variant}
+                title={title ?? page.title}
+                subtitle={subtitle}
+                progress={progress}
+                back={back}
+                showDefault={claims === 0}
+                settingsTo={page.path === PROFILE ? SETTINGS : null}
+                profileTo={page.path === PROFILE ? null : PROFILE}
+                slotRef={setSlot}
+              />
             </header>
             <main id="main" tabIndex={-1} className="flex grow flex-col pb-(--shell-bottom) focus:outline-none">
               <div className={`mx-auto flex w-full max-w-wide grow flex-col px-4 md:px-6 ${page.pinned ? 'pt-6' : 'py-8'}`}>
@@ -237,15 +244,4 @@ export function StudentLayout() {
 function skipToContent(event) {
   event.preventDefault()
   document.getElementById('main')?.focus()
-}
-
-/** The back arrow of a sub-screen, in the top bar (T-04): to its parent, or, for a reference page, to wherever the student came from. */
-function BackLink({ to, history, label }) {
-  const location = useLocation()
-  const navigate = useNavigate()
-  if (history && location.key !== 'default') {
-    // a page that was opened from somewhere goes back there, as the browser's own back does
-    return <IconButton label={label} icon={ChevronLeft} onClick={() => navigate(-1)} />
-  }
-  return <IconLink to={to} label={label} icon={ChevronLeft} />
 }

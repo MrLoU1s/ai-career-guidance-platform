@@ -38,7 +38,7 @@ const PROFILE = {
 describe('a screen that is loading has its heading and a skeleton, never a bare line (T-15, T-17)', () => {
   it('Profile: the heading from the first frame, a status that says what loads, and the page in the place of both', async () => {
     const held = deferred()
-    open('/profile', { 'GET /api/profile': () => held.promise })
+    open('/you', { 'GET /api/profile': () => held.promise })
     expect(screen.getByRole('heading', { level: 1, name: 'Your profile' })).toBeInTheDocument()
     expect(screen.getAllByRole('status').some((status) => status.textContent === 'Loading your profile…')).toBe(true)
     held.resolve(reply(200, PROFILE))
@@ -88,7 +88,7 @@ describe('a screen that is loading has its heading and a skeleton, never a bare 
 describe('a load that fails says why and has its own "Try again" (T-32)', () => {
   it('Profile reads again when asked and then shows the page', async () => {
     const user = userEvent.setup()
-    open('/profile', {
+    open('/you', {
       'GET /api/profile': [reply(500, { status: 500, detail: 'Your profile could not be read.' }), reply(200, PROFILE)],
     })
     expect(await screen.findByText('Your profile could not be read.')).toBeInTheDocument()
@@ -156,7 +156,7 @@ describe('an empty place ends in the button its words name (T-15)', () => {
     open('/careers', { 'POST /api/recommendations': reply(409, { status: 409, detail: 'Add a programme and a skill first.' }) })
     expect(await screen.findByText('Add a programme and a skill first.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Take the interest check' })).toHaveAttribute('href', '/careers/interests')
-    expect(screen.getByRole('link', { name: 'Add your programme and skills' })).toHaveAttribute('href', '/profile')
+    expect(screen.getByRole('link', { name: 'Add your programme and skills' })).toHaveAttribute('href', '/you')
   })
 
   it('past coaching: "Choose a CV to coach" takes focus to the CV field', async () => {

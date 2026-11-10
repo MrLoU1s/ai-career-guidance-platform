@@ -232,7 +232,7 @@ export function Profile() {
   const head = (
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="flex max-w-content flex-col gap-2">
-        <h1 className="text-title-1">Your profile</h1>
+        <h1 className="sr-only">Your profile</h1>
         <p className="text-text-secondary">
           Write these in your own words. Recommendations need at least a programme and one skill {'—'} less than that still saves.
           Everything you change saves itself.

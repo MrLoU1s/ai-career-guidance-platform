@@ -235,7 +235,7 @@ export function CvCoaching() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex max-w-content flex-col gap-2">
-        <h1 className="text-title-1">{HEADING}</h1>
+        <h1 className="sr-only">{HEADING}</h1>
         <p className="text-text-secondary">{INTRO}</p>
         <SectionSwitch label="CV sections" items={CV_SECTIONS} current={CV} />
         <HowThisWorks>
