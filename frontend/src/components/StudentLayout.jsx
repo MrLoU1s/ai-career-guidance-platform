@@ -9,11 +9,12 @@ import { useScrollRestoration } from '../scroll.js'
 import { BackgroundWork } from './BackgroundWork.jsx'
 import { ConsentGate } from './ConsentGate.jsx'
 import { ErrorBoundary } from './ErrorBoundary.jsx'
+import { LogoMark, Wordmark } from './LogoMark.jsx'
 import { PageHeader } from './PageHeader.jsx'
 import { PlatformBanner } from './PlatformBanner.jsx'
 import { UserAvatar } from './UserAvatar.jsx'
 import { ShellContext } from './shell.jsx'
-import { ASSISTANT, PRODUCT_NAME, PROFILE, SETTINGS, SITE_NAME, TABS, isRoot, pageFor, titleOf } from '../routes.js'
+import { ASSISTANT, PROFILE, SETTINGS, SITE_NAME, TABS, isRoot, pageFor, titleOf } from '../routes.js'
 
 /**
  * Moves focus to the new screen's heading after a navigation (T-17), unless the student has already put it somewhere that outlived the
@@ -164,7 +165,8 @@ export function StudentLayout() {
               to={ASSISTANT}
               className="hidden min-h-11 items-center rounded-control px-4 py-2 text-headline wrap-anywhere transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0 lg:flex"
             >
-              {PRODUCT_NAME}
+              <LogoMark size={28} className="mr-3" />
+              <Wordmark size={20} />
             </Link>
             <ul className="flex lg:flex-col lg:gap-1">
               {TABS.map((tab) => {

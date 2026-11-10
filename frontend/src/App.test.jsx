@@ -220,7 +220,7 @@ describe('the navigation (T-01; design-system.md §5 and §19)', () => {
     renderAt('/assistant')
     await assistantHeading()
     expect(within(screen.getByRole('banner')).queryByText('TunzaCV')).not.toBeInTheDocument()
-    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByText('TunzaCV')).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'TunzaCV' })).toBeInTheDocument()
   })
 })
 

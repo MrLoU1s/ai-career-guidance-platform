@@ -3,6 +3,8 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
 import { PAGES, isRoot } from '../routes.js'
+import { Brand } from './ui.jsx'
+import { LogoMark, Wordmark } from './LogoMark.jsx'
 import { PageHeader } from './PageHeader.jsx'
 import { UserAvatar } from './UserAvatar.jsx'
 
@@ -39,6 +41,20 @@ describe('the page header (redesign, phase 1)', () => {
       }
     }
     expect(PAGES.filter(isRoot).map((page) => page.title)).toEqual(['Assistant', 'Careers', 'CV', 'Interview', 'You'])
+  })
+
+  it('the mark is a sprout in the accent, the wordmark says TunzaCV with CV in the accent, and signed-out pages carry both', () => {
+    const { container } = render(
+      <>
+        <LogoMark />
+        <Wordmark />
+        <Brand />
+      </>,
+    )
+    expect(container.querySelector('svg[aria-hidden="true"] rect[fill="var(--color-action)"]')).not.toBeNull()
+    expect(screen.getAllByText('CV').every((cv) => cv.className.includes('text-action'))).toBe(true)
+    expect(container.textContent).toContain('TunzaCV')
+    expect(container.querySelector('svg.lucide-compass')).toBeNull()
   })
 
   it('the avatar is a plain person until there is a photo or a name', () => {

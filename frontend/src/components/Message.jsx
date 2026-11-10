@@ -8,7 +8,6 @@ import {
   Copy,
   CornerDownRight,
   Globe,
-  MessageCircle,
   Pencil,
   RotateCcw,
   Square,
@@ -52,6 +51,7 @@ import {
 } from '../chat/copy.js'
 import { hideMarkers, splitMarkers } from '../chat/markers.js'
 import { Cards } from './Cards.jsx'
+import { LogoMark } from './LogoMark.jsx'
 import { Button, IconButton, Spinner, buttonClass } from './controls.jsx'
 import { Sheet } from './Sheet.jsx'
 
@@ -657,10 +657,10 @@ export function Message({
 
   return (
     <li data-turn="answer" className="flex scroll-mt-12 flex-col gap-1 md:flex-row md:gap-2">
-      {/* the assistant's mark: the Assistant tab's own icon in a disc, above the bubble on a phone (where its width is the reader's) and beside it from
+      {/* the assistant's mark: the product's leaf in a disc in the accent, above the bubble on a phone (where its width is the reader's) and beside it from
           768 px, so a reader sees who is speaking and never takes it for a person */}
-      <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-text text-on-action md:mt-1">
-        <MessageCircle strokeWidth={1.75} className="size-4" />
+      <span data-avatar aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-action text-on-action md:mt-1">
+        <LogoMark size={18} tile={false} />
       </span>
       <article aria-labelledby={labelId} className="flex w-full max-w-answer min-w-0 flex-col gap-4 text-reading">
         <h3 id={labelId} className="sr-only">
