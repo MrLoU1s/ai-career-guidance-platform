@@ -13,7 +13,7 @@ import { rowClass } from './ui.jsx'
  * the record with the story in its add form, as it did there. Shown only when there are stories; a failure to read them leaves the
  * section out (a convenience, not something the page depends on).
  */
-export function StoriesPanel() {
+export function StoriesPanel({ emptyNote = null }) {
   const [stories, setStories] = useState([])
 
   useEffect(() => {
@@ -27,7 +27,7 @@ export function StoriesPanel() {
   }, [])
 
   if (stories.length === 0) {
-    return null
+    return emptyNote === null ? null : <p className="text-text-secondary">{emptyNote}</p>
   }
   return (
     <section id="stories" aria-labelledby="stories-title" className="flex flex-col gap-4 rounded-card bg-grouped p-6">

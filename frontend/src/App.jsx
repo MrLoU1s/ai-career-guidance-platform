@@ -33,6 +33,11 @@ const InterestCheck = lazyScreen(() => import('./pages/InterestCheck.jsx'), 'Int
 const Interview = lazyScreen(() => import('./pages/Interview.jsx'), 'Interview')
 const InterviewEarlier = lazyScreen(() => import('./pages/InterviewEarlier.jsx'), 'InterviewEarlier')
 const InterviewSession = lazyScreen(() => import('./pages/InterviewSession.jsx'), 'InterviewSession')
+const YouAbout = lazyScreen(() => import('./pages/YouAbout.jsx'), 'YouAbout')
+const YouInterests = lazyScreen(() => import('./pages/YouPractice.jsx'), 'YouInterests')
+const YouLimits = lazyScreen(() => import('./pages/YouLimits.jsx'), 'YouLimits')
+const YouStories = lazyScreen(() => import('./pages/YouPractice.jsx'), 'YouStories')
+const YouWork = lazyScreen(() => import('./pages/YouWork.jsx'), 'YouWork')
 const Settings = lazyScreen(() => import('./pages/Settings.jsx'), 'Settings')
 const Sources = lazyScreen(() => import('./pages/Sources.jsx'), 'Sources')
 
@@ -166,6 +171,11 @@ export function App() {
               <Route path="/interview/earlier/:conversationId" element={<InterviewEarlier />} />
               <Route path="/interview/:sessionId" element={<InterviewSession />} />
               <Route path="/you" element={<Profile />} />
+              <Route path="/you/about" element={<YouAbout />} />
+              <Route path="/you/work" element={<YouWork />} />
+              <Route path="/you/limits" element={<YouLimits />} />
+              <Route path="/you/stories" element={<YouStories />} />
+              <Route path="/you/interests" element={<YouInterests />} />
               <Route path="/profile" element={<Moved to="/you" />} />
               <Route path="/settings" element={<Settings />} />
               {/* The old addresses, kept so that a bookmark, an old message's link or a card's saved link still arrives (IA-09; Decision 98

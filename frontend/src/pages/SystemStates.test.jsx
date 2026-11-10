@@ -39,10 +39,10 @@ describe('a screen that is loading has its heading and a skeleton, never a bare 
   it('Profile: the heading from the first frame, a status that says what loads, and the page in the place of both', async () => {
     const held = deferred()
     open('/you', { 'GET /api/profile': () => held.promise })
-    expect(screen.getByRole('heading', { level: 1, name: 'Your profile' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'You' })).toBeInTheDocument()
     expect(screen.getAllByRole('status').some((status) => status.textContent === 'Loading your profile…')).toBe(true)
     held.resolve(reply(200, PROFILE))
-    expect(await screen.findByRole('region', { name: 'Skills' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /Skills, interests, courses/ })).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
   })
 
@@ -92,9 +92,9 @@ describe('a load that fails says why and has its own "Try again" (T-32)', () => 
       'GET /api/profile': [reply(500, { status: 500, detail: 'Your profile could not be read.' }), reply(200, PROFILE)],
     })
     expect(await screen.findByText('Your profile could not be read.')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'Your profile' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'You' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByRole('region', { name: 'Skills' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /Skills, interests, courses/ })).toBeInTheDocument()
     expect(api.count('GET /api/profile')).toBe(2)
   })
 

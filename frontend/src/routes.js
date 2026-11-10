@@ -21,6 +21,8 @@ export const RECORD = '/cv/record'
 export const INTERVIEW = '/interview'
 export const PROFILE = '/you'
 export const SETTINGS = '/settings'
+export const ABOUT_YOU = '/you/about'
+export const WORK_I_WANT = '/you/work'
 
 /** The CV tab's two sections (T-04; Decision 111): coaching a CV, and the record and CVs built from it. */
 export const CV_SECTIONS = [
@@ -61,6 +63,11 @@ export const PAGES = [
   { path: `${INTERVIEW}/earlier/:conversationId`, title: 'Earlier practice', area: INTERVIEW, back: INTERVIEW },
   { path: `${INTERVIEW}/:sessionId`, title: 'Practice session', area: INTERVIEW, back: INTERVIEW },
   { path: PROFILE, title: 'You', area: PROFILE },
+  { path: ABOUT_YOU, title: 'Skills, interests, courses', area: PROFILE, back: PROFILE },
+  { path: WORK_I_WANT, title: 'The work I want', area: PROFILE, back: PROFILE },
+  { path: `${PROFILE}/limits`, title: 'Limits on your plans', area: PROFILE, back: PROFILE },
+  { path: `${PROFILE}/stories`, title: 'Stories for interviews', area: PROFILE, back: PROFILE },
+  { path: `${PROFILE}/interests`, title: 'Interest check', area: PROFILE, back: PROFILE },
   // a page of the Profile area, reached from the Profile and the sidebar's foot (design-system.md §24); not a sixth tab
   { path: SETTINGS, title: 'Settings', area: PROFILE, back: PROFILE },
 ]

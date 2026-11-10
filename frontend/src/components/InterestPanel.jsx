@@ -112,7 +112,7 @@ export function InterestPanel() {
   }
   const shownFacets = facets.filter((facet) => !undo.hides(facet.id))
 
-  const state = { back: '/you', done: '/you' }
+  const state = { back: '/you/interests', done: '/you/interests' }
 
   return (
     <section

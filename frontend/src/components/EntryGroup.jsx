@@ -17,8 +17,9 @@ function preview(entry) {
  * @param entryErrors the server's messages about single entries, by position
  * @param children shown above the chips (the programme, in Course history)
  * @param footer shown at the foot of the card (the section's own Save, T-14)
+ * @param bare no card and no title of its own: the group sits inside an accordion that names it (the redesign's About you)
  */
-export function EntryGroup({ id, title, entries, onChange, addLabel, hint, error, entryErrors, children, footer = null }) {
+export function EntryGroup({ id, title, entries, onChange, addLabel, hint, error, entryErrors, children, footer = null, bare = false }) {
   const [text, setText] = useState('')
   const problems = Object.entries(entryErrors ?? {})
 
@@ -33,13 +34,7 @@ export function EntryGroup({ id, title, entries, onChange, addLabel, hint, error
   }
 
   return (
-    <section
-      aria-labelledby={`${id}-title`}
-      className="flex flex-col gap-4 rounded-card bg-grouped p-6"
-    >
-      <h2 id={`${id}-title`} className="text-title-2">
-        {title}
-      </h2>
+    <Frame bare={bare} id={id} title={title}>
       {children}
       {entries.length > 0 && (
         <ul className="flex flex-wrap gap-2">
@@ -94,6 +89,24 @@ export function EntryGroup({ id, title, entries, onChange, addLabel, hint, error
         ))}
       </div>
       {footer}
+    </Frame>
+  )
+}
+
+function Frame({ bare, id, title, children }) {
+  if (bare) {
+    return (
+      <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4">
+        {children}
+      </section>
+    )
+  }
+  return (
+    <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4 rounded-card bg-grouped p-6">
+      <h2 id={`${id}-title`} className="text-title-2">
+        {title}
+      </h2>
+      {children}
     </section>
   )
 }

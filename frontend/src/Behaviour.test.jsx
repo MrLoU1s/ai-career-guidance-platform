@@ -313,7 +313,7 @@ describe('background work (T-23)', () => {
         'GET /api/profile': reply(200, { declaredSkills: [], interests: [], courseHistory: { programme: null, courses: [] }, personalConstraints: [] }),
         'GET /api/cv-coaching': reply(200, [{ coachingRunId: 12, createdAt: '2026-11-05T09:00:00Z', status: 'DONE', career: null, jobTitle: 'Analyst' }]),
       })
-      await screen.findByRole('heading', { name: 'Your profile' })
+      await screen.findByRole('heading', { level: 1, name: 'You' })
       await act(() => vi.advanceTimersByTimeAsync(6500))
       const notice = await screen.findByText('Your coaching is ready.')
       expect(within(notice.parentElement).getByRole('link', { name: 'View' })).toHaveAttribute('href', '/cv/12')
@@ -344,7 +344,7 @@ describe('background work (T-23)', () => {
 describe('the keyboard (T-24)', () => {
   it('has "Skip to content" as the first stop, and it moves focus to the screen without a new history entry', async () => {
     open('/you', { 'GET /api/profile': reply(200, { declaredSkills: [], interests: [], courseHistory: { programme: null, courses: [] }, personalConstraints: [] }) })
-    await screen.findByRole('heading', { level: 1, name: 'Your profile' })
+    await screen.findByRole('heading', { level: 1, name: 'You' })
     const user = userEvent.setup()
     document.body.focus()
     await user.tab()
@@ -417,7 +417,7 @@ describe('the profile keeps what was typed and saves the lists as they change (T
 
   it('puts back what was typed and not saved, and saves a list a moment after it stops changing', async () => {
     writeDraft('profile', { declaredSkills: ['SQL'], interests: [], programme: '', courses: [], personalConstraints: [], aspiration: '' })
-    open('/you', {
+    open('/you/about', {
       'GET /api/profile': reply(200, EMPTY),
       'PUT /api/profile': (init) => reply(200, { ...EMPTY, declaredSkills: JSON.parse(init.body).declaredSkills }),
     })
@@ -425,13 +425,13 @@ describe('the profile keeps what was typed and saves the lists as they change (T
     expect(within(skills).getByText('SQL')).toBeInTheDocument()
     await waitFor(() => expect(api.count('PUT /api/profile')).toBe(1), { timeout: AUTOSAVE_MS + 3000 })
     expect(api.bodyOf('PUT /api/profile').declaredSkills).toEqual(['SQL'])
-    await waitFor(() => expect(within(skills).getByText('Saved')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument())
     // saved, so nothing is left waiting on the device
     await waitFor(() => expect(readDraft('profile')).toBeNull())
   }, 15000)
 
   it('saves the note about what the student enjoys by itself too, and says so beside its consent line', async () => {
-    open('/you', {
+    open('/you/work', {
       'GET /api/profile': reply(200, EMPTY),
       'PUT /api/profile': (init) => reply(200, { ...EMPTY, aspiration: JSON.parse(init.body).aspiration }),
     })

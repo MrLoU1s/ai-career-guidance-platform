@@ -61,6 +61,15 @@ public class User {
     @Column(name = "deletion_due_at")
     private Instant deletionDueAt;
 
+    /** The name the student gave, shown only inside the app and never sent to the language model (Decision 132); null until they give one. */
+    @Column(name = "display_name", length = 80)
+    private String displayName;
+
+    /** How the app addresses the student (Decision 132). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "address_as", nullable = false, length = 12)
+    private AddressAs addressAs = AddressAs.FIRST_NAME;
+
     /**
      * The current consent statement: 1 was version 1's (a model on the same server), 2 is version 2's (Decision 90), 3 adds memory
      * version 2 (Decision 93(h)), 4 the interest check written by the model and the facets kept from it (Decision 95(g)), 5 the
@@ -182,6 +191,26 @@ public class User {
     public void acceptCurrentConsent(Instant when) {
         this.consentedAt = when;
         this.consentVersion = CONSENT_VERSION;
+    }
+
+    /** How the app addresses a student: by the first word of their name, by the whole name, or not by name (Decision 132). */
+    public enum AddressAs {
+        FIRST_NAME, FULL_NAME, NONE
+    }
+
+    /** The student changed their name and how they are addressed; a blank name clears it. */
+    public void updateDisplay(String name, AddressAs addressAs) {
+        String trimmed = name == null ? "" : name.strip().replaceAll("\s+", " ");
+        this.displayName = trimmed.isEmpty() ? null : trimmed;
+        this.addressAs = addressAs == null ? AddressAs.FIRST_NAME : addressAs;
+    }
+
+    public String getDisplayName() {
+        return displayName;
+    }
+
+    public AddressAs getAddressAs() {
+        return addressAs;
     }
 
     public Instant getConsentedAt() {

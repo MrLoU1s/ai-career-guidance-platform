@@ -187,6 +187,10 @@ export const restoreAccount = (email, password, keepSignedIn) =>
 export const getConsent = () => request('/account/consent')
 export const acceptConsent = () => request('/account/consent', { method: 'POST', body: { accepted: true } })
 
+// Decision 132: the student's name and how the app addresses them; shown inside the app, never sent to the model. {email, name, addressAs}
+export const getMe = () => request('/account/me')
+export const saveMe = (name, addressAs) => request('/account/me', { method: 'PUT', body: { name, addressAs } })
+
 // FR-02.
 export const getProfile = () => request('/profile')
 export const saveProfile = (profile) => request('/profile', { method: 'PUT', body: profile })

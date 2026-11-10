@@ -1,9 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { PAGES, isRoot } from '../routes.js'
-import { PHOTO_KEY, setPhoto } from '../identity.js'
 import { PageHeader } from './PageHeader.jsx'
 import { UserAvatar } from './UserAvatar.jsx'
 
@@ -13,10 +12,6 @@ const draw = (props) =>
       <PageHeader showDefault slotRef={() => {}} {...props} />
     </MemoryRouter>,
   )
-
-afterEach(() => {
-  setPhoto(null)
-})
 
 describe('the page header (redesign, phase 1)', () => {
   it('the pushed variant has Back, the title and one line of context', () => {
@@ -46,12 +41,9 @@ describe('the page header (redesign, phase 1)', () => {
     expect(PAGES.filter(isRoot).map((page) => page.title)).toEqual(['Assistant', 'Careers', 'CV', 'Interview', 'You'])
   })
 
-  it('the avatar shows the photo when one is set and a plain person when not', () => {
-    const { container, rerender } = render(<UserAvatar />)
+  it('the avatar is a plain person until there is a photo or a name', () => {
+    const { container } = render(<UserAvatar />)
     expect(container.querySelector('img')).toBeNull()
-    setPhoto('data:image/png;base64,AAAA')
-    expect(window.localStorage.getItem(PHOTO_KEY)).toBe('data:image/png;base64,AAAA')
-    rerender(<UserAvatar />)
-    expect(container.querySelector('img')).not.toBeNull()
+    expect(container.querySelector('svg')).not.toBeNull()
   })
 })

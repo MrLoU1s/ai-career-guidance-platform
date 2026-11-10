@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router'
 
 import * as api from '../api.js'
 import { claimDrafts, clearAllDrafts } from '../drafts.js'
+import { resetIdentity } from '../identity.js'
 import { clearSession, loadSession, returnPath, saveSession } from './session.js'
 
 const AuthContext = createContext(null)
@@ -65,6 +66,8 @@ export function AuthProvider({ children }) {
     clearSession()
     // what was typed and not sent goes with the student who typed it (T-21), and so does the address they were on
     clearAllDrafts()
+    // the name and photo shown in the app are the signed-in student's; the next person on this device starts without them
+    resetIdentity()
     deliberate.current = true
     setReturnTo(null)
     setNotice(typeof options?.notice === 'string' ? options.notice : null)

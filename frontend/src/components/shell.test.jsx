@@ -190,8 +190,8 @@ describe('the shell (T-01, T-02, T-04, T-17; design-system.md §19)', () => {
     expect(back).toHaveAttribute('href', '/careers')
   })
 
-  it('shows Stories you kept in Profile, each opening the record with the story in its form (T-04)', async () => {
-    open('/you', {
+  it('shows Stories you kept on its own screen of You, each opening the record with the story in its form (T-04)', async () => {
+    open('/you/stories', {
       'GET /api/profile': reply(200, {}),
       'GET /api/record': reply(200, { entries: [], stories: [{ memoryId: 4, text: 'Led the hostel clean-water drive' }] }),
       'GET /api/cv-versions': reply(200, []),
@@ -204,22 +204,14 @@ describe('the shell (T-01, T-02, T-04, T-17; design-system.md §19)', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/cv/record')
   })
 
-  it('gathers what the platform keeps about the student in Profile, each under its own heading, and leaves the account to Settings (T-04, T-01; §24)', async () => {
-    open('/you', {
-      'GET /api/profile': reply(200, {}),
-      'GET /api/record': reply(200, { entries: [], stories: [{ memoryId: 4, text: 'A story' }] }),
-    })
-    await screen.findByRole('heading', { level: 1, name: 'Your profile' })
-    await screen.findByRole('region', { name: 'Stories you kept' })
+  it('gathers what the platform keeps about the student on You in three lists, each row opening its screen, and leaves the account to Settings (T-04, T-01; §24)', async () => {
+    open('/you', { 'GET /api/profile': reply(200, {}) })
+    await screen.findByRole('heading', { level: 1, name: 'You' })
+    await screen.findByRole('link', { name: /Skills, interests, courses/ })
     const names = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
-    expect(names).toEqual(expect.arrayContaining(['The work I want', 'Your interest check', 'What I remember about you', 'Stories you kept']))
-    expect(names).not.toEqual(expect.arrayContaining(['Account']))
-    expect(names).not.toContain('Signed-in devices')
-    expect(names).not.toContain('Delete your account')
-    const at = (name) => names.indexOf(name)
-    expect(at('The work I want')).toBeLessThan(at('Your interest check'))
-    expect(at('Your interest check')).toBeLessThan(at('What I remember about you'))
-    expect(at('What I remember about you')).toBeLessThan(at('Stories you kept'))
+    expect(names).toEqual(['About you', 'From your practice', 'Assistant'])
+    expect(screen.queryByRole('heading', { name: 'Account' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Delete your account' })).not.toBeInTheDocument()
   })
 
   it('gathers how the app looks and the account in Settings, in that order (§24)', async () => {

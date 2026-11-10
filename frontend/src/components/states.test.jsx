@@ -216,6 +216,7 @@ describe('in the student shell', () => {
     // everything fails, the shell's own consent check too: a call the platform did answer between two that it did not would end the banner
     open('/cv', {
       'GET /api/account/consent': reply(503),
+      'GET /api/account/me': reply(503),
       'GET /api/careers': reply(503),
       'GET /api/job-descriptions': reply(503),
       'GET /api/cv-coaching': reply(503),

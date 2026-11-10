@@ -1,6 +1,6 @@
 import { CircleUser } from 'lucide-react'
 
-import { initialsOf, usePhoto } from '../identity.js'
+import { initialsOf, useIdentity, usePhoto } from '../identity.js'
 
 const SIZE = { sm: 'size-[1.625rem] text-[0.6875rem]', md: 'size-8 text-footnote', lg: 'size-12 text-body', xl: 'size-[5.25rem] text-title-1' }
 
@@ -8,8 +8,9 @@ const SIZE = { sm: 'size-[1.625rem] text-[0.6875rem]', md: 'size-8 text-footnote
  * The student's face in the app: their photo when one is set, otherwise the initials of their name, otherwise a plain person. Decorative
  * (aria-hidden): whatever holds it carries the spoken name. `ring` draws the current tab's ring in the action colour.
  */
-export function UserAvatar({ name = null, size = 'md', ring = false, className = '' }) {
+export function UserAvatar({ size = 'md', ring = false, className = '' }) {
   const photo = usePhoto()
+  const { name } = useIdentity()
   const initials = initialsOf(name)
   return (
     <span

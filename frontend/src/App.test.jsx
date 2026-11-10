@@ -265,7 +265,7 @@ describe('the addresses follow the tabs, and the old ones redirect (IA-09; triag
         <Where />
       </MemoryRouter>,
     )
-    await screen.findByRole('heading', { level: 1, name: 'Your profile' })
+    await screen.findByRole('heading', { level: 1, name: 'You' })
     expect(where()).toBe('/you#memory')
   })
 })

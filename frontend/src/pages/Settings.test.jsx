@@ -44,8 +44,8 @@ afterEach(() => {
 describe('reaching Settings', () => {
   it('is a link on the Profile, with the gear, and the Profile no longer holds the account', async () => {
     open('/you', { 'GET /api/record': reply(200, { entries: [], stories: [] }) })
-    const main = within(await screen.findByRole('main'))
-    const link = await main.findByRole('link', { name: 'Settings' })
+    const bar = within(await screen.findByRole('banner'))
+    const link = await bar.findByRole('link', { name: 'Settings' })
     expect(link).toHaveAttribute('href', '/settings')
     // and the sidebar's foot has it too, from 1024 px
     expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')

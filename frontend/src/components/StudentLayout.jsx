@@ -3,6 +3,7 @@ import { Settings } from 'lucide-react'
 import { Link, Outlet, useLocation } from 'react-router'
 
 import { useAttention } from '../attention.js'
+import { loadIdentity } from '../identity.js'
 import { platformAnswered } from '../platformStatus.js'
 import { useScrollRestoration } from '../scroll.js'
 import { BackgroundWork } from './BackgroundWork.jsx'
@@ -74,6 +75,11 @@ export function StudentLayout() {
     return () => setClaims((count) => count - 1)
   }, [])
   const shell = useMemo(() => ({ slot, claim, setTitle, setSubtitle, setProgress }), [slot, claim])
+
+  // The student's name (for the initials in the tab bar) is read once the shell opens (Decision 132); a failed read leaves the app without one.
+  useEffect(() => {
+    loadIdentity()
+  }, [])
 
   // Another screen's calls decide afresh whether the platform is answering (T-32): what failed on the last one is not held against this.
   useEffect(() => {
