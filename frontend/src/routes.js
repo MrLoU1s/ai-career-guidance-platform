@@ -70,6 +70,12 @@ export const PAGES = [
   { path: `${PROFILE}/interests`, title: 'Interest check', area: PROFILE, back: PROFILE },
   // reached from the You hub and from Settings: its arrow goes back to wherever the student came from
   { path: `${SETTINGS}/memory`, title: 'Memory', area: PROFILE, back: 'history', backTo: PROFILE },
+  { path: `${SETTINGS}/account`, title: 'Account', area: PROFILE, back: SETTINGS },
+  { path: `${SETTINGS}/appearance`, title: 'Appearance', area: PROFILE, back: SETTINGS },
+  { path: `${SETTINGS}/devices`, title: 'Signed-in devices', area: PROFILE, back: SETTINGS },
+  { path: `${SETTINGS}/consent`, title: 'Consent statement', area: PROFILE, back: SETTINGS },
+  { path: `${SETTINGS}/delete`, title: 'Delete my account', area: PROFILE, back: SETTINGS },
+  { path: `${SETTINGS}/about`, title: 'TunzaCV', area: PROFILE, back: SETTINGS },
   // a page of the Profile area, reached from the Profile and the sidebar's foot (design-system.md §24); not a sixth tab
   { path: SETTINGS, title: 'Settings', area: PROFILE, back: PROFILE },
 ]

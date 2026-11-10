@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 // small tinted icon, a title, a line under it and a value or chevron at the end. The Profile hub and Settings are made of these.
 
 const rowClass =
-  'flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0'
+  'flex min-h-(--row-h) w-full items-center gap-3 px-4 py-2 text-left transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0'
 
 /** A named group of rows. `note` is a footnote under it. */
 export function RowGroup({ label, note = null, children }) {
@@ -42,7 +42,7 @@ function Body({ icon: Icon, leading, title, subtitle, value, chevron, tone }) {
 
 /** One row: a link when given `to`, a button when given `onClick`, and, when given `control` (a switch), a plain row that holds it at its end. */
 export function Row({ to, onClick, control = null, chevron = true, ...body }) {
-  if (control !== null) {
+  if (control !== null || (!to && !onClick)) {
     return (
       <li className={`${rowClass} cursor-default active:bg-transparent`}>
         <Body {...body} chevron={false} />

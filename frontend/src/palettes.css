@@ -29,6 +29,7 @@
   --theme-text-secondary: #5d5549;
   --theme-action: #0b6b4f;
   --theme-action-pressed: #07503a;
+  --theme-action-tint: #e2edea;
   --theme-on-action: #ffffff;
   --theme-danger: #b3261e;
   --theme-danger-pressed: #8c1d18;
@@ -56,6 +57,7 @@
     --theme-text-secondary: #b5ac9d;
     --theme-action: #4fc79b;
     --theme-action-pressed: #78dab4;
+  --theme-action-tint: #10281f;
     --theme-on-action: #0b2a20;
     --theme-danger: #ff8a80;
     --theme-danger-pressed: #ffb0a8;
@@ -83,6 +85,7 @@
   --theme-text-secondary: #b5ac9d;
   --theme-action: #4fc79b;
   --theme-action-pressed: #78dab4;
+  --theme-action-tint: #10281f;
   --theme-on-action: #0b2a20;
   --theme-danger: #ff8a80;
   --theme-danger-pressed: #ffb0a8;
@@ -109,6 +112,7 @@
   --theme-text-secondary: #636366;
   --theme-action: #0066cc;
   --theme-action-pressed: #00519f;
+  --theme-action-tint: #e5eef8;
   --theme-on-action: #ffffff;
   --theme-danger: #d70015;
   --theme-danger-pressed: #a8000f;
@@ -136,6 +140,7 @@
     --theme-text-secondary: #a1a1a6;
     --theme-action: #4da3ff;
     --theme-action-pressed: #7dbbff;
+  --theme-action-tint: #12263d;
     --theme-on-action: #06223f;
     --theme-danger: #ff6b64;
     --theme-danger-pressed: #ff9a94;
@@ -163,6 +168,7 @@
   --theme-text-secondary: #a1a1a6;
   --theme-action: #4da3ff;
   --theme-action-pressed: #7dbbff;
+  --theme-action-tint: #12263d;
   --theme-on-action: #06223f;
   --theme-danger: #ff6b64;
   --theme-danger-pressed: #ff9a94;
@@ -178,3 +184,259 @@
   --theme-scrim: rgb(0 0 0 / 0.6);
   --theme-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 8px 24px rgb(0 0 0 / 0.5);
 }
+
+/*
+ * The looks and accents added by the interface redesign (Decision 132). Cool and High contrast are two more looks, each light and dark; the
+ * accent (Forest, Ocean, Clay, Plum, Ochre, Lagoon) is chosen apart from the look and only changes what can be pressed: the action colour, its
+ * pressed colour and the tint behind a selected row. `data-scheme` is the light or dark that applies now (appearance.js and
+ * /appearance-init.js write it, following the device while the mode is automatic), so these rules need one dark rule each and not the two the
+ * first looks have. The selectors are written with more weight than the first looks' device-setting rules so they win in either order.
+ * contrast.test.js checks every look with every accent.
+ */
+
+/* @palette cool-light */
+:root[data-palette='cool'] {
+  --theme-page: #f6f8fa;
+  --theme-grouped: #eaeef3;
+  --theme-fill: #dbe2ea;
+  --theme-text: #161c24;
+  --theme-text-secondary: #4f5b69;
+  --theme-action: #1d5ab5;
+  --theme-action-pressed: #164488;
+  --theme-on-action: #ffffff;
+  --theme-danger: #b3261e;
+  --theme-danger-pressed: #8c1d18;
+  --theme-clay: #9e3b2c;
+  --theme-clay-tint: #eadcd3;
+  --theme-on-clay: #ffffff;
+  --theme-toast: #232a33;
+  --theme-on-toast: #f6f8fa;
+  --theme-toast-action: #9bc3ff;
+  --theme-toast-ring: #43505e;
+  --theme-edge: #6f7c8a;
+  --theme-separator: #d2dae3;
+  --theme-scrim: rgb(10 18 28 / 0.4);
+  --theme-shadow: 0 0 0 0.5px rgb(10 18 28 / 0.14), 0 8px 24px rgb(10 18 28 / 0.12);
+  --theme-action-tint: #e4ebf6;
+}
+
+/* @palette cool-dark */
+:root[data-palette='cool'][data-scheme='dark'] {
+  --theme-page: #0f1419;
+  --theme-grouped: #171e26;
+  --theme-fill: #243039;
+  --theme-text: #e8eef4;
+  --theme-text-secondary: #a3b3c3;
+  --theme-action: #7fb0ff;
+  --theme-action-pressed: #9fc4ff;
+  --theme-on-action: #06223f;
+  --theme-danger: #ff8a80;
+  --theme-danger-pressed: #ffb0a8;
+  --theme-clay: #f0a090;
+  --theme-clay-tint: #3e302b;
+  --theme-on-clay: #2a0f0a;
+  --theme-toast: #2a3441;
+  --theme-on-toast: #e8eef4;
+  --theme-toast-action: #7fb0ff;
+  --theme-toast-ring: #475566;
+  --theme-edge: #7d8a98;
+  --theme-separator: #2b3742;
+  --theme-scrim: rgb(0 0 0 / 0.6);
+  --theme-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 8px 24px rgb(0 0 0 / 0.5);
+  --theme-action-tint: #192333;
+}
+
+/* @palette contrast-light */
+:root[data-palette='contrast'] {
+  --theme-page: #ffffff;
+  --theme-grouped: #f0f0f0;
+  --theme-fill: #dcdcdc;
+  --theme-text: #000000;
+  --theme-text-secondary: #333333;
+  --theme-action: #0033aa;
+  --theme-action-pressed: #002277;
+  --theme-on-action: #ffffff;
+  --theme-danger: #b00020;
+  --theme-danger-pressed: #800018;
+  --theme-clay: #8a2c1c;
+  --theme-clay-tint: #eadcd3;
+  --theme-on-clay: #ffffff;
+  --theme-toast: #111111;
+  --theme-on-toast: #ffffff;
+  --theme-toast-action: #a9c8ff;
+  --theme-toast-ring: #666666;
+  --theme-edge: #000000;
+  --theme-separator: #9a9a9a;
+  --theme-scrim: rgb(0 0 0 / 0.55);
+  --theme-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), 0 8px 24px rgb(0 0 0 / 0.2);
+  --theme-action-tint: #e5eaf7;
+}
+
+/* @palette contrast-dark */
+:root[data-palette='contrast'][data-scheme='dark'] {
+  --theme-page: #000000;
+  --theme-grouped: #141414;
+  --theme-fill: #2a2a2a;
+  --theme-text: #ffffff;
+  --theme-text-secondary: #d0d0d0;
+  --theme-action: #8fb8ff;
+  --theme-action-pressed: #b3d0ff;
+  --theme-on-action: #001133;
+  --theme-danger: #ff8a80;
+  --theme-danger-pressed: #ffb0a8;
+  --theme-clay: #f0a090;
+  --theme-clay-tint: #3e302b;
+  --theme-on-clay: #2a0f0a;
+  --theme-toast: #1d1d1d;
+  --theme-on-toast: #ffffff;
+  --theme-toast-action: #8fb8ff;
+  --theme-toast-ring: #7a7a7a;
+  --theme-edge: #ffffff;
+  --theme-separator: #4a4a4a;
+  --theme-scrim: rgb(0 0 0 / 0.75);
+  --theme-shadow: 0 0 0 1px rgb(255 255 255 / 0.5), 0 8px 24px rgb(0 0 0 / 0.6);
+  --theme-action-tint: #0d1a33;
+}
+
+/* @accent forest-light */
+:root[data-accent='forest'][data-scheme='light'] {
+  --theme-action: #0b6b4f;
+  --theme-action-pressed: #08503b;
+  --theme-on-action: #ffffff;
+  --theme-action-tint: #e2edea;
+}
+
+/* @accent forest-dark */
+:root[data-accent='forest'][data-scheme='dark'] {
+  --theme-action: #4fc79b;
+  --theme-action-pressed: #7bd5b4;
+  --theme-on-action: #0b1a14;
+  --theme-action-tint: #10281f;
+}
+
+/* @accent ocean-light */
+:root[data-accent='ocean'][data-scheme='light'] {
+  --theme-action: #1d5ab5;
+  --theme-action-pressed: #164488;
+  --theme-on-action: #ffffff;
+  --theme-action-tint: #e4ebf6;
+}
+
+/* @accent ocean-dark */
+:root[data-accent='ocean'][data-scheme='dark'] {
+  --theme-action: #7fb0ff;
+  --theme-action-pressed: #9fc4ff;
+  --theme-on-action: #0b1a14;
+  --theme-action-tint: #192333;
+}
+
+/* @accent clay-light */
+:root[data-accent='clay'][data-scheme='light'] {
+  --theme-action: #a04029;
+  --theme-action-pressed: #78301f;
+  --theme-on-action: #ffffff;
+  --theme-action-tint: #f4e8e5;
+}
+
+/* @accent clay-dark */
+:root[data-accent='clay'][data-scheme='dark'] {
+  --theme-action: #f0a08c;
+  --theme-action-pressed: #f4b8a9;
+  --theme-on-action: #0b1a14;
+  --theme-action-tint: #30201c;
+}
+
+/* @accent plum-light */
+:root[data-accent='plum'][data-scheme='light'] {
+  --theme-action: #6b3a8f;
+  --theme-action-pressed: #502c6b;
+  --theme-on-action: #ffffff;
+  --theme-action-tint: #ede7f2;
+}
+
+/* @accent plum-dark */
+:root[data-accent='plum'][data-scheme='dark'] {
+  --theme-action: #c9a3e6;
+  --theme-action-pressed: #d7baec;
+  --theme-on-action: #0b1a14;
+  --theme-action-tint: #28212e;
+}
+
+/* @accent ochre-light */
+:root[data-accent='ochre'][data-scheme='light'] {
+  --theme-action: #835600;
+  --theme-action-pressed: #624100;
+  --theme-on-action: #ffffff;
+  --theme-action-tint: #f0ebe0;
+}
+
+/* @accent ochre-dark */
+:root[data-accent='ochre'][data-scheme='dark'] {
+  --theme-action: #e9b949;
+  --theme-action-pressed: #efcb77;
+  --theme-on-action: #0b1a14;
+  --theme-action-tint: #2f250f;
+}
+
+/* @accent lagoon-light */
+:root[data-accent='lagoon'][data-scheme='light'] {
+  --theme-action: #0e6674;
+  --theme-action-pressed: #0b4d57;
+  --theme-on-action: #ffffff;
+  --theme-action-tint: #e2edee;
+}
+
+/* @accent lagoon-dark */
+:root[data-accent='lagoon'][data-scheme='dark'] {
+  --theme-action: #5fc8d8;
+  --theme-action-pressed: #87d6e2;
+  --theme-on-action: #0b1a14;
+  --theme-action-tint: #13282b;
+}
+
+
+/* Settings > Appearance draws each look and each accent in its own colours with these (the interface never names a colour outside this file). */
+.sw-warm-light-0 { background-color: #faf8f4; }
+.sw-warm-light-1 { background-color: #f2eee6; }
+.sw-warm-light-2 { background-color: #e6e0d4; }
+.sw-warm-light-3 { background-color: #1f1c17; }
+.sw-warm-dark-0 { background-color: #171512; }
+.sw-warm-dark-1 { background-color: #211e1a; }
+.sw-warm-dark-2 { background-color: #2e2a24; }
+.sw-warm-dark-3 { background-color: #f2eee6; }
+.sw-plain-light-0 { background-color: #ffffff; }
+.sw-plain-light-1 { background-color: #f5f5f7; }
+.sw-plain-light-2 { background-color: #e8e8ed; }
+.sw-plain-light-3 { background-color: #1d1d1f; }
+.sw-plain-dark-0 { background-color: #121214; }
+.sw-plain-dark-1 { background-color: #1c1c1e; }
+.sw-plain-dark-2 { background-color: #2c2c2e; }
+.sw-plain-dark-3 { background-color: #f5f5f7; }
+.sw-cool-light-0 { background-color: #f6f8fa; }
+.sw-cool-light-1 { background-color: #eaeef3; }
+.sw-cool-light-2 { background-color: #dbe2ea; }
+.sw-cool-light-3 { background-color: #161c24; }
+.sw-cool-dark-0 { background-color: #0f1419; }
+.sw-cool-dark-1 { background-color: #171e26; }
+.sw-cool-dark-2 { background-color: #243039; }
+.sw-cool-dark-3 { background-color: #e8eef4; }
+.sw-contrast-light-0 { background-color: #ffffff; }
+.sw-contrast-light-1 { background-color: #f0f0f0; }
+.sw-contrast-light-2 { background-color: #dcdcdc; }
+.sw-contrast-light-3 { background-color: #000000; }
+.sw-contrast-dark-0 { background-color: #000000; }
+.sw-contrast-dark-1 { background-color: #141414; }
+.sw-contrast-dark-2 { background-color: #2a2a2a; }
+.sw-contrast-dark-3 { background-color: #ffffff; }
+.dot-forest-light { background-color: #0b6b4f; color: #ffffff; }
+.dot-forest-dark { background-color: #4fc79b; color: #0b1a14; }
+.dot-ocean-light { background-color: #1d5ab5; color: #ffffff; }
+.dot-ocean-dark { background-color: #7fb0ff; color: #0b1a14; }
+.dot-clay-light { background-color: #a04029; color: #ffffff; }
+.dot-clay-dark { background-color: #f0a08c; color: #0b1a14; }
+.dot-plum-light { background-color: #6b3a8f; color: #ffffff; }
+.dot-plum-dark { background-color: #c9a3e6; color: #0b1a14; }
+.dot-ochre-light { background-color: #835600; color: #ffffff; }
+.dot-ochre-dark { background-color: #e9b949; color: #0b1a14; }
+.dot-lagoon-light { background-color: #0e6674; color: #ffffff; }
+.dot-lagoon-dark { background-color: #5fc8d8; color: #0b1a14; }

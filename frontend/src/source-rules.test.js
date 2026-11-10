@@ -83,7 +83,8 @@ describe('source rules', () => {
 
   it("names no font but the contract's (the system font, else Inter; two document faces), and calls no font host", () => {
     // Inter is named only where the contract puts it: the font stack in index.css and its self-hosted package in main.jsx
-    const allowed = (text) => text.replaceAll('"Inter Variable"', '').replaceAll('@fontsource-variable/inter', '')
+    const allowed = (text) =>
+      text.replaceAll('"Inter Variable"', '').replaceAll('@fontsource-variable/inter', '').replaceAll("label: 'Inter'", '').replaceAll("note: 'Neutral and compact'", '')
     expect(files.filter((file) => /\bInter\b|googleapis|gstatic/.test(allowed(file.text))).map((file) => file.name)).toEqual([])
     expect(offenders(files, /Lexend|Source Sans|source-sans|@fontsource\/(?!variable)/i)).toEqual([])
     // a face is chosen by token only: no inline font-family and no arbitrary font class

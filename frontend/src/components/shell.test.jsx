@@ -214,11 +214,11 @@ describe('the shell (T-01, T-02, T-04, T-17; design-system.md §19)', () => {
     expect(screen.queryByRole('heading', { name: 'Delete your account' })).not.toBeInTheDocument()
   })
 
-  it('gathers how the app looks and the account in Settings, in that order (§24)', async () => {
+  it('gathers what is about the app and the account in Settings as an index of three groups (§24)', async () => {
     open('/settings', { 'GET /api/account/deletion': reply(200, { deletionDueAt: null }) })
     await screen.findByRole('heading', { level: 1, name: 'Settings' })
     const names = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
-    expect(names).toEqual(['Appearance', 'Account', 'Signed-in devices', 'Delete your account'])
+    expect(names).toEqual(['Personalise', 'Privacy and data', 'About'])
   })
 })
 

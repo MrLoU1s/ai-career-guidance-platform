@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -63,52 +63,96 @@ describe('reaching Settings', () => {
   })
 })
 
+describe('the index (the redesign, phase 5)', () => {
+  it('groups its rows, each opening a short screen, and puts Sign out and Delete last and apart', async () => {
+    open('/settings')
+    await screen.findByRole('heading', { level: 1, name: 'Settings' })
+    const names = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+    expect(names).toEqual(['Personalise', 'Privacy and data', 'About'])
+    const link = (name) => within(screen.getByRole('main')).getByRole('link', { name: new RegExp(name) })
+    expect(link('Account')).toHaveAttribute('href', '/settings/account')
+    expect(link('Appearance')).toHaveAttribute('href', '/settings/appearance')
+    expect(link('Memory')).toHaveAttribute('href', '/settings/memory')
+    expect(link('Signed-in devices')).toHaveAttribute('href', '/settings/devices')
+    expect(link('Consent statement')).toHaveAttribute('href', '/settings/consent')
+    expect(link('Sources and credits')).toHaveAttribute('href', '/sources')
+    expect(link('TunzaCV')).toHaveAttribute('href', '/settings/about')
+    expect(link('Delete my account')).toHaveAttribute('href', '/settings/delete')
+    expect(screen.getByRole('button', { name: /Sign out/ })).toBeInTheDocument()
+    // the platform has no notifications and no download of one's data, so the index has no row for either
+    expect(screen.queryByText(/Notifications|Download my data/)).not.toBeInTheDocument()
+  })
+
+  it('signs out from its row', async () => {
+    open('/settings')
+    await userEvent.click(await screen.findByRole('button', { name: /Sign out/ }))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+  })
+})
+
 describe('Appearance', () => {
   it('starts on the defaults: warm, matching the device, nothing sent', async () => {
-    open()
-    const section = await screen.findByRole('region', { name: 'Appearance' })
-    expect(within(section).getByRole('radio', { name: /Warm/ })).toBeChecked()
-    expect(within(within(section).getByRole('radiogroup', { name: 'Light or dark' })).getByRole('radio', { name: 'Automatic' })).toBeChecked()
-    expect(within(within(section).getByRole('radiogroup', { name: 'Text size in conversations' })).getByRole('radio', { name: 'Default' })).toBeChecked()
+    open('/settings/appearance')
+    const looks = await screen.findByRole('radiogroup', { name: 'Look' })
+    expect(within(looks).getByRole('radio', { name: /Warm/ })).toBeChecked()
+    expect(within(screen.getByRole('radiogroup', { name: 'Light or dark' })).getByRole('radio', { name: 'Automatic' })).toBeChecked()
+    expect(within(screen.getByRole('radiogroup', { name: 'Text size in conversations' })).getByRole('radio', { name: 'Default' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Forest' })).toBeChecked()
     expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 
   it('applies a choice at once to the page and keeps it on the device, and a reset puts the defaults back', async () => {
     const user = userEvent.setup()
-    open()
-    const section = await screen.findByRole('region', { name: 'Appearance' })
+    open('/settings/appearance')
+    await screen.findByRole('radiogroup', { name: 'Look' })
 
-    await user.click(within(section).getByRole('radio', { name: 'Dark' }))
-    await user.click(within(section).getByRole('radio', { name: /Plain/ }))
-    await user.click(within(section).getByRole('radio', { name: 'Largest' }))
+    await user.click(screen.getByRole('radio', { name: 'Dark' }))
+    await user.click(screen.getByRole('radio', { name: /Cool/ }))
+    await user.click(screen.getByRole('radio', { name: 'Plum' }))
+    await user.click(screen.getByRole('radio', { name: 'Largest' }))
+    await user.click(screen.getByRole('radio', { name: 'Compact' }))
+    await user.click(screen.getByRole('radio', { name: 'Flat' }))
     expect(root).toHaveAttribute('data-mode', 'dark')
-    expect(root).toHaveAttribute('data-palette', 'plain')
+    expect(root).toHaveAttribute('data-scheme', 'dark')
+    expect(root).toHaveAttribute('data-palette', 'cool')
+    expect(root).toHaveAttribute('data-accent', 'plum')
     expect(root).toHaveAttribute('data-text', 'largest')
-    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY))).toMatchObject({ mode: 'dark', palette: 'plain', text: 'largest' })
+    expect(root).toHaveAttribute('data-density', 'compact')
+    expect(root).toHaveAttribute('data-chat', 'flat')
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY))).toMatchObject({ mode: 'dark', palette: 'cool', accent: 'plum', text: 'largest' })
 
-    await user.click(within(section).getByRole('button', { name: 'Reset to the defaults' }))
+    await user.click(screen.getByRole('switch', { name: /Show the assistant’s avatar/ }))
+    expect(root).toHaveAttribute('data-avatar', 'off')
+
+    await user.click(screen.getByRole('button', { name: 'Reset to the defaults' }))
     expect(root).toHaveAttribute('data-mode', 'auto')
     expect(root).toHaveAttribute('data-palette', 'warm')
+    expect(root).toHaveAttribute('data-accent', 'auto')
     expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
-    expect(within(within(section).getByRole('radiogroup', { name: 'Light or dark' })).getByRole('radio', { name: 'Automatic' })).toBeChecked()
   })
 
-  it('sets the typeface of the interface and of the answers apart, and motion', async () => {
+  it('sets the typeface for the interface and the answers together, each row in its own face, and motion', async () => {
     const user = userEvent.setup()
-    open()
-    const section = await screen.findByRole('region', { name: 'Appearance' })
-    const answers = within(section).getByRole('radiogroup', { name: 'Font of answers' })
-    await user.click(within(answers).getByRole('radio', { name: /Readable/ }))
-    expect(root).toHaveAttribute('data-font-response', 'readable')
-    expect(root).toHaveAttribute('data-font-ui', 'standard')
-    await user.click(within(section).getByRole('radio', { name: 'Reduce motion' }))
+    open('/settings/appearance')
+    const faces = await screen.findByRole('radiogroup', { name: 'Typeface' })
+    expect(within(faces).getAllByRole('radio').map((radio) => radio.textContent)).toEqual([
+      expect.stringContaining('Standard'),
+      expect.stringContaining('Inter'),
+      expect.stringContaining('Nunito'),
+      expect.stringContaining('Lora'),
+      expect.stringContaining('Atkinson Hyperlegible'),
+    ])
+    await user.click(within(faces).getByRole('radio', { name: /Lora/ }))
+    expect(root).toHaveAttribute('data-font-response', 'lora')
+    expect(root).toHaveAttribute('data-font-ui', 'lora')
+    await user.click(screen.getByRole('radio', { name: 'Reduce motion' }))
     expect(root).toHaveAttribute('data-motion', 'reduced')
   })
 
   it('moves among the choices with the arrow keys, one Tab stop for each group', async () => {
     const user = userEvent.setup()
-    open()
-    const group = within(await screen.findByRole('region', { name: 'Appearance' })).getByRole('radiogroup', { name: 'Light or dark' })
+    open('/settings/appearance')
+    const group = await screen.findByRole('radiogroup', { name: 'Light or dark' })
     const radios = within(group).getAllByRole('radio')
     expect(radios.map((radio) => radio.tabIndex)).toEqual([0, -1, -1])
     radios[0].focus()
@@ -118,19 +162,48 @@ describe('Appearance', () => {
     expect(root).toHaveAttribute('data-mode', 'light')
   })
 
-  it('draws each palette card in its own colours and a preview with the choices', async () => {
-    open()
-    const section = await screen.findByRole('region', { name: 'Appearance' })
-    const cards = within(section).getByRole('radiogroup', { name: 'Colours' }).querySelectorAll('[role="radio"]')
-    expect([...cards].map((card) => card.getAttribute('data-palette'))).toEqual(['warm', 'plain'])
-    expect([...cards].every((card) => ['light', 'dark'].includes(card.getAttribute('data-mode')))).toBe(true)
-    expect(section.querySelector('.transcript')).not.toBeNull()
+  it('offers four looks and six accents, and draws a live preview of a message and an answer', async () => {
+    open('/settings/appearance')
+    const looks = await screen.findByRole('radiogroup', { name: 'Look' })
+    expect(within(looks).getAllByRole('radio').map((radio) => radio.textContent)).toEqual([
+      expect.stringContaining('Warm'),
+      expect.stringContaining('Plain'),
+      expect.stringContaining('Cool'),
+      expect.stringContaining('High contrast'),
+    ])
+    expect(within(screen.getByRole('radiogroup', { name: 'Accent' })).getAllByRole('radio')).toHaveLength(6)
+    expect(screen.getByRole('region', { name: 'Preview' })).toHaveClass('transcript')
   })
 })
 
-describe('the account (it was the Profile’s until Decision 128)', () => {
+describe('Account', () => {
+  it('shows the name and email, saves a changed name, and sends a link rather than changing a password in the page', async () => {
+    const user = userEvent.setup()
+    open('/settings/account', {
+      'GET /api/account/me': reply(200, { email: 'amina@students.example', name: 'Amina', addressAs: 'FIRST_NAME' }),
+      'PUT /api/account/me': reply(200, { email: 'amina@students.example', name: 'Amina Wanjiru', addressAs: 'FIRST_NAME' }),
+      'POST /api/auth/password-reset': reply(202),
+    })
+    const name = await screen.findByLabelText('Name')
+    await waitFor(() => expect(name).toHaveValue('Amina'))
+    expect(screen.getByText('amina@students.example')).toBeInTheDocument()
+    await user.clear(name)
+    await user.type(name, 'Amina Wanjiru{Enter}')
+    await waitFor(() => expect(api.count('PUT /api/account/me')).toBe(1))
+    expect(api.bodyOf('PUT /api/account/me')).toEqual({ name: 'Amina Wanjiru', addressAs: 'FIRST_NAME' })
+
+    await user.click(screen.getByRole('radio', { name: 'Nothing' }))
+    await waitFor(() => expect(api.count('PUT /api/account/me')).toBe(2))
+
+    await user.click(screen.getByRole('button', { name: /Password/ }))
+    expect(await screen.findByText(/We sent a link to amina@students.example/)).toBeInTheDocument()
+    expect(api.bodyOf('POST /api/auth/password-reset')).toEqual({ email: 'amina@students.example' })
+  })
+})
+
+describe('the account screens (they were the Profile’s until Decision 128)', () => {
   it('asks once in the page, ends every sign-in through the server, and lands on the sign-in page', async () => {
-    open('/settings', { 'POST /api/account/sign-out-everywhere': reply(204) })
+    open('/settings/devices', { 'POST /api/account/sign-out-everywhere': reply(204) })
     const panel = await screen.findByRole('region', { name: 'Signed-in devices' })
 
     await userEvent.click(within(panel).getByRole('button', { name: 'Sign out of all devices' }))
@@ -146,12 +219,17 @@ describe('the account (it was the Profile’s until Decision 128)', () => {
   })
 
   it('says why when the server cannot be reached, and stays signed in', async () => {
-    open('/settings', { 'POST /api/account/sign-out-everywhere': reply(500, { status: 500, detail: 'Something went wrong on our side.' }) })
+    open('/settings/devices', { 'POST /api/account/sign-out-everywhere': reply(500, { status: 500, detail: 'Something went wrong on our side.' }) })
     const panel = await screen.findByRole('region', { name: 'Signed-in devices' })
     await userEvent.click(within(panel).getByRole('button', { name: 'Sign out of all devices' }))
     await userEvent.click(within(panel).getByRole('button', { name: 'Sign out everywhere' }))
     expect(await within(panel).findByRole('alert')).toHaveTextContent('Something went wrong on our side.')
-    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
+  })
+
+  it('shows the consent statement as it stands', async () => {
+    open('/settings/consent')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Consent statement' })).toBeInTheDocument()
+    expect(screen.getByText('The consent statement')).toBeInTheDocument()
   })
 })
 

@@ -37,7 +37,7 @@ describe('Delete my account (FR-14 rules 1 and 2)', () => {
       'POST /api/account/deletion': reply(200, { deletionDueAt: due }),
     })
     render(
-      <MemoryRouter initialEntries={['/settings']}>
+      <MemoryRouter initialEntries={['/settings/delete']}>
         <App />
       </MemoryRouter>,
     )

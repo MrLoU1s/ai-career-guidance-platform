@@ -40,6 +40,12 @@ const YouStories = lazyScreen(() => import('./pages/YouPractice.jsx'), 'YouStori
 const YouWork = lazyScreen(() => import('./pages/YouWork.jsx'), 'YouWork')
 const Memory = lazyScreen(() => import('./pages/Memory.jsx'), 'Memory')
 const Settings = lazyScreen(() => import('./pages/Settings.jsx'), 'Settings')
+const SettingsAbout = lazyScreen(() => import('./pages/SettingsScreens.jsx'), 'SettingsAbout')
+const SettingsAccount = lazyScreen(() => import('./pages/SettingsScreens.jsx'), 'SettingsAccount')
+const SettingsAppearance = lazyScreen(() => import('./pages/SettingsScreens.jsx'), 'SettingsAppearance')
+const SettingsConsent = lazyScreen(() => import('./pages/SettingsScreens.jsx'), 'SettingsConsent')
+const SettingsDelete = lazyScreen(() => import('./pages/SettingsScreens.jsx'), 'SettingsDelete')
+const SettingsDevices = lazyScreen(() => import('./pages/SettingsScreens.jsx'), 'SettingsDevices')
 const Sources = lazyScreen(() => import('./pages/Sources.jsx'), 'Sources')
 
 // Sprint 8C.3's preview of the assistant's turn (Decision 114(f)): development builds only. In a production build import.meta.env.DEV
@@ -180,6 +186,12 @@ export function App() {
               <Route path="/profile" element={<Moved to="/you" />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/settings/memory" element={<Memory />} />
+              <Route path="/settings/account" element={<SettingsAccount />} />
+              <Route path="/settings/appearance" element={<SettingsAppearance />} />
+              <Route path="/settings/devices" element={<SettingsDevices />} />
+              <Route path="/settings/consent" element={<SettingsConsent />} />
+              <Route path="/settings/delete" element={<SettingsDelete />} />
+              <Route path="/settings/about" element={<SettingsAbout />} />
               {/* The old addresses, kept so that a bookmark, an old message's link or a card's saved link still arrives (IA-09; Decision 98
                   for /cv-review). The Dashboard is gone (T-02): the assistant is the first screen. */}
               <Route path="/dashboard" element={<Moved to="/assistant" />} />

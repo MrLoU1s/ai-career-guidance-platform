@@ -10,6 +10,10 @@ export const STORAGE_KEY = 'tunzacv.appearance'
 export const DEFAULTS = {
   mode: 'auto',
   palette: 'warm',
+  accent: 'auto',
+  density: 'comfortable',
+  chat: 'bubbles',
+  avatar: 'on',
   text: 'default',
   width: 'standard',
   fontUi: 'standard',
@@ -26,7 +30,26 @@ export const OPTIONS = {
   ],
   palette: [
     { value: 'warm', label: 'Warm', note: 'Sand and deep green' },
-    { value: 'plain', label: 'Plain', note: 'Grey and blue' },
+    { value: 'plain', label: 'Plain', note: 'Grey and white' },
+    { value: 'cool', label: 'Cool', note: 'Slate and mist' },
+    { value: 'contrast', label: 'High contrast', note: 'Black on white, squarer corners, thicker lines' },
+  ],
+  // the colour of what can be pressed, chosen apart from the look; "auto" is the look's own (green on Warm, blue on the others)
+  accent: [
+    { value: 'forest', label: 'Forest' },
+    { value: 'ocean', label: 'Ocean' },
+    { value: 'clay', label: 'Clay' },
+    { value: 'plum', label: 'Plum' },
+    { value: 'ochre', label: 'Ochre' },
+    { value: 'lagoon', label: 'Lagoon' },
+  ],
+  density: [
+    { value: 'comfortable', label: 'Comfortable' },
+    { value: 'compact', label: 'Compact' },
+  ],
+  chat: [
+    { value: 'bubbles', label: 'Bubbles' },
+    { value: 'flat', label: 'Flat' },
   ],
   text: [
     { value: 'small', label: 'Small' },
@@ -41,8 +64,10 @@ export const OPTIONS = {
   ],
   font: [
     { value: 'standard', label: 'Standard', note: 'The font your device uses' },
-    { value: 'readable', label: 'Readable', note: 'A serif, for long reading' },
-    { value: 'clear', label: 'Easy to read', note: 'Atkinson Hyperlegible, made for low vision' },
+    { value: 'inter', label: 'Inter', note: 'Neutral and compact' },
+    { value: 'nunito', label: 'Nunito', note: 'Rounded, softer and friendlier' },
+    { value: 'lora', label: 'Lora', note: 'A serif, for long answers' },
+    { value: 'clear', label: 'Atkinson Hyperlegible', note: 'Made for low vision' },
   ],
   motion: [
     { value: 'auto', label: 'Automatic' },
@@ -53,6 +78,10 @@ export const OPTIONS = {
 const ALLOWED = {
   mode: OPTIONS.mode.map((option) => option.value),
   palette: OPTIONS.palette.map((option) => option.value),
+  accent: ['auto', ...OPTIONS.accent.map((option) => option.value)],
+  density: OPTIONS.density.map((option) => option.value),
+  chat: OPTIONS.chat.map((option) => option.value),
+  avatar: ['on', 'off'],
   text: OPTIONS.text.map((option) => option.value),
   width: OPTIONS.width.map((option) => option.value),
   fontUi: OPTIONS.font.map((option) => option.value),
@@ -64,6 +93,10 @@ const ALLOWED = {
 const ATTRIBUTE = {
   mode: 'data-mode',
   palette: 'data-palette',
+  accent: 'data-accent',
+  density: 'data-density',
+  chat: 'data-chat',
+  avatar: 'data-avatar',
   text: 'data-text',
   width: 'data-width',
   fontUi: 'data-font-ui',
@@ -90,19 +123,28 @@ export function readAppearance() {
 
 let current = readAppearance()
 const listeners = new Set()
-let loadedClear = false
+const loadedFaces = new Set()
+// the self-hosted files of the faces that are not loaded for everyone (Inter is, for the standard face)
+const FACES = {
+  nunito: () => import('@fontsource-variable/nunito'),
+  lora: () => import('@fontsource-variable/lora'),
+  clear: () => import('@fontsource-variable/atkinson-hyperlegible-next'),
+}
 
 /** The attributes on the root for a set of choices; a default is written too, so the root always says what applies. */
 export function applyAppearance(settings, root = document.documentElement) {
   for (const key of Object.keys(ATTRIBUTE)) {
     root.setAttribute(ATTRIBUTE[key], settings[key])
   }
-  // Atkinson Hyperlegible is fetched only when it is chosen (a student who does not choose it never downloads it)
-  if (!loadedClear && (settings.fontUi === 'clear' || settings.fontResponse === 'clear')) {
-    loadedClear = true
-    import('@fontsource-variable/atkinson-hyperlegible-next').catch(() => {
-      loadedClear = false
-    })
+  // the light or dark that applies now, which the accents' rules read (the device's, while the mode is automatic)
+  const dark = settings.mode === 'dark' || (settings.mode === 'auto' && Boolean(window.matchMedia?.('(prefers-color-scheme: dark)')?.matches))
+  root.setAttribute('data-scheme', dark ? 'dark' : 'light')
+  // A typeface other than the system's is fetched only when it is chosen (a student who does not choose it never downloads it)
+  for (const face of new Set([settings.fontUi, settings.fontResponse])) {
+    if (FACES[face] && !loadedFaces.has(face)) {
+      loadedFaces.add(face)
+      FACES[face]().catch(() => loadedFaces.delete(face))
+    }
   }
   syncThemeColour(root)
 }
@@ -159,7 +201,9 @@ export function startAppearance() {
       emit()
     }
   })
-  window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change', () => syncThemeColour(document.documentElement))
+  window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change', () => {
+    applyAppearance(current)
+  })
 }
 
 const subscribe = (listener) => {

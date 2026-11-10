@@ -13,7 +13,8 @@ const palettes = readFileSync(join(SRC, 'palettes.css'), 'utf8')
 
 // The four looks (Warm and Plain, each in light and dark; design-system.md §24). palettes.css marks each set of values with an `@palette`
 // comment, and a look that has two rules (the device's setting and the student's choice) has the same values in both, which is checked too.
-const NAMES = ['warm-light', 'warm-dark', 'plain-light', 'plain-dark']
+const NAMES = ['warm-light', 'warm-dark', 'plain-light', 'plain-dark', 'cool-light', 'cool-dark', 'contrast-light', 'contrast-dark']
+const ACCENTS = ['forest', 'ocean', 'clay', 'plum', 'ochre', 'lagoon']
 const MARK = '/* @palette '
 const VALUE = /--theme-([a-z-]+):\s*(#[0-9a-fA-F]{6})/g
 
@@ -102,6 +103,37 @@ describe.each(NAMES)('contrast of the %s look (design-system.md §2.1 and §24)'
 
   it('treats the separator as decoration only: it is never text and never a control edge', () => {
     expect(contrast(token('separator'), token('page'))).toBeLessThan(3)
+  })
+})
+
+// The accents (Decision 132) are chosen apart from the look, so every accent is checked against every look in the same mode: what can be pressed
+// is text on the page, on a card and on the pressed grey (4.5:1), its edge and the focus ring 3:1, and the words on it 4.5:1, also while pressed.
+const accentOf = (name) => {
+  const [part] = palettes
+    .split('/* @accent ')
+    .slice(1)
+    .filter((chunk) => chunk.startsWith(`${name} */`))
+  return valuesOf(part)
+}
+
+describe.each(ACCENTS.flatMap((accent) => ['light', 'dark'].map((mode) => [accent, mode])))('the %s accent in %s', (accent, mode) => {
+  const colours = accentOf(`${accent}-${mode}`)
+  it('has its four values', () => {
+    for (const key of ['action', 'action-pressed', 'on-action', 'action-tint']) {
+      expect(colours[key], key).toBeDefined()
+    }
+  })
+  it.each(NAMES.filter((name) => name.endsWith(mode)))('is legible on the %s look', (name) => {
+    const [look] = looks[name]
+    for (const surface of ['page', 'grouped', 'fill']) {
+      expect(contrast(colours.action, look[surface]), `action on ${surface}`).toBeGreaterThanOrEqual(4.5)
+    }
+    expect(contrast(colours.action, look.page), 'the focus ring').toBeGreaterThanOrEqual(3)
+    expect(contrast(look.text, colours['action-tint']), 'text on the tint').toBeGreaterThanOrEqual(4.5)
+  })
+  it('carries legible words, resting and pressed', () => {
+    expect(contrast(colours['on-action'], colours.action)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(colours['on-action'], colours['action-pressed'])).toBeGreaterThanOrEqual(4.5)
   })
 })
 

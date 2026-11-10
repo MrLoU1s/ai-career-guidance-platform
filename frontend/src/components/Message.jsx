@@ -555,7 +555,7 @@ export function Message({
               }}
             />
           ) : (
-            <p className="rounded-bubble rounded-br-control bg-fill px-4 py-3 text-body whitespace-pre-line break-words">{content}</p>
+            <p data-bubble="user" className="rounded-bubble rounded-br-control bg-fill px-4 py-3 text-body whitespace-pre-line break-words">{content}</p>
           )}
         </article>
         {!editing && (canEdit || arrows) && (
@@ -668,7 +668,7 @@ export function Message({
         </h3>
         {(shown !== '' || (working && !recovering)) && (
           // the words are in a bubble of their own; what hangs from them (cards, sources, actions, next steps) stands under it
-          <div className="flex flex-col gap-4 rounded-bubble rounded-bl-control bg-grouped px-4 py-3 font-response">
+          <div data-bubble="assistant" className="flex flex-col gap-4 rounded-bubble rounded-bl-control bg-grouped px-4 py-3 font-response">
             {working && !recovering && <StatusLine>{STEP_COPY[step] ?? PROGRESS}</StatusLine>}
             <AnswerBody content={shown} {...markerProps} />
           </div>

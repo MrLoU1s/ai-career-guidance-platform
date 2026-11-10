@@ -3,6 +3,15 @@
  * nurture; the baseline is the first line of a page. Drawn in the tokens, so a student's accent colours it. `tile={false}` is the leaf
  * alone, in the colour of the text around it (the assistant's avatar draws it on its own round tile).
  */
+/** The name beside the mark: Tunza, then CV in the accent. */
+export function Wordmark({ size = 22, className = '' }) {
+  return (
+    <span style={{ fontSize: size }} className={`font-bold ${className}`}>
+      Tunza<span className="text-action">CV</span>
+    </span>
+  )
+}
+
 export function LogoMark({ size = 28, tile = true, className = '' }) {
   const fg = tile ? 'var(--color-on-action)' : 'currentColor'
   return (

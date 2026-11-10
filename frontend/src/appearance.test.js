@@ -9,7 +9,9 @@ import { DEFAULTS, OPTIONS, STORAGE_KEY, applyAppearance, readAppearance, resetA
 // the first paint by public/appearance-init.js, which must agree with appearance.js on every value.
 
 const root = document.documentElement
-const ATTRIBUTES = ['mode', 'palette', 'text', 'width', 'font-ui', 'font-response', 'motion'].map((name) => `data-${name}`)
+const ATTRIBUTES = ['mode', 'palette', 'accent', 'density', 'chat', 'avatar', 'scheme', 'text', 'width', 'font-ui', 'font-response', 'motion'].map(
+  (name) => `data-${name}`,
+)
 
 afterEach(() => {
   resetAppearance()
@@ -30,8 +32,11 @@ describe('sanitise', () => {
 
   it('offers, for each choice, exactly the values it accepts', () => {
     expect(OPTIONS.mode.map((option) => option.value)).toEqual(['auto', 'light', 'dark'])
-    expect(OPTIONS.palette.map((option) => option.value)).toEqual(['warm', 'plain'])
-    expect(OPTIONS.font.map((option) => option.value)).toEqual(['standard', 'readable', 'clear'])
+    expect(OPTIONS.palette.map((option) => option.value)).toEqual(['warm', 'plain', 'cool', 'contrast'])
+    expect(OPTIONS.accent.map((option) => option.value)).toEqual(['forest', 'ocean', 'clay', 'plum', 'ochre', 'lagoon'])
+    expect(OPTIONS.font.map((option) => option.value)).toEqual(['standard', 'inter', 'nunito', 'lora', 'clear'])
+    expect(OPTIONS.density.map((option) => option.value)).toEqual(['comfortable', 'compact'])
+    expect(OPTIONS.chat.map((option) => option.value)).toEqual(['bubbles', 'flat'])
   })
 })
 
@@ -62,7 +67,8 @@ describe('the script that runs before the first paint', () => {
 
   it.each([
     ['nothing stored', null],
-    ['everything chosen', { mode: 'dark', palette: 'plain', text: 'large', width: 'wide', fontUi: 'readable', fontResponse: 'clear', motion: 'reduced' }],
+    ['everything chosen', { mode: 'dark', palette: 'contrast', accent: 'plum', density: 'compact', chat: 'flat', avatar: 'off', text: 'large', width: 'wide', fontUi: 'lora', fontResponse: 'clear', motion: 'reduced' }],
+    ['an old value that no longer exists', { fontUi: 'readable', palette: 'plain' }],
     ['a value that does not exist', { mode: 'neon', palette: 'plain' }],
   ])('writes the same attributes as appearance.js (%s)', (_label, stored) => {
     if (stored === null) {
@@ -73,6 +79,15 @@ describe('the script that runs before the first paint', () => {
     const early = attributesAfter(() => new Function(script)())
     const later = attributesAfter(() => applyAppearance(readAppearance()))
     expect(early).toEqual(later)
+  })
+
+  it('writes the light or dark that applies, which the accents read', () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ mode: 'dark' }))
+    new Function(script)()
+    expect(root.getAttribute('data-scheme')).toBe('dark')
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ mode: 'light' }))
+    new Function(script)()
+    expect(root.getAttribute('data-scheme')).toBe('light')
   })
 
   it('writes the defaults when the storage is unreadable', () => {

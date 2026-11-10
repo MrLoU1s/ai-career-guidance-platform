@@ -22,6 +22,7 @@
   --color-text-secondary: var(--theme-text-secondary);
   --color-action: var(--theme-action);
   --color-action-pressed: var(--theme-action-pressed);
+  --color-action-tint: var(--theme-action-tint);
   --color-on-action: var(--theme-on-action);
   --color-danger: var(--theme-danger);
   /* the red confirming button while pressed, as action-pressed is the action colour's (added at 8C.4's primitives layer, §16) */
@@ -133,7 +134,9 @@
      devices and Inter elsewhere; a serif from the device's own (nothing is downloaded); and Atkinson Hyperlegible, made for low vision, which
      appearance.js fetches only when it is chosen */
   --stack-standard: -apple-system, BlinkMacSystemFont, "Inter Variable", sans-serif;
-  --stack-readable: "Iowan Old Style", "Charter", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --stack-inter: "Inter Variable", -apple-system, BlinkMacSystemFont, sans-serif;
+  --stack-nunito: "Nunito Variable", "Inter Variable", -apple-system, sans-serif;
+  --stack-lora: "Lora Variable", "Iowan Old Style", Georgia, serif;
   --stack-clear: "Atkinson Hyperlegible Next Variable", -apple-system, BlinkMacSystemFont, "Inter Variable", sans-serif;
   --font-ui-active: var(--stack-standard);
   --font-response-active: var(--stack-standard);
@@ -149,10 +152,27 @@
 }
 
 /* What the student chose in Settings > Appearance, written by appearance.js as attributes of the root (§24). */
-:root[data-font-ui='readable'] { --font-ui-active: var(--stack-readable); }
+:root[data-font-ui='inter'] { --font-ui-active: var(--stack-inter); }
+:root[data-font-ui='nunito'] { --font-ui-active: var(--stack-nunito); }
+:root[data-font-ui='lora'] { --font-ui-active: var(--stack-lora); }
 :root[data-font-ui='clear'] { --font-ui-active: var(--stack-clear); }
-:root[data-font-response='readable'] { --font-response-active: var(--stack-readable); }
+:root[data-font-response='inter'] { --font-response-active: var(--stack-inter); }
+:root[data-font-response='nunito'] { --font-response-active: var(--stack-nunito); }
+:root[data-font-response='lora'] { --font-response-active: var(--stack-lora); }
 :root[data-font-response='clear'] { --font-response-active: var(--stack-clear); }
+/* density: the height of a list row (the redesign's Compact keeps every target at 44 px or more) */
+:root { --row-h: 3.5rem; }
+:root[data-density='compact'] { --row-h: 2.75rem; }
+/* the chat's style: Flat takes the fill from the bubbles and gives them an outline; the avatar can be switched off */
+:root[data-chat='flat'] [data-bubble] { background-color: transparent; border: 1px solid var(--color-separator); }
+:root[data-avatar='off'] [data-avatar] { display: none; }
+/* High contrast squares the corners and thickens the lines that separate things */
+:root[data-palette='contrast'] {
+  --radius-control: 0.25rem;
+  --radius-card: 0.375rem;
+  --radius-bubble: 0.75rem;
+}
+:root[data-palette='contrast'] :is(.border, .border-t, .border-b, .border-l, .border-r) { border-width: 2px; }
 :root[data-width='narrow'] { --conversation-width: 36rem; --answer-measure: 30em; }
 :root[data-width='wide'] { --conversation-width: 60rem; --answer-measure: 46em; }
 :root[data-text='small'] { --transcript-scale: 0.9; }
@@ -163,8 +183,14 @@
    the browser's own text size, which still applies on top). The utilities read these variables, so overriding them here scales every
    `text-body`, `text-reading`, `text-subhead` and the rest drawn in a message, and their line heights with them. */
 /* a choice card sets its label in the face it offers (Settings, §24) */
-.face-readable {
-  font-family: var(--stack-readable);
+.face-inter {
+  font-family: var(--stack-inter);
+}
+.face-nunito {
+  font-family: var(--stack-nunito);
+}
+.face-lora {
+  font-family: var(--stack-lora);
 }
 .face-clear {
   font-family: var(--stack-clear);
