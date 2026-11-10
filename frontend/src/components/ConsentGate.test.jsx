@@ -146,15 +146,15 @@ describe('the re-consent screen (Decision 90; v2 plan 6.3)', () => {
 
 describe('changesSince (Decision 126)', () => {
   it('lists the versions after the one agreed to, up to the current one, oldest first', () => {
-    expect(changesSince(1, 8)).toEqual([2, 3, 4, 5, 6, 7, 8].map((version) => CONSENT_CHANGES[version]))
+    expect(changesSince(1, 9)).toEqual([2, 3, 4, 5, 6, 7, 8, 9].map((version) => CONSENT_CHANGES[version]))
     expect(changesSince(7, 8)).toEqual([CONSENT_CHANGES[8]])
   })
 
   it('names a version that has no sentence of its own with a general one, never with nothing', () => {
-    expect(changesSince(8, 9)).toEqual(['The statement has changed. The full statement is below.'])
+    expect(changesSince(9, 10)).toEqual(['The statement has changed. The full statement is below.'])
   })
 
   it('has a sentence for every version the platform has had since 2', () => {
-    expect(Object.keys(CONSENT_CHANGES).map(Number)).toEqual([2, 3, 4, 5, 6, 7, 8])
+    expect(Object.keys(CONSENT_CHANGES).map(Number)).toEqual([2, 3, 4, 5, 6, 7, 8, 9])
   })
 })

@@ -23,6 +23,8 @@ export const CONSENT_CHANGES = {
     'its data for up to 30 days.',
   8:
     'Deleting your account is now done in Settings, which you reach from your Profile. Nothing about what is kept or sent has changed.',
+  9:
+    'The platform can now keep a name you give it and how you want to be addressed, shown only inside the platform and never sent to the AI service; a photo you choose stays in your browser.',
 }
 
 /** Said when a version in between has no sentence of its own, so a student is never shown nothing under "What has changed". */

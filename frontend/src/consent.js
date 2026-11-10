@@ -1,3 +1,8 @@
+// VERSION 9 (the interface redesign, Decision 132; User.CONSENT_VERSION is 9): the platform keeps a name the student gives and how they want to
+// be addressed, which are shown only inside the platform and never sent to the language model, and a photo they choose stays in their own
+// browser and is never uploaded. "What we store" says so; the places that said "Profile screen" now say "You screen" and Memory in Settings.
+// Nothing else about what is kept, sent or deleted changed.
+//
 // VERSION 8 (Sprint 8C.4, Decision 128; User.CONSENT_VERSION is 8): deleting an account, which is how a student withdraws, is done in Settings,
 // reached from the Profile screen, because Settings took the account's panels off the Profile. Only the sentence that says where changed;
 // what is kept, sent and deleted is as version 7 says.
@@ -52,7 +57,9 @@ export const CONSENT_SECTIONS = [
   {
     heading: 'What we store.',
     text:
-      'Your email address, and the time you accepted this statement. Your password, stored only in a form ' +
+      'Your email address, and the time you accepted this statement. Your name and how you want to be addressed, if you give them: ' +
+      'they are shown only inside the platform and are never sent to the language model. A photo you choose is kept only in your own ' +
+      'browser and is never uploaded. Your password, stored only in a form ' +
       'that cannot be turned back into the password. The profile you write: skills, interests, course history ' +
       'and the route preferences you tick. Your conversations with the careers assistant, together with a ' +
       'record of which passages each answer was based on. As further parts of the platform open, your career ' +
@@ -62,14 +69,14 @@ export const CONSENT_SECTIONS = [
       'a career, anything you ask it to remember, and things it suggests from a conversation once it has ended (a goal, ' +
       'an interest, a strength, a limit on your plans, a worry about your career, a decision, your progress, or an ' +
       'experience you could use in an interview). A suggestion is kept only if you press Keep, and is not used until ' +
-      'then. You can see all of this on your Profile screen, change or delete any of it, or switch memory off; switching ' +
+      'then. You can see all of this in Memory, in Settings, change or delete any of it, or switch memory off; switching ' +
       'it off deletes it. The assistant also writes a short summary of each conversation, so it can follow what you have ' +
       'discussed and greet you when you return; the summary is kept with that conversation. If you take the interest check, the ' +
       'date you took it, the kinds of interest it leaned towards, and the lines you choose to keep about the work you would ' +
       'enjoy or would rather avoid, not your answer to any question. A picture of the work you want and would rather avoid, ' +
       'and of the skills and experience you bring, read from what you save on your profile, keep from a conversation, keep ' +
       'from the interest check or mark on a career, with the words each part came from. You can see or delete all of this on ' +
-      'your Profile screen; taking the check again replaces its result and lines. If you fill in your record: your education, work, ' +
+      'your You screen; taking the check again replaces its result and lines. If you fill in your record: your education, work, ' +
       'projects, activities, skills and certifications as you enter them, confirm them from a CV, or add them from a conversation ' +
       'or your coaching, with the status you give each project, and the CV versions you make from it. Your name, contact details ' +
       'and referees are never stored: you type them when you download a CV, they are kept only in your browser, and they are sent ' +
@@ -144,7 +151,7 @@ export const CONSENT_SECTIONS = [
   {
     heading: 'Withdrawing.',
     text:
-      'You may withdraw at any time by deleting your account in Settings, which you reach from your Profile screen; it is then deleted as described above. ' +
+      'You may withdraw at any time by deleting your account in Settings, which you reach from your You screen; it is then deleted as described above. ' +
       'You do not need to withdraw to delete what the assistant remembers, a conversation or anything else you saved: each can ' +
       'be deleted on its own. Withdrawing deletes everything, your summaries included.',
   },
@@ -152,7 +159,7 @@ export const CONSENT_SECTIONS = [
 
 // Added after VERSION 8, in the redesign (Decision 131; design-system.md §26): a short summary above the statement, so that a student can see
 // the shape of what they are agreeing to before reading it. It is not the statement and says so: nothing in CONSENT_SECTIONS changed, so
-// User.CONSENT_VERSION stays 8. Each point restates a sentence the statement makes (the store, Fireworks AI and the masking, no training, the
+// User.CONSENT_VERSION was 8 then. Each point restates a sentence the statement makes (the store, Fireworks AI and the masking, no training, the
 // 14 and 30 days); a test holds each to its source. Muiyuro read and approved the wording on 2026-11-09.
 export const CONSENT_SUMMARY_TITLE = 'In short'
 export const CONSENT_SUMMARY_POINTS = [
