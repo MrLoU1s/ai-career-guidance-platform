@@ -196,7 +196,9 @@ describe('Account', () => {
     await waitFor(() => expect(api.count('PUT /api/account/me')).toBe(2))
 
     await user.click(screen.getByRole('button', { name: /Password/ }))
-    expect(await screen.findByText(/We sent a link to amina@students.example/)).toBeInTheDocument()
+    // a code, not a link (Decision 134): the next step asks for it in place
+    expect(await screen.findByRole('heading', { level: 1, name: 'Enter your code' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(/we have sent it a 6-digit code/)
     expect(api.bodyOf('POST /api/auth/password-reset')).toEqual({ email: 'amina@students.example' })
   })
 })

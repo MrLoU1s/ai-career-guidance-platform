@@ -60,7 +60,15 @@ public class Stories {
     }
 
     /** The stories to show: those still to file (and recent enough), and every one. Newest first in both. */
-    public record Shelf(List<Story> toFile, List<Story> all) {
+    /**
+     * @param memoryOn false when the student's memory is switched off: stories are kept items of memory (Decision 93), so there are
+     *        none to show, and the page says why and where memory is switched on (Decision 138, rule 5)
+     */
+    public record Shelf(List<Story> toFile, List<Story> all, boolean memoryOn) {
+
+        public Shelf(List<Story> toFile, List<Story> all) {
+            this(toFile, all, true);
+        }
     }
 
     private final JdbcTemplate jdbc;
@@ -76,7 +84,7 @@ public class Stories {
     /** The caller's kept stories, to file and all. */
     public Shelf shelf(long userId) {
         if (!memory.enabled(userId)) {
-            return new Shelf(List.of(), List.of());
+            return new Shelf(List.of(), List.of(), false);
         }
         List<Object[]> rows = new ArrayList<>();
         jdbc.query("SELECT fact_id, content, evidence, COALESCE(story_state, 'to-file') AS state, "

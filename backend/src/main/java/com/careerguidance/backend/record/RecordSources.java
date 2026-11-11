@@ -78,23 +78,6 @@ public class RecordSources {
         return new Added(entry, version);
     }
 
-    /** The stories the student kept in memory (Decision 99(f)), offered for the record; nothing is added until they save one. */
-    public List<Map<String, Object>> stories(long userId) {
-        if (!memory.enabled(userId)) {
-            return List.of();
-        }
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (Memory m : memory.usable(userId)) {
-            if (m.kind() == Memory.Kind.STORY) {
-                Map<String, Object> story = new LinkedHashMap<>();
-                story.put("memoryId", m.id());
-                story.put("text", m.content());
-                out.add(story);
-            }
-        }
-        return out;
-    }
-
     @SuppressWarnings("unchecked")
     private static List<Map<String, Object>> items(Object part) {
         if (part instanceof Map<?, ?> map && map.get("items") instanceof List<?> list) {

@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useEffect, useId, useRef, useState } from 'react'
-import { Check, ChevronDown } from 'lucide-react'
+import { BriefcaseBusiness, Check, ChevronDown } from 'lucide-react'
 
 import { recommend } from '../api.js'
 import { fieldClass } from './controls.jsx'
@@ -62,7 +62,9 @@ export const CareerPicker = forwardRef(function CareerPicker(
         {...field}
         className={`${fieldClass} flex items-center justify-between gap-2 pr-4 text-left ${className}`}
       >
-        <span id={valueId} className={`min-w-0 wrap-anywhere ${chosen ? '' : 'text-text-secondary'}`}>
+        {/* the plan's icon for a career (second-redesign-plan.md §3): the Careers tab's, on the career's row in CV coaching and Interview */}
+        <BriefcaseBusiness aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0 text-text-secondary" />
+        <span id={valueId} className={`min-w-0 grow wrap-anywhere ${chosen ? '' : 'text-text-secondary'}`}>
           {chosen?.title ?? (value === '' && noneLabel ? noneLabel : placeholder)}
         </span>
         <ChevronDown aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0 text-text-secondary" />

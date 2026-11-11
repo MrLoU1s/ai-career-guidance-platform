@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { deleteStory, getStories, saveRecordEntry, setAllStoriesState, setStoryState } from '../api.js'
-import { Button } from '../components/controls.jsx'
+import { Link } from 'react-router'
+
+import { Button, buttonClass } from '../components/controls.jsx'
 import { EMPTY_FORM, EntrySheet } from '../components/EntrySheet.jsx'
 import { SegmentedControl } from '../components/SegmentedControl.jsx'
 import { Sheet } from '../components/Sheet.jsx'
@@ -41,7 +43,7 @@ const originKey = (origin) => (origin?.type && origin.id != null ? `${origin.typ
  */
 export function YouStories() {
   usePageHeader({ subtitle: 'Kept from practice and conversations' })
-  const [shelf, setShelf] = useState({ state: 'loading', toFile: [], all: [], error: null })
+  const [shelf, setShelf] = useState({ state: 'loading', toFile: [], all: [], memoryOn: true, error: null })
   const [tab, setTab] = useState('file')
   const [older, setOlder] = useState(false)
   const [opened, setOpened] = useState(null)
@@ -53,7 +55,9 @@ export function YouStories() {
 
   const load = useCallback(() => {
     return getStories()
-      .then((found) => setShelf({ state: 'ready', toFile: found.toFile ?? [], all: found.all ?? [], error: null }))
+      .then((found) =>
+        setShelf({ state: 'ready', toFile: found.toFile ?? [], all: found.all ?? [], memoryOn: found.memoryOn !== false, error: null }),
+      )
       .catch((error) => setShelf((current) => ({ ...current, state: 'failed', error: describe(error) })))
   }, [])
 
@@ -140,8 +144,19 @@ export function YouStories() {
         </LoadFailed>
       )}
       <ErrorMessage>{problem}</ErrorMessage>
+      {shelf.state === 'ready' && !shelf.memoryOn && (
+        <EmptyState
+          action={
+            <Link to="/settings/memory" className={buttonClass('secondary')}>
+              {T.OPEN_MEMORY}
+            </Link>
+          }
+        >
+          {T.STORIES_NEED_MEMORY}
+        </EmptyState>
+      )}
 
-      {shelf.state === 'ready' && (
+      {shelf.state === 'ready' && shelf.memoryOn && (
         <div id="stories-panel" role="tabpanel" aria-labelledby={`stories-tab-${tab}`} className="flex flex-col gap-4">
           {tab === 'file' && (
             <>

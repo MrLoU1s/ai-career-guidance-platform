@@ -133,6 +133,10 @@ export const TAB_TO_FILE = 'To file'
 export const TAB_ALL = 'All'
 export const LOADING_STORIES = 'Loading your stories…'
 export const NO_STORIES = 'No stories kept yet. When you tell an experience in a practice or a conversation, it can wait here for you to keep.'
+// stories are kept items of the assistant's memory: with memory off there are none, and the page says why (Decision 138)
+export const STORIES_NEED_MEMORY =
+  'Stories are kept in the assistant’s memory, which is switched off, so there are none here. Switch memory on to keep the experiences you tell.'
+export const OPEN_MEMORY = 'Open Memory'
 export const NOTHING_TO_FILE = 'Nothing is waiting to be filed. Every story you kept is under All.'
 export const INTERVIEWS_ONLY = 'Interviews only'
 export const keepAllForInterviews = (n) => `Keep all ${n} for interviews only`

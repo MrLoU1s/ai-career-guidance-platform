@@ -3,6 +3,7 @@ import { Camera, KeyRound, Mail } from 'lucide-react'
 
 import { requestPasswordReset } from '../api.js'
 import { AccountDeletionPanel } from '../components/AccountDeletionPanel.jsx'
+import { CodeStep } from '../components/CodeStep.jsx'
 import { AppearanceSettings } from '../components/AppearanceSettings.jsx'
 import { ConsentStatement } from '../components/ConsentStatement.jsx'
 import { LogoMark, Wordmark } from '../components/LogoMark.jsx'
@@ -42,14 +43,22 @@ export function SettingsAccount() {
     setReset(null)
     setProblem(null)
     try {
+      // Decision 134: a six-digit code, not a link; the next step asks for it here, then the password is chosen
       await requestPasswordReset(identity.email)
-      setReset(`We sent a link to ${identity.email}. It opens a page where you choose a new password.`)
+      setReset(identity.email)
     } catch (error) {
       setProblem(describe(error))
     }
   }
 
   const shown = name ?? identity.name ?? ''
+  if (reset) {
+    return (
+      <div className="flex max-w-content flex-col gap-6">
+        <CodeStep email={reset} purpose="reset" onResend={() => requestPasswordReset(reset)} onBack={() => setReset(null)} />
+      </div>
+    )
+  }
   return (
     <div className="flex max-w-content flex-col gap-6">
       <h1 className="sr-only">Account</h1>
@@ -89,11 +98,10 @@ export function SettingsAccount() {
         </div>
         <RowGroup>
           <Row icon={Mail} title="Email" subtitle={identity.email ?? '…'} chevron={false} onClick={undefined} />
-          <Row icon={KeyRound} title="Password" subtitle="Send me a link to choose a new one" chevron={false} onClick={sendLink} />
+          <Row icon={KeyRound} title="Password" subtitle="Send me a code to choose a new one" chevron={false} onClick={sendLink} />
         </RowGroup>
         <div aria-live="polite" className="flex flex-col gap-1 px-1">
           <ErrorMessage>{problem}</ErrorMessage>
-          {reset && <p role="status">{reset}</p>}
         </div>
         <p className="px-1 text-footnote text-text-secondary">Your name and photo appear in the app only. They are never sent to the language model.</p>
       </section>

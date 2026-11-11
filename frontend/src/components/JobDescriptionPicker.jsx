@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, ClipboardList } from 'lucide-react'
 
 import { deleteJobDescription, keepJobDescription, listJobDescriptions, uploadJobDescription } from '../api.js'
 import {
@@ -78,7 +78,9 @@ export function JobDescriptionPicker({ id, label = JOB_PICKER_TITLE, value, onCh
         {...field}
         className={`${fieldClass} flex items-center justify-between gap-3 text-left`}
       >
-        <span className="min-w-0 wrap-anywhere">
+        {/* the plan's icon for a job description (second-redesign-plan.md §3), wherever one is asked for */}
+        <ClipboardList aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0 text-text-secondary" />
+        <span className="min-w-0 grow wrap-anywhere">
           <span className="sr-only">{label}: </span>
           {chosen ? jobLabel(chosen.title) : NO_JOB}
         </span>
