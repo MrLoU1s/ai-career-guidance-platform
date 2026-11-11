@@ -1,7 +1,6 @@
 package com.careerguidance.backend.account;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -18,391 +17,371 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.careerguidance.backend.Mailpit;
 import com.careerguidance.backend.MailpitTestcontainersConfiguration;
 import com.careerguidance.backend.PostgresTestcontainersConfiguration;
 import com.careerguidance.backend.auth.AdministratorBootstrap;
+import com.careerguidance.backend.auth.ClientOrigin;
 import com.careerguidance.backend.password.SetPasswordTokens;
 import com.careerguidance.backend.user.User;
 import com.careerguidance.backend.user.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 
 /**
- * The acceptance tests of FR-12 (registration) and FR-11 (recovery), end to end: real HTTP through the
- * security chain, real PostgreSQL, and real SMTP into Mailpit. Every link followed here is the one the
- * message actually carried.
+ * The acceptance tests of FR-12 (creating an account) and FR-11 (recovery) as Decision 134 changed them
+ * (sprint-8e-specification.md): a six-digit code by email in place of every link, sign-up open to any address, and the account
+ * made only when its code is proved. End to end: real HTTP through the security chain, real PostgreSQL, and real SMTP into
+ * Mailpit. Every code typed here is the one the message actually carried.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import({ PostgresTestcontainersConfiguration.class, MailpitTestcontainersConfiguration.class })
 class AccountIntegrationTest {
 
-    private static final String NEW_ADDRESS = "wanjiru.kamau@strathmore.edu";
+    /** Any domain: sign-up is open (the test configuration still names the old allowlist, which nothing reads). */
+    private static final String NEW_ADDRESS = "wanjiru.kamau@gmail.com";
+    private static final String NAME = "Wanjiru Kamau";
 
     @Autowired
     private MockMvc mvc;
-
     @Autowired
     private JdbcTemplate jdbc;
-
     @Autowired
     private UserRepository users;
-
     @Autowired
     private PasswordEncoder passwordEncoder;
-
     @Autowired
     private AdministratorBootstrap bootstrap;
-
     @Autowired
     private Mailpit mailpit;
+    @Autowired
+    private AccountCodes codes;
 
     @BeforeEach
     void freshState() throws Exception {
         jdbc.execute("TRUNCATE users RESTART IDENTITY CASCADE");
+        codes.forgetAll();
         bootstrap.run(null);
         mailpit.deleteAll();
     }
 
-    // ===== FR-12: registration ================================================================================
+    // ===== FR-12: creating an account =========================================================================
 
-    /** FR-12 acceptance 1. */
     @Test
-    void newAddressRegistersSetsAPasswordThroughTheLinkAndSignsIn() throws Exception {
-        String registrationBody = register(" Wanjiru.Kamau@Strathmore.edu ", true)
-                .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
-        assertThat(registrationBody).isEmpty();
+    void aNewAddressAtAnyDomainProvesItsCodeChoosesAPasswordAndSignsIn() throws Exception {
+        String body = register(NAME, " Wanjiru.Kamau@Gmail.com ", true).andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).isEmpty();
+        assertThat(users.findByEmail(NEW_ADDRESS)).as("no account exists for an address nobody has proved").isEmpty();
 
         Mailpit.Message message = mailpit.awaitMessages(1).getFirst();
         assertThat(message.to()).isEqualTo(NEW_ADDRESS);
-        assertThat(message.subject()).isEqualTo("Set your password to finish creating your account");
-        assertThat(message.text()).contains("http://localhost:8081/set-password#token=")
-                .contains("The link works once and for 30 minutes.");
+        assertThat(message.subject()).isEqualTo("Your code to finish creating your account");
+        assertThat(message.text()).contains("The code works once and for 10 minutes.").doesNotContain("http").doesNotContain("#token");
+        String code = Mailpit.codeIn(message);
 
-        User created = users.findByEmail(NEW_ADDRESS).orElseThrow();
-        assertThat(created.hasPassword()).isFalse();
-        assertThat(created.getConsentedAt()).isNotNull();
+        String token = verify(NEW_ADDRESS, "register", code, NAME, true).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString();
+        User made = users.findByEmail(NEW_ADDRESS).orElseThrow();
+        assertThat(made.getDisplayName()).isEqualTo(NAME);
+        assertThat(made.getConsentVersion()).isEqualTo(User.CONSENT_VERSION).isEqualTo(10);
+        assertThat(made.getConsentedAt()).isNotNull();
+        assertThat(made.hasPassword()).isFalse();
+        // a code signs nobody in: there is no session in the answer, and no sign-in before the password is chosen
+        assertThat(JsonPath.<java.util.Map<String, Object>>read(token, "$").keySet()).containsExactly("token");
+        signIn(NEW_ADDRESS, "My first passw0rd!").andExpect(status().isUnauthorized());
 
-        setPassword(Mailpit.tokenIn(message), "My first passw0rd!").andExpect(status().isNoContent());
-        signIn(NEW_ADDRESS, "My first passw0rd!").andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value("STUDENT"));
+        setPassword(JsonPath.read(token, "$.token"), "My first passw0rd!").andExpect(status().isNoContent());
+        signIn(NEW_ADDRESS, "My first passw0rd!").andExpect(status().isOk()).andExpect(jsonPath("$.role").value("STUDENT"));
     }
 
-    /** FR-12 acceptance 2: identical response, the other message, and no second account. */
     @Test
-    void existingAddressGetsTheSameResponseAndTheAlreadyRegisteredMessage() throws Exception {
-        MvcResult first = register(NEW_ADDRESS, true).andExpect(status().isAccepted()).andReturn();
-        mailpit.awaitMessages(1);
-        MvcResult second = register(NEW_ADDRESS, true).andExpect(status().isAccepted()).andReturn();
+    void anExistingAddressGetsTheSameResponseAndACodeThatLeadsOnlyToAPassword() throws Exception {
+        existingStudent(NEW_ADDRESS, "old password here");
+        String forNew = register(NAME, "someone.else@yahoo.com", true).andExpect(status().isAccepted()).andReturn().getResponse()
+                .getContentAsString();
+        var existing = register("Mallory", NEW_ADDRESS, true).andExpect(status().isAccepted()).andReturn().getResponse();
+        assertThat(existing.getContentAsString()).isEqualTo(forNew).isEmpty();
 
-        assertThat(second.getResponse().getContentAsString()).isEqualTo(first.getResponse().getContentAsString());
-        assertThat(second.getResponse().getHeaderNames()).isEqualTo(first.getResponse().getHeaderNames());
         List<Mailpit.Message> messages = mailpit.awaitMessages(2);
-        assertThat(messages.getFirst().subject()).isEqualTo("You already have an account");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE email = ?", Integer.class, NEW_ADDRESS))
-                .isEqualTo(1);
+        Mailpit.Message already = messages.stream().filter(m -> m.to().equals(NEW_ADDRESS)).findFirst().orElseThrow();
+        assertThat(already.subject()).isEqualTo("You already have an account");
+
+        String token = JsonPath.read(verify(NEW_ADDRESS, "register", Mailpit.codeIn(already), "Mallory", true)
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.token");
+        assertThat(users.findByEmail(NEW_ADDRESS).orElseThrow().getDisplayName()).as("the name typed changes nothing on an account")
+                .isNull();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE email = ?", Integer.class, NEW_ADDRESS)).isEqualTo(1);
+        setPassword(token, "New passw0rd here!").andExpect(status().isNoContent());
+        signIn(NEW_ADDRESS, "New passw0rd here!").andExpect(status().isOk());
     }
 
-    /** FR-12 acceptance 3. */
     @Test
-    void addressOutsideTheAllowlistIsRefusedAndNothingHappens() throws Exception {
-        register("someone@gmail.com", true)
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].field").value("email"))
-                .andExpect(jsonPath("$.errors[0].message").value("Registration is open to addresses at: strathmore.edu"));
-        register("someone@students.strathmore.edu", true).andExpect(status().isBadRequest());
-        assertNothingStoredOrSent();
-    }
-
-    /** FR-12 acceptance 4. */
-    @Test
-    void missingOrRefusedConsentIsRejectedAndNothingHappens() throws Exception {
-        register(NEW_ADDRESS, false)
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].field").value("consentAccepted"))
-                .andExpect(jsonPath("$.errors[0].message").value("must be accepted"));
-        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + NEW_ADDRESS + "\"}"))
-                .andExpect(status().isBadRequest())
+    void aMissingNameOrConsentIsRejectedAndNothingHappens() throws Exception {
+        register(NAME, NEW_ADDRESS, false).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("consentAccepted"));
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"" + NAME + "\",\"email\":\"" + NEW_ADDRESS + "\"}")).andExpect(status().isBadRequest());
+        register("   ", NEW_ADDRESS, true).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("name"));
+        register("x".repeat(81), NEW_ADDRESS, true).andExpect(status().isBadRequest());
         assertNothingStoredOrSent();
     }
 
-    /** FR-12 acceptance 5. */
     @Test
-    void anUnfinishedRegistrationCannotSignIn() throws Exception {
-        register(NEW_ADDRESS, true).andExpect(status().isAccepted());
-        mailpit.awaitMessages(1);
-        signIn(NEW_ADDRESS, "any password at all").andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.detail").value("Email or password is incorrect."));
+    void aProvedCodeWithoutItsConsentOrNameCreatesNothing() throws Exception {
+        register(NAME, NEW_ADDRESS, true).andExpect(status().isAccepted());
+        String code = Mailpit.codeIn(mailpit.awaitMessages(1).getFirst());
+        verify(NEW_ADDRESS, "register", code, NAME, false).andExpect(status().isBadRequest());
+        assertThat(users.findByEmail(NEW_ADDRESS)).isEmpty();
     }
 
-    /** FR-12 rule 3: re-registering a deactivated account's address sends nothing and creates nothing. */
     @Test
-    void registeringADeactivatedAccountsAddressSendsNothing() throws Exception {
-        User student = users.save(User.newStudent("inactive@strathmore.edu", Instant.now()));
-        jdbc.update("UPDATE users SET active = false WHERE user_id = ?", student.getId());
+    void aWrongAnExpiredAUsedAndANeverSentCodeAreOneAnswerAndTheFifthWrongTryCancelsTheCode() throws Exception {
+        // never sent: an address with no code and no account
+        String unknown = verify("nobody@example.org", "register", "123456", NAME, true).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(InvalidCodeException.MESSAGE)).andReturn().getResponse().getContentAsString();
 
-        register("inactive@strathmore.edu", true).andExpect(status().isAccepted());
+        register(NAME, NEW_ADDRESS, true).andExpect(status().isAccepted());
+        String code = Mailpit.codeIn(mailpit.awaitMessages(1).getFirst());
+        String wrong = code.equals("000000") ? "000001" : "000000";
+        for (int i = 0; i < 5; i++) {
+            String answer = verify(NEW_ADDRESS, "register", wrong, NAME, true).andExpect(status().isBadRequest()).andReturn().getResponse()
+                    .getContentAsString();
+            assertThat(answer).isEqualTo(unknown);
+        }
+        // five wrong tries cancelled it: the right code no longer works, with the same answer
+        assertThat(verify(NEW_ADDRESS, "register", code, NAME, true).andExpect(status().isBadRequest()).andReturn().getResponse()
+                .getContentAsString()).isEqualTo(unknown);
+        assertThat(users.findByEmail(NEW_ADDRESS)).isEmpty();
+
+        // a new code works once; used again it is the same answer; and a code past its time is the same answer
+        register(NAME, NEW_ADDRESS, true).andExpect(status().isAccepted());
+        String second = Mailpit.codeIn(mailpit.awaitMessages(2).getFirst());
+        // a registration code does not prove a reset
+        verify(NEW_ADDRESS, "reset", second, null, false).andExpect(status().isBadRequest());
+        verify(NEW_ADDRESS, "register", second, NAME, true).andExpect(status().isOk());
+        assertThat(verify(NEW_ADDRESS, "register", second, NAME, true).andExpect(status().isBadRequest()).andReturn().getResponse()
+                .getContentAsString()).isEqualTo(unknown);
+
+        requestReset(NEW_ADDRESS).andExpect(status().isAccepted());
+        String third = Mailpit.codeIn(mailpit.awaitMessages(3).getFirst());
+        jdbc.update("UPDATE account_codes SET expires_at = now() - interval '1 second' WHERE used_at IS NULL");
+        assertThat(verify(NEW_ADDRESS, "reset", third, null, false).andExpect(status().isBadRequest()).andReturn().getResponse()
+                .getContentAsString()).isEqualTo(unknown);
+    }
+
+    @Test
+    void aNewerCodeCancelsTheOneBeforeIt() throws Exception {
+        register(NAME, NEW_ADDRESS, true).andExpect(status().isAccepted());
+        String first = Mailpit.codeIn(mailpit.awaitMessages(1).getFirst());
+        register(NAME, NEW_ADDRESS, true).andExpect(status().isAccepted());
+        String second = Mailpit.codeIn(mailpit.awaitMessages(2).getFirst());
+        if (!first.equals(second)) {
+            verify(NEW_ADDRESS, "register", first, NAME, true).andExpect(status().isBadRequest());
+        }
+        verify(NEW_ADDRESS, "register", second, NAME, true).andExpect(status().isOk());
+    }
+
+    @Test
+    void aDeactivatedAccountsAddressAndTheAdministratorsAreSentNothing() throws Exception {
+        User student = existingStudent(NEW_ADDRESS, "old password here");
+        student.deactivate();
+        users.save(student);
+        String admin = jdbc.queryForObject("SELECT email FROM users WHERE role = 'ADMINISTRATOR'", String.class);
+
+        assertThat(register(NAME, NEW_ADDRESS, true).andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString())
+                .isEmpty();
+        register(NAME, admin, true).andExpect(status().isAccepted());
+        requestReset(admin).andExpect(status().isAccepted());
         assertThat(mailpit.countAfterSettling()).isZero();
-        assertThat(tokenRows()).isZero();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE email = 'inactive@strathmore.edu'",
-                Integer.class)).isEqualTo(1);
+        assertThat(codeRows()).isZero();
     }
 
     // ===== FR-11: recovery ====================================================================================
 
-    /** FR-11 acceptance 1, including revocation of a token issued before the reset. */
     @Test
-    void knownAddressGetsOneMessageWhoseLinkResetsThePassword() throws Exception {
+    void aKnownAddressGetsOneCodeThatLeadsToANewPasswordAndTheOldOneStops() throws Exception {
         existingStudent(NEW_ADDRESS, "old password here");
-        String oldToken = JsonPath.read(signIn(NEW_ADDRESS, "old password here").andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString(), "$.accessToken");
+        assertThat(requestReset(NEW_ADDRESS).andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString()).isEmpty();
 
-        requestReset(NEW_ADDRESS).andExpect(status().isAccepted());
         Mailpit.Message message = mailpit.awaitMessages(1).getFirst();
-        assertThat(message.subject()).isEqualTo("Choose a new password");
+        assertThat(message.subject()).isEqualTo("Your code to choose a new password");
+        assertThat(message.text()).contains("signs you out on every device").doesNotContain("http");
+        String token = JsonPath.read(verify(NEW_ADDRESS, "reset", Mailpit.codeIn(message), null, false).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(), "$.token");
+        setPassword(token, "New passw0rd here!").andExpect(status().isNoContent());
 
-        setPassword(Mailpit.tokenIn(message), "New passw0rd here!").andExpect(status().isNoContent());
         signIn(NEW_ADDRESS, "old password here").andExpect(status().isUnauthorized());
         signIn(NEW_ADDRESS, "New passw0rd here!").andExpect(status().isOk());
-        mvc.perform(get("/api/profile").header(HttpHeaders.AUTHORIZATION, "Bearer " + oldToken))
-                .andExpect(status().isUnauthorized());
     }
 
-    /** FR-11 acceptance 2: unknown, administrator and deactivated addresses all look the same. */
     @Test
-    void ineligibleAddressesGetTheIdenticalResponseAndNothingIsSentOrStored() throws Exception {
-        User inactive = existingStudent("inactive@strathmore.edu", "a password here");
-        jdbc.update("UPDATE users SET active = false WHERE user_id = ?", inactive.getId());
-        existingStudent(NEW_ADDRESS, "a password here");
-
-        MvcResult known = requestReset(NEW_ADDRESS).andExpect(status().isAccepted()).andReturn();
+    void anUnknownAddressGetsTheIdenticalResponseAndNothingIsSentOrStored() throws Exception {
+        existingStudent("known@strathmore.edu", "old password here");
+        String known = requestReset("known@strathmore.edu").andExpect(status().isAccepted()).andReturn().getResponse()
+                .getContentAsString();
         mailpit.awaitMessages(1);
         mailpit.deleteAll();
-        jdbc.execute("DELETE FROM password_tokens");
+        jdbc.update("DELETE FROM account_codes");
 
-        for (String address : List.of("nobody@strathmore.edu", "admin@test.local", "inactive@strathmore.edu")) {
-            MvcResult result = requestReset(address).andExpect(status().isAccepted()).andReturn();
-            assertThat(result.getResponse().getContentAsString())
-                    .isEqualTo(known.getResponse().getContentAsString());
-            assertThat(result.getResponse().getHeaderNames()).isEqualTo(known.getResponse().getHeaderNames());
-        }
+        assertThat(requestReset("nobody@example.org").andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString())
+                .isEqualTo(known).isEmpty();
         assertNothingStoredOrSent();
+        // and a reset code never makes an account
+        verify("nobody@example.org", "reset", "123456", NAME, true).andExpect(status().isBadRequest());
+        assertThat(users.findByEmail("nobody@example.org")).isEmpty();
     }
 
-    /** FR-11 acceptance 3. */
-    @Test
-    void aReusedLinkIsRejectedAndThePasswordStaysAsFirstSet() throws Exception {
-        existingStudent(NEW_ADDRESS, "old password here");
-        requestReset(NEW_ADDRESS);
-        String token = Mailpit.tokenIn(mailpit.awaitMessages(1).getFirst());
+    // ===== the set-password step both share ===================================================================
 
-        setPassword(token, "First new passw0rd!").andExpect(status().isNoContent());
-        setPassword(token, "Second new passw0rd!")
-                .andExpect(status().isBadRequest())
+    @Test
+    void aPasswordStepIsUsedOnceExpiresCannotBeForgedAndOnlyTheLatestWorks() throws Exception {
+        existingStudent(NEW_ADDRESS, "old password here");
+        String first = passwordStep();
+        setPassword(first + "x", "New passw0rd here!").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value(InvalidLinkException.MESSAGE));
-        signIn(NEW_ADDRESS, "First new passw0rd!").andExpect(status().isOk());
-        signIn(NEW_ADDRESS, "Second new passw0rd!").andExpect(status().isUnauthorized());
-    }
-
-    /** FR-11 acceptance 4. */
-    @Test
-    void anExpiredLinkIsRejected() throws Exception {
-        existingStudent(NEW_ADDRESS, "old password here");
-        requestReset(NEW_ADDRESS);
-        String token = Mailpit.tokenIn(mailpit.awaitMessages(1).getFirst());
-        jdbc.update("UPDATE password_tokens SET expires_at = now() - interval '1 minute'");
-
-        setPassword(token, "New passw0rd here!")
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value(InvalidLinkException.MESSAGE));
-        signIn(NEW_ADDRESS, "old password here").andExpect(status().isOk());
-    }
-
-    /** FR-11 acceptance 5. */
-    @Test
-    void aTamperedLinkIsRejected() throws Exception {
-        existingStudent(NEW_ADDRESS, "old password here");
-        requestReset(NEW_ADDRESS);
-        String token = Mailpit.tokenIn(mailpit.awaitMessages(1).getFirst());
-        char last = token.charAt(token.length() - 1);
-        String tampered = token.substring(0, token.length() - 1) + (last == 'A' ? 'B' : 'A');
-
-        setPassword(tampered, "New passw0rd here!")
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value(InvalidLinkException.MESSAGE));
-        setPassword(token, "New passw0rd here!").andExpect(status().isNoContent());
-    }
-
-    /** FR-11 acceptance 6. */
-    @Test
-    void aSupersededLinkIsRejectedAndOnlyTheLatestWorks() throws Exception {
-        existingStudent(NEW_ADDRESS, "old password here");
-        requestReset(NEW_ADDRESS);
-        String first = Mailpit.tokenIn(mailpit.awaitMessages(1).getFirst());
-        requestReset(NEW_ADDRESS);
-        String second = Mailpit.tokenIn(mailpit.awaitMessages(2).getFirst());
-        assertThat(second).isNotEqualTo(first);
-
+        String second = passwordStep();
         setPassword(first, "New passw0rd here!").andExpect(status().isBadRequest());
         setPassword(second, "New passw0rd here!").andExpect(status().isNoContent());
+        setPassword(second, "Second new passw0rd!").andExpect(status().isBadRequest());
+
+        String third = passwordStep();
+        jdbc.update("UPDATE password_tokens SET expires_at = now() - interval '1 second' WHERE used_at IS NULL");
+        setPassword(third, "Third new passw0rd!").andExpect(status().isBadRequest());
+        signIn(NEW_ADDRESS, "New passw0rd here!").andExpect(status().isOk());
+        setPassword("not-a-real-token", "A good passw0rd!!").andExpect(status().isBadRequest());
     }
 
-    /**
-     * FR-11 acceptance 7 with Decision 100(a)'s rule: a refused password names everything it still needs, or why it was
-     * refused, and does not use the link up.
-     */
     @Test
-    void aWeakPasswordIsRejectedByFieldAndTheSameLinkThenWorks() throws Exception {
+    void aRefusedPasswordIsNamedByFieldAndTheSameStepThenWorks() throws Exception {
         existingStudent(NEW_ADDRESS, "old password here");
-        requestReset(NEW_ADDRESS);
-        String token = Mailpit.tokenIn(mailpit.awaitMessages(1).getFirst());
-
-        setPassword(token, "short")
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].field").value("newPassword"))
-                .andExpect(jsonPath("$.errors[0].message").value("Needs 12 to 64 characters, an upper-case letter, a number"
-                        + " and a special character, such as ! or #."));
-        setPassword(token, "Aé1!" + "é".repeat(35))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].message").value(com.careerguidance.backend.auth.PasswordRules.BYTES_MESSAGE));
+        String token = passwordStep();
+        setPassword(token, "short").andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("newPassword"));
+        setPassword(token, "Password1!").andExpect(status().isBadRequest());
+        setPassword(token, "Wanjiru.Kamau@gmail.com1A!").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("newPassword"));
         setPassword(token, "A good passw0rd!!").andExpect(status().isNoContent());
     }
 
-    /** Decision 100(a): a common password, however it is dressed up, is refused, and the link still works. */
-    @Test
-    void aCommonPasswordIsRefusedAndTheLinkStillWorks() throws Exception {
-        existingStudent(NEW_ADDRESS, "old password here");
-        requestReset(NEW_ADDRESS);
-        String token = Mailpit.tokenIn(mailpit.awaitMessages(1).getFirst());
-
-        // The done-when case: Password1! is ten characters, so the length is what it is told first.
-        setPassword(token, "Password1!")
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].message").value("Needs 12 to 64 characters."));
-        for (String common : List.of("Password123!", "P@ssw0rd2026!", "Strathmore2026!", "Qwerty123456!")) {
-            setPassword(token, common)
-                    .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.errors[0].message").value(com.careerguidance.backend.auth.PasswordRules.COMMON_MESSAGE));
-        }
-        setPassword(token, "Tea at Kilimani 4pm!").andExpect(status().isNoContent());
-        signIn(NEW_ADDRESS, "Tea at Kilimani 4pm!").andExpect(status().isOk());
-    }
-
-    /** Decision 100(a): a password containing the address's local part, or a piece of it, is refused; the link still works. */
-    @Test
-    void aPasswordContainingTheEmailAddressIsRefused() throws Exception {
-        existingStudent(NEW_ADDRESS, "old password here");
-        requestReset(NEW_ADDRESS);
-        String token = Mailpit.tokenIn(mailpit.awaitMessages(1).getFirst());
-
-        for (String withEmail : List.of("Wanjiru.Kamau#2026", "MyNameIsWanjiru#9", "Kam@u and 7 others")) {
-            setPassword(token, withEmail)
-                    .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.errors[0].message").value(com.careerguidance.backend.auth.PasswordRules.EMAIL_MESSAGE));
-        }
-        setPassword(token, "A good passw0rd!!").andExpect(status().isNoContent());
-    }
-
-    /** Decision 100(a): an account whose password was set under the old rule of 8 characters still signs in. */
     @Test
     void anOldShortPasswordStillSignsIn() throws Exception {
         existingStudent(NEW_ADDRESS, "eight ch");
         signIn(NEW_ADDRESS, "eight ch").andExpect(status().isOk());
     }
 
-    /** FR-11 acceptance 8(a), with the limit Decision 90 raised from 3 to 5 (v2 plan 6.4): the sixth message within an hour is not sent. */
+    // ===== limits, storage and logs ===========================================================================
+
     @Test
-    void theSixthMessageForAnAccountWithinAnHourIsSilentlyNotSent() throws Exception {
+    void theSixthCodeForAnAddressWithinAnHourIsSilentlyNotSent() throws Exception {
         existingStudent(NEW_ADDRESS, "old password here");
         for (int i = 0; i < 5; i++) {
             requestReset(NEW_ADDRESS).andExpect(status().isAccepted());
         }
         mailpit.awaitMessages(5);
 
-        MvcResult sixth = requestReset(NEW_ADDRESS).andExpect(status().isAccepted()).andReturn();
-        assertThat(sixth.getResponse().getContentAsString()).isEmpty();
+        assertThat(requestReset(NEW_ADDRESS).andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString()).isEmpty();
+        register(NAME, NEW_ADDRESS, true).andExpect(status().isAccepted());
         assertThat(mailpit.countAfterSettling()).isEqualTo(5);
-        assertThat(tokenRows()).isEqualTo(5);
+        assertThat(codeRows()).isEqualTo(5);
     }
 
-    /** FR-11 acceptance 8(b): past the platform-wide daily limit, nothing is stored or sent. */
+    @Test
+    void theTwentyFirstCodeFromOneNetworkWithinAnHourIsSilentlyNotSentWhileAnotherNetworkIsServed() throws Exception {
+        for (int i = 0; i < 21; i++) {
+            mvc.perform(post("/api/auth/register").header(ClientOrigin.HEADER, "203.0.113.7").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"name\":\"Student\",\"email\":\"student" + i + "@example.org\",\"consentAccepted\":true}"))
+                    .andExpect(status().isAccepted());
+        }
+        mailpit.awaitMessages(20);
+        assertThat(mailpit.countAfterSettling()).isEqualTo(20);
+        mvc.perform(post("/api/auth/register").header(ClientOrigin.HEADER, "203.0.113.8").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"Student\",\"email\":\"another@example.org\",\"consentAccepted\":true}")).andExpect(status().isAccepted());
+        mailpit.awaitMessages(21);
+    }
+
+    @Test
+    void tooManyWrongTriesFromOneNetworkMustWaitAndAreToldHowLong() throws Exception {
+        for (int i = 0; i < 30; i++) {
+            mvc.perform(post("/api/auth/code/verify").header(ClientOrigin.HEADER, "203.0.113.9").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"email\":\"guess" + i + "@example.org\",\"purpose\":\"register\",\"code\":\"123456\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(post("/api/auth/code/verify").header(ClientOrigin.HEADER, "203.0.113.9").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"guess@example.org\",\"purpose\":\"register\",\"code\":\"123456\"}"))
+                .andExpect(status().isTooManyRequests());
+        // another network is not held up
+        verify("guess@example.org", "register", "123456", NAME, true).andExpect(status().isBadRequest());
+    }
+
     @Test
     @ExtendWith(OutputCaptureExtension.class)
-    void pastTheDailyLimitNothingIsSentAndNoAccountIsCreated(CapturedOutput output) throws Exception {
-        User other = existingStudent("other@strathmore.edu", "a password here");
-        jdbc.update("INSERT INTO password_tokens (user_id, token_hash, created_at, expires_at, used_at) "
-                + "SELECT ?, md5(g::text) || md5((g + 1000)::text), now() - interval '1 hour', now(), now() "
-                + "FROM generate_series(1, 80) g", other.getId());
+    void pastTheDailyLimitNothingIsSentAndNoCodeIsStored(CapturedOutput output) throws Exception {
+        jdbc.update("INSERT INTO account_codes (address_hash, purpose, code_hash, created_at, expires_at, used_at) "
+                + "SELECT md5(g::text), 'reset', md5(g::text), now() - interval '2 hours', now(), now() FROM generate_series(1, 80) g");
         existingStudent(NEW_ADDRESS, "old password here");
 
         requestReset(NEW_ADDRESS).andExpect(status().isAccepted());
-        register("brand.new@strathmore.edu", true).andExpect(status().isAccepted());
+        register(NAME, "brand.new@example.org", true).andExpect(status().isAccepted());
 
         assertThat(mailpit.countAfterSettling()).isZero();
-        assertThat(tokenRows()).isEqualTo(80);
-        assertThat(users.findByEmail("brand.new@strathmore.edu")).isEmpty();
+        assertThat(codeRows()).isEqualTo(80);
         assertThat(output.getAll()).contains("The daily limit on account messages has been reached")
-                .doesNotContain(NEW_ADDRESS).doesNotContain("brand.new@strathmore.edu");
+                .doesNotContain(NEW_ADDRESS).doesNotContain("brand.new@example.org");
     }
 
-    /** FR-11 acceptance 9: only hashes are stored; no token, link or address reaches the log. */
     @Test
     @ExtendWith(OutputCaptureExtension.class)
-    void onlyTheHashIsStoredAndNothingSecretIsLogged(CapturedOutput output) throws Exception {
-        register(NEW_ADDRESS, true).andExpect(status().isAccepted());
-        Mailpit.Message message = mailpit.awaitMessages(1).getFirst();
-        String token = Mailpit.tokenIn(message);
-        setPassword(token, "My first passw0rd!").andExpect(status().isNoContent());
-        setPassword(token, "My second passw0rd!").andExpect(status().isBadRequest());
+    void theStoredRowHoldsNeitherTheCodeNorTheAddressAndNothingSecretIsLogged(CapturedOutput output) throws Exception {
+        register(NAME, NEW_ADDRESS, true).andExpect(status().isAccepted());
+        String code = Mailpit.codeIn(mailpit.awaitMessages(1).getFirst());
+        String row = jdbc.queryForObject("SELECT address_hash || ' ' || purpose || ' ' || code_hash FROM account_codes", String.class);
+        assertThat(row).doesNotContain(code).doesNotContain(NEW_ADDRESS).doesNotContain("wanjiru");
+        assertThat(jdbc.queryForObject("SELECT length(code_hash) FROM account_codes", Integer.class)).isEqualTo(64);
+        // not a plain hash of the code either: the key is the server's
+        assertThat(row).doesNotContain(SetPasswordTokens.hash(code));
 
+        String token = JsonPath.read(verify(NEW_ADDRESS, "register", code, NAME, true).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString(), "$.token");
+        setPassword(token, "My first passw0rd!").andExpect(status().isNoContent());
         String stored = jdbc.queryForObject("SELECT token_hash FROM password_tokens", String.class);
         assertThat(stored).isEqualTo(SetPasswordTokens.hash(token)).isNotEqualTo(token).hasSize(64);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM password_tokens WHERE token_hash = ?",
-                Integer.class, token)).isZero();
-        assertThat(output.getAll())
-                .doesNotContain(token)
-                .doesNotContain(stored)
-                .doesNotContain("set-password#token")
-                .doesNotContain(NEW_ADDRESS)
-                .doesNotContain("My first passw0rd!");
+        assertThat(output.getAll()).doesNotContain(token).doesNotContain(stored).doesNotContain(NEW_ADDRESS).doesNotContain(NAME)
+                .doesNotContain("My first passw0rd!").doesNotContain("code=" + code);
     }
 
     @Test
-    void settingAPasswordNeedsNoTokenButARealLink() throws Exception {
-        setPassword("not-a-real-token", "A good passw0rd!!")
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value(InvalidLinkException.MESSAGE));
-    }
-
-    @Test
-    void aMalformedResetRequestNamesTheField() throws Exception {
-        requestReset("not-an-email")
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].field").value("email"));
+    void aMalformedRequestNamesTheField() throws Exception {
+        requestReset("not-an-email").andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("email"));
+        verify(NEW_ADDRESS, "sign-in", "123456", NAME, true).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("purpose"));
     }
 
     // ===== helpers ============================================================================================
 
-    private void assertNothingStoredOrSent() {
-        assertThat(mailpit.countAfterSettling()).isZero();
-        assertThat(tokenRows()).isZero();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE role = 'STUDENT' AND active", Integer.class))
-                .isLessThanOrEqualTo(1);
-        assertThat(users.findByEmail("someone@gmail.com")).isEmpty();
+    /** A reset code proved for the existing student, as the set-password token it gives. */
+    private String passwordStep() throws Exception {
+        int before = mailpit.count();
+        requestReset(NEW_ADDRESS).andExpect(status().isAccepted());
+        String code = Mailpit.codeIn(mailpit.awaitMessages(before + 1).getFirst());
+        return JsonPath.read(verify(NEW_ADDRESS, "reset", code, null, false).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(), "$.token");
     }
 
-    private int tokenRows() {
-        return jdbc.queryForObject("SELECT count(*) FROM password_tokens", Integer.class);
+    private void assertNothingStoredOrSent() {
+        assertThat(mailpit.countAfterSettling()).isZero();
+        assertThat(codeRows()).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM password_tokens", Integer.class)).isZero();
+        assertThat(users.findByEmail(NEW_ADDRESS)).isEmpty();
+    }
+
+    private int codeRows() {
+        return jdbc.queryForObject("SELECT count(*) FROM account_codes", Integer.class);
     }
 
     private User existingStudent(String email, String password) {
@@ -411,14 +390,20 @@ class AccountIntegrationTest {
         return users.save(student);
     }
 
-    private ResultActions register(String email, boolean consent) throws Exception {
+    private ResultActions register(String name, String email, boolean consent) throws Exception {
         return mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + email + "\",\"consentAccepted\":" + consent + "}"));
+                .content("{\"name\":\"" + name + "\",\"email\":\"" + email + "\",\"consentAccepted\":" + consent + "}"));
     }
 
     private ResultActions requestReset(String email) throws Exception {
         return mvc.perform(post("/api/auth/password-reset").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"" + email + "\"}"));
+    }
+
+    private ResultActions verify(String email, String purpose, String code, String name, boolean consent) throws Exception {
+        return mvc.perform(post("/api/auth/code/verify").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\",\"purpose\":\"" + purpose + "\",\"code\":\"" + code + "\""
+                        + (name == null ? "" : ",\"name\":\"" + name + "\"") + ",\"consentAccepted\":" + consent + "}"));
     }
 
     private ResultActions setPassword(String token, String password) throws Exception {

@@ -55,7 +55,7 @@ describe('the consent statement laid out (Sprint 8E.5)', () => {
     const first = screen.getByRole('button', { name: 'First.' }).closest('div')
     expect(first).toHaveTextContent('The first, in one line.')
     expect(screen.getByRole('button', { name: 'Second.' }).closest('div')).not.toHaveTextContent(/in one line/)
-    // and today's statement has none
-    expect(CONSENT_SECTIONS.some((section) => 'summary' in section)).toBe(false)
+    // version 10 ships the approved line under every heading (Decision 135)
+    expect(CONSENT_SECTIONS.every((section) => typeof section.summary === 'string' && section.summary.length > 0)).toBe(true)
   })
 })

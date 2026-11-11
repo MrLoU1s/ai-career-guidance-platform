@@ -1,3 +1,11 @@
+// VERSION 10 (Sprint 8E.8, Decision 135; User.CONSENT_VERSION is 10): a student may sign in with Google, a new party for sign-in only,
+// from which the email address and the name are read; six-digit codes by email take the place of links; skills are kept once, in the
+// record, which can also hold a place and a project's link; a story the student keeps is marked as still to file, in the record or for
+// interviews only; and a conversation's first question and answer are read by the language model to give it a short title. Five
+// sections say so (sprint-8e-specification.md, "The consent statement, version 10"), and each section gains the one plain line under
+// its heading that Muiyuro approved on the review page (`summary`: a line of the layout, as the "In short" points are, not a sentence of
+// the statement). Every account agrees again.
+//
 // VERSION 9 (the interface redesign, Decision 132; User.CONSENT_VERSION is 9): the platform keeps a name the student gives and how they want to
 // be addressed, which are shown only inside the platform and never sent to the language model, and a photo they choose stays in their own
 // browser and is never uploaded. "What we store" says so; the places that said "Profile screen" now say "You screen" and Memory in Settings.
@@ -134,11 +142,13 @@ export const CONSENT_INTRO =
 export const CONSENT_SECTIONS = [
   {
     heading: 'What we store.',
+    summary: 'Your account, what you write and do here, and what the assistant remembers.',
     text:
-      'Your email address, and the time you accepted this statement. Your name and how you want to be addressed, if you give them: ' +
+      'Your email address, and the time you accepted this statement. If you sign in with Google, the email address and name Google gives; ' +
+      'nothing else is read from your Google account. Your name and how you want to be addressed, if you give them: ' +
       'they are shown only inside the platform and are never sent to the language model. A photo you choose is kept only in your own ' +
       'browser and is never uploaded. Your password, stored only in a form ' +
-      'that cannot be turned back into the password. The profile you write: skills, interests, course history ' +
+      'that cannot be turned back into the password. The profile you write: interests, course history ' +
       'and the route preferences you tick. Your conversations with the careers assistant, together with a ' +
       'record of which passages each answer was based on. As further parts of the platform open, your career ' +
       'recommendations, the text of CVs you submit for review with the feedback given, and your ' +
@@ -149,29 +159,34 @@ export const CONSENT_SECTIONS = [
       'experience you could use in an interview). A suggestion is kept only if you press Keep, and is not used until ' +
       'then. You can see all of this in Memory, in Settings, change or delete any of it, or switch memory off; switching ' +
       'it off deletes it. The assistant also writes a short summary of each conversation, so it can follow what you have ' +
-      'discussed and greet you when you return; the summary is kept with that conversation. If you take the interest check, the ' +
+      'discussed and greet you when you return; the summary is kept with that conversation. An experience you keep as a story is ' +
+      'marked as still to file, in your record, or for interviews only, as you choose. If you take the interest check, the ' +
       'date you took it, the kinds of interest it leaned towards, and the lines you choose to keep about the work you would ' +
       'enjoy or would rather avoid, not your answer to any question. A picture of the work you want and would rather avoid, ' +
       'and of the skills and experience you bring, read from what you save on your profile, keep from a conversation, keep ' +
       'from the interest check or mark on a career, with the words each part came from. You can see or delete all of this on ' +
       'your You screen; taking the check again replaces its result and lines. If you fill in your record: your education, work, ' +
       'projects, activities, skills and certifications as you enter them, confirm them from a CV, or add them from a conversation ' +
-      'or your coaching, with the status you give each project, and the CV versions you make from it. Your name, contact details ' +
+      'or your coaching, with the place and dates you give, a link you add to a project and the status you give each project, and ' +
+      'the CV versions you make from it. Your skills are kept once, here. Your name, contact details ' +
       'and referees are never stored: you type them when you download a CV, they are kept only in your browser, and they are sent ' +
       'only to make the file, which is not kept.',
   },
   {
     heading: 'Where it is kept.',
+    summary: 'On one server. Never in a code repository, never copied elsewhere.',
     text:
       "On one server under the researcher's control [location to be stated before the evaluation]. It is " +
       'never placed in any code or document repository and never copied anywhere else.',
   },
   {
     heading: 'Who can see it.',
+    summary: 'You and the administrator.',
     text: "You, and the platform's administrator. The services named below see only the text they are sent.",
   },
   {
     heading: 'How answers are produced.',
+    summary: 'A hosted AI model writes them. Contact details are hidden first and your name is never sent.',
     text:
       'By a language model hosted by Fireworks AI, a service outside Kenya. Your questions, your profile, the text of ' +
       'a CV you submit, what it remembers about you, your interest check result and the lines you kept, and any answer you ' +
@@ -182,14 +197,18 @@ export const CONSENT_SECTIONS = [
       'answer by default, holds data in short-lived memory for a few minutes to answer faster, and logs only counts and ' +
       'timings. This platform claims nothing beyond what they say. The assistant may also search trusted websites for ' +
       'something the checked sources do not cover; if it does, only a short search query, written without your personal ' +
-      'details, is sent to a web-search service. When you upload a CV to fill your record, its text from its first section ' +
+      'details, is sent to a web-search service. The first question of a conversation and its answer are also read by the ' +
+      'language model to give the conversation a short title. When you upload a CV to fill your record, its text from its first section ' +
       'heading onward is sent so that it can be divided into entries for you to confirm.',
   },
   {
     heading: 'What is sent outside Kenya.',
+    summary: 'Text for the AI model, and traffic through Cloudflare. Your saved data stays on the server.',
     text:
       'The text described above goes to Fireworks AI, and every page you load and every message you send passes through ' +
-      'Cloudflare, which protects the platform and carries the traffic. Both are outside Kenya. Your saved profile, ' +
+      'Cloudflare, which protects the platform and carries the traffic. Both are outside Kenya. If you choose to sign in with ' +
+      'Google, Google, also outside Kenya, learns that you signed in to this platform and confirms your email address and name to ' +
+      'it; nothing you do here is sent to Google. Your saved profile, ' +
       "conversations and account stay on the platform's own server. The Data Protection Act, 2019 allows personal data to " +
       'be sent outside Kenya only with safeguards (section 48) and with your consent (section 49). The safeguards here are ' +
       "the masking described above, that your name is never sent, and the provider's terms quoted above. By agreeing " +
@@ -198,12 +217,14 @@ export const CONSENT_SECTIONS = [
   },
   {
     heading: 'Email.',
+    summary: 'Your address goes to an email service, only to reach you about your account.',
     text:
-      'Your email address is passed to an email delivery service (Resend) only to send you links for setting ' +
-      'or resetting your password. Nothing else about you is sent to it.',
+      'Your email address is passed to an email delivery service (Resend) only to send you the codes that prove the address is ' +
+      'yours when you create your account or choose a new password, and messages about your account. Nothing else about you is sent to it.',
   },
   {
     heading: 'How it is used.',
+    summary: 'Only to guide you. Never to train a model.',
     text:
       'Only to give you career guidance. It is never used to train any model, by this platform or, on the terms ' +
       'above, by Fireworks. Only anonymised results (usability scores, technical measurements and de-identified feedback) ' +
@@ -218,6 +239,7 @@ export const CONSENT_SECTIONS = [
   },
   {
     heading: 'How long it is kept.',
+    summary: 'Until you delete it, or until the project ends.',
     text:
       "Until you withdraw, and for everyone until after the project's final defence, when it is deleted " +
       "[retention terms awaiting the supervisor's confirmation]. What the assistant remembers is kept until you delete " +
@@ -228,6 +250,7 @@ export const CONSENT_SECTIONS = [
   },
   {
     heading: 'Withdrawing.',
+    summary: 'Delete your account in Settings at any time.',
     text:
       'You may withdraw at any time by deleting your account in Settings, which you reach from your You screen; it is then deleted as described above. ' +
       'You do not need to withdraw to delete what the assistant remembers, a conversation or anything else you saved: each can ' +
@@ -248,6 +271,12 @@ export const CONSENT_SUMMARY_POINTS = [
 ]
 export const CONSENT_SUMMARY_NOTE =
   'A summary to help you read, not the statement. What you agree to is the full statement below.'
+
+// The sentence beside the box on "Create an account" (Sprint 8E.8; Decision 134): the statement is one press away, in full, in a sheet on
+// the same page. `CONSENT_LINK` is the part that is the link.
+export const CONSENT_SENTENCE_BEFORE = 'I have read '
+export const CONSENT_LINK = 'the consent statement'
+export const CONSENT_SENTENCE_AFTER = ' and agree to my data being stored and used as it describes.'
 
 export const CONSENT_CHECKBOX_LABEL =
   'I have read this statement and agree to my data being stored and used as described.'

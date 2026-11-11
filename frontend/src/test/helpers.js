@@ -25,12 +25,16 @@ export function stubFetch(...responses) {
   // The student shell asks whether the consent statement is current (Decision 90); a test that is not about it gets an agreed student.
   // The Profile screen's "The work I want" (Decision 102(c)) loads the student's picture; a test that is not about it gets an empty one.
   // Its "Stories you kept" (T-04) reads the record's stories, answered the same way.
+  // The sign-in and create-account pages ask which other ways of signing in are offered (Decision 134); a test that is not about
+  // Google gets none.
   vi.stubGlobal('fetch', (url, init = {}) =>
-    (url === '/api/memory' || url === '/api/interests' || url === '/api/interests/facets' || url === '/api/account/consent' ||
+    (url === '/api/auth/providers' || url === '/api/memory' || url === '/api/interests' || url === '/api/interests/facets' || url === '/api/account/consent' ||
       url === '/api/picture' || url === '/api/record' || url === '/api/stories' || url === '/api/account/me') &&
     (init.method ?? 'GET') === 'GET'
       ? Promise.resolve(
-          url === '/api/memory'
+          url === '/api/auth/providers'
+            ? respond(200, { google: false })
+            : url === '/api/memory'
             ? respond(200, NO_NOTES)
             : url === '/api/picture'
               ? respond(200, NO_PICTURE)
@@ -137,6 +141,8 @@ export function stubApi(given) {
     'GET /api/account/consent': reply(200, AGREED),
     // The student shell reads the student's name once (Decision 132); a test that is not about it gets a student with none.
     'GET /api/account/me': reply(200, NO_NAME),
+    // The sign-in and create-account pages ask which other ways of signing in are offered (Decision 134); none, unless a test says so
+    'GET /api/auth/providers': reply(200, { google: false }),
     'POST /api/recommendations/interests': reply(409, { status: 409, detail: NO_INTEREST_CHECK }),
     // The career picker (T-14) puts the student's recommended careers first, asked for when it first opens; a test that is not about
     // them gets a profile too thin to rank, so the picker lists every career without them.

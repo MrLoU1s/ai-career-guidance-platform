@@ -40,7 +40,8 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Configuration
 @EnableMethodSecurity
-@EnableConfigurationProperties({ AuthProperties.class, AdminProperties.class, SignInLimitProperties.class })
+@EnableConfigurationProperties({ AuthProperties.class, AdminProperties.class, SignInLimitProperties.class,
+        HttpGoogleIdentity.Properties.class })
 public class SecurityConfig {
 
     @Bean
@@ -53,7 +54,12 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register",
-                                "/api/auth/password-reset", "/api/auth/password", "/api/auth/restore").permitAll()
+                                "/api/auth/password-reset", "/api/auth/password", "/api/auth/restore",
+                                "/api/auth/code/verify", "/api/auth/google/complete").permitAll()
+                        // Decision 134: which sign-in ways are offered, and Google's start and return (the browser arrives at
+                        // both without a token; each checks its own state)
+                        .requestMatchers(HttpMethod.GET, "/api/auth/providers", "/api/auth/google/start",
+                                "/api/auth/google/callback").permitAll()
                         // The Compose health check; Caddy does not route /actuator at all.
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         // Where the servlet container forwards errors; must not itself demand a token.
@@ -113,6 +119,12 @@ public class SecurityConfig {
     @Bean
     PasswordEncoder passwordEncoder() {
         return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+    }
+
+    /** Google sign-in over Google's own endpoints (Decision 134); tests replace it, so none calls Google. */
+    @Bean
+    GoogleIdentity googleIdentity(HttpGoogleIdentity.Properties properties) {
+        return new HttpGoogleIdentity(properties);
     }
 
     @Bean

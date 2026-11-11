@@ -37,7 +37,6 @@ HTTPS_PORT=443
 CADDY_BIND=127.0.0.1
 
 APP_BASE_URL=https://careers.stream.sarl
-REGISTRATION_EMAIL_DOMAINS=strathmore.edu
 ADMIN_EMAIL=admin@stream.sarl
 
 # Resend (task 5.11). Port 587, never 465 (gotcha T32).

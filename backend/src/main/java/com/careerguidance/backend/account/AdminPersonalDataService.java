@@ -75,6 +75,9 @@ public class AdminPersonalDataService {
         }
         // Decision 89(d): the anonymous pilot rows are linked to no account, so the cascade does not reach them; a purge empties the table too
         jdbc.update("DELETE FROM interest_pilot_responses");
+        // Decision 134: a sign-up or reset code hangs from no account (it may be asked for before one exists), so the purge empties its
+        // table too; a row holds only keyed hashes, and is deleted within a day in any case
+        jdbc.update("DELETE FROM account_codes");
         log.info("Personal data for {} students was deleted.", deleted);
         return new PurgeResult(deleted);
     }

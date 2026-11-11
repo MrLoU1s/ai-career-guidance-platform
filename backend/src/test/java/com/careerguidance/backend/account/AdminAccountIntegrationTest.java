@@ -131,8 +131,8 @@ class AdminAccountIntegrationTest {
         assertThat(message.subject()).isEqualTo("An account has been created for you");
         assertThat(message.text())
                 .contains("has created an account for this address")
-                .contains("http://localhost:8081/set-password#token=")
-                .contains("The link works once and for 30 minutes.")
+                .contains("choose Forgot password? on the sign-in page")
+                .doesNotContain("http").doesNotContain("#token")
                 .doesNotContain("If you did not ask to create an account");
 
         User created = users.findByEmail(NEW_ADDRESS).orElseThrow();
@@ -142,17 +142,23 @@ class AdminAccountIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM student_profiles WHERE user_id = ?", Integer.class,
                 created.getId())).isZero();
 
-        // Before the link is followed the student cannot sign in (FR-01's generic 401).
+        // Before a password is chosen the student cannot sign in (FR-01's generic 401).
         mvc.perform(login(NEW_ADDRESS, "anything at all")).andExpect(status().isUnauthorized());
 
+        // Decision 134: the message carries no link and no code; the student asks for a code with "Forgot password?"
+        mvc.perform(post("/api/auth/password-reset").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + NEW_ADDRESS + "\"}")).andExpect(status().isAccepted());
+        String code = Mailpit.codeIn(mailpit.awaitMessages(2).getFirst());
+        String token = JsonPath.read(mvc.perform(post("/api/auth/code/verify").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + NEW_ADDRESS + "\",\"purpose\":\"reset\",\"code\":\"" + code + "\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.token");
         mvc.perform(post("/api/auth/password").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"token\":\"" + Mailpit.tokenIn(message) + "\",\"newPassword\":\"My first passw0rd!\"}"))
+                .content("{\"token\":\"" + token + "\",\"newPassword\":\"My first passw0rd!\"}"))
                 .andExpect(status().isNoContent());
         mvc.perform(login(NEW_ADDRESS, "My first passw0rd!")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("STUDENT"));
 
-        assertThat(output.getAll()).doesNotContain(NEW_ADDRESS).doesNotContain("set-password#token")
-                .doesNotContain(Mailpit.tokenIn(message));
+        assertThat(output.getAll()).doesNotContain(NEW_ADDRESS).doesNotContain(token).doesNotContain("code=" + code);
     }
 
     @Test
@@ -171,16 +177,7 @@ class AdminAccountIntegrationTest {
     }
 
     @Test
-    void anAddressOutsideTheAllowlistAMissingTickAndAMalformedAddressAreRefusedByField() throws Exception {
-        asAdmin(post("/api/admin/accounts").contentType(MediaType.APPLICATION_JSON)
-                .content(createBody("someone@gmail.com", true)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].field").value("email"))
-                .andExpect(jsonPath("$.errors[0].message").value("Registration is open to addresses at: strathmore.edu"));
-        asAdmin(post("/api/admin/accounts").contentType(MediaType.APPLICATION_JSON)
-                .content(createBody("someone@students.strathmore.edu", true)))
-                .andExpect(status().isBadRequest());
-
+    void aMissingTickAndAMalformedAddressAreRefusedByFieldAndThereIsNoAllowlistOfDomains() throws Exception {
         asAdmin(post("/api/admin/accounts").contentType(MediaType.APPLICATION_JSON)
                 .content(createBody(NEW_ADDRESS, false)))
                 .andExpect(status().isBadRequest())
@@ -199,14 +196,19 @@ class AdminAccountIntegrationTest {
         assertThat(mailpit.countAfterSettling()).isZero();
         assertThat(tokenRows()).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE role = 'STUDENT'", Integer.class)).isZero();
+
+        // Decision 134: any domain, though the test configuration still names the old allowlist
+        asAdmin(post("/api/admin/accounts").contentType(MediaType.APPLICATION_JSON)
+                .content(createBody("someone@gmail.com", true))).andExpect(status().isCreated());
     }
 
     @Test
     void pastTheDailyLimitCreateIsRefusedAndStoresNothing() throws Exception {
         User other = existingStudent(STUDENT_EMAIL, STUDENT_PASSWORD);
-        jdbc.update("INSERT INTO password_tokens (user_id, token_hash, created_at, expires_at, used_at) "
-                + "SELECT ?, md5(g::text) || md5((g + 1000)::text), now() - interval '1 hour', now(), now() "
-                + "FROM generate_series(1, 80) g", other.getId());
+        assertThat(other.getId()).isNotNull();
+        jdbc.update("DELETE FROM account_codes"); // codes other tests of this class asked for
+        jdbc.update("INSERT INTO account_codes (address_hash, purpose, code_hash, created_at, expires_at, used_at) "
+                + "SELECT md5(g::text), 'reset', md5(g::text), now() - interval '1 hour', now(), now() FROM generate_series(1, 80) g");
 
         asAdmin(post("/api/admin/accounts").contentType(MediaType.APPLICATION_JSON)
                 .content(createBody(NEW_ADDRESS, true)))
@@ -215,7 +217,7 @@ class AdminAccountIntegrationTest {
                         .value("The daily limit on account messages has been reached. Nothing was created."));
 
         assertThat(users.findByEmail(NEW_ADDRESS)).isEmpty();
-        assertThat(tokenRows()).isEqualTo(80);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM account_codes", Integer.class)).isEqualTo(80);
         assertThat(mailpit.countAfterSettling()).isZero();
     }
 
@@ -343,26 +345,30 @@ class AdminAccountIntegrationTest {
 
         // The same through public registration.
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"another.student@strathmore.edu\",\"consentAccepted\":true,"
+                .content("{\"name\":\"Another Student\",\"email\":\"another.student@strathmore.edu\",\"consentAccepted\":true,"
                         + "\"role\":\"ADMINISTRATOR\"}"))
                 .andExpect(status().isAccepted());
+        String code = Mailpit.codeIn(mailpit.awaitMessages(2).getFirst());
+        mvc.perform(post("/api/auth/code/verify").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"another.student@strathmore.edu\",\"purpose\":\"register\",\"code\":\"" + code + "\","
+                        + "\"name\":\"Another Student\",\"consentAccepted\":true,\"role\":\"ADMINISTRATOR\"}")).andExpect(status().isOk());
         assertThat(administrators()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT role FROM users WHERE email = 'another.student@strathmore.edu'",
                 String.class)).isEqualTo("STUDENT");
 
-        // The administrator's own address, when it is inside the allowlist, gets nothing from either public route.
+        // The administrator's own address gets nothing from either public route.
         jdbc.update("UPDATE users SET email = 'admin@strathmore.edu' WHERE role = 'ADMINISTRATOR'");
         mailpit.awaitMessages(2); // the created account's and the registered student's, sent after their responses
         mailpit.deleteAll();
-        int tokensBefore = tokenRows();
+        int tokensBefore = tokenRows() + jdbc.queryForObject("SELECT count(*) FROM account_codes", Integer.class);
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"admin@strathmore.edu\",\"consentAccepted\":true}"))
+                .content("{\"name\":\"Admin\",\"email\":\"admin@strathmore.edu\",\"consentAccepted\":true}"))
                 .andExpect(status().isAccepted());
         mvc.perform(post("/api/auth/password-reset").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"admin@strathmore.edu\"}"))
                 .andExpect(status().isAccepted());
         assertThat(mailpit.countAfterSettling()).isZero();
-        assertThat(tokenRows()).isEqualTo(tokensBefore);
+        assertThat(tokenRows() + jdbc.queryForObject("SELECT count(*) FROM account_codes", Integer.class)).isEqualTo(tokensBefore);
         assertThat(administrators()).isEqualTo(1);
     }
 

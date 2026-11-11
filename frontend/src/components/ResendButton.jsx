@@ -7,13 +7,18 @@ import { ErrorMessage, secondaryButtonClass } from './ui.jsx'
 export const RESEND_WAIT_SECONDS = 60
 
 /**
- * "Send again" after an emailed link was sent. It waits {@link RESEND_WAIT_SECONDS} first, counted here in the browser from the
+ * "Send again" after an emailed code was sent (a link, before Decision 134). It waits {@link RESEND_WAIT_SECONDS} first, counted here in the browser from the
  * moment of the send. The wait is the same whatever the address, so it reveals nothing about whether the address has an account
  * (FR-11 rule 1, FR-12 rule 1); the server's own limit of five an hour per account still stands behind it.
  *
  * @param onResend sends the same request again; its failure is shown as the server sent it
  */
-export function ResendButton({ onResend, waitSeconds = RESEND_WAIT_SECONDS }) {
+export function ResendButton({
+  onResend,
+  waitSeconds = RESEND_WAIT_SECONDS,
+  label = 'Send again',
+  waiting = (seconds) => `You can send it again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`,
+}) {
   const [remaining, setRemaining] = useState(waitSeconds)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -45,11 +50,11 @@ export function ResendButton({ onResend, waitSeconds = RESEND_WAIT_SECONDS }) {
         <ErrorMessage>{error}</ErrorMessage>
       </div>
       <button type="button" className={secondaryButtonClass} disabled={busy || remaining > 0} onClick={resend}>
-        {busy ? 'Sending…' : 'Send again'}
+        {busy ? 'Sending…' : label}
       </button>
       {remaining > 0 ? (
         <p className="text-text-secondary" role="timer">
-          You can send it again in {remaining} {remaining === 1 ? 'second' : 'seconds'}.
+          {waiting(remaining)}
         </p>
       ) : null}
     </div>

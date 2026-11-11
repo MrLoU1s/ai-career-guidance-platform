@@ -34,7 +34,7 @@ export const PASSWORD_SET_NOTICE = 'Your password is set. Sign in with your new 
  * altered or superseded link; the app shows it without a request only when the address carries no token
  * at all. A test pins this to InvalidLinkException.MESSAGE in the backend.
  */
-export const INVALID_LINK_MESSAGE = 'This link is invalid or has expired. Request a new one.'
+export const INVALID_LINK_MESSAGE = 'This step has expired. Ask for a new code and choose your password again.'
 
 /**
  * The token sits in the URL fragment (FR-11 rule 6), which the browser never sends to a server or puts in a

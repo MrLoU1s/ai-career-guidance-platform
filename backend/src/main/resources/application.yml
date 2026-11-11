@@ -81,6 +81,11 @@ app:
       per-origin: 30
       window: 15m
       wait-time: 60s
+  google:
+    # Decision 134: Google sign-in, for sign-in only. With either empty it is not offered. The redirect address Google holds is
+    # APP_BASE_URL + /api/auth/google/callback.
+    client-id: ${APP_GOOGLE_CLIENT_ID:}
+    client-secret: ${APP_GOOGLE_CLIENT_SECRET:}
   admin:
     # FR-01 rule 9; from ADMIN_EMAIL / ADMIN_INITIAL_PASSWORD in .env.
     email: ${APP_ADMIN_EMAIL:}
@@ -90,13 +95,21 @@ app:
     # Never derived from a request, whose Host header an attacker controls.
     base-url: ${APP_BASE_URL:}
     mail-from: ${APP_MAIL_FROM:}
-    # FR-11 rules 4 and 9 (Decision 41(f)).
-    link-lifetime: 30m
-    # v2 plan 6.4: 5 an hour (3 until Sprint 1), because the limit that was hit in testing is the platform's own rule.
-    messages-per-account-per-hour: 5
+    # Decision 134 (sprint-8e-specification.md, FR-12 rules 3 to 8): a six-digit code by email in place of every link. A code works
+    # once and for this long; an address is sent one a minute and five an hour, one network twenty an hour; five wrong tries cancel a
+    # code, and thirty wrong tries from one network in the window make it wait. The token a proved code gives for the set-password
+    # step works for password-step-lifetime. Sign-up is open to any address: REGISTRATION_EMAIL_DOMAINS is read by nothing.
+    code-lifetime: 10m
+    code-resend-wait: 60s
+    codes-per-address-per-hour: 5
+    codes-per-origin-per-hour: 20
+    code-tries: 5
+    code-tries-per-origin: 30
+    code-tries-window: 15m
+    code-tries-wait: 60s
+    password-step-lifetime: 15m
+    # every code counts toward this, which stays below the relay's daily quota
     messages-per-day: 80
-    # FR-12 rule 5: comma-separated; empty admits any domain.
-    registration-email-domains: ${APP_REGISTRATION_EMAIL_DOMAINS:}
     deletion: # FR-14 (Decision 112(a)): a student's own deletion, locked at once and deleted this long after the press
       after: 14d
       # the daily job that deletes the accounts whose date has passed, in East Africa Time

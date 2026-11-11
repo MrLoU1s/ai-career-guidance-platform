@@ -6,7 +6,7 @@ package com.careerguidance.backend.account;
  */
 public class InvalidLinkException extends RuntimeException {
 
-    public static final String MESSAGE = "This link is invalid or has expired. Request a new one.";
+    public static final String MESSAGE = "This step has expired. Ask for a new code and choose your password again.";
 
     public InvalidLinkException() {
         super(MESSAGE);

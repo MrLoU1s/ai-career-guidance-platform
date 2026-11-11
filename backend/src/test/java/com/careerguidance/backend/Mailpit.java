@@ -60,14 +60,13 @@ public class Mailpit {
         return count();
     }
 
-    /** The token from the link a message carries: {@code .../set-password#token=<token>}. */
-    public static String tokenIn(Message message) {
-        int start = message.text().indexOf("#token=");
-        if (start < 0) {
-            throw new AssertionError("no set-password link in the message");
+    /** The six-digit code a message carries, on a line of its own (Decision 134: a code, never a link). */
+    public static String codeIn(Message message) {
+        java.util.regex.Matcher code = java.util.regex.Pattern.compile("(?m)^\\s*(\\d{6})\\s*$").matcher(message.text());
+        if (!code.find()) {
+            throw new AssertionError("no six-digit code in the message");
         }
-        String rest = message.text().substring(start + "#token=".length());
-        return rest.split("\\s", 2)[0];
+        return code.group(1);
     }
 
     private String get(String path) {

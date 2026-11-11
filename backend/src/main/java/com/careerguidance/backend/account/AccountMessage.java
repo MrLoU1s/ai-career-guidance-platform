@@ -1,10 +1,12 @@
 package com.careerguidance.backend.account;
 
 /**
- * One message to send once the transaction that created its link has committed. It carries a working
- * link and an address, so {@link #toString()} is redacted: nothing that logs an event can leak either.
+ * One message to send once the transaction that issued its code has committed (Decision 134: a six-digit code, never a link). It
+ * carries a working code and an address, so {@link #toString()} is redacted: nothing that logs an event can leak either.
+ *
+ * @param code the code to type back, or null for a message that carries none (an administrator-created account)
  */
-record AccountMessage(Kind kind, String to, String link) {
+record AccountMessage(Kind kind, String to, String code) {
 
     enum Kind {
         /** FR-12 rule 2: a new address. */
@@ -19,6 +21,6 @@ record AccountMessage(Kind kind, String to, String link) {
 
     @Override
     public String toString() {
-        return "AccountMessage[kind=" + kind + ", to=<redacted>, link=<redacted>]";
+        return "AccountMessage[kind=" + kind + ", to=<redacted>, code=<redacted>]";
     }
 }

@@ -105,6 +105,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /** FR-11 / FR-12: one message for every unusable set-password link. */
+    /** One answer for every code that does not prove its address (Decision 134; FR-12 rule 5). */
+    @ExceptionHandler(com.careerguidance.backend.account.InvalidCodeException.class)
+    ProblemDetail handleInvalidCode(com.careerguidance.backend.account.InvalidCodeException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, com.careerguidance.backend.account.InvalidCodeException.MESSAGE);
+    }
+
     @ExceptionHandler(InvalidLinkException.class)
     ProblemDetail handleInvalidLink(InvalidLinkException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, InvalidLinkException.MESSAGE);

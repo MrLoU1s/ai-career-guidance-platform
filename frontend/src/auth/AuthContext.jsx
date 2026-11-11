@@ -62,6 +62,18 @@ export function AuthProvider({ children }) {
   // FR-01 rule 8: signing out is the client discarding its token; there is no server call. An optional
   // { notice } is shown on the sign-in page (for example after a password is set, FR-11 rule 11). It is read
   // defensively because a button's onClick hands its event object as the first argument.
+  /** A session the server has already given (a Google sign-in, Decision 134): kept for this visit, not beyond it. */
+  const adopt = useCallback((response, email) => {
+    const next = { accessToken: response.accessToken, expiresAt: response.expiresAt, role: response.role }
+    if (email) {
+      claimDrafts(email)
+    }
+    saveSession(next, false)
+    setNotice(null)
+    setSession(next)
+    return next
+  }, [])
+
   const signOut = useCallback((options) => {
     clearSession()
     // what was typed and not sent goes with the student who typed it (T-21), and so does the address they were on
@@ -88,8 +100,8 @@ export function AuthProvider({ children }) {
   }, [session])
 
   const value = useMemo(
-    () => ({ session, notice, signIn, restore, signOut, returnAfterSignIn }),
-    [session, notice, signIn, restore, signOut, returnAfterSignIn],
+    () => ({ session, notice, signIn, restore, adopt, signOut, returnAfterSignIn }),
+    [session, notice, signIn, restore, adopt, signOut, returnAfterSignIn],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

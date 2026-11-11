@@ -72,10 +72,6 @@ public class AdminAccountService {
     @Transactional
     public AccountView create(String email) {
         String address = User.normaliseEmail(email);
-        if (!properties.admitsForRegistration(address)) {
-            throw new FieldRejectedException("email", "Registration is open to addresses at: "
-                    + String.join(", ", properties.registrationEmailDomains()));
-        }
         if (users.findByEmail(address).isPresent()) {
             throw AdminRefusedException.addressInUse();
         }
@@ -84,7 +80,8 @@ public class AdminAccountService {
             throw AdminRefusedException.dailyLimitReached();
         }
         User student = users.save(User.newStudent(address, now));
-        accountService.issueAndQueue(student, AccountMessage.Kind.ADMIN_CREATED, now);
+        // Decision 134: no link and no code in this message; the student asks for a code with "Forgot password?"
+        accountService.announce(student);
         return AccountView.of(student);
     }
 

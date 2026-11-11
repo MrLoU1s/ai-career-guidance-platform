@@ -95,7 +95,7 @@ place (never displayed). Four lines are left empty and are pasted by hand, strai
 | `CLOUDFLARE_TUNNEL_TOKEN=` | Cloudflare, Networking, Tunnels, `careerguidance`, Overview, "Add a replica": the long string starting `eyJ` in the command shown |
 | `SMTP_PASSWORD=` | A new Resend API key with "Sending access" for `send.stream.sarl` (the old key is on the stopped instance, and Resend shows a key only once). Delete the old key in Resend once mail works |
 | `ADMIN_INITIAL_PASSWORD=` | The password rule (Decision 100(a)): 12 to 64 characters with a lower-case and an upper-case letter, a number and a special character, not a common password and not containing the part of `ADMIN_EMAIL` before the @; the backend refuses to start and says what is missing otherwise. For the first administrator. **Remove the line after the first start** (below) |
-| `GOOGLE_CLIENT_ID=` and `GOOGLE_CLIENT_SECRET=` | Google Auth Platform, Clients, "TunzaCV": the client ID (not secret, ends `.apps.googleusercontent.com`) and the client secret (shown in the client's page; Google lets you view it later, and you can add a new one and delete the old if it is ever shown elsewhere). Added for Sprint 8E.8; the backend reads them from that sprint. Both are set with `server-secret.sh` like the four above |
+| `GOOGLE_CLIENT_ID=` and `GOOGLE_CLIENT_SECRET=` | Google Auth Platform, Clients, "TunzaCV": the client ID (not secret, ends `.apps.googleusercontent.com`) and the client secret (shown in the client's page; Google lets you view it later, and you can add a new one and delete the old if it is ever shown elsewhere). Added for Sprint 8E.8 (Decision 134), which reads them. Both are set with `server-secret.sh` like the four above |
 
 `bash scripts/server-secret.sh NAME` sets one of them from a hidden prompt (`ssh -t -i "/c/Users/Muiyuro/Downloads/ssh-key-2026-09-20.key" opc@132.145.67.147 'cd /opt/careerguidance && bash scripts/server-secret.sh NAME'`), or by hand: the same `ssh`, then `cd /opt/careerguidance && nano .env`; paste with
 Shift+Insert, save with Ctrl+O then Enter, leave with Ctrl+X. Never paste a key or token into a chat. If one is ever shown
@@ -220,22 +220,37 @@ there means a shorter setting, with the consent statement's sentence changed in 
 
 ## Registration and password-recovery mail (Sprint 1a)
 
-Two more variables (FR-11, FR-12). The backend **will not start** without
+One more variable (FR-11, FR-12). The backend **will not start** without
 `APP_BASE_URL` or `MAIL_FROM`.
 
 ```
 echo "APP_BASE_URL=https://careers.stream.sarl" >> .env
-echo "REGISTRATION_EMAIL_DOMAINS=strathmore.edu" >> .env
 ```
 
-- **`APP_BASE_URL`** is where every emailed link points. It is fixed here on
-  purpose: links are never built from a request's `Host` header, which anyone can
-  forge. Locally it is `http://localhost:<HTTP_PORT>`.
-- **`REGISTRATION_EMAIL_DOMAINS`** limits who can register (comma-separated,
-  exact domains). Leave it empty only if registration should be open to anyone.
-- At most 5 messages per account per hour (3 until version 2) and 80 a day in total, below Resend's
+- **`APP_BASE_URL`** is the platform's public address. It is fixed here on
+  purpose: nothing is built from a request's `Host` header, which anyone can
+  forge, and behind the tunnel the request is plain http. Google returns a sign-in to
+  `APP_BASE_URL` + `/api/auth/google/callback`, which must match the redirect URI the Google
+  client holds character for character (no trailing slash). Locally it is `http://localhost:<HTTP_PORT>`.
+- **`REGISTRATION_EMAIL_DOMAINS` is retired (Sprint 8E.8, Decision 134).** Sign-up is open to any email
+  address. Nothing reads the variable any more: it is gone from Compose, `.env.example` and
+  `scripts/server-env.sh`, and the line `REGISTRATION_EMAIL_DOMAINS=strathmore.edu` still in the
+  server's `.env` is ignored. Delete it there when convenient (`sed -i '/^REGISTRATION_EMAIL_DOMAINS=/d' .env`);
+  leaving it does nothing.
+- **Codes, not links (Decision 134).** Creating an account and choosing a new password each send a six-digit code that works
+  once and for 10 minutes, stored only as a keyed hash. The limits are settings in `application.yml` (`app.account`), not
+  variables: one code a minute and 5 an hour for an address, 20 an hour from one network, 5 wrong tries cancel a code, 30 wrong
+  tries from one network in 15 minutes make it wait a minute, and 80 codes a day in total, below Resend's
   100-a-day free tier. Hitting the daily cap is logged, without any address. After a send, the screen makes the student wait 60
-  seconds before "Send again" works. The wait is counted in the browser, so it reveals nothing about whether the address exists.
+  seconds before "Send a new code" works. The wait is counted in the browser too, so it reveals nothing about whether the address exists.
+- **Google sign-in (Decision 134).** Offered only when both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set; with either
+  empty the button is not shown and `/api/auth/google/start` answers 404. The Google client ("TunzaCV", Google Auth Platform,
+  Clients) must hold the Authorised JavaScript origin `https://careers.stream.sarl` and the redirect URI
+  `https://careers.stream.sarl/api/auth/google/callback`. Its privacy and terms links point at
+  `https://careers.stream.sarl/create-account`, which shows the full consent statement without signing in; if that address ever
+  changes, change it in Google too. To prove it after a deploy: `curl -s https://careers.stream.sarl/api/auth/providers` says
+  `{"google":true}`, and `curl -sI https://careers.stream.sarl/api/auth/google/start` is a 302 to `accounts.google.com` whose
+  `redirect_uri` is the address above.
   If a cohort of more than about 80 ever registers on one day, move to Brevo: change `SMTP_*` in `.env` and add Brevo's SPF and DKIM
   records on `send.stream.sarl` (v2 plan 6.4).
 

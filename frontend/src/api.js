@@ -165,8 +165,18 @@ function problem(status, payload) {
 // FR-01, FR-11, FR-12: the four public endpoints.
 export const signIn = (email, password, keepSignedIn) =>
   request('/auth/login', { method: 'POST', body: { email, password, keepSignedIn }, auth: false })
-export const register = (email, consentAccepted) =>
-  request('/auth/register', { method: 'POST', body: { email, consentAccepted }, auth: false })
+// Decision 134: a name, an address at any domain and the consent; a six-digit code is then sent to the address (202, always).
+export const register = (name, email, consentAccepted) =>
+  request('/auth/register', { method: 'POST', body: { name, email, consentAccepted }, auth: false })
+// The code typed back, for `register` or `reset`: { token } for the set-password step. The name and the consent are sent again for
+// `register`, because the account is created only now.
+export const verifyCode = (email, purpose, code, name = null, consentAccepted = false) =>
+  request('/auth/code/verify', { method: 'POST', body: { email, purpose, code, name, consentAccepted }, auth: false })
+// Which other ways of signing in are offered: { google: true|false }
+export const getSignInProviders = () => request('/auth/providers', { auth: false })
+// "Create my account" after a first Google sign-in: the account is made now, with the consent; answers as sign-in does.
+export const completeGoogleSignUp = (pending, consentAccepted) =>
+  request('/auth/google/complete', { method: 'POST', body: { pending, consentAccepted }, auth: false })
 export const requestPasswordReset = (email) =>
   request('/auth/password-reset', { method: 'POST', body: { email }, auth: false })
 export const setPassword = (token, newPassword) =>

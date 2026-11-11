@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
+
+import { GOOGLE_FAILED, GOOGLE_SCHEDULED, GoogleButton, readGoogleReturn, useGoogleOffered } from '../components/GoogleButton.jsx'
 
 import { useAuth } from '../auth/AuthContext.jsx'
 import {
@@ -25,9 +27,12 @@ export const restoreQuestion = (date) => `This account is due to be deleted on $
 // for every failure (FR-01 rule 7), and field messages appear under the field they name. "Forgot password?"
 // (FR-11) and "Create account" (FR-12) are the two links Figure 4.9 gains (Decision 53).
 export function SignIn() {
-  const { signIn, restore, notice, returnAfterSignIn } = useAuth()
+  const { signIn, restore, adopt, notice, returnAfterSignIn } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const offered = useGoogleOffered()
+  // what a return from Google left in the address (Decision 134): a session, or that it did not work; read once and removed
+  const [google] = useState(readGoogleReturn)
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -37,6 +42,19 @@ export function SignIn() {
   const [fieldErrors, setFieldErrors] = useState({})
   // FR-14 rule 3: the right password for an account whose own deletion is waiting; the date, until Restore or Cancel
   const [dueAt, setDueAt] = useState(null)
+
+  useEffect(() => {
+    if (google?.google === 'ok' && google.token) {
+      const session = adopt({ accessToken: google.token, expiresAt: google.expiresAt, role: google.role }, null)
+      navigate(returnAfterSignIn(session.role, location.state?.from), { replace: true })
+    } else if (google?.google === 'failed') {
+      setError(GOOGLE_FAILED)
+    } else if (google?.google === 'scheduled') {
+      setError(GOOGLE_SCHEDULED)
+    }
+    // once, for the return this page opened with
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   async function submit(event) {
     event.preventDefault()
@@ -110,6 +128,7 @@ export function SignIn() {
             </Button>
           </div>
         )}
+        <GoogleButton offered={offered} divider="or use your password" />
         <div className="flex flex-col gap-2">
           <label htmlFor="email" className="font-semibold">
             Email

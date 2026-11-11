@@ -8,9 +8,15 @@ import { App } from '../App.jsx'
 const KEY = 'careerguidance.session'
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
 
-function stubFetch(status, body) {
+/**
+ * One answer for every call but the page's own question of which other sign-in ways are offered (Decision 134), which is answered
+ * outside the mock, so a test's call numbers are those of what the student did. `google` says whether Google is offered.
+ */
+function stubFetch(status, body, google = false) {
   const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status })))
-  vi.stubGlobal('fetch', fetchMock)
+  vi.stubGlobal('fetch', (url, init) =>
+    url === '/api/auth/providers' ? Promise.resolve(new Response(JSON.stringify({ google }), { status: 200 })) : fetchMock(url, init),
+  )
   return fetchMock
 }
 
@@ -84,10 +90,56 @@ describe('sign-in (FR-01; Figure 4.9)', () => {
     expect(screen.getByRole('link', { name: 'Forgot password?' })).toHaveAttribute('href', '/forgot-password')
     expect(screen.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/create-account')
     await userEvent.click(screen.getByRole('link', { name: 'Create account' }))
-    expect(await screen.findByRole('heading', { name: 'Create an account' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('link', { name: 'Back to sign in' }))
+    expect(await screen.findByRole('heading', { name: 'Create your account' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('link', { name: 'Sign in' }))
     await userEvent.click(screen.getByRole('link', { name: 'Forgot password?' }))
     expect(await screen.findByRole('heading', { name: 'Reset your password' })).toBeInTheDocument()
+  })
+
+  it('offers "Continue with Google" only when the server says Google is offered, as a link the server starts (Decision 134)', async () => {
+    stubFetch(200, {}, true)
+    const view = render(
+      <MemoryRouter initialEntries={['/sign-in']}>
+        <App />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('link', { name: 'Continue with Google' })).toHaveAttribute('href', '/api/auth/google/start')
+    view.unmount()
+    stubFetch(200, {}, false)
+    render(
+      <MemoryRouter initialEntries={['/sign-in']}>
+        <App />
+      </MemoryRouter>,
+    )
+    await screen.findByRole('heading', { name: 'Sign in' })
+    expect(screen.queryByRole('link', { name: 'Continue with Google' })).not.toBeInTheDocument()
+  })
+
+  it('takes the session a return from Google left in the address, removes it from the address, and lands on the assistant', async () => {
+    stubFetch(200, [])
+    window.history.replaceState(null, '', `/sign-in#google=ok&token=g1&expiresAt=${encodeURIComponent(future)}&role=STUDENT`)
+    render(
+      <MemoryRouter initialEntries={['/sign-in']}>
+        <App />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('heading', { level: 1, name: 'Assistant' })).toBeInTheDocument()
+    expect(JSON.parse(window.sessionStorage.getItem(KEY)).accessToken).toBe('g1')
+    expect(window.localStorage.getItem(KEY)).toBeNull()
+    expect(window.location.hash).toBe('')
+  })
+
+  it('says only that Google sign-in did not work when it did not, with no reason', async () => {
+    stubFetch(200, {})
+    window.history.replaceState(null, '', '/sign-in#google=failed')
+    render(
+      <MemoryRouter initialEntries={['/sign-in']}>
+        <App />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('Google sign-in did not work. Try again, or use your email address.')
+    expect(window.location.hash).toBe('')
+    expect(window.localStorage.length + window.sessionStorage.length).toBe(0)
   })
 
   it('shows a field message under the field it names', async () => {

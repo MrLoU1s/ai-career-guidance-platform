@@ -40,6 +40,11 @@ class PersonalDataSchemaTest {
             // itself (AdminPersonalDataService.purgeStudents), which InterestPilotIntegrationTest proves; deleting one student cannot,
             // because no row says whose it is, and the consent box says so.
             "interest_pilot_responses",
+            // The six-digit codes of sign-up and password recovery (Decision 134, V31). A code is asked for before its account may exist,
+            // so a row cannot hang from users; it therefore names nobody: a keyed hash of the address, a keyed hash of the code, the
+            // purpose and the times, readable only with the server's key. Rows go within a day, and FR-10's purge empties the table
+            // (AdminPersonalDataService.purgeStudents). AccountIntegrationTest proves a row holds neither the address nor the code.
+            "account_codes",
             // The gap log (item X3): daily counts of questions the knowledge base did not cover and answers marked "not helpful", by topic
             // and knowledge-base version, with no user and no student text, so nothing in it can lead to a person and a deletion has
             // nothing to remove. FeedbackIntegrationTest proves it names no one.
