@@ -28,10 +28,17 @@ describe('the page header (redesign, phase 1)', () => {
     expect(screen.getByRole('img', { name: '2 of 6' })).toBeInTheDocument()
   })
 
-  it('the root variant has the large title, no Back, and a way to the You screen', () => {
-    draw({ variant: 'root', title: 'Careers', profileTo: '/you' })
+  it('the root variant has the title, no Back, and the mark at the end, which opens the Assistant (and no second way to You)', () => {
+    draw({ variant: 'root', title: 'Careers' })
     expect(screen.queryByRole('link', { name: /Back/ })).toBeNull()
-    expect(screen.getByRole('link', { name: 'You' })).toHaveAttribute('href', '/you')
+    expect(screen.getByRole('link', { name: 'TunzaCV: go to the assistant' })).toHaveAttribute('href', '/assistant')
+    expect(screen.queryByRole('link', { name: 'You' })).toBeNull()
+  })
+
+  it('every variant ends in the mark, after the own actions of its screen', () => {
+    draw({ variant: 'pushed', title: 'Settings', back: { to: '/you', label: 'Back to You' } })
+    const links = screen.getAllByRole('link')
+    expect(links[links.length - 1]).toHaveAccessibleName('TunzaCV: go to the assistant')
   })
 
   it('every screen but the five areas and the assistant is pushed, and has a Back', () => {

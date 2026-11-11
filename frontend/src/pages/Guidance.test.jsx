@@ -527,7 +527,7 @@ describe('leaving and coming back while an answer is on its way', () => {
 
     // Away to the Profile screen and back to a new conversation: the other question is still being answered.
     const tabs = within(screen.getByRole('navigation', { name: 'Main' }))
-    await userEvent.click(tabs.getByRole('link', { name: 'You' }))
+    await userEvent.click(tabs.getAllByRole('link', { name: 'You' })[0])
     await screen.findByRole('heading', { level: 1, name: 'You' })
     await userEvent.click(tabs.getByRole('link', { name: 'Assistant' }))
     expect(await screen.findByText(OTHER_CONVERSATION)).toBeInTheDocument()

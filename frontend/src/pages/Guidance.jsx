@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowDown, Menu, MessageCircle, SquarePen } from 'lucide-react'
+import { ArrowDown, Menu, MessageCircle, MessageSquarePlus } from 'lucide-react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 
 import {
@@ -601,7 +601,7 @@ export function Guidance() {
           <h1 title={title} className="min-w-0 grow truncate px-2 text-bar-title font-semibold">
             {title}
           </h1>
-          <IconLink to="/assistant" label={NEW_CONVERSATION} icon={SquarePen} />
+          <IconLink to="/assistant" label={NEW_CONVERSATION} icon={MessageSquarePlus} />
           {view === 'ready' && conversationId !== null && (
             <OverflowMenu
               label={CONVERSATION_MORE}

@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react'
-import { Search, SquarePen } from 'lucide-react'
+import { MessageSquarePlus, Search } from 'lucide-react'
 import { Link } from 'react-router'
 
 import {
@@ -108,7 +108,7 @@ export function ConversationHistory({ list, activeId, heading = true, headingId,
         }}
         className="flex min-h-11 items-center gap-3 rounded-control bg-grouped px-3 py-2 font-semibold transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0"
       >
-        <SquarePen aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0" />
+        <MessageSquarePlus aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0" />
         {NEW_CONVERSATION}
       </Link>
       {heading && (

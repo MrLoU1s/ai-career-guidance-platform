@@ -281,6 +281,17 @@
   }
 }
 
+/* The selected tab (Sprint 8E.1; second-redesign-plan.md): only its icon changes, in the action colour with a heavier line (set on the icon)
+   and a soft glow of that colour. No pill behind the button. The state never rests on colour alone: the label goes to full strength, and in
+   High contrast it is underlined as well. */
+.tab-glow {
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--color-action) 60%, transparent));
+}
+:root[data-palette='contrast'] .tab-current .tab-label {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* The time left to undo a small deletion (components/UndoNotice.jsx; §26): a ring that empties over the five seconds. Under reduced motion it
    stands half full and the words carry the state; the notice itself says "Undo" to assistive technology, not a number. */
 @keyframes undo-drain {

@@ -58,7 +58,7 @@ describe('reaching Settings', () => {
     open()
     expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to You' })).toHaveAttribute('href', '/you')
-    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'You' })).toHaveAttribute('aria-current', 'true')
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link', { name: 'You' })[0]).toHaveAttribute('aria-current', 'true')
     expect(document.title).toBe('Settings · TunzaCV')
   })
 })

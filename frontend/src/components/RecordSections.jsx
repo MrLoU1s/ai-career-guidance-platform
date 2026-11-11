@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Award, Box, Briefcase, ChevronDown, GraduationCap, HeartHandshake, Plus, X, Zap } from 'lucide-react'
+import { Award, Box, Building2, ChevronDown, GraduationCap, Plus, Users, X, Zap } from 'lucide-react'
 
 import * as T from '../recordText.js'
 import { PenIcon } from './AnimatedIcons.jsx'
@@ -13,9 +13,9 @@ import { IconButton } from './controls.jsx'
 /** The order a CV reads, and each kind's icon: five shapes on one grid, so the icon and the words together say which is which. */
 export const KIND_ICONS = {
   education: GraduationCap,
-  work: Briefcase,
+  work: Building2,
   project: Box,
-  activity: HeartHandshake,
+  activity: Users,
   certification: Award,
   skill: Zap,
 }

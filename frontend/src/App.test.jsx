@@ -155,7 +155,8 @@ describe('the navigation (T-01; design-system.md §5 and §19)', () => {
     await assistantHeading()
     const nav = screen.getByRole('navigation', { name: 'Main' })
     const links = within(nav).getAllByRole('link')
-    // the first link is the product's name, which heads the sidebar and goes home; the last is Settings, at the sidebar's foot (§24)
+    // the first link is the product's name, which heads the sidebar and goes home; then the five tabs (the last is the student); at the
+    // sidebar's foot from 1024 px the student again, with Settings beside (Sprint 8E.1: CSS hides the one that does not apply)
     expect(links.slice(1, 6).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Assistant', '/assistant'],
       ['Careers', '/careers'],
@@ -163,8 +164,9 @@ describe('the navigation (T-01; design-system.md §5 and §19)', () => {
       ['Interview', '/interview'],
       ['You', '/you'],
     ])
-    expect(links).toHaveLength(7)
-    expect([links[6].textContent, links[6].getAttribute('href')]).toEqual(['Settings', '/settings'])
+    expect(links).toHaveLength(8)
+    expect([links[6].textContent, links[6].getAttribute('href')]).toEqual(['You', '/you'])
+    expect([links[7].getAttribute('aria-label'), links[7].getAttribute('href')]).toEqual(['Settings', '/settings'])
     expect(nav.textContent).not.toContain('Not available yet')
     expect(nav.querySelector('[aria-disabled="true"]')).toBeNull()
     // Sign out and the Dashboard are not in it

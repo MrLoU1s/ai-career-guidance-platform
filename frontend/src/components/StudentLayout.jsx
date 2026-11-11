@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Settings } from 'lucide-react'
+import { Settings as SettingsIcon } from 'lucide-react'
 import { Link, Outlet, useLocation } from 'react-router'
 
 import { useAttention } from '../attention.js'
-import { loadIdentity } from '../identity.js'
+import { ADDRESS_NONE, loadIdentity, useIdentity } from '../identity.js'
 import { platformAnswered } from '../platformStatus.js'
 import { useScrollRestoration } from '../scroll.js'
 import { BackgroundWork } from './BackgroundWork.jsx'
 import { ConsentGate } from './ConsentGate.jsx'
+import { IconLink } from './controls.jsx'
 import { ErrorBoundary } from './ErrorBoundary.jsx'
 import { LogoMark, Wordmark } from './LogoMark.jsx'
 import { PageHeader } from './PageHeader.jsx'
@@ -49,6 +50,13 @@ function focusHeading(nav) {
   }
 }
 
+/** What the You tab says: the student's first name, cut with an ellipsis and never wrapped, or "You" when there is no name or none is to be used. */
+function useTabName() {
+  const { name, addressAs } = useIdentity()
+  const first = (name ?? '').trim().split(/\s+/)[0]
+  return first && addressAs !== ADDRESS_NONE ? first : 'You'
+}
+
 /**
  * The student's shell (T-01, T-02, T-04, T-17; design-system.md §5 and §19). One navigation of five areas, drawn as a bar at the foot of
  * a phone and as a sidebar from 1024 px; a top bar of 44 px that carries the back arrow of a sub-screen and the screen's name, or, for
@@ -66,6 +74,7 @@ export function StudentLayout() {
   const [progress, setProgress] = useState(null)
   const nav = useRef(null)
   const first = useRef(true)
+  const tabName = useTabName()
 
   // A new screen opens at its top and Back returns to where the student was (T-22); the assistant places its own view (design-system.md §8.4)
   useScrollRestoration(!page.pinned)
@@ -137,7 +146,9 @@ export function StudentLayout() {
   const variant = root ? 'root' : progress ? 'live' : 'pushed'
   const barHasContent = claims > 0 || !page.pinned
   const backTo = page.back === 'history' ? page.backTo : page.back
-  const back = !root && page.back !== undefined ? { to: backTo, history: page.back === 'history', label: `Back to ${titleOf(backTo)}` } : null
+  // the student's own area: the You screens, but not Settings, which has its own gear
+  const inYou = page.area === PROFILE && page.path !== SETTINGS && !page.path.startsWith(`${SETTINGS}/`)
+  const back = !root && page.back !== undefined ? { to: backTo, label: `Back to ${titleOf(backTo)}` } : null
 
   return (
     <ConsentGate>
@@ -174,42 +185,56 @@ export function StudentLayout() {
                 const current = page.area === tab.path
                 const Icon = tab.icon
                 return (
-                  <li key={tab.path} className="min-w-0 flex-1 lg:flex-none">
+                  <li key={tab.path} className={`min-w-0 flex-1 lg:flex-none ${tab.avatar ? 'lg:hidden' : ''}`}>
                     <Link
                       to={tab.path}
                       aria-current={exact ? 'page' : current ? 'true' : undefined}
                       className={
-                        'flex min-h-bar flex-col items-center justify-center gap-1 rounded-control px-1 py-1 text-bar font-semibold ' +
-                        'break-normal hyphens-none transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0 ' +
+                        'flex min-h-bar flex-col items-center justify-center gap-1 rounded-control px-1 py-1 text-bar ' +
+                        'transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0 ' +
                         'lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-4 lg:py-2 lg:text-body ' +
-                        (current ? 'text-action' : 'text-text-secondary lg:text-text')
+                        (current ? 'tab-current font-semibold text-text lg:bg-grouped' : 'font-semibold text-text-secondary lg:text-text')
                       }
                     >
+                      {/* only the icon changes on the selected tab: the action colour, a heavier line and a soft glow; the label goes to full strength */}
                       {tab.avatar ? (
                         <UserAvatar size="sm" ring={current} className="lg:size-[1.25em]" />
                       ) : (
-                        <Icon aria-hidden="true" strokeWidth={1.75} className="size-bar-icon shrink-0 lg:size-[1.25em]" />
+                        <Icon
+                          aria-hidden="true"
+                          strokeWidth={current ? 2.25 : 1.75}
+                          className={`size-bar-icon shrink-0 lg:size-[1.25em] ${current ? 'tab-glow text-action' : ''}`}
+                        />
                       )}
-                      {tab.label}
+                      <span className="tab-label min-w-0 max-w-full truncate">{tab.avatar ? tabName : tab.label}</span>
                     </Link>
                   </li>
                 )
               })}
             </ul>
-            {/* Settings, at the sidebar's foot from 1024 px (design-system.md §24): the gear is what a student looks for, and a phone reaches it
-                from the Profile, since a tab bar holds five areas and no more */}
-            <div className="hidden lg:mt-auto lg:block lg:border-t lg:border-separator lg:pt-2">
+            {/* the history of the tab the student is in, beneath the navigation from 1024 px (Sprint 8E.2) */}
+            <div id="sidebar-history" className="hidden min-h-0 grow flex-col overflow-y-auto empty:hidden lg:flex" />
+            {/* the student, with Settings beside, at the sidebar's foot from 1024 px (Sprint 8E.1; design-system.md §24). A phone reaches the
+                student by the last tab and Settings from the You screen's bar. */}
+            <div className="hidden items-center gap-1 lg:mt-auto lg:flex lg:border-t lg:border-separator lg:pt-2">
               <Link
-                to={SETTINGS}
-                aria-current={location.pathname === SETTINGS ? 'page' : undefined}
+                to={PROFILE}
+                aria-current={inYou ? (location.pathname === PROFILE ? 'page' : 'true') : undefined}
                 className={
-                  'flex min-h-11 items-center gap-3 rounded-control px-4 py-2 transition-colors duration-(--duration-fast) ease-standard ' +
-                  `active:bg-fill active:duration-0 ${location.pathname === SETTINGS ? 'font-semibold text-action' : 'text-text'}`
+                  'flex min-h-11 min-w-0 grow items-center gap-3 rounded-control px-3 py-2 text-text transition-colors ' +
+                  `duration-(--duration-fast) ease-standard active:bg-fill active:duration-0 ${inYou ? 'tab-current font-semibold' : ''}`
                 }
               >
-                <Settings aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0" />
-                Settings
+                <UserAvatar size="sm" ring={inYou} />
+                <span className="tab-label min-w-0 truncate">{tabName}</span>
               </Link>
+              <IconLink
+                to={SETTINGS}
+                label="Settings"
+                icon={SettingsIcon}
+                aria-current={location.pathname === SETTINGS ? 'page' : undefined}
+                className={location.pathname === SETTINGS ? 'text-action' : ''}
+              />
             </div>
           </nav>
           <div className="flex min-w-0 grow flex-col">
@@ -224,7 +249,6 @@ export function StudentLayout() {
                 back={back}
                 showDefault={claims === 0}
                 settingsTo={page.path === PROFILE ? SETTINGS : null}
-                profileTo={page.path === PROFILE ? null : PROFILE}
                 slotRef={setSlot}
               />
             </header>

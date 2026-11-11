@@ -1,4 +1,4 @@
-import { CircleUser, Compass, FileText, Handshake, MessageCircle } from 'lucide-react'
+import { BriefcaseBusiness, CircleUser, FileText, Handshake, MessageCircle } from 'lucide-react'
 import { matchPath } from 'react-router'
 
 // The student's addresses and what the shell knows about each (Sprint 8C.4, layer 5; ui-redesign-triage.md §4 choice 1; design-system.md
@@ -7,11 +7,14 @@ import { matchPath } from 'react-router'
 /** The five areas, in the tab bar's and the sidebar's order (T-01; design-system.md §6 gives the icons). */
 export const TABS = [
   { label: 'Assistant', path: '/assistant', icon: MessageCircle },
-  { label: 'Careers', path: '/careers', icon: Compass },
+  { label: 'Careers', path: '/careers', icon: BriefcaseBusiness },
   { label: 'CV', path: '/cv', icon: FileText },
   { label: 'Interview', path: '/interview', icon: Handshake },
   { label: 'You', path: '/you', icon: CircleUser, avatar: true },
 ]
+
+/** The four areas the sidebar lists; the fifth tab, the student, is the sidebar's foot (Sprint 8E.1; second-redesign-plan.md). */
+export const AREAS = TABS.filter((tab) => !tab.avatar)
 
 export const ASSISTANT = '/assistant'
 export const CAREERS = '/careers'
