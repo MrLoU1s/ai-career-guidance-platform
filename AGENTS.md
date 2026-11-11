@@ -79,10 +79,12 @@ unless a requirement covers it.
 | Database | PostgreSQL 18 + pgvector, Flyway migrations |
 | Edge | Cloudflare (DDoS, TLS, cache), reached through a Cloudflare Tunnel; Caddy is the origin's router and file server |
 | Mail | Mailpit in development, Resend in deployment |
+| Sign-in | The platform's own passwords and emailed six-digit codes; Google sign-in (Decision 134) as a named party **for sign-in only**: the server asks Google for `openid email profile`, reads the email and the name, and sends Google nothing about the student |
 
 **Explicitly out of scope:** fine-tuning, multi-agent orchestration, WebSocket,
 and any cloud LLM call other than Fireworks AI (Decision 90, which lifted the
-earlier exclusion for that provider only). Redis is not added; Decision 64(e)
+earlier exclusion for that provider only). Google is used to sign a student in and for
+nothing else (Decision 134): no Google model, storage or analytics. Redis is not added; Decision 64(e)
 says when to revisit it (a backend of more than one instance). **Token streaming over
 Server-Sent Events is in scope** (Decision 64, superseding Decision 2 and
 NFR-10): plain HTTP through the same origin and Caddy. It is one assistant whose
