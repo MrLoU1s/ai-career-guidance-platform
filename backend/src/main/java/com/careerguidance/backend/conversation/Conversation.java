@@ -116,6 +116,14 @@ public class Conversation {
     }
 
     /** The conversation's own name; null gives back the title computed from its first question. */
+    /** The short title the model wrote after the first answer (Decision 139), or null; shown only when the student gave none. */
+    @Column(name = "auto_title", length = 60)
+    private String autoTitle;
+
+    public String getAutoTitle() {
+        return autoTitle;
+    }
+
     public void rename(String newTitle) {
         this.title = newTitle;
     }

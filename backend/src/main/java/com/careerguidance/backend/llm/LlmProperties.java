@@ -21,10 +21,33 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record LlmProperties(String baseUrl, String apiKey, Models models, Efforts reasoningEffort, Duration connectTimeout,
         Duration chatTimeout, Duration coachingTimeout, Budget budget) {
 
-    public record Models(String chat, String coaching, String interview, String background, String interest, String recommend) {
+    /** @param title the model that titles a conversation (Decision 139); when not set, the background jobs' model */
+    public record Models(String chat, String coaching, String interview, String background, String interest, String recommend,
+            String title) {
+
+        public Models(String chat, String coaching, String interview, String background, String interest, String recommend) {
+            this(chat, coaching, interview, background, interest, recommend, null);
+        }
+
+        // two constructors: this is the one the settings are bound through
+        @org.springframework.boot.context.properties.bind.ConstructorBinding
+        public Models {
+            title = title == null || title.isBlank() ? background : title;
+        }
     }
 
-    public record Efforts(String chat, String coaching, String interview, String background, String interest, String recommend) {
+    public record Efforts(String chat, String coaching, String interview, String background, String interest, String recommend,
+            String title) {
+
+        public Efforts(String chat, String coaching, String interview, String background, String interest, String recommend) {
+            this(chat, coaching, interview, background, interest, recommend, null);
+        }
+
+        // two constructors: this is the one the settings are bound through
+        @org.springframework.boot.context.properties.bind.ConstructorBinding
+        public Efforts {
+            title = title == null || title.isBlank() ? background : title;
+        }
     }
 
     /**
@@ -48,6 +71,7 @@ public record LlmProperties(String baseUrl, String apiKey, Models models, Effort
                 case BACKGROUND -> models.background();
                 case INTEREST -> models.interest();
                 case RECOMMEND -> models.recommend();
+                case TITLE -> models.title();
             };
             if (model == null || model.isBlank()) {
                 throw new IllegalStateException("app.llm.models." + use.label() + " is not set.");
@@ -66,6 +90,7 @@ public record LlmProperties(String baseUrl, String apiKey, Models models, Effort
             case BACKGROUND -> models.background();
             case INTEREST -> models.interest();
             case RECOMMEND -> models.recommend();
+            case TITLE -> models.title();
         };
     }
 
@@ -78,6 +103,7 @@ public record LlmProperties(String baseUrl, String apiKey, Models models, Effort
             case BACKGROUND -> reasoningEffort.background();
             case INTEREST -> reasoningEffort.interest();
             case RECOMMEND -> reasoningEffort.recommend();
+            case TITLE -> reasoningEffort.title();
         };
         return effort == null || effort.isBlank() ? null : effort;
     }

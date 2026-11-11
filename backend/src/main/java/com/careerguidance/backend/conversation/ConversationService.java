@@ -53,10 +53,12 @@ public class ConversationService {
     private final GapLog gaps;
     private final TurnStops stops;
     private final int maxVersions;
+    private final ConversationTitles titles;
 
     public ConversationService(ConversationRepository conversations, MessageRepository messages,
             DocumentRegister register, AssistantEngine assistant, GenerationGuard guard, TransactionTemplate tx,
-            ConversationDigest digest, GapLog gaps, TurnStops stops, AssistantProperties settings) {
+            ConversationDigest digest, GapLog gaps, TurnStops stops, AssistantProperties settings, ConversationTitles titles) {
+        this.titles = titles;
         this.conversations = conversations;
         this.messages = messages;
         this.register = register;
@@ -135,7 +137,9 @@ public class ConversationService {
             return List.of();
         }
         Map<Long, String> titles = computedTitles(found);
-        return found.stream().map(c -> ConversationView.of(c, c.getTitle() != null ? c.getTitle() : titles.get(c.getId()))).toList();
+        // the student's own title, else the one written after the first answer (Decision 139), else the first words of the question
+        return found.stream().map(c -> ConversationView.of(c, c.getTitle() != null ? c.getTitle()
+                : c.getAutoTitle() != null ? c.getAutoTitle() : titles.get(c.getId()))).toList();
     }
 
     /** Each conversation's title from its first student message on the shown path (E3 plan §5.15). */
@@ -271,7 +275,13 @@ public class ConversationService {
             base.set(start);
             return start;
         }, asked, listener));
-        return storeTurn(userId, conversation, base.get().parentId(), asked, askedAt, reply, branch);
+        MessageView stored = storeTurn(userId, conversation, base.get().parentId(), asked, askedAt, reply, branch);
+        // Decision 139: the first answer of a conversation that has no title gets one written, off this thread; it never replaces
+        // a title of the student's or of the button that started the conversation, and a distress message is never sent
+        if (base.get().parentId() == null && conversation.getTitle() == null && conversation.getAutoTitle() == null) {
+            titles.afterFirstAnswer(userId, conversationId, asked, reply.text());
+        }
+        return stored;
     }
 
     /**

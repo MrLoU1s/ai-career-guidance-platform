@@ -89,9 +89,13 @@ public class InterviewSessions {
         this.record = record;
     }
 
+    private final com.careerguidance.backend.knowledge.EmbeddingClient encoder;
+
     public InterviewSessions(InterviewPlanner planner, InterviewCoach coach, InterviewFormats formats, JobDescriptions jobs,
             InputScreen screen, MemoryStore memory, GenerationGuard guard, RecommenderRules careerRules, JdbcTemplate jdbc,
-            JsonMapper json, ExecutorService executor, InterviewProperties limits, Clock clock) {
+            JsonMapper json, ExecutorService executor, InterviewProperties limits, Clock clock,
+            com.careerguidance.backend.knowledge.EmbeddingClient encoder) {
+        this.encoder = encoder;
         this.planner = planner;
         this.coach = coach;
         this.formats = formats;
@@ -432,7 +436,11 @@ public class InterviewSessions {
 
     void offerStories(long sessionId, long userId, List<String> answers) {
         try {
-            List<String> stories = coach.stories(userId, answers);
+            // Decision 138: at most the three strongest, and none that says the same as a story the student already has (kept or
+            // waiting), compared with the local encoder; no model call for the comparison
+            List<String> existing = jdbc.queryForList("SELECT content FROM student_facts WHERE user_id = ? AND kind = 'STORY'",
+                    String.class, userId);
+            List<String> stories = StorySuggestions.choose(coach.stories(userId, answers), existing, encoder, StorySuggestions.SAME);
             int offered = memory.suggest(userId, stories.stream().map(story -> new MemoryStore.Suggestion(Memory.Proposal.ADD,
                     Memory.Kind.STORY, story, null)).toList(), "interview-session:" + sessionId);
             jdbc.update("UPDATE interview_sessions SET report = report || jsonb_build_object('storiesOffered', ?::int) "

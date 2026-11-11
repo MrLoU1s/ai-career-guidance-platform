@@ -62,9 +62,10 @@ class InterviewConfig {
     @Bean
     InterviewSessions interviewSessions(InterviewPlanner planner, InterviewCoach coach, InterviewFormats formats, JobDescriptions jobs,
             InputScreen screen, MemoryStore memory, GenerationGuard guard, RecommenderRules careerRules, JdbcTemplate jdbc,
-            JsonMapper json, ExecutorService interviewExecutor, InterviewProperties limits, Clock clock, RecordEntries record) {
+            JsonMapper json, ExecutorService interviewExecutor, InterviewProperties limits, Clock clock, RecordEntries record,
+            com.careerguidance.backend.knowledge.EmbeddingClient encoder) {
         InterviewSessions sessions = new InterviewSessions(planner, coach, formats, jobs, screen, memory, guard, careerRules, jdbc,
-                json, interviewExecutor, limits, clock);
+                json, interviewExecutor, limits, clock, encoder);
         sessions.setRecord(record);
         return sessions;
     }

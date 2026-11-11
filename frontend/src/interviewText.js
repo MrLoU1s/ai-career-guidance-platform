@@ -150,8 +150,8 @@ export const TO_WORK_ON = 'To work on next time'
 export const NOTHING_TO_WORK_ON = 'Every question you answered covered all its points.'
 export const storiesOffered = (n) =>
   n === 1
-    ? 'One story you told is waiting for you to keep, under What I remember about you on your Profile.'
-    : `${n} stories you told are waiting for you to keep, under What I remember about you on your Profile.`
+    ? 'One story you told is waiting for you to keep, in Memory, in Settings. Once kept, it is in Stories on your You screen.'
+    : `${n} stories you told are waiting for you to keep, in Memory, in Settings. Once kept, they are in Stories on your You screen.`
 export const FINISHED_NOTE = 'This practice session is finished. Your answers and the feedback are kept here.'
 export const START_ANOTHER = 'Start another practice'
 export const NEW_PRACTICE = 'New practice'

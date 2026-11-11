@@ -16,7 +16,9 @@ public enum LlmUse {
     /** The interest check's adaptive questions and the facets they end in (Decision 95). */
     INTEREST("interest"),
     /** A recommended career's "Why this might suit you" and "What it would take", and the optional re-order (Decision 94). */
-    RECOMMEND("recommend");
+    RECOMMEND("recommend"),
+    /** A conversation's short title, written once after its first answer (Decision 139). */
+    TITLE("title");
 
     private final String label;
 
