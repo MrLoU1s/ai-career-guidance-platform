@@ -429,6 +429,42 @@ public class StudentPicture {
                 direction.stored(), strength.stored(), userId, entryId) > 0;
     }
 
+    /** What came of the student adding a kind of work (Sprint 8E.3). */
+    public enum Added {
+        ADDED, UNKNOWN_KIND, ALREADY_HAVE
+    }
+
+    /**
+     * The student adds a kind of work from the list of kinds (Sprint 8E.3), wanted or to avoid, strongly: it is theirs, so its source is
+     * {@code you} and it stays whatever happens to anything else. Nothing is typed, so the kind must be one of {@link WorkKinds}; a kind
+     * the student already has, in either direction, is refused rather than changed (the entry's own controls change it). The id of the
+     * new entry is returned in {@code created}.
+     */
+    public Added add(long userId, String kind, Direction direction, long[] created) {
+        if (kind == null || kinds().indexOf(kind) < 0) {
+            return Added.UNKNOWN_KIND;
+        }
+        // one statement, so that two presses together cannot both add it
+        List<Long> id = jdbc.query("INSERT INTO student_picture (user_id, entry_type, kind, direction, strength, source, created_at) "
+                + "SELECT ?, 'work', ?, ?, 'strong', 'you', ? WHERE NOT EXISTS (SELECT 1 FROM student_picture "
+                + "WHERE user_id = ? AND entry_type = 'work' AND kind = ?) RETURNING entry_id", (rs, i) -> rs.getLong(1), userId, kind,
+                direction.stored(), Timestamp.from(clock.instant()), userId, kind);
+        if (id.isEmpty()) {
+            return Added.ALREADY_HAVE;
+        }
+        if (created != null && created.length > 0) {
+            created[0] = id.get(0);
+        }
+        return Added.ADDED;
+    }
+
+    /** The kinds of work the student has no entry for, in the order of the list of kinds: what the sheet that adds one offers. */
+    public List<WorkKinds.Kind> notYetHad(Picture picture) {
+        Set<String> had = new HashSet<>();
+        picture.work().forEach(e -> had.add(e.kind()));
+        return kinds().kinds().stream().filter(k -> !had.contains(k.id())).toList();
+    }
+
     /** The student removed an entry. It does not come back unless the words it came from change. False if it is not theirs. */
     public boolean remove(long userId, long entryId) {
         return jdbc.update("DELETE FROM student_picture WHERE user_id = ? AND entry_id = ? AND entry_type IN ('work', 'fact')", userId,

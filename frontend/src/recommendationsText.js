@@ -55,7 +55,10 @@ export const DIFFERENT_SUBTITLE = 'From an area of work none of the careers abov
 // The careers marked "Not for me", so one can be brought back.
 export const SET_ASIDE_HEADING = 'Careers you set aside'
 export const SET_ASIDE_HELP = 'These are left out of your list. Bring one back if you change your mind.'
-export const SHOW_AGAIN = 'Show again'
+export const SHOW_AGAIN = 'Bring back'
+// Sprint 8E.3: the quiet line on a set-aside career's row, and the labelled link under the heading
+export const SET_ASIDE_ROW = 'You marked this Not for me'
+export const THE_WORK_I_WANT = 'The work I want'
 export const setAsideNow = (title) => `${title} is set aside and will not be listed again unless you bring it back.`
 
 // Decision 94 option 6: the two parts written on a tap, the skills by rule, and where they come from.

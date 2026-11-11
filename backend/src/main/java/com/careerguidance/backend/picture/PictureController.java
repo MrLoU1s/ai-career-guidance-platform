@@ -11,6 +11,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -42,10 +43,20 @@ public class PictureController {
     public record FactView(long id, String content, String source) {
     }
 
+    /** A kind of work the student has no entry for yet: what the sheet that adds one lists (Sprint 8E.3). */
+    public record AvailableKind(String kind, String label, String sentence) {
+    }
+
     /**
      * @param reading true while something the student saved or kept is still to be read into the picture
+     * @param available the kinds of work the student has no entry for, in the order of the list of kinds
      */
-    public record PictureView(List<WorkView> wanted, List<WorkView> avoided, List<FactView> brings, boolean reading) {
+    public record PictureView(List<WorkView> wanted, List<WorkView> avoided, List<FactView> brings, boolean reading,
+            List<AvailableKind> available) {
+    }
+
+    /** A kind of work to add (an identifier from the list of kinds) and whether it is wanted ({@code for}) or to avoid ({@code against}). */
+    public record AddRequest(String kind, String direction) {
     }
 
     /** A work entry changed: {@code for} or {@code against}, {@code strong} or {@code mild}. */
@@ -71,7 +82,33 @@ public class PictureController {
         List<WorkView> wanted = now.work().stream().filter(e -> e.direction() == Direction.FOR).map(e -> view(e, kinds)).toList();
         List<WorkView> avoided = now.work().stream().filter(e -> e.direction() == Direction.AGAINST).map(e -> view(e, kinds)).toList();
         List<FactView> brings = now.of(Type.FACT).stream().map(e -> new FactView(e.id(), e.value(), e.source().stored())).toList();
-        return new PictureView(wanted, avoided, brings, !now.unread().isEmpty());
+        List<AvailableKind> available = picture.notYetHad(now).stream().map(k -> new AvailableKind(k.id(), k.label(), k.sentence())).toList();
+        return new PictureView(wanted, avoided, brings, !now.unread().isEmpty(), available);
+    }
+
+    /**
+     * The student adds a kind of work from the list (Sprint 8E.3): wanted or to avoid, strongly, as their own entry. The kind must be one
+     * the platform lists (nothing is typed); one the student already has, in either direction, is a conflict. Always for the caller.
+     */
+    @PostMapping
+    public ResponseEntity<WorkView> add(@AuthenticationPrincipal Jwt token, @RequestBody AddRequest request) {
+        Direction direction = request == null ? null : Direction.of(request.direction());
+        if (direction == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Say whether you want this work or would rather avoid it.");
+        }
+        long userId = ownerOf(token);
+        long[] created = new long[1];
+        switch (picture.add(userId, request.kind(), direction, created)) {
+            case UNKNOWN_KIND -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a kind of work from the list.");
+            case ALREADY_HAVE -> throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "You already have this kind of work in your lists. Change it there.");
+            case ADDED -> {
+                WorkKinds kinds = picture.kinds();
+                Entry entry = picture.list(userId).stream().filter(e -> e.id() == created[0]).findFirst().orElseThrow();
+                return ResponseEntity.status(HttpStatus.CREATED).body(view(entry, kinds));
+            }
+        }
+        throw new IllegalStateException("unreachable");
     }
 
     /** The student changed a work entry; it becomes theirs. Not found for anything but their own work entry. */

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight, ChevronUp, ListChecks, UserRoundPen } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronUp, Heart, ListChecks, UserRoundPen } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { explainCareer, markCareer, recommend, recommendCloseToNote, recommendLinkedToInterests } from '../api.js'
 import { CLOSE_HEADING, CLOSE_LOADING, CLOSE_NONE, CLOSE_SUBTITLE } from '../aspiration.js'
-import { INTERESTS } from '../routes.js'
+import { INTERESTS, WORK_I_WANT } from '../routes.js'
 import { ErrorMessage, Notice, TextLink, noteClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import {
@@ -42,6 +42,8 @@ import {
   ROUTES_LABEL,
   SET_ASIDE_HEADING,
   SET_ASIDE_HELP,
+  SET_ASIDE_ROW,
+  THE_WORK_I_WANT,
   SHOW_AGAIN,
   SKILLS_LABEL,
   MORE_CLOSE,
@@ -239,7 +241,7 @@ export function Recommendations() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-col gap-4">
         <div className="flex max-w-content flex-col gap-2">
           <h1 className="text-title-1">
             {view.state === 'ready' ? heading(view.results.length) : HEADING_WHILE_WAITING}
@@ -249,16 +251,28 @@ export function Recommendations() {
             <p>{SUBTITLE}</p>
           </HowThisWorks>
         </div>
-        {/* A tonal pill, not a filled button (the look pass's open point, Decision 125): the careers are what this screen is for, and the way
-            back to what they are ranked from is a quiet second thing, as Apple's tinted style is for an action that is not the most likely
-            one (buttons.md › Style). The person-and-pencil mark says whose details are edited; the pencil alone was the new-conversation icon. */}
-        <Link
-          to="/you"
-          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-grouped px-4 text-subhead font-semibold text-action transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0"
-        >
-          <UserRoundPen aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
-          {EDIT_PROFILE}
-        </Link>
+        {/* Under the heading, a labelled link to what the list is made from (Sprint 8E.3): the work the student wants, with the heart, in
+            words, not an icon alone in the bar. Beside it the way back to the profile, as before (UC-04), a tonal pill, not the one filled
+            button (the look pass's open point, Decision 125): the careers are what this screen is for, and Apple's tinted style is for an
+            action that is not the most likely one (buttons.md › Style). The person-and-pencil mark says whose details are edited; the
+            pencil alone was the new-conversation icon. */}
+        <div className="flex w-full flex-wrap items-center gap-2">
+          <Link
+            to={WORK_I_WANT}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-grouped px-4 text-subhead font-semibold text-action transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0"
+          >
+            <Heart aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
+            {THE_WORK_I_WANT}
+            <ChevronRight aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
+          </Link>
+          <Link
+            to="/you"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-grouped px-4 text-subhead font-semibold text-action transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0"
+          >
+            <UserRoundPen aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
+            {EDIT_PROFILE}
+          </Link>
+        </div>
       </div>
 
       {/* T-04: the interest check is a way into this screen's list, so it is reached from here, at the top, not from a screen of its own */}
@@ -342,10 +356,13 @@ export function Recommendations() {
             {SET_ASIDE_HEADING}
           </h2>
           <p className="text-text-secondary">{SET_ASIDE_HELP}</p>
-          <ul aria-label={SET_ASIDE_HEADING} className="flex flex-col gap-2">
+          <ul aria-label={SET_ASIDE_HEADING} className="flex flex-col divide-y divide-separator rounded-card bg-grouped px-4">
             {setAside.map((career) => (
-              <li key={career.careerId} className="flex flex-wrap items-center gap-4">
-                <span>{career.title}</span>
+              <li key={career.careerId} className="flex flex-wrap items-center gap-3 py-2">
+                <span className="flex min-w-0 grow flex-col">
+                  <span className="font-semibold wrap-anywhere">{career.title}</span>
+                  <span className="text-subhead text-text-secondary">{SET_ASIDE_ROW}</span>
+                </span>
                 <button type="button" onClick={() => bringBack(career)} className={markClass} disabled={saving}
                   aria-label={`${SHOW_AGAIN}: ${career.title}`}>
                   {SHOW_AGAIN}
@@ -558,41 +575,34 @@ function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onT
           aria-expanded={isOpen}
           aria-controls={detailsId}
           onClick={() => onToggle(`${prefix}-${position}`)}
-          className="flex w-full flex-col gap-4 rounded-card px-6 py-4 text-left transition-colors duration-(--duration-fast) ease-standard hover:bg-fill active:bg-fill active:duration-0"
+          className="flex w-full flex-col gap-4 rounded-card px-4 py-3 text-left transition-colors duration-(--duration-fast) ease-standard hover:bg-fill active:bg-fill active:duration-0"
         >
-          {/* A fixed row, so the chevron stays at the right edge however long the title or industry is; the skills sit in the title's
-              column, so they line up under it with no indent of their own. */}
-          <span className="flex w-full items-start gap-4">
+          {/* One line (Sprint 8E.3): the number, the career and its field, and the chevron fixed at the right edge however long the
+              title or the field is. The skills and everything else the card holds are in its body, in one reading order. */}
+          <span className="flex w-full items-center gap-3">
             <span
               aria-hidden="true"
               className={`flex size-10 shrink-0 items-center justify-center rounded-full text-text ${isOpen ? 'bg-fill' : 'bg-page'}`}
             >
               {position}
             </span>
-            <span className="flex min-w-0 grow flex-col gap-4">
-              <span className="flex flex-col">
-                <span>{career.title}</span>
-                <span className="text-body font-normal text-text-secondary">{career.industry}</span>
+            <span className="min-w-0 grow wrap-anywhere">
+              {career.title}
+              <span className="text-body font-normal text-text-secondary">
+                {' · '}
+                {career.industry}
               </span>
-              {/* A closed card shows its skills under its title, as drawn; an open one shows them in its body. */}
-              {!isOpen && (
-                <span className="flex flex-wrap gap-2 text-body font-normal">
-                  {career.requiredSkills.map((skill) => (
-                    <LabelChip key={skill}>{skill}</LabelChip>
-                  ))}
-                </span>
-              )}
             </span>
-            <Chevron aria-hidden="true" strokeWidth={1.75} className="mt-3 size-[1.25em] shrink-0 text-text-secondary" />
+            <Chevron aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0 text-text-secondary" />
           </span>
         </button>
       </Level>
 
       {/* Decision 83(g)(5): the reason a career is on the interest list, built by rule; visible whether the card is open or not. */}
-      {career.reason && <p className="px-6 pb-4 text-text-secondary">{career.reason}</p>}
+      {career.reason && <p className="px-4 pb-3 text-text-secondary">{career.reason}</p>}
 
       {isOpen && (
-        <div id={detailsId} role="region" aria-labelledby={toggleId} className="flex flex-col gap-4 px-6 pb-6">
+        <div id={detailsId} role="region" aria-labelledby={toggleId} className="flex flex-col gap-4 px-4 pb-4">
           <p>{career.description}</p>
           <div className="flex flex-col gap-2">
             <h3 className="text-subhead font-semibold text-text-secondary">{SKILLS_LABEL}</h3>
@@ -630,7 +640,6 @@ function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onT
             </p>
           ))}
           {explainable && <CareerExplanation career={career} />}
-          {marking && onMark && <CareerMarks career={career} mark={mark} onMark={onMark} saving={saving} />}
           <div className="flex flex-wrap items-start justify-between gap-4 border-t border-separator pt-4">
             <div className="flex flex-wrap items-start gap-6">
               {/* Interview practice opens with this career chosen (G-c point 7, acceptance test 2): the career travels in router
@@ -649,6 +658,8 @@ function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onT
               {ASK_IN_CHAT}
             </TextLink>
           </div>
+          {/* then, last, the student's own view of the career (Sprint 8E.3): Interested and Not for me */}
+          {marking && onMark && <CareerMarks career={career} mark={mark} onMark={onMark} saving={saving} />}
         </div>
       )}
     </li>

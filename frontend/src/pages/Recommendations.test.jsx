@@ -18,6 +18,7 @@ import {
   ASK_IN_CHAT,
   EDIT_PROFILE,
   LOADING,
+  THE_WORK_I_WANT,
   PRACTISE_AN_INTERVIEW,
   REVIEW_MY_CV,
   DIFFERENT_HEADING,
@@ -114,11 +115,12 @@ describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })).toBeInTheDocument()
     expect(screen.getByText(SUBTITLE)).toBeInTheDocument()
     expect(careerHeadings().map((h) => h.textContent)).toEqual([
-      '1AccountantIndustry of Accountant',
-      '2ActuaryIndustry of ActuarySkill A of ActuarySkill B of Actuary',
-      '3Medical PractitionerIndustry of Medical PractitionerSkill A of Medical PractitionerSkill B of Medical Practitioner',
-      '4Statistical AssistantIndustry of Statistical AssistantSkill A of Statistical AssistantSkill B of Statistical Assistant',
-      '5Software EngineerIndustry of Software EngineerSkill A of Software EngineerSkill B of Software Engineer',
+      // a card is one line: its number, the career and its field (Sprint 8E.3)
+      '1Accountant · Industry of Accountant',
+      '2Actuary · Industry of Actuary',
+      '3Medical Practitioner · Industry of Medical Practitioner',
+      '4Statistical Assistant · Industry of Statistical Assistant',
+      '5Software Engineer · Industry of Software Engineer',
     ])
     expect(api.count('POST /api/recommendations')).toBe(1)
   })
@@ -165,7 +167,7 @@ describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
     expect(screen.getAllByRole('region').filter((region) => region.id.endsWith('-details'))).toHaveLength(1)
   })
 
-  it('shows on an open card exactly the listed fields, and on a closed one the title, industry and skills', async () => {
+  it('shows on an open card exactly the listed fields, and on a closed one the number, the career and its field on one line', async () => {
     open(ranked())
     await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
 
@@ -183,7 +185,8 @@ describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
     expect(screen.queryByText("What a Actuary does, in the dataset's words.")).not.toBeInTheDocument()
     expect(screen.queryByText('How to become a Actuary, as recorded.')).not.toBeInTheDocument()
     expect(card('Actuary')).toHaveTextContent('Industry of Actuary')
-    expect(card('Actuary')).toHaveTextContent('Skill A of Actuary')
+    // the skills are in the card's body, opened, not repeated on its line (Sprint 8E.3)
+    expect(card('Actuary')).not.toHaveTextContent('Skill A of Actuary')
   })
 
   it('opens and closes a card with the keyboard alone', async () => {
@@ -234,6 +237,7 @@ describe('the Recommendations screen (FR-04, UC-04; Figure 4.12)', () => {
     // and "Ask in chat": each opens a module with the career, and none shows a result. A student who has not taken the interest
     // check is also invited to (Decision 83).
     expect(within(main).getAllByRole('link').map((link) => link.textContent)).toEqual([
+      THE_WORK_I_WANT,
       EDIT_PROFILE,
       // the interest check's entry, at the top of the Careers screen (T-04)
       `${CHECK_HEADING}${CHECK_ENTRY_DESCRIPTION}`,

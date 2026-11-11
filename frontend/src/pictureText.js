@@ -20,6 +20,24 @@ export const FLIP_TO_WANT = 'I want this'
 export const MAKE_STRONG = 'Strongly'
 export const MAKE_MILD = 'Only a little'
 export const REMOVE = 'Remove'
+// Sprint 8E.3: the two tabs, the two-step control, the move and the sheet that adds a kind of work (nothing is typed)
+export const TAB_WANT = 'I want'
+export const TAB_AVOID = 'I would avoid'
+export const STRENGTH_LABEL = 'How much'
+export const STRENGTH_OPTIONS = [
+  { value: 'mild', label: 'A little' },
+  { value: 'strong', label: 'Strongly' },
+]
+export const MOVE_TO_AVOID = 'Move to “I would avoid”'
+export const MOVE_TO_WANT = 'Move to “I want”'
+export const MOVED_TO_AVOID = 'Moved to the work you would avoid.'
+export const MOVED_TO_WANT = 'Moved to the work you want.'
+export const NOTHING_HERE = 'Nothing here yet.'
+export const ADD_WANT = 'Add'
+export const ADD_AVOID = 'Add'
+export const ADD_WANT_TITLE = 'Add work you want'
+export const ADD_AVOID_TITLE = 'Add work you would avoid'
+export const ALL_ADDED = 'Every kind of work is already in your lists.'
 /** The undo notice's words after an entry is removed (T-11). */
 export const REMOVED = 'Removed from the work you want.'
 

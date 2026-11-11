@@ -372,6 +372,91 @@ class PictureRecommendationIntegrationTest {
         assertThat(picture.current(amaraId).work()).extracting(StudentPicture.Entry::kind).containsExactly("creating");
     }
 
+    // ---- Sprint 8E.3: the student adds a kind of work from the list ----------------------------------------------------------------
+
+    @Test
+    void aStudentAddsAKindOfWorkFromTheListAsTheirOwnAndOnlyForThemselves() throws Exception {
+        mvc.perform(post("/api/picture").contentType(MediaType.APPLICATION_JSON).content("{\"kind\": \"outdoors\", \"direction\": \"for\"}"))
+                .andExpect(status().isUnauthorized());
+        // an administrator is refused: the picture is a student's
+        String admin = JsonPath.read(mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"admin@test.local\",\"password\":\"Test-Fixture-Value-7!\"}")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(), "$.accessToken");
+        addKind(admin, "outdoors", "for").andExpect(status().isForbidden());
+
+        String made = addKind(amara, "outdoors", "for").andExpect(status().isCreated()).andExpect(jsonPath("$.kind").value("outdoors"))
+                .andExpect(jsonPath("$.label").value("Working outdoors")).andExpect(jsonPath("$.strength").value("strong"))
+                .andExpect(jsonPath("$.source").value("you")).andReturn().getResponse().getContentAsString();
+        long entry = ((Number) JsonPath.read(made, "$.id")).longValue();
+
+        // it is the caller's: Amara's list holds it, Bola's holds nothing, and the row names Amara
+        assertThat(jdbc.queryForList("SELECT user_id FROM student_picture WHERE entry_id = ?", Long.class, entry)).containsExactly(amaraId);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM student_picture WHERE user_id = ?", Long.class, bolaId)).isZero();
+        String mine = mvc.perform(get("/api/picture").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)).andReturn().getResponse()
+                .getContentAsString();
+        assertThat(JsonPath.<List<String>>read(mine, "$.wanted[*].kind")).containsExactly("outdoors");
+        // the sheet's list no longer offers it, and still offers the rest
+        assertThat(JsonPath.<List<String>>read(mine, "$.available[*].kind")).doesNotContain("outdoors").contains("computers", "caring");
+        String bolas = mvc.perform(get("/api/picture").header(HttpHeaders.AUTHORIZATION, "Bearer " + bola)).andReturn().getResponse()
+                .getContentAsString();
+        assertThat(JsonPath.<List<String>>read(bolas, "$.available[*].kind")).contains("outdoors");
+
+        // being the student's own, it stays when nothing about any source of it exists, and it is theirs to change or remove
+        picture.current(amaraId);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM student_picture WHERE entry_id = ?", Long.class, entry)).isEqualTo(1);
+        change(amara, entry, "against", "mild").andExpect(status().isNoContent());
+        change(bola, entry, "against", "mild").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aKindThatIsNotOnTheListAndOneAlreadyHadAreRefused() throws Exception {
+        // nothing typed: only the platform's kinds, and a direction
+        addKind(amara, "my own invention", "for").andExpect(status().isBadRequest());
+        addKind(amara, "", "for").andExpect(status().isBadRequest());
+        addKind(amara, "caring", "sideways").andExpect(status().isBadRequest());
+        addKind(amara, "caring", null).andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM student_picture WHERE user_id = ?", Long.class, amaraId)).isZero();
+
+        addKind(amara, "caring", "for").andExpect(status().isCreated());
+        // a kind already in either list is a conflict, in the same direction or the other; nothing is added or changed
+        addKind(amara, "caring", "for").andExpect(status().isConflict());
+        addKind(amara, "caring", "against").andExpect(status().isConflict());
+        assertThat(jdbc.queryForList("SELECT direction FROM student_picture WHERE user_id = ? AND kind = 'caring'", String.class, amaraId))
+                .containsExactly("for");
+        // a kind that came from somewhere else (a kept line, a mark) counts as had too
+        jdbc.update("INSERT INTO student_picture (user_id, entry_type, kind, direction, strength, source, source_ref, source_digest, "
+                + "created_at) VALUES (?, 'work', 'computers', 'for', 'mild', 'memory', '1', 'x', now())", amaraId);
+        addKind(amara, "computers", "for").andExpect(status().isConflict());
+    }
+
+    @Test
+    void anAddedKindMovesTheListsAndOnlyTheStudentsOwn() throws Exception {
+        // with nothing known there is no list; once a kind is added there is one, made from it
+        recommend(amara).andExpect(status().isConflict());
+        addKind(amara, "computers", "for").andExpect(status().isCreated());
+        addKind(bola, "caring", "for").andExpect(status().isCreated());
+
+        String hers = interestList(amara);
+        String his = interestList(bola);
+        assertThat(JsonPath.<List<String>>read(hers, "$.results[*].reason"))
+                .allSatisfy(reason -> assertThat(reason).contains("working with computers and software"));
+        assertThat(JsonPath.<List<String>>read(his, "$.results[*].reason"))
+                .allSatisfy(reason -> assertThat(reason).contains("caring for people's health"));
+        assertThat(JsonPath.<List<String>>read(his, "$.results[*].careerId"))
+                .doesNotContainAnyElementsOf(JsonPath.<List<String>>read(hers, "$.results[*].careerId"));
+        // the main list reads the same picture, and the picture's version is what its stored copy is tied to
+        String main = recommend(amara).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<String>read(main, "$.results[0].careerId")).isEqualTo(JsonPath.<String>read(hers, "$.results[0].careerId"));
+        assertThat(jdbc.queryForObject("SELECT ranking_config FROM recommendations WHERE user_id = ?", String.class, amaraId))
+                .contains("picture_version");
+    }
+
+    private ResultActions addKind(String token, String kind, String direction) throws Exception {
+        return mvc.perform(post("/api/picture").header(HttpHeaders.AUTHORIZATION, "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"kind\": " + (kind == null ? "null" : "\"" + kind + "\"") + ", \"direction\": "
+                        + (direction == null ? "null" : "\"" + direction + "\"") + "}"));
+    }
+
     // ---- helpers -------------------------------------------------------------------------------------------------------------------
 
     private static final String CLEAN = "{\"why\": \"You said you enjoy building software, and this work is about designing and "

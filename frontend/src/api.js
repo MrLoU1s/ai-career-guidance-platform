@@ -436,6 +436,8 @@ export const getPicture = () => request('/picture')
 export const changePictureEntry = (id, direction, strength) =>
   request(`/picture/${encodeURIComponent(id)}`, { method: 'PUT', body: { direction, strength } })
 export const removePictureEntry = (id) => request(`/picture/${encodeURIComponent(id)}`, { method: 'DELETE' })
+// Sprint 8E.3: adds a kind of work from the platform's list (never typed), wanted ('for') or to avoid ('against'), as the student's own entry
+export const addPictureEntry = (kind, direction) => request('/picture', { method: 'POST', body: { kind, direction } })
 
 export const getNextStep = () => request('/assistant/next-step')
 // Decision 53, D5: the caller's own request, NONE, WAITING or ANSWERING. Polled only while a question is
