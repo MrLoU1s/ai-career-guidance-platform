@@ -10,8 +10,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 name="${1:-}"
 case "$name" in
-  APP_LLM_API_KEY | CLOUDFLARE_TUNNEL_TOKEN | SMTP_PASSWORD | ADMIN_INITIAL_PASSWORD | APP_WEBSEARCH_API_KEY) ;;
-  *) echo "usage: bash scripts/server-secret.sh APP_LLM_API_KEY|CLOUDFLARE_TUNNEL_TOKEN|SMTP_PASSWORD|ADMIN_INITIAL_PASSWORD|APP_WEBSEARCH_API_KEY" >&2; exit 2 ;;
+  APP_LLM_API_KEY | CLOUDFLARE_TUNNEL_TOKEN | SMTP_PASSWORD | ADMIN_INITIAL_PASSWORD | APP_WEBSEARCH_API_KEY | GOOGLE_CLIENT_ID | GOOGLE_CLIENT_SECRET) ;;
+  *) echo "usage: bash scripts/server-secret.sh APP_LLM_API_KEY|CLOUDFLARE_TUNNEL_TOKEN|SMTP_PASSWORD|ADMIN_INITIAL_PASSWORD|APP_WEBSEARCH_API_KEY|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET" >&2; exit 2 ;;
 esac
 [ -f .env ] || { echo ".env not found: run scripts/server-env.sh first." >&2; exit 1; }
 
