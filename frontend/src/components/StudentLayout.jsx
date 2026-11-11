@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Settings as SettingsIcon } from 'lucide-react'
 import { Link, Outlet, useLocation } from 'react-router'
 
@@ -8,6 +8,9 @@ import { platformAnswered } from '../platformStatus.js'
 import { useScrollRestoration } from '../scroll.js'
 import { BackgroundWork } from './BackgroundWork.jsx'
 import { ConsentGate } from './ConsentGate.jsx'
+import { HISTORY_BUTTON } from '../chat/keyboardOrder.js'
+import { Drawer } from './Drawer.jsx'
+import { History } from './History.jsx'
 import { IconLink } from './controls.jsx'
 import { ErrorBoundary } from './ErrorBoundary.jsx'
 import { LogoMark, Wordmark } from './LogoMark.jsx'
@@ -50,6 +53,16 @@ function focusHeading(nav) {
   }
 }
 
+const HISTORY_DRAWER_HEADING = 'history-drawer-heading'
+const WIDE = '(min-width: 64rem)'
+const subscribeWide = (notify) => {
+  const query = window.matchMedia?.(WIDE)
+  query?.addEventListener?.('change', notify)
+  return () => query?.removeEventListener?.('change', notify)
+}
+/** Whether the sidebar is on screen (from 1024 px): the history is drawn there, and in a drawer below. */
+const useWide = () => useSyncExternalStore(subscribeWide, () => Boolean(window.matchMedia?.(WIDE)?.matches), () => false)
+
 /** What the You tab says: the student's first name, cut with an ellipsis and never wrapped, or "You" when there is no name or none is to be used. */
 function useTabName() {
   const { name, addressAs } = useIdentity()
@@ -72,6 +85,10 @@ export function StudentLayout() {
   const [title, setTitle] = useState(null)
   const [subtitle, setSubtitle] = useState(null)
   const [progress, setProgress] = useState(null)
+  // the history of the tab the student is in, handed over by its root screen, and whether its drawer is open (Sprint 8E.2)
+  const [historySource, setHistory] = useState(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const wide = useWide()
   const nav = useRef(null)
   const first = useRef(true)
   const tabName = useTabName()
@@ -84,7 +101,8 @@ export function StudentLayout() {
     setClaims((count) => count + 1)
     return () => setClaims((count) => count - 1)
   }, [])
-  const shell = useMemo(() => ({ slot, claim, setTitle, setSubtitle, setProgress }), [slot, claim])
+  const closeHistory = useCallback(() => setHistoryOpen(false), [])
+  const shell = useMemo(() => ({ slot, claim, setTitle, setSubtitle, setProgress, setHistory, closeHistory }), [slot, claim, closeHistory])
 
   // The student's name (for the initials in the tab bar) is read once the shell opens (Decision 132); a failed read leaves the app without one.
   useEffect(() => {
@@ -95,6 +113,12 @@ export function StudentLayout() {
   useEffect(() => {
     platformAnswered()
   }, [location.pathname])
+
+  // A history belongs to its tab: another tab's screen never shows it, and the drawer closes with the move (Sprint 8E.2).
+  useEffect(() => {
+    setHistoryOpen(false)
+    setHistory((held) => (held !== null && held.area !== page.area ? null : held))
+  }, [page.area, location.pathname])
 
   // The page's title in the browser's tab and history (T-17, WCAG 2.4.2).
   // A tab that is hidden while something finishes (an answer, a coaching run, a practice session) says so in its title until the student
@@ -145,6 +169,9 @@ export function StudentLayout() {
   const root = isRoot(page)
   const variant = root ? 'root' : progress ? 'live' : 'pushed'
   const barHasContent = claims > 0 || !page.pinned
+  const history = historySource !== null && historySource.area === page.area ? historySource : null
+  const historyButton =
+    root && history ? { id: HISTORY_BUTTON, label: history.openLabel, onOpen: () => setHistoryOpen(true) } : null
   const backTo = page.back === 'history' ? page.backTo : page.back
   // the student's own area: the You screens, but not Settings, which has its own gear
   const inYou = page.area === PROFILE && page.path !== SETTINGS && !page.path.startsWith(`${SETTINGS}/`)
@@ -162,6 +189,11 @@ export function StudentLayout() {
         >
           Skip to content
         </a>
+        {historyOpen && history && !wide && (
+          <Drawer title={history.title} headingId={HISTORY_DRAWER_HEADING} onClose={() => setHistoryOpen(false)}>
+            <History source={history} heading={false} onNavigate={() => setHistoryOpen(false)} />
+          </Drawer>
+        )}
         <div className="min-h-dvh lg:flex">
           <nav
             ref={nav}
@@ -212,8 +244,12 @@ export function StudentLayout() {
                 )
               })}
             </ul>
-            {/* the history of the tab the student is in, beneath the navigation from 1024 px (Sprint 8E.2) */}
-            <div id="sidebar-history" className="hidden min-h-0 grow flex-col overflow-y-auto empty:hidden lg:flex" />
+            {/* the history of the tab the student is in, beneath the navigation from 1024 px (Sprint 8E.2); below that it is the drawer */}
+            {wide && history && (
+              <div aria-label={history.title} role="region" className="hidden min-h-0 grow flex-col overflow-y-auto lg:flex">
+                <History source={history} />
+              </div>
+            )}
             {/* the student, with Settings beside, at the sidebar's foot from 1024 px (Sprint 8E.1; design-system.md §24). A phone reaches the
                 student by the last tab and Settings from the You screen's bar. */}
             <div className="hidden items-center gap-1 lg:mt-auto lg:flex lg:border-t lg:border-separator lg:pt-2">
@@ -249,6 +285,7 @@ export function StudentLayout() {
                 back={back}
                 showDefault={claims === 0}
                 settingsTo={page.path === PROFILE ? SETTINGS : null}
+                history={historyButton}
                 slotRef={setSlot}
               />
             </header>

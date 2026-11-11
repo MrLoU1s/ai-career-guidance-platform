@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowDown, Menu, MessageCircle, MessageSquarePlus } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowDown, MessageCircle, MessageSquarePlus } from 'lucide-react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 
 import {
@@ -18,8 +18,7 @@ import {
   switchVersion,
 } from '../api.js'
 import { Composer } from '../components/Composer.jsx'
-import { ConversationHistory, labelOf } from '../components/ConversationHistory.jsx'
-import { Drawer } from '../components/Drawer.jsx'
+import { labelOf } from '../components/History.jsx'
 import { KeepCard } from '../components/KeepCard.jsx'
 import { FailedTurn, Message } from '../components/Message.jsx'
 import { ErrorMessage, inputClass } from '../components/ui.jsx'
@@ -38,11 +37,18 @@ import {
   DELETE_CONFIRM,
   DELETE_CONVERSATION,
   DELETE_TITLE,
+  ASK_FIRST,
   EMPTY_THREAD,
   GREETING,
   THREAD_LOADING,
+  HISTORY_LOADING,
   HISTORY_OPEN,
+  HISTORY_SEARCH,
+  HISTORY_SEARCH_PLACEHOLDER,
   HISTORY_TITLE,
+  NO_CONVERSATIONS,
+  historyNone,
+  moreFor,
   JUMP_TO_LATEST,
   NEW_CONVERSATION,
   OTHER_CONVERSATION,
@@ -54,18 +60,21 @@ import {
   STARTERS_HEADING,
 } from '../chat/copy.js'
 import { PenIcon } from '../components/AnimatedIcons.jsx'
-import { Button, IconButton, IconLink } from '../components/controls.jsx'
+import { Button, IconLink } from '../components/controls.jsx'
 import { OverflowMenu } from '../components/OverflowMenu.jsx'
 import { ConfirmSheet, Sheet } from '../components/Sheet.jsx'
-import { ShellBar, usePageTitle } from '../components/shell.jsx'
+import { MEMORY_LINK } from '../memoryText.js'
+import { ShellBar, useCloseHistory, useHistorySource, usePageTitle } from '../components/shell.jsx'
 import { LoadFailed, Loading, SkeletonThread } from '../components/states.jsx'
 import { StartPanel } from '../components/StartPanel.jsx'
 
 /** A question can be at most this long (AskRequest.MAX_LENGTH, 2000 characters). */
 const MAX_QUESTION_LENGTH = 2000
 
-// where focus goes when the row a sheet was opened from has gone (a deleted conversation): the drawer's heading
+// where focus goes when the row a sheet was opened from has gone (a deleted conversation): the drawer's heading, which the shell draws
 const DRAWER_HEADING = 'history-drawer-heading'
+
+const timeOfDay = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
 
 const same = (a, b) => String(a ?? '') === String(b ?? '')
 
@@ -117,11 +126,13 @@ export function Guidance() {
   const bottom = useRef(null)
   // the composer's bar, pinned over the foot of the page: the thread's end is judged and scrolled to clear of it (T-07)
   const bar = useRef(null)
-  // The history: in a drawer at every width (design-system.md §23), opened from the menu button at the bar's leading edge.
-  const [historyOpen, setHistoryOpen] = useState(false)
+  // The history is the shell's (Sprint 8E.2): a drawer on a phone, opened from the menu button at the bar's leading edge, and the
+  // sidebar's own list from 1024 px. This screen hands it the conversations and what a row's menu does.
+  const closeHistory = useCloseHistory()
   // Rename and delete (Decision 112(f)), of the open conversation from the bar's More menu and of any from its row's: which of the two is
   // open and for which conversation, the name being typed, and a count that reloads the list.
   const [managing, setManaging] = useState(null)
+  const deletedRow = useRef(false)
   const [name, setName] = useState('')
   const [renameError, setRenameError] = useState(null)
   const [listVersion, setListVersion] = useState(0)
@@ -159,7 +170,11 @@ export function Guidance() {
       setSettling({ ...previousPending, newestId })
     }
   }
-  const drawn = showingPending ? pending : settling !== null && same(settling.conversationId, conversationId) ? settling : null
+  // The finished words stay drawn where the address has not yet moved to the conversation they made (the router commits that move in its
+  // own transition, which a busy shell can hold back for a moment), as well as where it has.
+  const settledHere =
+    settling !== null && (same(settling.conversationId, conversationId) || (conversationId === null && askedHere.current && settling.fromNew))
+  const drawn = showingPending ? pending : settledHere ? settling : null
 
   useEffect(() => {
     if (location.state?.draft !== undefined) {
@@ -493,6 +508,7 @@ export function Guidance() {
   // Decision 112(f): a conversation's own name, and its deletion after the question in a sheet. They act on the conversation the sheet
   // was opened for: the open one from the bar's menu, any one from its row's (T-29).
   const manage = useCallback((kind, conversation) => {
+    deletedRow.current = false
     setRenameError(null)
     setName(conversation.title ?? '')
     setManaging({ kind, conversation })
@@ -515,16 +531,19 @@ export function Guidance() {
   const confirmDelete = useCallback(async () => {
     const gone = managing.conversation.conversationId
     await deleteConversation(gone)
+    deletedRow.current = true
     // its row goes in the same render that closes the sheet, so focus can go to the history's heading, not to a button that is gone
     setList((previous) => ({ ...previous, items: previous.items.filter((item) => !same(item.conversationId, gone)) }))
     setManaging(null)
     setListVersion((current) => current + 1)
     if (same(gone, conversationId)) {
-      setHistoryOpen(false)
+      closeHistory()
       navigate('/assistant', { replace: true })
     }
-  }, [managing, conversationId, navigate])
-  const afterRowGone = () => document.getElementById(DRAWER_HEADING) ?? document.getElementById(HISTORY_BUTTON)
+  }, [managing, conversationId, navigate, closeHistory])
+  // The shell draws the history from what this screen hands it, a render after this screen's own state changes, so the row a sheet was
+  // opened from is still on the page when the sheet closes. After a deletion focus is named here; after a cancel it returns to the row.
+  const afterRowGone = () => (deletedRow.current ? (document.getElementById(DRAWER_HEADING) ?? document.getElementById(HISTORY_BUTTON)) : null)
 
   // A button that begins a flow opens a new conversation that starts in it, with the assistant's first message already there.
   const start = useCallback(
@@ -543,10 +562,10 @@ export function Guidance() {
   )
 
   // "Try again" on a failed read (T-32): the list or the open conversation is read again, and shows as loading while it is
-  function retryList() {
+  const retryList = useCallback(() => {
     setList((previous) => ({ ...previous, state: previous.items.length > 0 ? previous.state : 'loading', error: null }))
     setListVersion((count) => count + 1)
-  }
+  }, [])
   function retryThread() {
     setThread({ state: 'loading', messages: [], error: null })
     setThreadTry((count) => count + 1)
@@ -563,17 +582,49 @@ export function Guidance() {
   const title = conversationId !== null && current ? labelOf(current) : ASSISTANT_TITLE
   // the conversation's own name in the browser's tab, as the route's "Assistant" otherwise (T-17)
   usePageTitle(conversationId !== null && current ? title : null)
-  const history = (extra) => (
-    <ConversationHistory
-      list={list}
-      activeId={conversationId}
-      onRename={(conversation) => manage('rename', conversation)}
-      onDelete={(conversation) => manage('delete', conversation)}
-      onRetry={retryList}
-      disabled={pending !== null}
-      {...extra}
-    />
+  const busy = pending !== null
+  const historySource = useMemo(
+    () => ({
+      area: '/assistant',
+      title: HISTORY_TITLE,
+      openLabel: HISTORY_OPEN,
+      loadingWhat: HISTORY_LOADING,
+      failedWhat: 'Your conversations',
+      searchLabel: HISTORY_SEARCH,
+      searchPlaceholder: HISTORY_SEARCH_PLACEHOLDER,
+      noMatch: historyNone,
+      state: list.state,
+      error: list.error,
+      onRetry: retryList,
+      disabled: busy,
+      newAction: { to: '/assistant', label: NEW_CONVERSATION },
+      footer: { to: '/settings/memory', label: MEMORY_LINK },
+      empty: {
+        words: NO_CONVERSATIONS,
+        action: { to: '/assistant', label: ASK_FIRST, onClick: () => setTimeout(() => document.getElementById('question')?.focus(), 0) },
+      },
+      items: list.items.map((conversation) => {
+        const label = labelOf(conversation)
+        return {
+          key: conversation.conversationId,
+          to: `/assistant/${conversation.conversationId}`,
+          title: label,
+          // an untitled conversation is already named by its start, so the line would only say it again
+          quiet: conversation.title ? timeOfDay.format(new Date(conversation.startedAt)) : null,
+          startedAt: conversation.startedAt,
+          menu: {
+            label: moreFor(label),
+            items: [
+              { label: RENAME, icon: PenIcon, onSelect: () => manage('rename', conversation) },
+              { label: DELETE_CONVERSATION, destructive: true, onSelect: () => manage('delete', conversation) },
+            ],
+          },
+        }
+      }),
+    }),
+    [list, busy, retryList, manage],
   )
+  useHistorySource(historySource)
 
   // Tab from the box goes to the last answer's actions and then to the menu button that opens the history, and Shift+Tab back (T-24). The
   // button is in the shell's top bar, drawn up there from this screen, so its key presses arrive here through the portal; only the three
@@ -584,20 +635,24 @@ export function Guidance() {
     }
   }
 
+  // The menu button is the shell's, in its bar, so its key presses no longer reach this screen through a portal: its own two moves are heard
+  // here (the stops come from the screen, the button is only one of them)
+  useEffect(() => {
+    const fromHistoryButton = (event) => {
+      if (event.target?.id === HISTORY_BUTTON) {
+        keyboard(event)
+      }
+    }
+    document.addEventListener('keydown', fromHistoryButton)
+    return () => document.removeEventListener('keydown', fromHistoryButton)
+  })
+
   return (
     <div className="flex grow flex-col" onKeyDown={keyboard}>
-      {/* The history is a drawer at every width: the rest of the screen darkens behind it (design-system.md §23). */}
-      {historyOpen && (
-        <Drawer title={HISTORY_TITLE} headingId={DRAWER_HEADING} onClose={() => setHistoryOpen(false)}>
-          {history({ heading: false, onNavigate: () => setHistoryOpen(false) })}
-        </Drawer>
-      )}
-
       <section aria-label="Conversation" className="mx-auto flex w-full min-w-0 max-w-conversation grow flex-col">
         {/* The shell's top bar carries the conversation's controls (T-02, T-17; design-system.md §19): the history, the conversation's title,
             which is the screen's heading, a new conversation and its More menu. They are drawn up there; their state stays here. */}
         <ShellBar>
-          <IconButton id={HISTORY_BUTTON} label={HISTORY_OPEN} icon={Menu} aria-haspopup="dialog" onClick={() => setHistoryOpen(true)} />
           <h1 title={title} className="min-w-0 grow truncate px-2 text-bar-title font-semibold">
             {title}
           </h1>
@@ -816,6 +871,7 @@ export function Guidance() {
           onConfirm={confirmDelete}
           onClose={() => setManaging(null)}
           returnFocus={afterRowGone}
+          returnFirst
         >
           <p>{DELETE_CONFIRM}</p>
         </ConfirmSheet>

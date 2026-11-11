@@ -48,6 +48,16 @@ export const PRACTISE_FIRST = 'Choose a career to practise for'
 export const EARLIER_SESSIONS = 'From the earlier version (read only)'
 export const STATUS_TAG = { PREPARING: 'being prepared', READY: 'in progress', FINISHED: 'finished', FAILED: 'could not be prepared' }
 
+// The history of the Interview tab (Sprint 8E.2): a row is the career, then the job description's name when there is one, and one quiet line,
+// how far the session went and its state. No model is asked for a title.
+export const HISTORY_OPEN = 'Open your practice sessions'
+export const HISTORY_SEARCH = 'Search practice sessions'
+export const HISTORY_SEARCH_PLACEHOLDER = 'Search titles'
+export const historyNone = (query) => `No practice session matches “${query}”.`
+export const sessionTitle = (session) => [session.career.title, session.jobTitle].filter(Boolean).join(' · ')
+export const sessionQuiet = (session) => `${session.answered} of ${session.planned} answered · ${STATUS_TAG[session.status] ?? session.status}`
+export const EARLIER_QUIET = 'From the earlier version'
+
 /** One line of the list: the career (and job), when it began, and how far it went. */
 export function sessionLabel(session, formatted) {
   const job = session.jobTitle ? ` (${session.jobTitle})` : ''

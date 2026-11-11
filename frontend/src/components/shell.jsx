@@ -4,7 +4,35 @@ import { createPortal } from 'react-dom'
 // What the student shell offers the screen inside it (design-system.md §19): the top bar's content, and the title of the page. The shell
 // is StudentLayout; a screen reaches it through these two parts and never draws a bar of its own.
 
-export const ShellContext = createContext({ slot: null, claim: () => () => {}, setTitle: () => {}, setSubtitle: () => {}, setProgress: () => {} })
+export const ShellContext = createContext({
+  slot: null,
+  claim: () => () => {},
+  setTitle: () => {},
+  setSubtitle: () => {},
+  setProgress: () => {},
+  setHistory: () => {},
+  closeHistory: () => {},
+})
+
+/**
+ * A tab's root screen hands the shell its history (Sprint 8E.2; components/History.jsx says what a `source` holds), and the shell draws it
+ * as a drawer on a phone, opened from the bar's menu button, and in the sidebar from 1024 px. The source is `null` for a screen with none.
+ * `keep` leaves the last source in place when the screen goes (the CV and Interview roots, whose rows are plain links: a screen pushed from
+ * them still shows the tab's history in the sidebar); the shell drops it when the student moves to another tab, and a source that holds
+ * the screen's own handlers (the Assistant's rename and delete) is dropped with the screen.
+ */
+export function useHistorySource(source, { keep = false } = {}) {
+  const { setHistory } = useContext(ShellContext)
+  useEffect(() => {
+    setHistory(source)
+  }, [source, setHistory])
+  useEffect(() => () => (keep ? undefined : setHistory(null)), [keep, setHistory])
+}
+
+/** Closes the history's drawer (a deleted conversation closes it, so focus can go to the heading it leaves). */
+export function useCloseHistory() {
+  return useContext(ShellContext).closeHistory
+}
 
 /**
  * Puts a screen's own content in the shell's top bar in place of the default (the back arrow and the screen's name): the assistant's

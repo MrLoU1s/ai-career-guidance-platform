@@ -17,9 +17,10 @@ export function focusables(root) {
  * does not scroll, and focus returns to what opened it when it closes (or to `returnFocus()`, when that is gone: a menu's item). Back
  * closes it before it leaves the screen (T-22): it has an entry of its own in the history (`openModalEntry`).
  *
+ * @param returnFirst the screen's `returnFocus()` is asked first, and its answer, when it gives one, wins over the opener
  * @returns `onKeyDown`, for the modal's outermost element
  */
-export function useModal({ panel, fallback, initialFocus = null, returnFocus = null, onClose }) {
+export function useModal({ panel, fallback, initialFocus = null, returnFocus = null, returnFirst = false, onClose }) {
   const opener = useRef(typeof document === 'undefined' ? null : document.activeElement)
   const close = useRef(onClose)
   close.current = onClose
@@ -42,7 +43,10 @@ export function useModal({ panel, fallback, initialFocus = null, returnFocus = n
       document.body.style.overflow = overflow
       // to `returnFocus()` when the control that opened the modal is gone (a menu's item, a button whose list the sheet emptied); with
       // neither, the page keeps focus where it is
-      const returnTo = opened?.isConnected ? opened : back.current?.()
+      // `returnFirst`: the screen knows the opener is about to go (a row that was just deleted, whose list the screen's owner updates a
+      // render later) and names where focus goes, when it names one
+      const named = returnFirst ? back.current?.() : null
+      const returnTo = named?.isConnected ? named : opened?.isConnected ? opened : back.current?.()
       if (returnTo?.isConnected) {
         returnTo.focus?.()
       }

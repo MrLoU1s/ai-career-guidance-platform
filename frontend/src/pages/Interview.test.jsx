@@ -97,13 +97,14 @@ describe('Interview practice, version 2: starting a session (FR-06; Decision 99)
         returning: [{ requirement: 'SQL for reporting', sessions: 2 }],
       }),
     })
-    const list = await screen.findByRole('region', { name: 'Your practice sessions' })
-    expect(await within(list).findByRole('link', { name: /Software Engineer.*4 of 6 answered/ })).toHaveAttribute(
-      'href',
-      '/interview/9',
-    )
-    expect(list.textContent).toContain('finished')
-    expect(within(list).getByRole('link', { name: /Actuary/ })).toHaveAttribute('href', '/interview/earlier/3')
+    // the sessions are the tab's history (Sprint 8E.2): the drawer opens from the bar; the page no longer lists them under its form
+    expect(screen.queryByRole('region', { name: 'Your practice sessions' })).not.toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Open your practice sessions' }))
+    const list = await screen.findByRole('dialog', { name: 'Your practice sessions' })
+    const session = await within(list).findByRole('link', { name: 'Software Engineer' })
+    expect(session).toHaveAttribute('href', '/interview/9')
+    expect(session).toHaveAccessibleDescription('4 of 6 answered · finished')
+    expect(within(list).getByRole('link', { name: 'Actuary' })).toHaveAttribute('href', '/interview/earlier/3')
     const progress = await screen.findByRole('region', { name: 'Your practice so far' })
     expect(within(progress).getByText('Keeps coming back')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/score|readiness|\bready\b|%/i)

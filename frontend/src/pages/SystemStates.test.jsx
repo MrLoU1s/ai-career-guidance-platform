@@ -166,8 +166,9 @@ describe('an empty place ends in the button its words name (T-15)', () => {
       'GET /api/job-descriptions': reply(200, []),
       'GET /api/cv-coaching': reply(200, []),
     })
+    await user.click(await screen.findByRole('button', { name: 'Open your past coaching' }))
     await user.click(await screen.findByRole('button', { name: 'Choose a CV to coach' }))
-    expect(document.getElementById('cv-file')).toHaveFocus()
+    await waitFor(() => expect(document.getElementById('cv-file')).toHaveFocus())
   })
 
   it('practice sessions: "Choose a career to practise for" takes focus to the career field', async () => {
@@ -178,8 +179,9 @@ describe('an empty place ends in the button its words name (T-15)', () => {
       'GET /api/interviews': reply(200, { sessions: [], earlier: [] }),
       'GET /api/interviews/progress': reply(200, { sessions: 0, practised: [], returning: [] }),
     })
+    await user.click(await screen.findByRole('button', { name: 'Open your practice sessions' }))
     await user.click(await screen.findByRole('button', { name: 'Choose a career to practise for' }))
-    expect(document.getElementById('career')).toHaveFocus()
+    await waitFor(() => expect(document.getElementById('career')).toHaveFocus())
   })
 
   it('the record and its CV list: the ways in are buttons, and the CV list names the form below it', async () => {

@@ -159,6 +159,14 @@ export const RUN_STATUS = { RUNNING: 'Working', DONE: 'Ready', FAILED: 'Interrup
 /** How often the list is read again while one of its runs is at work, and the student is looking. */
 export const LIST_POLL_MS = 5000
 
+// The history of the CV tab (Sprint 8E.2): a row is the career, then the job description's name when there is one, and one quiet line, the
+// run's status. No model is asked for a title. A run with neither is named by its date.
+export const HISTORY_OPEN = 'Open your past coaching'
+export const HISTORY_SEARCH = 'Search past coaching'
+export const HISTORY_SEARCH_PLACEHOLDER = 'Search titles'
+export const historyNone = (query) => `No coaching matches “${query}”.`
+export const runTitle = (run) => [run.career?.title, run.jobTitle].filter(Boolean).join(' · ') || formatWhen(run.createdAt)
+
 export const pastRunLabel = (run) => [formatWhen(run.createdAt), run.jobTitle, run.career?.title].filter(Boolean).join(' · ')
 
 /** How often a running run is read again. */

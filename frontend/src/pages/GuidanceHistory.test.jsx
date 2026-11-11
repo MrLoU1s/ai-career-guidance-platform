@@ -75,7 +75,7 @@ describe('the history (T-29)', () => {
 
     const groups = history.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
     expect(groups).toEqual(['Today', 'Yesterday', 'Earlier this week', 'October 2026', 'September 2026'])
-    const linksIn = (name) => within(history.getByRole('region', { name })).getAllByRole('link').map((link) => link.textContent)
+    const linksIn = (name) => within(history.getByRole('region', { name })).getAllByRole('link').map((link) => link.getAttribute('aria-label'))
     expect(linksIn('Today')).toEqual(['What goes in a CV?'])
     expect(linksIn('Yesterday')).toEqual(['Café jobs near campus'])
     expect(linksIn('Earlier this week')).toEqual(['Interview questions'])
@@ -93,7 +93,7 @@ describe('the history (T-29)', () => {
     const search = history.getByRole('searchbox', { name: 'Search conversations' })
     await user.type(search, 'CAFE')
     const matches = history.getByRole('region', { name: 'Matching conversations' })
-    expect(within(matches).getAllByRole('link').map((link) => link.textContent)).toEqual(['Café jobs near campus'])
+    expect(within(matches).getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual(['Café jobs near campus'])
     expect(history.queryByRole('heading', { name: 'Today' })).not.toBeInTheDocument()
 
     await user.clear(search)

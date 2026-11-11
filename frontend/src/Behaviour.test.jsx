@@ -333,11 +333,13 @@ describe('background work (T-23)', () => {
         { coachingRunId: 2, createdAt: '2026-11-04T09:00:00Z', status: 'FAILED', career: null, jobTitle: 'Surveyor' },
       ]),
     })
-    const list = (await screen.findByRole('heading', { name: 'Past coaching' })).parentElement
-    const links = await within(list).findAllByRole('link')
+    // the past coaching is the tab's history (Sprint 8E.2): the drawer opens from the bar, a row is its title and a quiet line, its status
+    await userEvent.click(await screen.findByRole('button', { name: 'Open your past coaching' }))
+    const list = within(await screen.findByRole('dialog', { name: 'Past coaching' }))
+    const links = await list.findAllByRole('link')
     expect(links).toHaveLength(2)
-    expect(links[0]).toHaveTextContent(/Analyst · Ready$/)
-    expect(links[1]).toHaveTextContent(/Surveyor · Interrupted$/)
+    expect(links[0]).toHaveTextContent(/Analyst\s*Ready$/)
+    expect(links[1]).toHaveTextContent(/Surveyor\s*Interrupted$/)
   })
 })
 

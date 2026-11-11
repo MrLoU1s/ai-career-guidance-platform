@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronRight } from 'lucide-react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 
 import {
   getInterviewProgress,
@@ -15,7 +14,8 @@ import { CareerPicker } from '../components/CareerPicker.jsx'
 import { HowThisWorks } from '../components/HowThisWorks.jsx'
 import { Button, Checkbox, Select, choiceRowClass } from '../components/controls.jsx'
 import { MissingNote, useMissing } from '../components/missing.jsx'
-import { EmptyState, LoadFailed, Loading, Skeleton, SkeletonRows } from '../components/states.jsx'
+import { useHistorySource } from '../components/shell.jsx'
+import { LoadFailed, Loading, Skeleton } from '../components/states.jsx'
 import { ErrorMessage, PrimaryButton, inputClass, rowClass, secondaryButtonClass } from '../components/ui.jsx'
 import { pollAfter } from '../attention.js'
 import { useDraft } from '../drafts.js'
@@ -26,7 +26,13 @@ import {
   ADD_JOB,
   CAREER_LABEL,
   CHOOSE_CAREER,
-  EARLIER_SESSIONS,
+  EARLIER_QUIET,
+  HISTORY_OPEN,
+  HISTORY_SEARCH,
+  HISTORY_SEARCH_PLACEHOLDER,
+  historyNone,
+  sessionQuiet,
+  sessionTitle,
   EXAMPLE_KINDS,
   EXAMPLE_KIND_LABEL,
   HEADING,
@@ -53,23 +59,12 @@ import {
   RETURNING_HELP,
   START,
   STARTING,
-  STATUS_TAG,
-  earlierLabel,
   jobOption,
   sessionsCount,
   PRACTISE_FIRST,
 } from '../interviewText.js'
+import { INTERVIEW } from '../routes.js'
 
-const started = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-})
-
-const rowLinkClass =
-  'flex min-h-14 items-center gap-3 px-4 py-2 transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0'
 const panelClass = 'flex max-w-content flex-col gap-6 rounded-card bg-grouped p-6'
 
 // FR-06 / UC-06, version 2 (Decision 99). The student chooses one of the active careers (no career, no session) and, if they wish,
@@ -161,6 +156,56 @@ export function Interview() {
         .catch(() => alive.current && setSessions((previous) => ({ ...previous }))),
     )
   }, [sessions])
+
+  // The practice sessions are the tab's history (Sprint 8E.2): handed to the shell, which draws them as the drawer on a phone and in the
+  // sidebar from 1024 px, with the sessions of the earlier version after them (read only). They stay there while a session of this tab is
+  // open, and go when the student leaves the tab.
+  const historySource = useMemo(
+    () => ({
+      area: INTERVIEW,
+      title: PAST_SESSIONS,
+      openLabel: HISTORY_OPEN,
+      loadingWhat: LOADING_SESSIONS,
+      failedWhat: 'Your practice sessions',
+      searchLabel: HISTORY_SEARCH,
+      searchPlaceholder: HISTORY_SEARCH_PLACEHOLDER,
+      noMatch: historyNone,
+      state: sessions.state,
+      error: sessions.error,
+      onRetry: loadSessions,
+      // an empty list ends in the button its words name (T-15): the form is where practice begins
+      empty: {
+        words: NO_SESSIONS,
+        action: {
+          label: PRACTISE_FIRST,
+          onClick: () =>
+            setTimeout(() => {
+              const field = document.getElementById('career')
+              field?.scrollIntoView?.({ block: 'center' })
+              field?.focus()
+            }, 0),
+        },
+      },
+      items: [
+        ...sessions.items.map((session) => ({
+          key: `s${session.interviewSessionId}`,
+          to: `/interview/${session.interviewSessionId}`,
+          title: sessionTitle(session),
+          quiet: sessionQuiet(session),
+          startedAt: session.createdAt,
+        })),
+        ...sessions.earlier.map((session) => ({
+          key: `e${session.conversationId}`,
+          to: `/interview/earlier/${session.conversationId}`,
+          title: session.careerTitle ?? 'A career',
+          quiet: EARLIER_QUIET,
+          startedAt: session.startedAt,
+        })),
+      ],
+    }),
+    [sessions, loadSessions],
+  )
+  useHistorySource(historySource, { keep: true })
 
   useEffect(() => {
     alive.current = true
@@ -390,74 +435,6 @@ export function Interview() {
           )}
         </section>
       )}
-
-      <section aria-label={PAST_SESSIONS} className="flex max-w-content flex-col gap-2">
-        <h2 className="text-subhead font-semibold text-text-secondary">{PAST_SESSIONS}</h2>
-        {sessions.state === 'loading' && (
-          <Loading what={LOADING_SESSIONS}>
-            <SkeletonRows rows={2} />
-          </Loading>
-        )}
-        {sessions.state === 'failed' && (
-          <LoadFailed what="Your practice sessions" onRetry={loadSessions}>
-            {sessions.error}
-          </LoadFailed>
-        )}
-        {/* an empty list ends in the button its words name (T-15): the form above is where practice begins */}
-        {sessions.state === 'ready' && sessions.items.length === 0 && sessions.earlier.length === 0 && (
-          <EmptyState
-            action={
-              <Button
-                onClick={() => {
-                  const field = document.getElementById('career')
-                  field?.scrollIntoView?.({ block: 'center' })
-                  field?.focus()
-                }}
-              >
-                {PRACTISE_FIRST}
-              </Button>
-            }
-          >
-            {NO_SESSIONS}
-          </EmptyState>
-        )}
-        {sessions.items.length > 0 && (
-          <ul className="overflow-hidden rounded-card bg-grouped">
-            {sessions.items.map((session, index) => (
-              <li key={session.interviewSessionId} className={index > 0 ? 'border-t border-separator' : ''}>
-                <Link to={`/interview/${session.interviewSessionId}`} className={rowLinkClass}>
-                  <span className="flex min-w-0 grow flex-col">
-                    <span className="wrap-anywhere">
-                      {session.career.title}
-                      {session.jobTitle ? ` (${session.jobTitle})` : ''}
-                    </span>
-                    <span className="text-subhead text-text-secondary">
-                      {session.answered} of {session.planned} answered · {STATUS_TAG[session.status] ?? session.status}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-subhead text-text-secondary">{started.format(new Date(session.createdAt))}</span>
-                  <ChevronRight aria-hidden="true" strokeWidth={1.75} className="size-5 shrink-0 text-text-secondary" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-        {sessions.earlier.length > 0 && (
-          <>
-            <h3 className="mt-4 text-subhead font-semibold text-text-secondary">{EARLIER_SESSIONS}</h3>
-            <ul className="overflow-hidden rounded-card bg-grouped">
-              {sessions.earlier.map((session, index) => (
-                <li key={session.conversationId} className={index > 0 ? 'border-t border-separator' : ''}>
-                  <Link to={`/interview/earlier/${session.conversationId}`} className={rowLinkClass}>
-                    <span className="min-w-0 grow wrap-anywhere">{earlierLabel(session, started.format(new Date(session.startedAt)))}</span>
-                    <ChevronRight aria-hidden="true" strokeWidth={1.75} className="size-5 shrink-0 text-text-secondary" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
     </div>
   )
 }

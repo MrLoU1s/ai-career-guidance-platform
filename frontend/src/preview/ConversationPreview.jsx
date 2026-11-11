@@ -1,7 +1,8 @@
 import { useState } from 'react'
 
 import { Composer } from '../components/Composer.jsx'
-import { ConversationHistory } from '../components/ConversationHistory.jsx'
+import { History, labelOf } from '../components/History.jsx'
+import { HISTORY_LOADING, HISTORY_SEARCH, HISTORY_SEARCH_PLACEHOLDER, HISTORY_TITLE, NEW_CONVERSATION, NO_CONVERSATIONS, ASK_FIRST, historyNone } from '../chat/copy.js'
 
 // Sprint 8C.4's conversation layer (design-system.md §18): the composer in its states and the history with a long list, for Muiyuro's
 // look at 360 and 1280 px at the round of pictures after 8C.5. Development builds only, as the turn's preview (App.jsx): nothing here
@@ -24,6 +25,30 @@ const TITLES = [
 ]
 const ITEMS = TITLES.map(([days, title], index) => ({ conversationId: index + 1, startedAt: ago(days), title }))
 ITEMS.push({ conversationId: 99, startedAt: ago(2, 20), title: null })
+
+/** The history's source for a list of conversations, as the assistant hands it to the shell. */
+const previewSource = (items) => ({
+  area: '/assistant',
+  title: HISTORY_TITLE,
+  openLabel: 'Open your conversations',
+  loadingWhat: HISTORY_LOADING,
+  failedWhat: 'Your conversations',
+  searchLabel: HISTORY_SEARCH,
+  searchPlaceholder: HISTORY_SEARCH_PLACEHOLDER,
+  noMatch: historyNone,
+  state: 'ready',
+  error: null,
+  onRetry: () => {},
+  newAction: { to: '/assistant', label: NEW_CONVERSATION },
+  empty: { words: NO_CONVERSATIONS, action: { to: '/assistant', label: ASK_FIRST } },
+  items: items.map((conversation) => ({
+    key: conversation.conversationId,
+    to: `/assistant/${conversation.conversationId}`,
+    title: labelOf(conversation),
+    quiet: null,
+    startedAt: conversation.startedAt,
+  })),
+})
 
 const LONG = 'Tell me more about what an actuary does day to day,\nwhich exams I would sit and in what order,\nwhat the pay is like in Kenya,\nwhich employers hire graduates,\nhow internships work,\nand whether a mathematics degree is enough.\nAlso what I should do before I graduate.'
 
@@ -83,12 +108,12 @@ export default function ConversationPreview() {
 
       <Part id="history-part" title="History, grouped by day and by month, with a search over titles">
         <div className="max-w-[17.5rem] rounded-card bg-grouped">
-          <ConversationHistory list={{ state: 'ready', items: ITEMS, error: null }} activeId={1} headingId="preview-history-heading" onRename={() => {}} onDelete={() => {}} />
+          <History source={previewSource(ITEMS)} headingId="preview-history-heading" />
         </div>
       </Part>
       <Part id="history-empty" title="History, no conversations">
         <div className="max-w-[17.5rem] rounded-card bg-grouped">
-          <ConversationHistory list={{ state: 'ready', items: [], error: null }} activeId={null} onRename={() => {}} onDelete={() => {}} />
+          <History source={previewSource([])} />
         </div>
       </Part>
     </main>

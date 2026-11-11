@@ -19,11 +19,11 @@ export const KEEP = 'Keep it'
  * `footer` is a row pinned under the scrolling content (a confirmation's buttons), so the actions never scroll out of reach. `tall` lets a
  * sheet that holds a form rise to about nine tenths of a phone's screen (the record's entry form, §26) instead of six.
  */
-export function Sheet({ title, onClose, initialFocus = null, returnFocus = null, footer = null, tall = false, children }) {
+export function Sheet({ title, onClose, initialFocus = null, returnFocus = null, returnFirst = false, footer = null, tall = false, children }) {
   const panel = useRef(null)
   const heading = useRef(null)
   const titleId = useId()
-  const onKeyDown = useModal({ panel, fallback: heading, initialFocus, returnFocus, onClose })
+  const onKeyDown = useModal({ panel, fallback: heading, initialFocus, returnFocus, returnFirst, onClose })
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" onKeyDown={onKeyDown}>
@@ -75,7 +75,7 @@ export function Badge({ icon: Icon }) {
  * clay button is busy until `onConfirm` settles; a failure is said inside the sheet, which stays open so the student can try again or
  * cancel. On success the caller closes it (usually by navigating away or reloading what it shows).
  */
-export function ConfirmSheet({ title, confirm, onConfirm, onClose, returnFocus = null, icon = TrashIcon, keep = KEEP, children }) {
+export function ConfirmSheet({ title, confirm, onConfirm, onClose, returnFocus = null, returnFirst = false, icon = TrashIcon, keep = KEEP, children }) {
   const [failure, setFailure] = useState(null)
   const cancelId = useId()
   const focusCancel = useCallback(() => document.getElementById(cancelId), [cancelId])
@@ -95,6 +95,7 @@ export function ConfirmSheet({ title, confirm, onConfirm, onClose, returnFocus =
       onClose={onClose}
       initialFocus={focusCancel}
       returnFocus={returnFocus}
+      returnFirst={returnFirst}
       footer={
         // the safe button first, on the left, and the same size as the clay button beside it: the safe choice is as easy to press as the other
         <div className="grid grid-cols-2 gap-2">

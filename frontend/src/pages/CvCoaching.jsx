@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TrashIcon } from '../components/AnimatedIcons.jsx'
 import { useLocation, useNavigate } from 'react-router'
 
@@ -16,8 +16,9 @@ import { Button, IconButton, Radio, choiceRowClass } from '../components/control
 import { FileUpload } from '../components/FileUpload.jsx'
 import { MissingNote, useMissing } from '../components/missing.jsx'
 import { HowThisWorks } from '../components/HowThisWorks.jsx'
-import { EmptyState, LoadFailed, Loading, Skeleton, SkeletonRows } from '../components/states.jsx'
-import { ErrorMessage, FieldError, PrimaryButton, TextLink, inputClass } from '../components/ui.jsx'
+import { useHistorySource } from '../components/shell.jsx'
+import { LoadFailed, Loading, Skeleton } from '../components/states.jsx'
+import { ErrorMessage, FieldError, PrimaryButton, inputClass } from '../components/ui.jsx'
 import { UndoNotice, useUndo } from '../components/UndoNotice.jsx'
 import {
   CAREER_HELP,
@@ -42,6 +43,11 @@ import {
   NEEDS_TARGET,
   NO_JOB,
   NO_PAST_RUNS,
+  HISTORY_OPEN,
+  HISTORY_SEARCH,
+  HISTORY_SEARCH_PLACEHOLDER,
+  historyNone,
+  runTitle,
   NO_TARGET_CAREER,
   PAST_RUNS,
   SUBMIT,
@@ -49,7 +55,6 @@ import {
   UPLOAD_JOB,
   deleteJobLabel,
   jobOption,
-  pastRunLabel,
   LIST_POLL_MS,
   RUN_STATUS,
   COACH_FIRST,
@@ -147,6 +152,46 @@ export function CvCoaching() {
         .catch(() => alive.current && setPast((previous) => ({ ...previous }))),
     )
   }, [past])
+
+  // The past coaching is the tab's history (Sprint 8E.2): handed to the shell, which draws it as the drawer on a phone and in the sidebar
+  // from 1024 px. It stays there while a run of this tab is open, and goes when the student leaves the tab.
+  const historySource = useMemo(
+    () => ({
+      area: CV,
+      title: PAST_RUNS,
+      openLabel: HISTORY_OPEN,
+      loadingWhat: LOADING_PAST_RUNS,
+      failedWhat: 'Your past coaching',
+      searchLabel: HISTORY_SEARCH,
+      searchPlaceholder: HISTORY_SEARCH_PLACEHOLDER,
+      noMatch: historyNone,
+      state: past.state,
+      error: past.error,
+      onRetry: loadPast,
+      // an empty list ends in the button its words name (T-15): the form is where coaching begins
+      empty: {
+        words: NO_PAST_RUNS,
+        action: {
+          label: COACH_FIRST,
+          onClick: () =>
+            setTimeout(() => {
+              const field = document.getElementById('cv-file')
+              field?.scrollIntoView?.({ block: 'center' })
+              field?.focus()
+            }, 0),
+        },
+      },
+      items: past.items.map((run) => ({
+        key: run.coachingRunId,
+        to: `/cv/${run.coachingRunId}`,
+        title: runTitle(run),
+        quiet: RUN_STATUS[run.status] ?? run.status,
+        startedAt: run.createdAt,
+      })),
+    }),
+    [past, loadPast],
+  )
+  useHistorySource(historySource, { keep: true })
 
   useEffect(() => {
     alive.current = true
@@ -383,51 +428,6 @@ export function CvCoaching() {
         </div>
       </form>
 
-      <section aria-labelledby="past-runs-heading" className="flex max-w-content flex-col gap-3">
-        <h2 id="past-runs-heading" className="text-title-2">
-          {PAST_RUNS}
-        </h2>
-        {past.state === 'loading' && (
-          <Loading what={LOADING_PAST_RUNS}>
-            <SkeletonRows rows={2} />
-          </Loading>
-        )}
-        {past.state === 'failed' && (
-          <LoadFailed what="Your past coaching" onRetry={loadPast}>
-            {past.error}
-          </LoadFailed>
-        )}
-        {/* an empty list ends in the button its words name (T-15): the form above is where coaching begins */}
-        {past.state === 'ready' && past.items.length === 0 && (
-          <EmptyState
-            action={
-              <Button
-                onClick={() => {
-                  const field = document.getElementById('cv-file')
-                  field?.scrollIntoView?.({ block: 'center' })
-                  field?.focus()
-                }}
-              >
-                {COACH_FIRST}
-              </Button>
-            }
-          >
-            {NO_PAST_RUNS}
-          </EmptyState>
-        )}
-        {past.items.length > 0 && (
-          <ul className="flex flex-col gap-2">
-            {past.items.map((run) => (
-              <li key={run.coachingRunId}>
-                <TextLink to={`/cv/${run.coachingRunId}`}>
-                  {pastRunLabel(run)}
-                  <span className="text-text-secondary"> · {RUN_STATUS[run.status] ?? run.status}</span>
-                </TextLink>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
       <UndoNotice undo={undo} />
     </div>
   )
