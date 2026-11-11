@@ -15,9 +15,15 @@ public record ProfileView(List<String> declaredSkills, List<String> interests, C
         this(declaredSkills, interests, courseHistory, personalConstraints, null);
     }
 
-    static ProfileView of(StudentProfile profile) {
-        return new ProfileView(profile.getDeclaredSkills(), profile.getInterests(), profile.getCourseHistory(),
+    /** @param skills the record's skill entries, which are the student's one list of skills (Decision 136) */
+    static ProfileView of(StudentProfile profile, List<String> skills) {
+        return new ProfileView(List.copyOf(skills), profile.getInterests(), profile.getCourseHistory(),
                 profile.getPersonalConstraints(), profile.getAspiration());
+    }
+
+    /** A student with skills in the record and no profile saved yet. */
+    static ProfileView of(List<String> skills) {
+        return new ProfileView(List.copyOf(skills), List.of(), CourseHistory.empty(), List.of(), null);
     }
 
     static ProfileView empty() {

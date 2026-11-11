@@ -143,19 +143,18 @@ class PersistenceIntegrationTest {
     void profileListsRoundTripThroughJsonb() {
         User user = users.save(User.newStudent("njeri@strathmore.edu", Instant.now()));
         StudentProfile profile = new StudentProfile(user.getId());
-        profile.replaceWith(List.of("SQL", "Data visualisation"), List.of("Public health"),
+        profile.replaceWith(List.of("Public health"),
                 new CourseHistory("BSc Informatics and Computer Science", List.of("Database Systems")),
                 List.of("avoid-internship"));
         profiles.save(profile);
 
         StudentProfile found = profiles.findByUserId(user.getId()).orElseThrow();
-        assertThat(found.getDeclaredSkills()).containsExactly("SQL", "Data visualisation");
         assertThat(found.getInterests()).containsExactly("Public health");
         assertThat(found.getCourseHistory().programme()).isEqualTo("BSc Informatics and Computer Science");
         assertThat(found.getCourseHistory().courses()).containsExactly("Database Systems");
         assertThat(found.getPersonalConstraints()).containsExactly("avoid-internship");
         assertThat(jdbc.queryForObject(
-                "SELECT jsonb_typeof(declared_skills) FROM student_profiles WHERE user_id = ?", String.class,
+                "SELECT jsonb_typeof(interests) FROM student_profiles WHERE user_id = ?", String.class,
                 user.getId())).isEqualTo("array");
     }
 

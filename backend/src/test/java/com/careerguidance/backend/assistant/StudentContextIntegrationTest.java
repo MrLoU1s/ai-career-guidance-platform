@@ -150,7 +150,8 @@ class StudentContextIntegrationTest {
             assertThat(card.type()).isEqualTo(Card.CONFIRM);
             assertThat(card.data().get("skills")).as("Welding is already his").isEqualTo(java.util.List.of("Python"));
         });
-        assertThat(jdbc.queryForObject("SELECT declared_skills::text FROM student_profiles WHERE user_id = ?", String.class, brian))
+        assertThat(jdbc.queryForObject("SELECT coalesce(string_agg(title, ','), '') FROM record_entries WHERE user_id = ? "
+                + "AND kind = 'skill'", String.class, brian))
                 .doesNotContain("Python");
     }
 
@@ -162,10 +163,13 @@ class StudentContextIntegrationTest {
     }
 
     private void profile(long user, String skills, String interests, String programme, String routes) {
-        jdbc.update("INSERT INTO student_profiles (user_id, declared_skills, interests, course_history, "
-                + "personal_constraints) VALUES (?, CAST(? AS jsonb), CAST(? AS jsonb), CAST(? AS jsonb), "
-                + "CAST(? AS jsonb))", user, skills, interests,
+        jdbc.update("INSERT INTO student_profiles (user_id, interests, course_history, "
+                + "personal_constraints) VALUES (?, CAST(? AS jsonb), CAST(? AS jsonb), "
+                + "CAST(? AS jsonb))", user, interests,
                 "{\"programme\": \"" + programme + "\", \"courses\": []}", routes);
+        // Decision 136: a student's skills are the record's skill entries
+        jdbc.update("INSERT INTO record_entries (user_id, kind, title, lines, source, created_at, updated_at) "
+                + "SELECT ?, 'skill', s, '[]'::jsonb, 'form', now(), now() FROM jsonb_array_elements_text(CAST(? AS jsonb)) s", user, skills);
     }
 
     private void recommendation(long user, String... careers) {

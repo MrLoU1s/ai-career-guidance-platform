@@ -11,6 +11,7 @@ import com.careerguidance.backend.cvcoaching.CoachingModel;
 import com.careerguidance.backend.cvcoaching.CoachingProperties;
 import com.careerguidance.backend.cvcoaching.CoachingVocabulary;
 import com.careerguidance.backend.cvcoaching.CvText;
+import com.careerguidance.backend.knowledge.EmbeddingClient;
 import com.careerguidance.backend.memory.MemoryStore;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -31,6 +32,11 @@ class RecordConfig {
     @Bean
     CvVersions cvVersions(JdbcTemplate jdbc, JsonMapper json, RecordEntries record, Clock clock) {
         return new CvVersions(jdbc, json, record, clock);
+    }
+
+    @Bean
+    CvBuilder cvBuilder(JdbcTemplate jdbc, RecordEntries record, EmbeddingClient encoder) {
+        return new CvBuilder(jdbc, record, encoder);
     }
 
     @Bean

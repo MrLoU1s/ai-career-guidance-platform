@@ -77,7 +77,13 @@ export const FIELD_LINES_HELP = 'What you did, with what, and the result. At mos
 export const FIELD_LINK = 'Link'
 export const FIELD_LINK_HELP = 'A repository, a demo or a report: its full web address, as your browser shows it.'
 export const FIELD_STATUS = 'Status'
-export const SAVE = 'Save'
+export const FIELD_LOCATION = 'Where'
+export const FIELD_LOCATION_HELP = 'A town, a campus or Remote. Leave it empty if it does not matter.'
+export const FIELD_LINK_HELP_PROJECT =
+  'A live site, a repository or a demo: its full web address. It is printed on the CV as plain text, so screening software can read it.'
+export const ADD_TO_RECORD = 'Add to my record'
+export const ADD_TO_RECORD_AND_CV = 'Add to my record and this CV'
+export const DONE = 'Done'
 export const SAVING = 'Saving…'
 export const CANCEL = 'Cancel'
 export const EDIT = 'Edit'
@@ -240,6 +246,80 @@ export const VIEWS_LABEL = 'Parts of this CV'
 export const VIEW_CONTENTS = 'Contents'
 export const VIEW_PREVIEW = 'Preview'
 export const VIEW_DOWNLOAD = 'Download'
+export const VIEW_CHECK = 'Check'
+
+// ---- the builder (Sprint 8E.7; Decision 137): the CV's sections in the order a CV is read ---------------------------------------
+export const ABOUT_CV = 'About this CV'
+export const BUILDER_SECTIONS = 'What goes on this CV'
+export const SECTION_CONTACT = 'Contact details'
+export const CONTACT_FILLED = 'Filled'
+export const CONTACT_NEEDED = 'Needed for download'
+export const CONTACT_HELP = 'Used to make the file. Kept in this browser only, never stored on the platform or read by the assistant.'
+export const SECTION_PROFILE = 'Profile statement'
+export const PROFILE_WRITTEN = 'Written'
+export const PROFILE_OPTIONAL = 'Optional'
+export const SECTION_REFEREES = 'Referees'
+export const REFEREES_NAMED = 'Named'
+export const REFEREES_HELP = 'Named referees are kept in this browser only and go only into the file.'
+export const NOTHING_IN_RECORD = 'Nothing in your record'
+export const inOf = (n, m) => `${n} of ${m}`
+export const SECTION_EMPTY = 'This heading is left off the CV until you add an entry.'
+export const ADD_HERE = 'Add here'
+export const ADD_HERE_HELP = 'Saved to your record too.'
+export const SKILLS_TAP = 'Tap a skill to include it or leave it out.'
+export const includeEntry = (title) => `Include ${title}`
+export const moveUp = (title) => `Move ${title} up`
+export const ADD_TO_SECTION = {
+  education: 'Add to education',
+  work: 'Add to work experience',
+  project: 'Add to projects',
+  activity: 'Add to activities',
+  certification: 'Add to certifications',
+  skill: 'Add a skill',
+}
+export const BUILDER_HEADINGS = {
+  education: 'Education',
+  work: 'Work experience',
+  project: 'Projects',
+  activity: 'Activities',
+  certification: 'Certifications',
+  skill: 'Skills',
+}
+export const PREVIEW_HELP_BUILDER = 'One column, black Times New Roman, standard headings. It changes as you tick.'
+export const DOWNLOAD_HELP_BUILDER = 'The file holds what Preview shows. It is made now and not kept.'
+export const NAME_NEEDED_BUILDER = 'Type your name under Contents, in Contact details, first.'
+
+// Check: three lists, never a score (FR-13 rule 23)
+export const CHECK_MACHINE = 'Can a machine read it'
+export const CHECK_READER = 'Does it make your case'
+export const CHECK_ADVERT = 'What the advert asks for'
+export const CHECK_ADVERT_HELP =
+  'Ticked words appear in this CV. The others are in the advert and not here yet. Add them only if they are true of you.'
+export const CHECK_NO_JOB = 'This CV has no job description. Choose one under Contents to see which of its words appear here.'
+export const CHECK_NO_WORDS = 'The advert names none of the skills or tools the platform knows, so there is nothing to list.'
+export const CHECK_WORDS_FAILED = 'The advert’s words could not be read.'
+export const CHECK_PRESENT = 'In this CV'
+export const CHECK_ABSENT = 'Not in this CV yet'
+export const CHECK_OK = 'Yes'
+export const CHECK_LOOK = 'To look at'
+
+// New CV: how it starts (FR-13 rule 24)
+export const START_WITH = 'Start with'
+export const START_FIT = 'Entries that fit the advert'
+export const START_FIT_HELP = 'Chosen on the platform itself by comparing your entries with the advert. You can change them.'
+export const START_FIT_NEEDS_JOB = 'With a job description above, it starts from the entries that fit it instead.'
+export const START_COPY = 'A copy of another CV'
+export const START_COPY_OF = 'Which CV'
+export const START_EMPTY = 'Empty'
+export const START_ALL = 'Every entry in my record'
+export const NOT_FITTED = 'The entries could not be compared with the advert just now, so this CV starts with every entry.'
+
+// CV coaching: a CV made here (FR-13 rule 25)
+export const USE_UPLOAD = 'Upload a file'
+export const USE_MINE = 'Use one of my CVs'
+export const WHICH_CV = 'Which CV'
+export const NO_CVS_YET = 'You have not made a CV here yet. Make one under My CVs, or upload a file.'
+export const CHOOSE_A_CV = 'Choose one of your CVs first.'
 
 // T-09: a divided CV's many proposed entries can all be kept at once.
 export const KEEP_ALL = 'Keep all'

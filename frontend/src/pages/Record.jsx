@@ -380,14 +380,13 @@ export function Record() {
         <EntrySheet
           title={T.FORM_EDIT_HEADING}
           kinds={[sheet.entry.kind]}
-          draftKey={`record.edit.${sheet.entry.id}`}
+          editing
           initial={formOf(sheet.entry)}
-          onClose={() => setSheet(null)}
-          onSave={async (body) => {
-            await updateRecordEntry(sheet.entry.id, body)
+          onClose={() => {
             setSheet(null)
-            await load()
+            load()
           }}
+          onSave={(body) => updateRecordEntry(sheet.entry.id, body)}
         >
           <DeleteEntry
             entry={sheet.entry}

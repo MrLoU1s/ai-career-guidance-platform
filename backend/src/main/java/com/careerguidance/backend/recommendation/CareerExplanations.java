@@ -159,16 +159,16 @@ public class CareerExplanations {
         StudentProfile profile = profiles.findByUserId(userId).orElse(null);
         StudentPicture.Picture pic = picture == null ? null : picture.current(userId);
         boolean profileEnough = profile != null && profile.getCourseHistory().programme() != null
-                && !profile.getCourseHistory().programme().isBlank() && !profile.getDeclaredSkills().isEmpty();
+                && !profile.getCourseHistory().programme().isBlank() && !profiles.skillsOf(userId).isEmpty();
         if (!profileEnough && (pic == null || !pic.wantsSomething())) {
             throw pic == null ? new ProfileInsufficientException()
                     : new ProfileInsufficientException(ProfileInsufficientException.NOTHING_KNOWN);
         }
         CourseHistory history = profile == null ? CourseHistory.empty() : profile.getCourseHistory();
         List<Memory> kept = memory.usable(userId);
-        List<String> declared = profile == null ? List.of() : profile.getDeclaredSkills();
+        List<String> declared = profiles.skillsOf(userId);
         List<String> notShown = skillsNotShown(career.requiredSkills(), declared, kept, commonSkills(), shownElsewhere(userId, kept));
-        String student = studentBlock(profile, history, kept, facets.forPrompt(userId), interests.summary(userId).orElse(null),
+        String student = studentBlock(profile, declared, history, kept, facets.forPrompt(userId), interests.summary(userId).orElse(null),
                 recordLines(userId));
         if (pic != null) {
             student = student.replace("[/student]", pictureLines(pic) + "[/student]");
@@ -272,7 +272,7 @@ public class CareerExplanations {
             return List.of();
         }
         List<Memory> kept = memory.usable(userId);
-        List<String> declared = profiles.findByUserId(userId).map(StudentProfile::getDeclaredSkills).orElse(List.of());
+        List<String> declared = profiles.skillsOf(userId);
         return skillsNotShown(skills.get(0), declared, kept, commonSkills(), shownElsewhere(userId, kept));
     }
 
@@ -392,12 +392,13 @@ public class CareerExplanations {
         return "[matching_work]\n" + (named.isEmpty() ? "(none)" : String.join("\n", named)) + "\n[/matching_work]";
     }
 
-    private static String studentBlock(StudentProfile profile, CourseHistory history, List<Memory> kept, List<String> facets,
+    private static String studentBlock(StudentProfile profile, List<String> skills, CourseHistory history, List<Memory> kept,
+            List<String> facets,
             InterestChecks.Summary result, List<String> record) {
         StringBuilder text = new StringBuilder("[student]\n");
         line(text, "Programme", history.programme() == null ? List.of() : List.of(history.programme()));
         line(text, "Courses", history.courses());
-        line(text, "Skills", profile == null ? List.of() : profile.getDeclaredSkills());
+        line(text, "Skills", skills);
         line(text, "Interests on the profile", profile == null ? List.of() : profile.getInterests());
         line(text, "In their own words", profile == null || profile.getAspiration() == null ? List.of() : List.of(profile.getAspiration()));
         for (Memory.Kind kind : List.of(Memory.Kind.GOAL, Memory.Kind.INTEREST, Memory.Kind.STRENGTH, Memory.Kind.STORY,

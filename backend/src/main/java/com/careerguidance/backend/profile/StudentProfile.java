@@ -14,7 +14,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /**
- * The four attribute groups of FR-02, each held as a jsonb list (Figure 4.8 {@code student_profiles}).
+ * Three of the four attribute groups of FR-02, each held as a jsonb list (Figure 4.8 {@code student_profiles}). The fourth, the
+ * student's skills, is kept in one place, the record's skill entries (Decision 136; V30), and read through
+ * {@link StudentProfileRepository#skillsOf}.
  * The profile is created on the student's first save, not at registration (G-f point 5). The fourth group,
  * {@code personal_constraints}, holds route-preference ids, not text (Decision 46; V5 migration).
  */
@@ -30,10 +32,6 @@ public class StudentProfile {
     /** The owning account. Held as the key, not an association: the profile never needs the account's fields. */
     @Column(name = "user_id", nullable = false, unique = true)
     private Long userId;
-
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "declared_skills", nullable = false)
-    private List<String> declaredSkills = new ArrayList<>();
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false)
@@ -59,10 +57,8 @@ public class StudentProfile {
         this.userId = userId;
     }
 
-    /** Replaces all four groups at once; a partial profile is allowed (FR-02 rules). */
-    public void replaceWith(List<String> declaredSkills, List<String> interests,
-            CourseHistory courseHistory, List<String> personalConstraints) {
-        this.declaredSkills = new ArrayList<>(declaredSkills);
+    /** Replaces the three groups kept here at once; a partial profile is allowed (FR-02 rules). Skills are the record's. */
+    public void replaceWith(List<String> interests, CourseHistory courseHistory, List<String> personalConstraints) {
         this.interests = new ArrayList<>(interests);
         this.courseHistory = courseHistory;
         this.personalConstraints = new ArrayList<>(personalConstraints);
@@ -83,10 +79,6 @@ public class StudentProfile {
 
     public Long getUserId() {
         return userId;
-    }
-
-    public List<String> getDeclaredSkills() {
-        return List.copyOf(declaredSkills);
     }
 
     public List<String> getInterests() {

@@ -54,10 +54,12 @@ public class RecordController {
     private final CvSplitter splitter;
     private final CvLineRewriter rewriter;
     private final CoachingRuns runs;
+    private final CvBuilder builder;
     private final long maxBytes;
 
     public RecordController(RecordEntries record, CvVersions versions, RecordSources sources, CvSplitter splitter,
-            CvLineRewriter rewriter, CoachingRuns runs, CoachingProperties limits) {
+            CvLineRewriter rewriter, CoachingRuns runs, CoachingProperties limits, CvBuilder builder) {
+        this.builder = builder;
         this.record = record;
         this.versions = versions;
         this.sources = sources;
@@ -69,14 +71,14 @@ public class RecordController {
 
     // ---- the record --------------------------------------------------------------------------------------------------------
 
-    /** The record, the stories that could be added to it, and the limits the screen shows. */
+    /** The record and the limits the screen shows. Stories are read from {@code GET /api/stories} only (Decision 138). */
     @GetMapping("/api/record")
     public Map<String, Object> record(@AuthenticationPrincipal Jwt token) {
         long userId = ownerOf(token);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("entries", record.list(userId));
-        out.put("stories", sources.stories(userId));
         out.put("maxEntries", RecordEntries.MAX_ENTRIES);
+        out.put("maxSkills", RecordEntries.MAX_SKILLS);
         return out;
     }
 
@@ -137,10 +139,77 @@ public class RecordController {
         return versions.list(ownerOf(token));
     }
 
+    /**
+     * A new CV and how it starts (FR-13 rule 24; Decision 137).
+     *
+     * @param start {@code fit}: the entries that fit the job description, found with the local encoder; {@code copy}: what the CV
+     *        {@code copyOf} holds, with its wording and profile statement; {@code empty}: nothing; absent: the entries sent
+     */
+    public record NewCv(String name, Long jobDescriptionId, String profile, List<Long> entries, Map<String, List<String>> wording,
+            String start, Long copyOf) {
+    }
+
+    /** The new CV, and for {@code fit} whether the encoder chose its entries (false: it holds every entry, and the screen says so). */
     @PostMapping("/api/cv-versions")
     @ResponseStatus(HttpStatus.CREATED)
-    public CvVersions.Version createVersion(@AuthenticationPrincipal Jwt token, @RequestBody CvVersions.Spec spec) {
-        return versions.create(ownerOf(token), spec);
+    public Map<String, Object> createVersion(@AuthenticationPrincipal Jwt token, @RequestBody NewCv body) {
+        long userId = ownerOf(token);
+        if (body == null) {
+            throw new FieldRejectedException("name", "Give the CV a name.");
+        }
+        String start = body.start() == null ? "" : body.start();
+        CvVersions.Spec spec;
+        Boolean chosen = null;
+        switch (start) {
+            case "fit" -> {
+                // validated first, so another student's job description is refused before its text is read
+                CvVersions.Spec asked = versions.validate(userId, new CvVersions.Spec(body.name(), body.jobDescriptionId(),
+                        body.profile(), List.of(), Map.of()));
+                String advert = asked.jobDescriptionId() == null ? null : versions.jobText(userId, asked.jobDescriptionId());
+                CvBuilder.Fit fit = builder.fit(userId, advert);
+                chosen = fit.chosen();
+                spec = new CvVersions.Spec(asked.name(), asked.jobDescriptionId(), asked.profile(), fit.entries(), Map.of());
+            }
+            case "copy" -> {
+                if (body.copyOf() == null) {
+                    throw new FieldRejectedException("copyOf", "Choose the CV to copy.");
+                }
+                CvVersions.Version from = versions.get(userId, body.copyOf());
+                spec = new CvVersions.Spec(body.name(), body.jobDescriptionId(), from.profile(), from.entries(), from.wording());
+            }
+            case "empty" -> spec = new CvVersions.Spec(body.name(), body.jobDescriptionId(), body.profile(), List.of(), Map.of());
+            case "" -> spec = new CvVersions.Spec(body.name(), body.jobDescriptionId(), body.profile(), body.entries(), body.wording());
+            default -> throw new FieldRejectedException("start", "Choose fit, copy or empty.");
+        }
+        CvVersions.Version made = versions.create(userId, spec);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", made.id());
+        out.put("name", made.name());
+        out.put("jobDescriptionId", made.jobDescriptionId());
+        out.put("jobTitle", made.jobTitle());
+        out.put("profile", made.profile());
+        out.put("entries", made.entries());
+        out.put("wording", made.wording());
+        out.put("createdAt", made.createdAt());
+        out.put("updatedAt", made.updatedAt());
+        if (chosen != null) {
+            out.put("fitted", chosen);
+        }
+        return out;
+    }
+
+    /**
+     * The words of the CV's job description that the Check lists (FR-13 rule 23): a list, never a score. The screen marks which of
+     * them the CV holds. No model call. Empty when the CV has no job description, or it names none of the careers data's skills or tools.
+     */
+    @GetMapping("/api/cv-versions/{versionId}/advert-words")
+    public Map<String, Object> advertWords(@AuthenticationPrincipal Jwt token, @PathVariable long versionId) {
+        long userId = ownerOf(token);
+        CvVersions.Version version = versions.get(userId, versionId);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("jobTitle", version.jobTitle());
+        out.put("words", builder.advertWords(versions.jobText(userId, version)));
+        return out;
     }
 
     /** The version, its entries as this version words them, and the notice's projects (those not marked built). */
@@ -194,15 +263,23 @@ public class RecordController {
         return rewriter.rewrite(userId, entry.lines().get(index), context, jobText);
     }
 
-    /** Coaches the version (FR-13 rule 13): laid out with no name or contact details, then FR-05's path; returns the run's id. */
+    /**
+     * Coaches the version (FR-13 rules 13 and 25): laid out with no name or contact details, then FR-05's path; returns the run's id.
+     * It is coached against the job description named here (CV coaching's own form, which must be the caller's), or else the CV's own.
+     */
     @PostMapping("/api/cv-versions/{versionId}/coach")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public Map<String, Long> coach(@AuthenticationPrincipal Jwt token, @PathVariable long versionId,
-            @RequestParam(name = "careerId", required = false) String careerId) {
+            @RequestParam(name = "careerId", required = false) String careerId,
+            @RequestParam(name = "jobDescriptionId", required = false) Long jobDescriptionId) {
         long userId = ownerOf(token);
         CvVersions.Document document = versions.document(userId, versionId);
+        if (jobDescriptionId != null && versions.jobText(userId, jobDescriptionId) == null) {
+            throw new FieldRejectedException("jobDescriptionId", "That job description was not found.");
+        }
+        Long job = jobDescriptionId != null ? jobDescriptionId : document.version().jobDescriptionId();
         byte[] file = CvPdf.render(CvLayout.blocks(document, null));
-        return Map.of("coachingRunId", runs.startFromVersion(userId, file, careerId, document.version().jobDescriptionId(), versionId));
+        return Map.of("coachingRunId", runs.startFromVersion(userId, file, careerId, job, versionId));
     }
 
     /**

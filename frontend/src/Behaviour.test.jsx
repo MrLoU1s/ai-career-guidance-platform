@@ -502,7 +502,8 @@ describe('a CV version, the record and an interview answer keep what was typed (
     writeDraft('cv.5', { name: 'Treasury, second try', jobId: '', profile: 'A statistician', chosen: [3], wording: {} })
     open('/cv/versions/5', routes())
     expect(await screen.findByRole('textbox', { name: 'Name of this CV' })).toHaveValue('Treasury, second try')
-    expect(screen.getByLabelText(/Profile/)).toHaveValue('A statistician')
+    await userEvent.click(screen.getByRole('button', { name: /^Profile statement/ }))
+    expect(screen.getByRole('textbox', { name: /Profile statement/ })).toHaveValue('A statistician')
   })
 
   it('does not send a CV with no name', async () => {

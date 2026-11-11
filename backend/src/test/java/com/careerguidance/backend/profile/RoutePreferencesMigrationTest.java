@@ -48,8 +48,9 @@ class RoutePreferencesMigrationTest {
             assertThat(constraints(jdbc, empty)).isEqualTo("[]");
             assertThat(jdbc.queryForObject("SELECT count(*) FROM student_profiles", Integer.class))
                     .as("no profile row is dropped, only free text").isEqualTo(5);
-            assertThat(jdbc.queryForMap("SELECT declared_skills::text AS skills FROM student_profiles WHERE user_id = ?",
-                    onlyText)).as("the other groups are untouched").isEqualTo(Map.of("skills", "[\"SQL\"]"));
+            // the skills were untouched by that migration; V30 has since carried them into the record (Decision 136)
+            assertThat(jdbc.queryForMap("SELECT title AS skills FROM record_entries WHERE user_id = ? AND kind = 'skill'",
+                    onlyText)).as("the other groups are untouched").isEqualTo(Map.of("skills", "SQL"));
 
             assertThatThrownBy(() -> jdbc.update("UPDATE student_profiles SET personal_constraints = "
                     + "'[\"Prefer to stay in Nairobi\"]'::jsonb WHERE user_id = ?", ticked))

@@ -67,9 +67,19 @@ class RecordIntegrationTest {
 
     static class StubEmbeddings implements EmbeddingClient {
         int dimensions;
+        /** When set, whether a text counts as near (true) or far; a text it throws for is the encoder failing. */
+        volatile java.util.function.Predicate<String> near;
 
         @Override
         public List<float[]> embed(List<String> texts) {
+            java.util.function.Predicate<String> rule = near;
+            if (rule != null) {
+                return texts.stream().map(t -> {
+                    float[] v = new float[dimensions];
+                    v[rule.test(t) ? 0 : 1] = 1f;
+                    return v;
+                }).toList();
+            }
             return texts.stream().map(t -> {
                 float[] v = new float[dimensions];
                 v[0] = 1f;
@@ -148,6 +158,7 @@ class RecordIntegrationTest {
         jdbc.execute("TRUNCATE recommendation_items, recommendations, career_records CASCADE");
         careers.importCopy();
         embeddings.dimensions = rules.dimensions();
+        embeddings.near = null;
         model.prompts.clear();
         model.purposes.clear();
         model.replies = Map.of();
@@ -430,6 +441,134 @@ class RecordIntegrationTest {
     }
 
     // ---- helpers ------------------------------------------------------------------------------------------------------------
+
+    // ---- Sprint 8E.7: one list of skills, the location, how a new CV starts, the advert's words -----------------------------------
+
+    @Test
+    void skillsAreOneListTheProfilesChipsAndTheRecordsEntries() throws Exception {
+        as(amara, put("/api/profile").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"declaredSkills\": [\"SQL\", \"Python\"], \"interests\": [\"Public data\"]}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.declaredSkills[0]").value("SQL")).andExpect(jsonPath("$.declaredSkills[1]").value("Python"));
+        as(amara, get("/api/record")).andExpect(jsonPath("$.entries.length()").value(2))
+                .andExpect(jsonPath("$.entries[0].kind").value("skill")).andExpect(jsonPath("$.entries[0].title").value("SQL"))
+                .andExpect(jsonPath("$.stories").doesNotExist());
+
+        // a skill added in the record is on the profile, and so in what the ranking reads
+        saveEntry(amara, "{\"kind\": \"skill\", \"title\": \"Git\"}");
+        as(amara, get("/api/profile")).andExpect(jsonPath("$.declaredSkills.length()").value(3))
+                .andExpect(jsonPath("$.declaredSkills[2]").value("Git"));
+        as(amara, post("/api/record/entries").contentType(MediaType.APPLICATION_JSON).content("{\"kind\": \"skill\", \"title\": \"git\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("title"));
+        as(amara, post("/api/record/entries").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"kind\": \"skill\", \"title\": \"" + "x".repeat(41) + "\"}")).andExpect(status().isBadRequest());
+
+        // a chip removed on the profile leaves the record, and a CV that held it
+        long git = jdbc.queryForObject("SELECT record_entry_id FROM record_entries WHERE user_id = ? AND title = 'Git'", Long.class, amaraId);
+        long python = jdbc.queryForObject("SELECT record_entry_id FROM record_entries WHERE user_id = ? AND title = 'Python'", Long.class,
+                amaraId);
+        long version = makeVersion(amara, "{\"name\": \"CV\", \"entries\": [" + python + ", " + git + "]}");
+        as(amara, put("/api/profile").contentType(MediaType.APPLICATION_JSON).content("{\"declaredSkills\": [\"SQL\", \"Git\"]}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.declaredSkills.length()").value(2));
+        as(amara, get("/api/cv-versions/" + version)).andExpect(jsonPath("$.version.entries.length()").value(1))
+                .andExpect(jsonPath("$.version.entries[0]").value((int) git));
+
+        // the other student's list is their own
+        as(bola, get("/api/profile")).andExpect(jsonPath("$.declaredSkills").isEmpty());
+        assertThat(model.prompts).isEmpty();
+    }
+
+    @Test
+    void anEntryKeepsWhereItWasAndASkillHasNoPlace() throws Exception {
+        long work = saveEntry(amara, "{\"kind\": \"work\", \"title\": \"Data intern\", \"organisation\": \"KNBS\", "
+                + "\"location\": \"  Nairobi \", \"start\": \"May 2025\", \"end\": \"Aug 2025\", \"lines\": [\"Cleaned survey data\"]}");
+        saveEntry(amara, "{\"kind\": \"skill\", \"title\": \"R\", \"location\": \"Nairobi\"}");
+        as(amara, get("/api/record")).andExpect(jsonPath("$.entries[0].location").value("Nairobi"))
+                .andExpect(jsonPath("$.entries[1].location").doesNotExist());
+        as(amara, put("/api/record/entries/" + work).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"kind\": \"work\", \"title\": \"Data intern\", \"location\": \"" + "x".repeat(81) + "\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("location"));
+        as(amara, put("/api/record/entries/" + work).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"kind\": \"work\", \"title\": \"Data intern\"}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.location").doesNotExist());
+    }
+
+    @Test
+    void aNewCvStartsFromWhatFitsTheAdvertFromACopyOrEmptyWithNoModelCallAndOnlyFromTheCallersOwn() throws Exception {
+        long education = saveEntry(amara, "{\"kind\": \"education\", \"title\": \"BSc Statistics\"}");
+        long dashboard = saveEntry(amara, "{\"kind\": \"project\", \"title\": \"Budget dashboard\", \"status\": \"built\"}");
+        long choir = saveEntry(amara, "{\"kind\": \"activity\", \"title\": \"Choir\"}");
+        long intern = saveEntry(amara, "{\"kind\": \"work\", \"title\": \"Dashboard intern\"}");
+        long football = saveEntry(amara, "{\"kind\": \"activity\", \"title\": \"Football\"}");
+        long powerBi = saveEntry(amara, "{\"kind\": \"skill\", \"title\": \"Dashboard design\"}");
+        long cooking = saveEntry(amara, "{\"kind\": \"certification\", \"title\": \"Cooking\"}");
+        long job = job(amaraId, "We need someone who builds a dashboard in SQL and Python.");
+        long bolasJob = job(jdbc.queryForObject("SELECT user_id FROM users WHERE email = 'bola@strathmore.edu'", Long.class), "A job.");
+
+        // near: the advert and whatever names a dashboard; three of the six that are not education are kept (the nearer half)
+        embeddings.near = text -> text.toLowerCase().contains("dashboard");
+        String made = as(amara, post("/api/cv-versions").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"CV for an analyst\", \"jobDescriptionId\": " + job + ", \"start\": \"fit\"}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.fitted").value(true)).andReturn().getResponse().getContentAsString();
+        List<Integer> fitted = JsonPath.read(made, "$.entries");
+        assertThat(fitted).containsExactly((int) education, (int) intern, (int) dashboard, (int) powerBi);
+        assertThat(made).doesNotContain("score", "percent", "match");
+
+        // the encoder not answering: every entry, as a new CV always held, and the answer says the entries were not chosen
+        embeddings.near = text -> {
+            throw new IllegalStateException("the encoder is down");
+        };
+        as(amara, post("/api/cv-versions").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Second\", \"jobDescriptionId\": " + job + ", \"start\": \"fit\"}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.fitted").value(false)).andExpect(jsonPath("$.entries.length()").value(7));
+        embeddings.near = null;
+
+        // a copy holds what the other CV holds, with its wording and profile; empty holds nothing
+        long first = ((Number) JsonPath.read(made, "$.id")).longValue();
+        as(amara, put("/api/cv-versions/" + first).contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"CV for an analyst\", "
+                + "\"profile\": \"Statistics student.\", \"entries\": [" + dashboard + ", " + education + "], \"wording\": {\"" + dashboard
+                + "\": [\"Built a dashboard\"]}}")).andExpect(status().isOk());
+        as(amara, post("/api/cv-versions").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"A copy\", \"start\": \"copy\", \"copyOf\": " + first + "}")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.entries[0]").value((int) dashboard)).andExpect(jsonPath("$.entries[1]").value((int) education))
+                .andExpect(jsonPath("$.profile").value("Statistics student."))
+                .andExpect(jsonPath("$.wording['" + dashboard + "'][0]").value("Built a dashboard"));
+        as(amara, post("/api/cv-versions").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Blank\", \"start\": \"empty\"}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.entries").isEmpty());
+
+        // only the caller's own: another student's CV cannot be copied, nor their job description fitted to
+        as(bola, post("/api/cv-versions").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Mine\", \"start\": \"copy\", \"copyOf\": " + first + "}")).andExpect(status().isNotFound());
+        as(amara, post("/api/cv-versions").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Theirs\", \"jobDescriptionId\": " + bolasJob + ", \"start\": \"fit\"}"))
+                .andExpect(status().isBadRequest());
+        as(amara, post("/api/cv-versions").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Odd\", \"start\": \"best\"}"))
+                .andExpect(status().isBadRequest());
+        assertThat(List.of(choir, football, cooking)).doesNotContainAnyElementsOf(fitted.stream().map(Integer::longValue).toList());
+        assertThat(model.prompts).as("no model call starts a CV").isEmpty();
+    }
+
+    @Test
+    void theChecksAdvertWordsAreAListFromTheAdvertItselfForTheCallerOnly() throws Exception {
+        long job = job(amaraId, "The analyst writes Python every day, and presents findings. Knowledge of astrology is not needed.");
+        long withJob = makeVersion(amara, "{\"name\": \"CV for an analyst\", \"jobDescriptionId\": " + job + "}");
+        long without = makeVersion(amara, "{\"name\": \"General CV\"}");
+
+        String body = as(amara, get("/api/cv-versions/" + withJob + "/advert-words")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.words").isArray()).andReturn().getResponse().getContentAsString();
+        List<String> words = JsonPath.read(body, "$.words");
+        assertThat(words).as("a tool the careers data names and the advert writes").contains("Python");
+        assertThat(words).allSatisfy(word -> assertThat(body.toLowerCase()).contains(word.toLowerCase()));
+        assertThat(JsonPath.<Map<String, Object>>read(body, "$").keySet()).as("a list and its advert's name: no score, count or percentage")
+                .containsExactlyInAnyOrder("jobTitle", "words");
+        as(amara, get("/api/cv-versions/" + without + "/advert-words")).andExpect(status().isOk()).andExpect(jsonPath("$.words").isEmpty());
+        as(bola, get("/api/cv-versions/" + withJob + "/advert-words")).andExpect(status().isNotFound());
+        assertThat(model.prompts).isEmpty();
+    }
+
+    private long job(long userId, String text) {
+        return jdbc.queryForObject("INSERT INTO job_descriptions (user_id, title, text, created_at) VALUES (?, 'Analyst advert', ?, now()) "
+                + "RETURNING job_description_id", Long.class, userId, text);
+    }
 
     private static final String PROJECT = """
             {"kind": "project", "title": "Budget absorption dashboard", "lines": ["Built a Power BI dashboard of county budget \

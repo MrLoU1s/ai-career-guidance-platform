@@ -126,16 +126,18 @@ public class RecommendationService {
         }
         StudentProfile profile = profiles.findByUserId(userId).orElseThrow(ProfileInsufficientException::new);
         CourseHistory history = profile.getCourseHistory();
-        if (history.programme() == null || history.programme().isBlank() || profile.getDeclaredSkills().isEmpty()) {
+        // Decision 136: the skills FR-04 ranks from are the record's skill entries
+        List<String> skills = profiles.skillsOf(userId);
+        if (history.programme() == null || history.programme().isBlank() || skills.isEmpty()) {
             throw new ProfileInsufficientException();
         }
         if (ranking.method() == RecommenderProperties.Method.FUSED_V2) {
-            return fused(userId, profile, history);
+            return fused(userId, profile, history, skills);
         }
 
         // The sealed method: three of the four attribute groups, and no route preference: the request has no field for one.
         Ranking ranked = ranking.rank(new ProfileAttributes(history.programme(), history.courses(),
-                profile.getDeclaredSkills(), profile.getInterests()));
+                skills, profile.getInterests()));
 
         Map<String, Career> careers = shownWhole(ranked);
 
@@ -145,7 +147,7 @@ public class RecommendationService {
 
     // ---- the fused method (Decision 94) --------------------------------------------------------------------------------------------
 
-    private RecommendationView fused(Long userId, StudentProfile profile, CourseHistory history) {
+    private RecommendationView fused(Long userId, StudentProfile profile, CourseHistory history, List<String> skills) {
         RankingV2Rules rules = ranking.v2();
         // Kept items only, and none at all when memory is off; the facets are the profile's copy, so they count either way.
         List<Memory> kept = memory.usable(userId);
@@ -168,7 +170,7 @@ public class RecommendationService {
         // Decision 102(a): only a facet labelled "for" is text the careers are matched against; an against facet pushes careers down
         // below, and an unlabelled one is neutral.
         String query = StudentQuery.text(new StudentQuery.Confirmed(history.programme(), history.courses(),
-                profile.getDeclaredSkills(), profile.getInterests(), profile.getAspiration(), kept,
+                skills, profile.getInterests(), profile.getAspiration(), kept,
                 facets.stream().filter(InterestFacets.Facet::isFor).map(InterestFacets.Facet::content).toList()),
                 rules.queryKinds(), rules.queryMaxChars());
         Ranking text = ranking.orderByQuery(query);
@@ -313,7 +315,7 @@ public class RecommendationService {
     // ---- the picture method (Decision 102, R-4, R-7, N-1, N-5, N-9) -----------------------------------------------------------------
 
     /** What the scorer read for one student: their picture, its weights, what they bring as text, and the careers set aside. */
-    private record Known(StudentProfile profile, StudentPicture.Picture picture, PictureScorer.Weights weights, String bring,
+    private record Known(StudentProfile profile, List<String> skills, StudentPicture.Picture picture, PictureScorer.Weights weights, String bring,
             Marks marks, Map<String, String> titles) {
 
         boolean wants() {
@@ -330,7 +332,9 @@ public class RecommendationService {
                     titles.put(rs.getString("career_id"), rs.getString("title"));
                 });
         Marks marks = marks(memory.usable(userId), titles, pic);
-        return new Known(profile, pic, PictureScorer.weights(pic.work(), careerPictures.kinds()), bringText(profile, pic), marks, titles);
+        List<String> skills = profiles.skillsOf(userId);
+        return new Known(profile, skills, pic, PictureScorer.weights(pic.work(), careerPictures.kinds()), bringText(profile, skills, pic),
+                marks, titles);
     }
 
     /**
@@ -338,10 +342,9 @@ public class RecommendationService {
      * facts read from their own words (N-4). No sentence the student wrote is matched as it is: their note, interests and kept items
      * reach this only as the facts the model read from them.
      */
-    String bringText(StudentProfile profile, StudentPicture.Picture pic) {
+    String bringText(StudentProfile profile, List<String> skills, StudentPicture.Picture pic) {
         List<String> parts = new ArrayList<>();
         if (profile != null) {
-            List<String> skills = profile.getDeclaredSkills();
             if (!skills.isEmpty()) {
                 parts.add("Skills: " + String.join("; ", skills) + ".");
             }
@@ -393,7 +396,7 @@ public class RecommendationService {
 
     /** The one line saying what would make the list better (N-1), or null when it was made from both halves. */
     private static String improve(Known known) {
-        boolean bringsNothing = known.profile() == null || known.profile().getDeclaredSkills().isEmpty()
+        boolean bringsNothing = known.profile() == null || known.skills().isEmpty()
                 || known.profile().getCourseHistory().programme() == null || known.profile().getCourseHistory().programme().isBlank();
         if (!known.picture().wantsSomething()) {
             return "This list comes from your profile alone. Taking the interest check, or saying on your profile what work you "

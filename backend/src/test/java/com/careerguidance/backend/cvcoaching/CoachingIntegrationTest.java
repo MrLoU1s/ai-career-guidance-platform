@@ -164,8 +164,11 @@ class CoachingIntegrationTest {
 
     private void profile(long userId, String programme, List<String> courses, List<String> skills) {
         StudentProfile p = new StudentProfile(userId);
-        p.replaceWith(skills, List.of(), new CourseHistory(programme, courses), List.of());
+        p.replaceWith(List.of(), new CourseHistory(programme, courses), List.of());
         profiles.save(p);
+        // Decision 136: a student's skills are the record's skill entries
+        skills.forEach(skill -> jdbc.update("INSERT INTO record_entries (user_id, kind, title, lines, source, created_at, updated_at) "
+                + "VALUES (?, 'skill', ?, '[]'::jsonb, 'form', now(), now())", userId, skill));
     }
 
     /** The student's first item as the project step numbered it ("S1 (programme): BSc Statistics"), or "". */

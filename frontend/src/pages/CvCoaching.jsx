@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
-import { listCareers, listCoachingRuns, startCoaching } from '../api.js'
+import { coachCvVersion, listCareers, listCoachingRuns, listCvVersions, startCoaching } from '../api.js'
+import { Select } from '../components/controls.jsx'
+import { SegmentedControl } from '../components/SegmentedControl.jsx'
+import { CHOOSE_A_CV, NO_CVS_YET, USE_MINE, USE_UPLOAD, WHICH_CV } from '../recordText.js'
 import { CareerPicker } from '../components/CareerPicker.jsx'
 import { FileUpload } from '../components/FileUpload.jsx'
 import { HowThisWorks } from '../components/HowThisWorks.jsx'
@@ -58,6 +61,10 @@ export function CvCoaching() {
   const navigate = useNavigate()
   const { watch } = useBackground()
   const [file, setFile] = useState(null)
+  // the CV to coach is a file, or one the student made here (Sprint 8E.7; FR-13 rule 25)
+  const [source, setSource] = useState('upload')
+  const [versions, setVersions] = useState([])
+  const [versionId, setVersionId] = useState('')
   // "Coach my CV for this career" on a recommendation arrives with the career in router state, not in the address; it is only a
   // request to choose it, checked against the active careers once they are loaded.
   const [requestedCareer] = useState(() => location.state?.careerId ?? null)
@@ -71,7 +78,8 @@ export function CvCoaching() {
   const tooLarge = file !== null && file.size > MAX_FILE_BYTES
   // what each press needs, said beside its field when pressed without it (T-03)
   const toStart = useMissing([
-    { field: 'cv-file', missing: file === null, say: NEEDS_FILE },
+    { field: 'cv-file', missing: source === 'upload' && file === null, say: NEEDS_FILE },
+    { field: 'cv-version', missing: source === 'mine' && versionId === '', say: CHOOSE_A_CV },
     { field: 'cv-career', missing: careerId === '' && jobId === '', say: NEEDS_TARGET },
   ])
 
@@ -166,20 +174,41 @@ export function CvCoaching() {
     }
   }, [loadCareers, loadPast])
 
+  function chooseSource(next) {
+    setSource(next)
+    if (next === 'mine' && versions.length === 0) {
+      listCvVersions()
+        .then((found) => setVersions(Array.isArray(found) ? found : []))
+        .catch(() => setVersions([]))
+    }
+  }
+
+  /** A CV made for a job description brings it along, when none is chosen yet. */
+  function chooseVersion(id) {
+    setVersionId(id)
+    const version = versions.find((candidate) => String(candidate.id) === String(id))
+    if (version?.jobDescriptionId && jobId === '') {
+      setJobId(String(version.jobDescriptionId))
+    }
+  }
+
   async function onSubmit(event) {
     event.preventDefault()
     if (starting || toStart.check()) {
       return
     }
     // A file the server would refuse is not sent at all (the same 5 MB, the server's own words, already said beside the field).
-    if (tooLarge) {
+    if (source === 'upload' && tooLarge) {
       document.getElementById('cv-file')?.focus()
       return
     }
     setFailure(null)
     setStarting(true)
     try {
-      const started = await startCoaching(file, { careerId: careerId || null, jobDescriptionId: jobId || null })
+      const started =
+        source === 'mine'
+          ? await coachCvVersion(versionId, careerId || null, jobId || null)
+          : await startCoaching(file, { careerId: careerId || null, jobDescriptionId: jobId || null })
       // the student may leave while it works: the shell tells them, on any screen, when it is ready (T-23)
       watch('coaching', started.coachingRunId)
       navigate(`/cv/${started.coachingRunId}`)
@@ -205,6 +234,38 @@ export function CvCoaching() {
         <h2 className="text-subhead font-semibold text-text-secondary">
           {YOUR_CV}
         </h2>
+        <SegmentedControl
+          label="Where your CV comes from"
+          options={[
+            { value: 'upload', label: USE_UPLOAD },
+            { value: 'mine', label: USE_MINE },
+          ]}
+          value={source}
+          onChange={chooseSource}
+        />
+        {source === 'mine' && (
+          <div className="flex flex-col gap-2">
+            {versions.length === 0 ? (
+              <p className="text-subhead text-text-secondary">{NO_CVS_YET}</p>
+            ) : (
+              <>
+                <label htmlFor="cv-version" className="font-semibold">
+                  {WHICH_CV}
+                </label>
+                <Select id="cv-version" value={versionId} onChange={(event) => chooseVersion(event.target.value)} {...toStart.field('cv-version')}>
+                  <option value="">Choose a CV</option>
+                  {versions.map((version) => (
+                    <option key={version.id} value={version.id}>
+                      {version.name}
+                    </option>
+                  ))}
+                </Select>
+              </>
+            )}
+            <MissingNote need={toStart} field="cv-version" />
+          </div>
+        )}
+        {source === 'upload' && (
         <div className="flex flex-col gap-2">
           <label id="cv-file-label" htmlFor="cv-file" className="font-semibold">
             {FILE_LABEL}
@@ -226,6 +287,7 @@ export function CvCoaching() {
             {FILE_HELP}
           </p>
         </div>
+        )}
       </section>
 
       <section className={`${groupClass} max-w-content`}>

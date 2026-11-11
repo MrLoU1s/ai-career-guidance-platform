@@ -201,7 +201,7 @@ describe('the profile screens (FR-02, UC-02; Figure 4.15; the redesign, phase 3)
     await userEvent.click(within(group('Skills')).getByLabelText('Add a skill'))
     await userEvent.paste(tooLong) // pasted, so both entries are in before the profile saves itself
     await userEvent.click(within(group('Skills')).getByRole('button', { name: 'Add' }))
-    expect(await screen.findByText(`“${'x'.repeat(30)}…”: at most 30 characters`)).toBeInTheDocument()
+    expect(await screen.findByText(`“${'x'.repeat(30)}…”: at most ${LIMITS.maxSkillLength} characters`)).toBeInTheDocument()
     expect(screen.queryByText('Saved')).not.toBeInTheDocument()
     expect(within(group('Skills')).getAllByRole('listitem')).toHaveLength(2) // nothing lost
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()

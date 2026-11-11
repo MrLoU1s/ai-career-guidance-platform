@@ -105,6 +105,45 @@ class CvFilesTest {
         assertThat(kinds(docx, text)).doesNotContain("columns", "tables", "text boxes", "header", "headings");
     }
 
+    /**
+     * FR-13 rule 26 (Decision 137): the Preview, the downloaded file and the text coaching reads agree. One CV is kept as a fixture
+     * beside the frontend's tests, with the blocks it is laid out as: the layout here must make exactly those blocks (the frontend's
+     * cvBlocks.test.js holds the Preview to the same list), and the PDF and the Word file, read back through the platform's own CV
+     * reader as coaching reads them, must hold every block's words in that order.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void thePreviewTheDownloadAndThePlainTextAreMadeFromTheSameBlocksAndAgree() throws Exception {
+        Map<String, Object> fixture = tools.jackson.databind.json.JsonMapper.builder().build().readValue(
+                java.nio.file.Files.readString(java.nio.file.Path.of("..", "frontend", "src", "test", "cvAgreement.json")), Map.class);
+        List<Entry> entries = ((List<Map<String, Object>>) fixture.get("entries")).stream().map(e -> new Entry(
+                ((Number) e.get("id")).longValue(), (String) e.get("kind"), (String) e.get("title"), (String) e.get("organisation"),
+                (String) e.get("start"), (String) e.get("end"), (List<String>) e.get("lines"), (String) e.get("link"),
+                (String) e.get("status"), "form", null, AT, AT, (String) e.get("location"))).toList();
+        Map<String, Object> typed = (Map<String, Object>) fixture.get("details");
+        CvLayout.Details details = new CvLayout.Details((String) typed.get("name"), (List<String>) typed.get("contact"),
+                (List<List<String>>) typed.get("referees"));
+        CvVersions.Document document = new CvVersions.Document(new CvVersions.Version(1, "Treasury trainee", null, null,
+                (String) fixture.get("profile"), entries.stream().map(Entry::id).toList(), Map.of(), AT, AT), entries);
+
+        List<CvLayout.Block> blocks = CvLayout.blocks(document, details);
+
+        List<Map<String, Object>> expected = (List<Map<String, Object>>) fixture.get("blocks");
+        assertThat(blocks.stream().map(b -> b.style().name() + ": " + b.text()).toList())
+                .as("the layout makes the fixture's blocks, which the Preview is held to as well")
+                .isEqualTo(expected.stream().map(b -> b.get("style") + ": " + b.get("text")).toList());
+
+        for (byte[] file : List.of(CvPdf.render(blocks), CvDocx.render(blocks))) {
+            String text = READER.extract(file).replaceAll("\\s+", " ");
+            int from = 0;
+            for (CvLayout.Block block : blocks) {
+                int at = text.indexOf(block.text().replaceAll("\\s+", " "), from);
+                assertThat(at).as("the file holds \"%s\" after what came before it", block.text()).isGreaterThanOrEqualTo(0);
+                from = at + block.text().length();
+            }
+        }
+    }
+
     @Test
     void aLayoutForCoachingHasNoNameContactOrRefereesAndTheAnalysisSaysWhy() {
         List<CvLayout.Block> blocks = CvLayout.blocks(document(), null);

@@ -20,6 +20,9 @@ import jakarta.validation.constraints.Size;
  * Any group may be empty — a partial profile always saves (FR-02 rules) — but every entry that is sent
  * must be non-empty and within its cap, and each list within its count.
  *
+ * <p>The skills are the record's skill entries (Decision 136). The sizes here only bound the request, so that a list carried over from
+ * before the record's rule (30 skills of 40 characters) still saves; {@code ProfileService} holds a new skill to that rule.
+ *
  * <p>The note ({@code aspiration}, Decision 73) is the student's own words about what they enjoy. Absent (null) it leaves a saved
  * note as it is, so a client that does not know the field cannot erase it; an empty or blank one removes it.
  *
@@ -27,7 +30,7 @@ import jakarta.validation.constraints.Size;
  * neither stored nor returned (FR-02 acceptance).
  */
 public record ProfileRequest(
-        @Size(max = MAX_SKILLS, message = ENTRIES) List<@NotBlank(message = EMPTY) @Size(max = MAX_SKILL_LENGTH, message = CHARACTERS) String> declaredSkills,
+        @Size(max = 2 * MAX_SKILLS, message = ENTRIES) List<@NotBlank(message = EMPTY) @Size(max = 150, message = CHARACTERS) String> declaredSkills,
         @Size(max = MAX_INTERESTS, message = ENTRIES) List<@NotBlank(message = EMPTY) @Size(max = MAX_INTEREST_LENGTH, message = CHARACTERS) String> interests,
         @Valid CourseHistoryRequest courseHistory,
         List<@NotBlank(message = EMPTY) String> personalConstraints,

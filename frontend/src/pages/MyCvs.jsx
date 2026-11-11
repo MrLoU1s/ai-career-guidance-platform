@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { BookOpen, ChevronRight, FileText, Plus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 
-import { createCvVersion, getRecord, listCvVersions } from '../api.js'
+import { createCvVersion, listCvVersions } from '../api.js'
 import { JobDescriptionPicker } from '../components/JobDescriptionPicker.jsx'
-import { Button } from '../components/controls.jsx'
+import { Button, Radio, Select, choiceRowClass } from '../components/controls.jsx'
 import { SectionSwitch } from '../components/SectionSwitch.jsx'
 import { Sheet } from '../components/Sheet.jsx'
 import { EmptyState, LoadFailed, Loading, SkeletonRows } from '../components/states.jsx'
@@ -22,8 +22,8 @@ const forWhat = (version) => (version.jobTitle ? jobLabel(version.jobTitle) : T.
 /**
  * My CVs (FR-13; Sprint 8E.5): the CVs the student made from their record, drawn as documents: a page, the CV's name, what it is for and
  * when it changed. One "New CV" button, pinned above the tab bar, opens a short sheet (a name and a job description from the one picker). The
- * record is on You (Sprint 8E.4); one row at the top reaches it. Starting a CV from the advert's entries, or from a copy of another, is the
- * builder's (8E.7).
+ * record is on You (Sprint 8E.4); one row at the top reaches it. A new CV starts from the entries that fit the advert, from a copy of
+ * another CV, or empty (Sprint 8E.7; FR-13 rule 24).
  */
 export function MyCvs() {
   const navigate = useNavigate()
@@ -115,33 +115,46 @@ export function MyCvs() {
         </div>
       </div>
 
-      {making && <NewCv onClose={() => setMaking(false)} onMade={(made) => navigate(`/cv/versions/${made.id}`)} />}
+      {making && (
+        <NewCv
+          versions={versions.items}
+          onClose={() => setMaking(false)}
+          onMade={(made, notice) => navigate(`/cv/versions/${made.id}`, notice ? { state: { notice } } : undefined)}
+        />
+      )}
     </div>
   )
 }
 
-/** The short sheet that makes a CV: its name, and a job description from the one picker. It holds every entry of the record to begin with. */
-function NewCv({ onClose, onMade }) {
+/**
+ * The short sheet that makes a CV: its name, a job description from the one picker, and what it starts with. "Entries that fit the
+ * advert" are chosen on the server with the local encoder, with no model call; with no job description, or when the encoder is not
+ * answering, the CV starts with every entry and the builder says so.
+ */
+function NewCv({ versions, onClose, onMade }) {
   const [name, setName] = useState('')
   const [job, setJob] = useState('')
+  const [start, setStart] = useState('fit')
+  const [copyOf, setCopyOf] = useState('')
   const [failure, setFailure] = useState(null)
   const [saving, setSaving] = useState(false)
 
   async function make(event) {
     event.preventDefault()
     setFailure(null)
+    if (start === 'copy' && !copyOf) {
+      setFailure(T.CHOOSE_A_CV)
+      return
+    }
     setSaving(true)
     try {
-      // a new CV holds every entry of the record to begin with; the version's own screen ticks what it keeps
-      const record = await getRecord()
       const made = await createCvVersion({
         name,
         jobDescriptionId: job ? Number(job) : null,
-        profile: null,
-        entries: record.entries.map((entry) => entry.id),
-        wording: {},
+        start,
+        copyOf: start === 'copy' ? Number(copyOf) : null,
       })
-      onMade(made)
+      onMade(made, start === 'fit' && job && made.fitted === false ? T.NOT_FITTED : null)
     } catch (error) {
       setFailure(describe(error) ?? Object.values(error?.fieldErrors ?? {})[0] ?? null)
       setSaving(false)
@@ -160,6 +173,39 @@ function NewCv({ onClose, onMade }) {
           <label htmlFor="version-job">{T.VERSION_JOB}</label>
           <JobDescriptionPicker id="version-job" label={T.VERSION_JOB} value={job} onChange={setJob} draftKey="cv" />
         </div>
+        <fieldset className="flex flex-col gap-1">
+          <legend>{T.START_WITH}</legend>
+          <label className={choiceRowClass}>
+            <Radio name="start" checked={start === 'fit'} onChange={() => setStart('fit')} />
+            <span className="flex min-w-0 flex-col">
+              <span>{job ? T.START_FIT : T.START_ALL}</span>
+              <span className="text-subhead text-text-secondary">{job ? T.START_FIT_HELP : T.START_FIT_NEEDS_JOB}</span>
+            </span>
+          </label>
+          {versions.length > 0 && (
+            <label className={choiceRowClass}>
+              <Radio name="start" checked={start === 'copy'} onChange={() => setStart('copy')} />
+              {T.START_COPY}
+            </label>
+          )}
+          {start === 'copy' && (
+            <label className="flex flex-col gap-1 pl-8">
+              {T.START_COPY_OF}
+              <Select value={copyOf} onChange={(e) => setCopyOf(e.target.value)}>
+                <option value="">Choose a CV</option>
+                {versions.map((version) => (
+                  <option key={version.id} value={version.id}>
+                    {version.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+          <label className={choiceRowClass}>
+            <Radio name="start" checked={start === 'empty'} onChange={() => setStart('empty')} />
+            {T.START_EMPTY}
+          </label>
+        </fieldset>
         <ErrorMessage>{failure}</ErrorMessage>
         <PrimaryButton type="submit" busy={saving} className="self-start">
           {T.MAKE_VERSION}

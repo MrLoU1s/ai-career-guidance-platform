@@ -7,7 +7,7 @@
 
 export const PROFILE_LIMITS = {
   maxSkills: 30,
-  maxSkillLength: 30,
+  maxSkillLength: 40,
   maxInterests: 30,
   maxInterestLength: 40,
   maxProgrammeLength: 80,

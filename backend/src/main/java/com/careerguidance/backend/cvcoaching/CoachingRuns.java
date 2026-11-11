@@ -295,12 +295,12 @@ public class CoachingRuns {
         // FR-13 rule 15: the student's record, one line an entry, neutralised, so a project can build on what they entered there
         List<String> entries = record == null ? List.of() : record.forPrompt(userId, CoachingSteps.MAX_RECORD_LINES);
         if (profile == null) {
-            return new CoachingSteps.Student(null, List.of(), List.of(), List.copyOf(lines), entries);
+            return new CoachingSteps.Student(null, List.of(), List.copyOf(profiles.skillsOf(userId)), List.copyOf(lines), entries);
         }
         String programme = profile.getCourseHistory() == null ? null : profile.getCourseHistory().programme();
         List<String> courses = profile.getCourseHistory() == null || profile.getCourseHistory().courses() == null ? List.of()
                 : profile.getCourseHistory().courses();
-        return new CoachingSteps.Student(programme, courses, List.copyOf(profile.getDeclaredSkills()), List.copyOf(lines), entries);
+        return new CoachingSteps.Student(programme, courses, List.copyOf(profiles.skillsOf(userId)), List.copyOf(lines), entries);
     }
 
     static Map<String, Object> requirementView(Requirement r) {

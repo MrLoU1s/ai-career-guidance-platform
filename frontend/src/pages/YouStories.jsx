@@ -10,6 +10,7 @@ import { EmptyState, LoadFailed, Loading, SkeletonRows } from '../components/sta
 import { TrashIcon } from '../components/AnimatedIcons.jsx'
 import { ErrorMessage } from '../components/ui.jsx'
 import { UndoNotice, useUndo } from '../components/UndoNotice.jsx'
+import { clearDraft } from '../drafts.js'
 import { describe } from '../errors.js'
 import * as T from '../recordText.js'
 
@@ -45,7 +46,6 @@ export function YouStories() {
   const [older, setOlder] = useState(false)
   const [opened, setOpened] = useState(null)
   const [adding, setAdding] = useState(null)
-  const [added, setAdded] = useState(null)
   const [problem, setProblem] = useState(null)
   // the change held for the five seconds: which stories it moves and to where, shown from the press
   const [held, setHeld] = useState(null)
@@ -140,11 +140,6 @@ export function YouStories() {
         </LoadFailed>
       )}
       <ErrorMessage>{problem}</ErrorMessage>
-      {added && (
-        <p role="status" className="text-text-secondary">
-          {added}
-        </p>
-      )}
 
       {shelf.state === 'ready' && (
         <div id="stories-panel" role="tabpanel" aria-labelledby={`stories-tab-${tab}`} className="flex flex-col gap-4">
@@ -276,11 +271,24 @@ export function YouStories() {
           initial={{ ...EMPTY_FORM, kind: 'work', lines: adding.text }}
           onClose={() => setAdding(null)}
           onSave={async (body) => {
-            await saveRecordEntry(body, 'story')
-            await setStoryState(adding.id, 'in-record')
+            // shown as in the record from the press, and sent when the five seconds pass: Undo sends nothing (Decision 138)
+            const story = adding
+            const key = `record-${story.id}`
             setAdding(null)
-            setAdded(T.ADDED_TO_RECORD)
-            await load()
+            setOpened(null)
+            setProblem(null)
+            setHeld({ key, ids: new Set([story.id]), state: 'in-record' })
+            undo.remove({
+              key,
+              words: T.ADDED_TO_RECORD,
+              commit: () =>
+                saveRecordEntry(body, 'story')
+                  .then(() => setStoryState(story.id, 'in-record'))
+                  // what was typed stays on the device through an Undo, and goes once the entry is saved
+                  .then(() => clearDraft(`record.story.${story.id}`))
+                  .then(load),
+              onFailed: (error) => setProblem(describe(error) ?? Object.values(error?.fieldErrors ?? {})[0] ?? null),
+            })
           }}
         />
       )}

@@ -180,8 +180,12 @@ describe('My record and CV (FR-13)', () => {
         return { status: 200, body: 'pdf' }
       },
     })
-    // the download is the third part of the version, one at a time (T-09)
-    await user.click(await screen.findByRole('tab', { name: 'Download' }))
+    // the contact details are a section of the builder (Sprint 8E.7), kept in this browser only
+    await user.click(await screen.findByRole('button', { name: /^Contact details/ }))
+    await user.type(screen.getByLabelText('Your name'), 'Amina Otieno')
+    await user.type(screen.getByLabelText('Email'), 'amina@example.com')
+    // the download is the last part of the CV, one at a time (T-09)
+    await user.click(screen.getByRole('tab', { name: 'Download' }))
     expect(await screen.findByText(NOTICE)).toBeInTheDocument()
     expect(screen.getByText(/Not built yet: Budget absorption dashboard/)).toBeInTheDocument()
     globalThis.URL.createObjectURL = () => 'blob:cv'
@@ -191,8 +195,6 @@ describe('My record and CV (FR-13)', () => {
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function click() {
       named.push(this.download)
     })
-    await user.type(screen.getByLabelText('Your name'), 'Amina Otieno')
-    await user.type(screen.getByLabelText('Email'), 'amina@example.com')
     await user.click(screen.getByRole('button', { name: 'Download as PDF' }))
     await waitFor(() => expect(body).not.toBeNull())
     expect(body).toEqual({
@@ -204,15 +206,16 @@ describe('My record and CV (FR-13)', () => {
     expect(named).toEqual(['Amina Otieno CV, CV for Treasury trainee.pdf'])
     // nothing else went to the server with the name: no save of the version, no other request
     expect(api.calls.filter((call) => call.startsWith('PUT') || call.startsWith('POST /api/record'))).toEqual([])
+    await user.click(screen.getByRole('tab', { name: 'Contents' }))
     await user.click(
       screen.getByRole('button', {
         name: 'Forget these details on this device',
       }),
     )
-    expect(window.localStorage.getItem(DETAILS_KEY)).toBeNull()
+    expect(JSON.parse(window.localStorage.getItem(DETAILS_KEY) ?? '{"name":""}').name).toBe('')
   })
 
-  it('shows a version as Contents, Preview and Download, one at a time, and keeps what was typed when the part changes (T-09)', async () => {
+  it('shows a CV as Contents, Preview, Check and Download, one at a time, and keeps what was typed when the part changes (T-09)', async () => {
     const user = userEvent.setup()
     open('/cv/versions/5', {
       'GET /api/cv-versions/5': reply(200, {
@@ -223,29 +226,29 @@ describe('My record and CV (FR-13)', () => {
       }),
     })
     const tabs = await screen.findByRole('tablist', { name: 'Parts of this CV' })
-    expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Contents', 'Preview', 'Download'])
+    expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Contents', 'Preview', 'Check', 'Download'])
     // it opens on the contents: the details and the entries, and nothing of the other two
     expect(within(tabs).getByRole('tab', { name: 'Contents' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Contents')
-    expect(screen.getByLabelText(/Profile statement/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Profile statement/ }))
+    expect(screen.getByRole('textbox', { name: /Profile statement/ })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: PREVIEW_HEADING })).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Your name')).not.toBeInTheDocument()
 
-    await user.type(screen.getByLabelText(/Profile statement/), 'A statistics graduate.')
+    await user.type(screen.getByRole('textbox', { name: /Profile statement/ }), 'A statistics graduate.')
     await user.click(within(tabs).getByRole('tab', { name: 'Preview' }))
     expect(screen.getByRole('heading', { name: PREVIEW_HEADING })).toBeInTheDocument()
     // the preview shows what was typed in the other part, saved or not
     expect(screen.getByText('A statistics graduate.')).toBeInTheDocument()
-    expect(screen.queryByLabelText(/Profile statement/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: /Profile statement/ })).not.toBeInTheDocument()
 
     await user.click(within(tabs).getByRole('tab', { name: 'Download' }))
-    expect(screen.getByLabelText('Your name')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download as PDF' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: PREVIEW_HEADING })).not.toBeInTheDocument()
     await user.click(within(tabs).getByRole('tab', { name: 'Contents' }))
-    expect(screen.getByLabelText(/Profile statement/)).toHaveValue('A statistics graduate.')
+    expect(screen.getByRole('textbox', { name: /Profile statement/ })).toHaveValue('A statistics graduate.')
   })
 
-  it('labels the download\'s fields, with the kind of keyboard each needs, and each referee\'s fields in plain view (T-14, W-04, IX-26)', async () => {
+  it('labels the contact fields, with the kind of keyboard each needs, and each referee\'s fields in plain view (T-14, W-04, IX-26)', async () => {
     const user = userEvent.setup()
     open('/cv/versions/5', {
       'GET /api/cv-versions/5': reply(200, {
@@ -255,10 +258,11 @@ describe('My record and CV (FR-13)', () => {
         notBuilt: [],
       }),
     })
-    await user.click(await screen.findByRole('tab', { name: 'Download' }))
+    await user.click(await screen.findByRole('button', { name: /^Contact details/ }))
     expect(screen.getByLabelText('Phone')).toHaveAttribute('type', 'tel')
     expect(screen.getByLabelText('Email')).toHaveAttribute('type', 'email')
     expect(screen.getByLabelText(/A link/)).toHaveAttribute('type', 'url')
+    await user.click(screen.getByRole('button', { name: /^Referees/ }))
     await user.click(screen.getByRole('radio', { name: 'Name them' }))
     // two referees, each a group with its three fields labelled, none a placeholder
     const first = screen.getByRole('group', { name: 'Referee 1' })
@@ -324,7 +328,7 @@ describe('My record and CV (FR-13)', () => {
     expect(within(entries).queryByRole('region', { name: 'Projects' })).not.toBeInTheDocument()
   })
 
-  it("edits an entry in its sheet with the section's own two fields, Dates and one line each: nothing is sent until Save", async () => {
+  it("edits an entry in its sheet with the section's own two fields, Dates and one line each: it saves itself a moment after a change, with no Save button", async () => {
     const user = userEvent.setup()
     let sent = null
     open('/you/record', {
@@ -347,12 +351,16 @@ describe('My record and CV (FR-13)', () => {
     expect(sent).toBeNull()
     await user.clear(within(form).getByLabelText('Qualification'))
     await user.type(within(form).getByLabelText('Qualification'), 'BSc Actuarial Science')
-    await user.click(within(form).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(sent).toMatchObject({ title: 'BSc Actuarial Science', kind: 'education' }))
+    await user.type(within(form).getByLabelText('Where'), 'Nairobi')
+    // no Save button (the plan's rule 3): the entry saves itself, says so, and Done closes the sheet
+    expect(within(form).queryByRole('button', { name: /^Save/ })).not.toBeInTheDocument()
+    await waitFor(() => expect(sent).toMatchObject({ title: 'BSc Actuarial Science', kind: 'education', location: 'Nairobi' }), { timeout: 4000 })
+    expect(await within(form).findByText('Saved.')).toBeInTheDocument()
+    await user.click(within(form).getByRole('button', { name: 'Done' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
-  it('adds from the open section with its kind already chosen, saved only on Save', async () => {
+  it('adds from the open section with its kind already chosen, added only on the press', async () => {
     const user = userEvent.setup()
     let saved = null
     open('/you/record', {
@@ -371,7 +379,7 @@ describe('My record and CV (FR-13)', () => {
     expect(within(form).queryByRole('group', { name: 'Dates' })).not.toBeInTheDocument()
     expect(saved).toBeNull()
     await user.type(within(form).getByLabelText('Skill'), 'Python')
-    await user.click(within(form).getByRole('button', { name: 'Save' }))
+    await user.click(within(form).getByRole('button', { name: 'Add to my record' }))
     await waitFor(() => expect(saved).toMatchObject({ kind: 'skill', title: 'Python', source: 'form' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })

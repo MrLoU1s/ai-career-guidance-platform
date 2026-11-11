@@ -564,16 +564,25 @@ export const addCoachingProject = (coachingRunId, project) =>
   request('/record/from-coaching', { method: 'POST', body: { coachingRunId, project } })
 export const listCvVersions = () => request('/cv-versions')
 export const createCvVersion = (spec) => request('/cv-versions', { method: 'POST', body: spec })
+// Sprint 8E.7: the words of the CV's job description that the Check lists: { jobTitle, words: [...] }. A list, never a score.
+export const getAdvertWords = (id) => request(`/cv-versions/${encodeURIComponent(id)}/advert-words`)
 export const getCvVersion = (id) => request(`/cv-versions/${encodeURIComponent(id)}`)
 export const updateCvVersion = (id, spec) => request(`/cv-versions/${encodeURIComponent(id)}`, { method: 'PUT', body: spec })
 export const deleteCvVersion = (id) => request(`/cv-versions/${encodeURIComponent(id)}`, { method: 'DELETE' })
 // entryId null rewords the profile statement; `line` is the line's index in the entry.
 export const rewriteCvLine = (id, entryId, line) =>
   request(`/cv-versions/${encodeURIComponent(id)}/rewrite`, { method: 'POST', body: { entryId, line }, timeoutMs: ANSWER_TIMEOUT_MS })
-export const coachCvVersion = (id, careerId = null) =>
-  request(`/cv-versions/${encodeURIComponent(id)}/coach${careerId ? `?careerId=${encodeURIComponent(careerId)}` : ''}`, {
-    method: 'POST',
-  })
+export const coachCvVersion = (id, careerId = null, jobDescriptionId = null) => {
+  const query = new URLSearchParams()
+  if (careerId) {
+    query.set('careerId', careerId)
+  }
+  if (jobDescriptionId) {
+    query.set('jobDescriptionId', jobDescriptionId)
+  }
+  const text = query.toString()
+  return request(`/cv-versions/${encodeURIComponent(id)}/coach${text ? `?${text}` : ''}`, { method: 'POST' })
+}
 
 // The file (FR-13 rule 11): the name, contact details and referees go in this one request and nowhere else. Returns a Blob.
 export async function downloadCv(id, format, details) {

@@ -1,0 +1,50 @@
+{
+  "about": "One CV and the blocks it is laid out as (FR-13 rule 26; Decision 137). Read by the backend's CvFilesTest, which builds the blocks with CvLayout and reads them back out of the PDF and the Word file, and by the frontend's cvBlocks.test.js, which builds the same blocks for the Preview. A change to the layout changes this file and both tests.",
+  "profile": "Third-year statistics student who turns public data into reports officials can act on.\nLooking for a graduate trainee role in data and reporting.",
+  "details": {
+    "name": "Amina Otieno",
+    "contact": ["+254 712 345 678", "amina.otieno@example.com", "Nairobi"],
+    "referees": [["Dr Jane Mwangi", "Lecturer, Strathmore University", "jmwangi@example.com"]]
+  },
+  "entries": [
+    { "id": 3, "kind": "project", "title": "County budget absorption dashboard", "organisation": "Course project", "location": null, "start": null, "end": "2026", "lines": ["Built a Power BI dashboard of county budget absorption from Controller of Budget reports", "Found 3 counties that spent under 40 per cent of their development budget"], "link": "https://github.com/amina-o/budget-dashboard", "status": "built" },
+    { "id": 1, "kind": "education", "title": "BSc Statistics", "organisation": "Strathmore University", "location": "Nairobi", "start": "Sept 2023", "end": "2027", "lines": ["Relevant units: Regression analysis, Survey methods"], "link": null, "status": null },
+    { "id": 2, "kind": "work", "title": "Data intern", "organisation": "Kenya National Bureau of Statistics", "location": "Nairobi", "start": "May 2025", "end": "Aug 2025", "lines": ["Cleaned household survey data for 4 counties in R"], "link": null, "status": null },
+    { "id": 4, "kind": "activity", "title": "Treasurer", "organisation": null, "location": "Strathmore University", "start": "2024", "end": null, "lines": [], "link": null, "status": null },
+    { "id": 5, "kind": "certification", "title": "Google Data Analytics Certificate", "organisation": "Coursera", "location": null, "start": null, "end": null, "lines": [], "link": null, "status": null },
+    { "id": 6, "kind": "skill", "title": "R", "organisation": null, "location": null, "start": null, "end": null, "lines": [], "link": null, "status": null },
+    { "id": 7, "kind": "skill", "title": "SQL", "organisation": null, "location": null, "start": null, "end": null, "lines": [], "link": null, "status": null }
+  ],
+  "blocks": [
+    { "style": "NAME", "text": "Amina Otieno" },
+    { "style": "CONTACT", "text": "+254 712 345 678 | amina.otieno@example.com | Nairobi" },
+    { "style": "HEADING", "text": "Profile" },
+    { "style": "PARAGRAPH", "text": "Third-year statistics student who turns public data into reports officials can act on." },
+    { "style": "PARAGRAPH", "text": "Looking for a graduate trainee role in data and reporting." },
+    { "style": "HEADING", "text": "Education" },
+    { "style": "ENTRY_TITLE", "text": "BSc Statistics, Strathmore University, Nairobi" },
+    { "style": "ENTRY_DATES", "text": "Sept 2023 – 2027" },
+    { "style": "BULLET", "text": "Relevant units: Regression analysis, Survey methods" },
+    { "style": "HEADING", "text": "Work experience" },
+    { "style": "ENTRY_TITLE", "text": "Data intern, Kenya National Bureau of Statistics, Nairobi" },
+    { "style": "ENTRY_DATES", "text": "May 2025 – Aug 2025" },
+    { "style": "BULLET", "text": "Cleaned household survey data for 4 counties in R" },
+    { "style": "HEADING", "text": "Projects" },
+    { "style": "ENTRY_TITLE", "text": "County budget absorption dashboard, Course project" },
+    { "style": "ENTRY_DATES", "text": "2026" },
+    { "style": "BULLET", "text": "Built a Power BI dashboard of county budget absorption from Controller of Budget reports" },
+    { "style": "BULLET", "text": "Found 3 counties that spent under 40 per cent of their development budget" },
+    { "style": "BULLET", "text": "https://github.com/amina-o/budget-dashboard" },
+    { "style": "HEADING", "text": "Activities" },
+    { "style": "ENTRY_TITLE", "text": "Treasurer, Strathmore University" },
+    { "style": "ENTRY_DATES", "text": "2024" },
+    { "style": "HEADING", "text": "Certifications" },
+    { "style": "ENTRY_TITLE", "text": "Google Data Analytics Certificate, Coursera" },
+    { "style": "HEADING", "text": "Skills" },
+    { "style": "PARAGRAPH", "text": "R, SQL" },
+    { "style": "HEADING", "text": "Referees" },
+    { "style": "ENTRY_TITLE", "text": "Dr Jane Mwangi" },
+    { "style": "ENTRY_DATES", "text": "Lecturer, Strathmore University" },
+    { "style": "ENTRY_DATES", "text": "jmwangi@example.com" }
+  ]
+}

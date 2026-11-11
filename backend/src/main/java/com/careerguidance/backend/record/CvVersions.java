@@ -143,19 +143,20 @@ public class CvVersions {
                 continue;
             }
             List<String> own = version.wording().get(String.valueOf(id));
-            entries.add(own == null ? e : new Entry(e.id(), e.kind(), e.title(), e.organisation(), e.start(), e.end(), own, e.link(),
-                    e.status(), e.source(), e.requirement(), e.createdAt(), e.updatedAt()));
+            entries.add(own == null ? e : e.withLines(own));
         }
         return new Document(version, entries);
     }
 
     /** The version's job description's text, or null when it has none or it was deleted. */
     public String jobText(long userId, Version version) {
-        if (version.jobDescriptionId() == null) {
-            return null;
-        }
+        return version.jobDescriptionId() == null ? null : jobText(userId, version.jobDescriptionId());
+    }
+
+    /** The text of one of the student's own job descriptions, or null when it is not theirs or is gone. */
+    public String jobText(long userId, long jobDescriptionId) {
         return jdbc.queryForList("SELECT text FROM job_descriptions WHERE job_description_id = ? AND user_id = ?", String.class,
-                version.jobDescriptionId(), userId).stream().findFirst().orElse(null);
+                jobDescriptionId, userId).stream().findFirst().orElse(null);
     }
 
     Spec validate(long userId, Spec spec) {

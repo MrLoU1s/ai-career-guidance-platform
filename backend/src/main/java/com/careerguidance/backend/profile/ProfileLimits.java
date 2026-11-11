@@ -12,12 +12,13 @@ package com.careerguidance.backend.profile;
  * preferences in {@code curation-rules.json} (Decision 46; {@link RoutePreferences}), and they are never
  * encoded into the profile vector, so they take no part in this budget.
  *
- * <p>The worst case here is 2,420 characters, about 600 to 800 tokens, under half of the encoder's context, so a profile always fits.
+ * <p>The worst case here is 2,720 characters, about 700 to 900 tokens, under half of the encoder's context, so a profile always fits.
  */
 public final class ProfileLimits {
 
     public static final int MAX_SKILLS = 30;
-    public static final int MAX_SKILL_LENGTH = 30;
+    /** The record's rule for a skill since Decision 136, which keeps skills in one place ({@code RecordEntries.MAX_SKILL}). */
+    public static final int MAX_SKILL_LENGTH = 40;
 
     public static final int MAX_INTERESTS = 30;
     public static final int MAX_INTEREST_LENGTH = 40;

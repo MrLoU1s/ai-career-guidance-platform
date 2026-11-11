@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { AlignLeft, Check, ChevronDown, ChevronUp, CircleCheck, Contact, Info, Plus, UserCheck } from 'lucide-react'
+import { useLocation, useNavigate, useParams } from 'react-router'
 
 import {
   coachCvVersion,
   deleteCvVersion,
   downloadCv,
+  getAdvertWords,
   getCvVersion,
   getRecord,
-  listJobDescriptions,
   rewriteCvLine,
+  saveRecordEntry,
   updateCvVersion,
+  updateRecordEntry,
 } from '../api.js'
 import {
   ErrorMessage,
@@ -20,16 +23,20 @@ import {
   rowClass,
   secondaryButtonClass,
 } from '../components/ui.jsx'
-import { Checkbox, Radio, Select, choiceRowClass } from '../components/controls.jsx'
+import { PenIcon } from '../components/AnimatedIcons.jsx'
+import { Checkbox, IconButton, Radio, choiceRowClass } from '../components/controls.jsx'
+import { EMPTY_FORM, EntrySheet, formOf } from '../components/EntrySheet.jsx'
+import { JobDescriptionPicker } from '../components/JobDescriptionPicker.jsx'
+import { KIND_ICONS } from '../components/RecordSections.jsx'
+import { cvBlocks, datesLine } from '../cvBlocks.js'
+import { advertList, checkLists } from '../cvCheck.js'
 import { SegmentedControl, tabId } from '../components/SegmentedControl.jsx'
 import { ConfirmSheet } from '../components/Sheet.jsx'
 import { LoadFailed, Loading, SkeletonCard } from '../components/states.jsx'
 import { useBackground } from '../components/BackgroundWork.jsx'
 import { describe } from '../errors.js'
 import { AUTOSAVE_MS, clearDraft, readDraft, sameValue, useDraft, writeDraft } from '../drafts.js'
-import { jobLabel } from '../jobLabel.js'
 import * as T from '../recordText.js'
-import { EntrySummary } from '../components/EntrySummary.jsx'
 
 const panelClass = 'flex max-w-content flex-col gap-4 rounded-card bg-grouped p-6'
 
@@ -106,72 +113,71 @@ export function cvFileName(person, cvName, format) {
   return `${title}.${format === 'docx' ? 'docx' : 'pdf'}`
 }
 
-// the three parts of a version, one at a time (T-09)
+// the four parts of a CV, one at a time (T-09; Check is Sprint 8E.7's)
 const VIEWS = [
   { value: 'contents', label: T.VIEW_CONTENTS },
   { value: 'preview', label: T.VIEW_PREVIEW },
+  { value: 'check', label: T.VIEW_CHECK },
   { value: 'download', label: T.VIEW_DOWNLOAD },
 ]
+
+// the record's kinds in the order a CV is read; contact and profile stand before them and referees after (FR-13 rule 21)
+const RECORD_KINDS = ['education', 'work', 'project', 'activity', 'certification', 'skill']
+
+/** An entry's quiet line in the builder: where it was and when. */
+const quietLine = (entry) => [entry.organisation, entry.location, datesLine(entry)].filter(Boolean).join(' · ')
 const VIEW_PREFIX = 'cv-view'
 const panelOf = (value) => `cv-panel-${value}`
 
-const SECTIONS = [
-  ['Education', 'education'],
-  ['Work experience', 'work'],
-  ['Projects', 'project'],
-  ['Activities', 'activity'],
-  ['Certifications', 'certification'],
-  ['Skills', 'skill'],
-]
+const BLOCK_CLASS = {
+  NAME: 'text-title-3',
+  CONTACT: 'text-subhead',
+  HEADING: 'mt-2 border-b border-print font-semibold',
+  ENTRY_TITLE: 'font-semibold',
+  ENTRY_DATES: 'text-subhead',
+  PARAGRAPH: 'text-subhead',
+  BULLET: 'ml-6 list-item list-disc text-subhead',
+}
 
-/** The CV as code will lay it out, with placeholders for the details typed at download. */
-function Preview({ profile, entries }) {
+/**
+ * The CV as code lays it out (FR-13 rule 26): the same blocks the server makes for the file, drawn on a white sheet in the document's
+ * face. It is made on the page from what is ticked, so it changes at once.
+ */
+function Preview({ blocks }) {
   return (
-    <div className="flex flex-col gap-2 rounded-card bg-sheet p-4 font-document text-print">
-      <p className="text-title-3">{T.PREVIEW_NAME}</p>
-      <p className="text-subhead">{T.PREVIEW_CONTACT}</p>
-      {profile?.trim() && (
-        <>
-          <p className="mt-2 border-b border-print font-semibold">Profile</p>
-          <p className="text-subhead">{profile}</p>
-        </>
-      )}
-      {SECTIONS.map(([heading, kind]) => {
-        const held = entries.filter((entry) => entry.kind === kind)
-        if (held.length === 0) {
-          return null
-        }
-        return (
-          <div key={kind} className="flex flex-col gap-1">
-            <p className="mt-2 border-b border-print font-semibold">{heading}</p>
-            {kind === 'skill' ? (
-              <p className="text-subhead">{held.map((entry) => entry.title).join(', ')}</p>
-            ) : (
-              held.map((entry) => <EntrySummary key={entry.id} entry={entry} />)
-            )}
-          </div>
-        )
-      })}
+    <div className="flex flex-col gap-1 rounded-card bg-sheet p-4 font-document text-print" data-testid="cv-preview">
+      {blocks.map((block, index) => (
+        <p key={index} className={`${BLOCK_CLASS[block.style]} wrap-anywhere`}>
+          {block.text}
+        </p>
+      ))}
     </div>
   )
 }
 
-// One CV version (FR-13): its entries chosen and ordered, its profile statement, lines reworded on request, the notice for projects
-// not built, the download with the details typed here, and coaching on the result.
+// One CV, as a builder (FR-13 rules 21 to 23; Sprint 8E.7; Decision 137): its sections in the order a CV is read (contact, profile,
+// education, work, projects, activities, certificates, skills, referees), each saying how many of the record's entries are in; ticking
+// changes Preview at once; "Add here" and the pencil open the entry sheet over the CV; Check lists what to look at, with no score; the
+// contact details and referees are sections, kept in this browser only; the download, the notice for projects not built, and coaching.
 export function CvVersion() {
   const { versionId } = useParams()
   const navigate = useNavigate()
   const { watch } = useBackground()
   const [loaded, setLoaded] = useState({ state: 'loading', error: null })
   const [all, setAll] = useState([])
-  const [jobs, setJobs] = useState([])
+  // which sections are open, the entry sheet ({ entry } to change one, { kind } to add), and the advert's words for Check
+  const [open, setOpen] = useState(() => new Set())
+  const [sheet, setSheet] = useState(null)
+  const [advert, setAdvert] = useState({ state: 'idle', words: [] })
   const [name, setName] = useState('')
   const [jobId, setJobId] = useState('')
   const [profile, setProfile] = useState('')
   const [chosen, setChosen] = useState([])
   const [wording, setWording] = useState({})
   const [savedVersion, setSavedVersion] = useState(null)
-  const [status, setStatus] = useState(null)
+  // what the screen that made this CV has to say about it (a CV that could not be fitted to its advert), until something else is said
+  const location = useLocation()
+  const [status, setStatus] = useState(location.state?.notice ?? null)
   const [failure, setFailure] = useState(null)
   const [rewrite, setRewrite] = useState(null)
   // what is typed for the file is kept on the device while the screen is closed and open again (T-21), and goes with the tab
@@ -203,10 +209,29 @@ export function CvVersion() {
 
   useEffect(() => {
     load(true)
-    listJobDescriptions()
-      .then(setJobs)
-      .catch(() => setJobs([]))
   }, [versionId])
+
+  // the details typed for the file are kept in this browser as they change (FR-13 rule 11 as amended): they are a section now, not a
+  // panel at download, and they are sent only in the request that makes the file
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(DETAILS_KEY, JSON.stringify(details))
+    } catch {
+      // a browser that refuses storage keeps them for this visit only
+    }
+  }, [details])
+
+  function toggleSection(id) {
+    setOpen((current) => {
+      const next = new Set(current)
+      if (next.has(id)) {
+        next.delete(id)
+      } else {
+        next.add(id)
+      }
+      return next
+    })
+  }
 
   // what is on the screen and not yet saved is kept on the device, and goes when the two agree (T-21)
   const shownSpec = { name, jobId, profile, chosen, wording }
@@ -313,16 +338,23 @@ export function CvVersion() {
     setChosen((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]))
   }
 
-  function move(id, step) {
+  /** Moves an entry above the one before it in its own section; the CV's order across sections is the layout's, not the list's. */
+  function moveUp(entry) {
     setChosen((current) => {
-      const index = current.indexOf(id)
-      const next = index + step
-      if (index < 0 || next < 0 || next >= current.length) {
+      const index = current.indexOf(entry.id)
+      let before = -1
+      for (let i = index - 1; i >= 0; i -= 1) {
+        if (byId[current[i]]?.kind === entry.kind) {
+          before = i
+          break
+        }
+      }
+      if (index < 0 || before < 0) {
         return current
       }
       const copy = [...current]
       copy.splice(index, 1)
-      copy.splice(next, 0, id)
+      copy.splice(before, 0, entry.id)
       return copy
     })
   }
@@ -388,7 +420,7 @@ export function CvVersion() {
   async function download(format) {
     setDownloadError(null)
     if (!details.name.trim()) {
-      setDownloadError(T.NAME_NEEDED)
+      setDownloadError(T.NAME_NEEDED_BUILDER)
       return
     }
     setDownloading(true)
@@ -396,7 +428,6 @@ export function CvVersion() {
       if (!(await flush())) {
         return
       }
-      window.localStorage.setItem(DETAILS_KEY, JSON.stringify(details))
       const blob = await downloadCv(versionId, format, detailsBody(details))
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
@@ -436,6 +467,22 @@ export function CvVersion() {
     return load(true)
   }
 
+  // Check's third list: the advert's own words, read when Check is opened and whenever the saved job description changes
+  const checkedJob = savedVersion?.version?.jobDescriptionId ?? null
+  useEffect(() => {
+    if (view !== 'check' || !checkedJob) {
+      return undefined
+    }
+    let current = true
+    setAdvert({ state: 'loading', words: [] })
+    getAdvertWords(versionId)
+      .then((found) => current && setAdvert({ state: 'ready', words: Array.isArray(found?.words) ? found.words : [] }))
+      .catch(() => current && setAdvert({ state: 'failed', words: [] }))
+    return () => {
+      current = false
+    }
+  }, [view, checkedJob, versionId])
+
   // a whole CV asks first, in a sheet (T-11); a failure is said inside the sheet, which stays open
   const [deleting, setDeleting] = useState(false)
   async function remove() {
@@ -467,12 +514,19 @@ export function CvVersion() {
   }
 
   const savedJob = savedVersion?.version?.jobDescriptionId ?? null
+  const typed = detailsBody(details)
+  const contactFilled = Boolean(details.name.trim()) && Boolean(details.phone.trim()) && Boolean(details.email.trim())
+  const lists = checkLists(profile, held, details)
+  const included = (kind) => held.filter((entry) => entry.kind === kind)
+  const ofKind = (kind) => all.filter((entry) => entry.kind === kind)
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-title-1">{name}</h1>
+      <h1 className="text-title-1 wrap-anywhere">{name}</h1>
       <ErrorMessage>{failure}</ErrorMessage>
-      <div aria-live="polite">{status && <p>{status}</p>}</div>
+      <div aria-live="polite" className="min-h-5 text-subhead text-text-secondary">
+        {autosaving ? T.SAVING : status}
+      </div>
       <SegmentedControl
         kind="views"
         label={T.VIEWS_LABEL}
@@ -483,229 +537,325 @@ export function CvVersion() {
         panelId={panelOf}
         className="max-w-content"
       />
-      <div role="tabpanel" id={panelOf(view)} aria-labelledby={tabId(VIEW_PREFIX, view)} className="flex flex-col gap-6">
-      {view === 'contents' && (
-        <>
-      <section className={panelClass} aria-labelledby="version-details">
-        <h2 id="version-details" className="sr-only">
-          {T.VERSION_NAME}
-        </h2>
-        <label className="flex flex-col gap-1">
-          {T.VERSION_NAME}
-          <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
-        </label>
-        <label className="flex flex-col gap-1">
-          {T.VERSION_JOB}
-          <Select value={jobId} onChange={(e) => setJobId(e.target.value)}>
-            <option value="">{T.VERSION_NO_JOB}</option>
-            {jobs.map((job) => (
-              <option key={job.jobDescriptionId} value={job.jobDescriptionId}>
-                {jobLabel(job.title)}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="flex flex-col gap-1">
-          {T.PROFILE_LABEL}
-          <textarea
-            className={inputClass}
-            rows={3}
-            maxLength={600}
-            value={profile}
-            onChange={(e) => setProfile(e.target.value)}
-          />
-          <span className="text-subhead">{T.PROFILE_HELP}</span>
-        </label>
-        {savedVersion?.version?.profile && (
-          <button type="button" className={`${secondaryButtonClass} self-start`} onClick={() => reword(null, 0)}>
-            {T.REWORD}
-          </button>
-        )}
-        {rewrite?.entryId === null && <RewriteBox rewrite={rewrite} onUse={useRewrite} onKeep={() => setRewrite(null)} />}
-      </section>
-
-      <section className={panelClass} aria-labelledby="version-entries">
-        <h2 id="version-entries" className="text-title-2">
-          {T.ENTRIES_HEADING}
-        </h2>
-        <p className="text-subhead">{T.ENTRIES_HELP}</p>
-        {[...held, ...all.filter((entry) => !chosen.includes(entry.id))].map((entry) => {
-          const included = chosen.includes(entry.id)
-          return (
-            <div key={entry.id} className={rowClass}>
-              <label className={choiceRowClass}>
-                <Checkbox checked={included} onChange={() => toggle(entry.id)} />
-                <span>
-                  {T.KIND_OPTIONS[entry.kind]}: {entry.title}
-                </span>
+      <div role="tabpanel" id={panelOf(view)} aria-labelledby={tabId(VIEW_PREFIX, view)} className="flex max-w-content flex-col gap-6">
+        {view === 'contents' && (
+          <>
+            <section className="flex flex-col gap-4 rounded-card bg-grouped p-4" aria-labelledby="version-details">
+              <h2 id="version-details" className="text-subhead font-semibold text-text-secondary">
+                {T.ABOUT_CV}
+              </h2>
+              <label className="flex flex-col gap-1">
+                {T.VERSION_NAME}
+                <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
               </label>
-              {included && (
-                <>
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" className={secondaryButtonClass} onClick={() => move(entry.id, -1)}>
-                      {T.MOVE_UP}
-                    </button>
-                    <button type="button" className={secondaryButtonClass} onClick={() => move(entry.id, 1)}>
-                      {T.MOVE_DOWN}
-                    </button>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="version-job">{T.VERSION_JOB}</label>
+                <JobDescriptionPicker id="version-job" label={T.VERSION_JOB} value={jobId} onChange={setJobId} draftKey="cv" />
+              </div>
+            </section>
+
+            <section aria-labelledby="builder-sections" className="flex flex-col gap-3">
+              <h2 id="builder-sections" className="px-1 text-subhead font-semibold text-text-secondary">
+                {T.BUILDER_SECTIONS}
+              </h2>
+              <ul className="flex flex-col divide-y divide-separator overflow-hidden rounded-card bg-grouped">
+                <BuilderSection
+                  id="contact"
+                  icon={Contact}
+                  title={T.SECTION_CONTACT}
+                  quiet={contactFilled ? T.CONTACT_FILLED : T.CONTACT_NEEDED}
+                  open={open.has('contact')}
+                  onToggle={toggleSection}
+                >
+                  <p className="text-subhead text-text-secondary">{T.CONTACT_HELP}</p>
+                  <label className="flex flex-col gap-1">
+                    {T.DETAIL_NAME}
+                    <input className={inputClass} value={details.name} onChange={setDetail('name')} maxLength={100} autoComplete="name" />
+                  </label>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="flex flex-col gap-1">
+                      {T.DETAIL_PHONE}
+                      <input className={inputClass} value={details.phone} onChange={setDetail('phone')} maxLength={150} type="tel" autoComplete="tel" />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      {T.DETAIL_EMAIL}
+                      <input className={inputClass} value={details.email} onChange={setDetail('email')} maxLength={150} type="email" autoComplete="email" />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      {T.DETAIL_TOWN}
+                      <input className={inputClass} value={details.town} onChange={setDetail('town')} maxLength={150} />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      {T.DETAIL_LINK}
+                      <input className={inputClass} value={details.link} onChange={setDetail('link')} maxLength={150} type="url" autoComplete="url" />
+                    </label>
                   </div>
-                  {wording[String(entry.id)] && (
-                    <p className="text-subhead">
-                      {T.REWORDED}{' '}
-                      <button type="button" className="underline" onClick={() => undoWording(entry)}>
-                        {T.UNDO_WORDING}
-                      </button>
-                    </p>
+                  <button type="button" className={`${secondaryButtonClass} self-start`} onClick={forget}>
+                    {T.FORGET_DETAILS}
+                  </button>
+                </BuilderSection>
+
+                <BuilderSection
+                  id="profile"
+                  icon={AlignLeft}
+                  title={T.SECTION_PROFILE}
+                  quiet={profile.trim() ? T.PROFILE_WRITTEN : T.PROFILE_OPTIONAL}
+                  open={open.has('profile')}
+                  onToggle={toggleSection}
+                >
+                  <label className="flex flex-col gap-1">
+                    <span className="sr-only">{T.PROFILE_LABEL}</span>
+                    <textarea className={inputClass} rows={4} maxLength={600} value={profile} onChange={(e) => setProfile(e.target.value)} />
+                    <span className="text-subhead text-text-secondary">{T.PROFILE_HELP}</span>
+                  </label>
+                  {savedVersion?.version?.profile && (
+                    <button type="button" className={`${secondaryButtonClass} self-start`} onClick={() => reword(null, 0)}>
+                      {T.REWORD}
+                    </button>
                   )}
-                  {savedVersion?.version?.entries?.includes(entry.id) &&
-                    entry.lines.map((line, index) => (
-                      <div key={index} className="flex flex-col gap-1">
-                        <p className="text-subhead">• {line}</p>
-                        <button
-                          type="button"
-                          className={`${secondaryButtonClass} self-start text-subhead`}
-                          onClick={() => reword(entry, index)}
-                        >
-                          {rewrite?.entryId === entry.id && rewrite?.line === index && rewrite.state === 'loading'
-                            ? T.REWORDING
-                            : T.REWORD}
-                        </button>
-                        {rewrite?.entryId === entry.id && rewrite?.line === index && (
-                          <RewriteBox rewrite={rewrite} onUse={useRewrite} onKeep={() => setRewrite(null)} />
-                        )}
-                      </div>
-                    ))}
-                </>
+                  {rewrite?.entryId === null && <RewriteBox rewrite={rewrite} onUse={useRewrite} onKeep={() => setRewrite(null)} />}
+                </BuilderSection>
+
+                {RECORD_KINDS.map((kind) => {
+                  const mine = ofKind(kind)
+                  const inCv = included(kind)
+                  // the entries in this CV first, in its order, then the rest of the record's
+                  const rows = [...inCv, ...mine.filter((entry) => !chosen.includes(entry.id))]
+                  return (
+                    <BuilderSection
+                      key={kind}
+                      id={kind}
+                      icon={KIND_ICONS[kind]}
+                      title={T.BUILDER_HEADINGS[kind]}
+                      quiet={mine.length === 0 ? T.NOTHING_IN_RECORD : T.inOf(inCv.length, mine.length)}
+                      open={open.has(kind)}
+                      onToggle={toggleSection}
+                    >
+                      {mine.length === 0 && <p className="text-subhead text-text-secondary">{T.SECTION_EMPTY}</p>}
+                      {kind === 'skill' && mine.length > 0 && (
+                        <>
+                          <ul className="flex flex-wrap gap-2">
+                            {mine.map((entry) => {
+                              const on = chosen.includes(entry.id)
+                              return (
+                                <li key={entry.id}>
+                                  <button
+                                    type="button"
+                                    aria-pressed={on}
+                                    onClick={() => toggle(entry.id)}
+                                    className={`inline-flex min-h-11 items-center gap-1 rounded-full border px-3 wrap-anywhere ${
+                                      on ? 'border-action bg-page font-semibold text-text' : 'border-separator bg-page text-text-secondary'
+                                    }`}
+                                  >
+                                    {on && <Check aria-hidden="true" strokeWidth={2.2} className="size-[1em] text-action" />}
+                                    {entry.title}
+                                  </button>
+                                </li>
+                              )
+                            })}
+                          </ul>
+                          <p className="text-subhead text-text-secondary">{T.SKILLS_TAP}</p>
+                        </>
+                      )}
+                      {kind !== 'skill' && rows.length > 0 && (
+                        <ul className="flex flex-col divide-y divide-separator border-t border-separator">
+                          {rows.map((entry) => {
+                            const on = chosen.includes(entry.id)
+                            const first = inCv[0]?.id === entry.id
+                            return (
+                              <li key={entry.id} className="flex flex-col gap-2 py-2">
+                                <div className="flex items-start gap-1">
+                                  <label className={`${choiceRowClass} grow items-start py-2`}>
+                                    <Checkbox checked={on} onChange={() => toggle(entry.id)} aria-label={T.includeEntry(entry.title)} />
+                                    <span className="flex min-w-0 flex-col">
+                                      <span className="font-semibold wrap-anywhere">{entry.title}</span>
+                                      {quietLine(entry) && <span className="text-subhead text-text-secondary wrap-anywhere">{quietLine(entry)}</span>}
+                                      {entry.link && <span className="text-footnote text-text-secondary wrap-anywhere">{entry.link}</span>}
+                                    </span>
+                                  </label>
+                                  {on && !first && <IconButton label={T.moveUp(entry.title)} icon={ChevronUp} onClick={() => moveUp(entry)} />}
+                                  <IconButton label={T.editEntry(entry.title)} icon={PenIcon} onClick={() => setSheet({ entry: byId[entry.id] })} />
+                                </div>
+                                {on && wording[String(entry.id)] && (
+                                  <p className="text-subhead">
+                                    {T.REWORDED}{' '}
+                                    <button type="button" className="inline-flex min-h-11 items-center underline" onClick={() => undoWording(entry)}>
+                                      {T.UNDO_WORDING}
+                                    </button>
+                                  </p>
+                                )}
+                                {on &&
+                                  savedVersion?.version?.entries?.includes(entry.id) &&
+                                  entry.lines.map((line, index) => (
+                                    <div key={index} className="flex flex-col gap-1 pl-8">
+                                      <p className="text-subhead wrap-anywhere">• {line}</p>
+                                      <button type="button" className={`${secondaryButtonClass} self-start text-subhead`} onClick={() => reword(entry, index)}>
+                                        {rewrite?.entryId === entry.id && rewrite?.line === index && rewrite.state === 'loading' ? T.REWORDING : T.REWORD}
+                                      </button>
+                                      {rewrite?.entryId === entry.id && rewrite?.line === index && (
+                                        <RewriteBox rewrite={rewrite} onUse={useRewrite} onKeep={() => setRewrite(null)} />
+                                      )}
+                                    </div>
+                                  ))}
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setSheet({ kind })}
+                        aria-label={T.ADD_TO_SECTION[kind]}
+                        className="flex min-h-11 w-full items-center gap-2 border-t border-separator font-semibold text-action active:bg-fill"
+                      >
+                        <Plus aria-hidden="true" strokeWidth={2.2} className="size-[1.125em]" />
+                        {T.ADD_HERE}
+                        <span className="font-normal text-subhead text-text-secondary">{T.ADD_HERE_HELP}</span>
+                      </button>
+                    </BuilderSection>
+                  )
+                })}
+
+                <BuilderSection
+                  id="referees"
+                  icon={UserCheck}
+                  title={T.SECTION_REFEREES}
+                  quiet={details.onRequest ? T.REFEREES_ON_REQUEST : T.REFEREES_NAMED}
+                  open={open.has('referees')}
+                  onToggle={toggleSection}
+                >
+                  <fieldset className="flex flex-col gap-2">
+                    <legend className="sr-only">{T.REFEREES_LABEL}</legend>
+                    <label className={choiceRowClass}>
+                      <Radio name="referees" checked={details.onRequest} onChange={() => setDetails((current) => ({ ...current, onRequest: true }))} />
+                      {T.REFEREES_ON_REQUEST}
+                    </label>
+                    <label className={choiceRowClass}>
+                      <Radio name="referees" checked={!details.onRequest} onChange={() => setDetails((current) => ({ ...current, onRequest: false }))} />
+                      {T.REFEREES_TYPED}
+                    </label>
+                    <p className="text-subhead text-text-secondary">{T.REFEREES_HELP}</p>
+                    {!details.onRequest &&
+                      details.referees.map((referee, index) => (
+                        <fieldset key={index} className={rowClass}>
+                          <legend className="font-semibold">{T.refereeNumber(index + 1)}</legend>
+                          <label className="flex flex-col gap-1">
+                            {T.REFEREE_NAME}
+                            <input className={inputClass} value={referee.name ?? ''} onChange={setReferee(index, 'name')} maxLength={150} />
+                          </label>
+                          <label className="flex flex-col gap-1">
+                            {T.REFEREE_ROLE}
+                            <input className={inputClass} value={referee.role ?? ''} onChange={setReferee(index, 'role')} maxLength={150} />
+                          </label>
+                          <label className="flex flex-col gap-1">
+                            {T.REFEREE_CONTACT}
+                            <input className={inputClass} value={referee.contact ?? ''} onChange={setReferee(index, 'contact')} maxLength={150} />
+                          </label>
+                        </fieldset>
+                      ))}
+                  </fieldset>
+                </BuilderSection>
+              </ul>
+            </section>
+
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={destructiveButtonClass} onClick={() => setDeleting(true)}>
+                {T.DELETE_VERSION}
+              </button>
+              {deleting && (
+                <ConfirmSheet title={T.DELETE_VERSION_TITLE} confirm={T.DELETE_VERSION} onConfirm={remove} onClose={() => setDeleting(false)}>
+                  <p>{T.DELETE_VERSION_WARNING}</p>
+                </ConfirmSheet>
               )}
             </div>
-          )
-        })}
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={destructiveButtonClass} onClick={() => setDeleting(true)}>
-            {T.DELETE_VERSION}
-          </button>
-          {deleting && (
-            <ConfirmSheet title={T.DELETE_VERSION_TITLE} confirm={T.DELETE_VERSION} onConfirm={remove} onClose={() => setDeleting(false)}>
-              <p>{T.DELETE_VERSION_WARNING}</p>
-            </ConfirmSheet>
-          )}
-        </div>
-      </section>
-        </>
-      )}
-
-      {view === 'preview' && (
-      <section className={panelClass} aria-labelledby="preview">
-        <h2 id="preview" className="text-title-2">
-          {T.PREVIEW_HEADING}
-        </h2>
-        <p className="text-subhead">{T.PREVIEW_HELP}</p>
-        <Preview profile={profile} entries={held} />
-      </section>
-      )}
-
-      {view === 'download' && (
-      <section className={panelClass} aria-labelledby="download">
-        <h2 id="download" className="text-title-2">
-          {T.DOWNLOAD_HEADING}
-        </h2>
-        {notBuilt.length > 0 && (
-          <Notice>
-            <p>{T.NOTICE}</p>
-            <p>
-              {T.NOTICE_LEAD}
-              {notBuilt.map((entry) => entry.title).join('; ')}
-            </p>
-          </Notice>
+          </>
         )}
-        <p className="text-subhead">{T.DOWNLOAD_HELP}</p>
-        <label className="flex flex-col gap-1">
-          {T.DETAIL_NAME}
-          <input className={inputClass} value={details.name} onChange={setDetail('name')} maxLength={100} autoComplete="name" />
-        </label>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="flex flex-col gap-1">
-            {T.DETAIL_PHONE}
-            <input
-              className={inputClass}
-              value={details.phone}
-              onChange={setDetail('phone')}
-              maxLength={150}
-              type="tel"
-              autoComplete="tel"
+
+        {view === 'preview' && (
+          <section className="flex flex-col gap-3" aria-labelledby="preview">
+            <h2 id="preview" className="sr-only">
+              {T.PREVIEW_HEADING}
+            </h2>
+            <p className="text-subhead text-text-secondary">{T.PREVIEW_HELP_BUILDER}</p>
+            <Preview
+              blocks={cvBlocks(profile, held, {
+                name: typed.name || T.PREVIEW_NAME,
+                contact: typed.contact.length > 0 ? typed.contact : [T.PREVIEW_CONTACT],
+                referees: typed.referees,
+              })}
             />
-          </label>
-          <label className="flex flex-col gap-1">
-            {T.DETAIL_EMAIL}
-            <input
-              className={inputClass}
-              value={details.email}
-              onChange={setDetail('email')}
-              maxLength={150}
-              type="email"
-              autoComplete="email"
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            {T.DETAIL_TOWN}
-            <input className={inputClass} value={details.town} onChange={setDetail('town')} maxLength={150} />
-          </label>
-          <label className="flex flex-col gap-1">
-            {T.DETAIL_LINK}
-            <input className={inputClass} value={details.link} onChange={setDetail('link')} maxLength={150} type="url" autoComplete="url" />
-          </label>
-        </div>
-        <fieldset className="flex flex-col gap-2">
-          <legend>{T.REFEREES_LABEL}</legend>
-          <label className={choiceRowClass}>
-            <Radio
-              name="referees"
-              checked={details.onRequest}
-              onChange={() => setDetails((current) => ({ ...current, onRequest: true }))}
-            />
-            {T.REFEREES_ON_REQUEST}
-          </label>
-          <label className={choiceRowClass}>
-            <Radio
-              name="referees"
-              checked={!details.onRequest}
-              onChange={() => setDetails((current) => ({ ...current, onRequest: false }))}
-            />
-            {T.REFEREES_TYPED}
-          </label>
-          {!details.onRequest &&
-            details.referees.map((referee, index) => (
-              <fieldset key={index} className={rowClass}>
-                <legend className="font-semibold">{T.refereeNumber(index + 1)}</legend>
-                <label className="flex flex-col gap-1">
-                  {T.REFEREE_NAME}
-                  <input className={inputClass} value={referee.name ?? ''} onChange={setReferee(index, 'name')} maxLength={150} />
-                </label>
-                <label className="flex flex-col gap-1">
-                  {T.REFEREE_ROLE}
-                  <input className={inputClass} value={referee.role ?? ''} onChange={setReferee(index, 'role')} maxLength={150} />
-                </label>
-                <label className="flex flex-col gap-1">
-                  {T.REFEREE_CONTACT}
-                  <input className={inputClass} value={referee.contact ?? ''} onChange={setReferee(index, 'contact')} maxLength={150} />
-                </label>
-              </fieldset>
-            ))}
-        </fieldset>
-        <div className="flex flex-wrap gap-2">
-          <PrimaryButton type="button" busy={downloading} onClick={() => download('pdf')}>
-            {downloading ? T.DOWNLOADING : T.DOWNLOAD_PDF}
-          </PrimaryButton>
-          <button type="button" className={secondaryButtonClass} disabled={downloading} onClick={() => download('docx')}>
-            {T.DOWNLOAD_WORD}
-          </button>
-          <button type="button" className={secondaryButtonClass} onClick={forget}>
-            {T.FORGET_DETAILS}
-          </button>
-        </div>
-        <ErrorMessage>{downloadError}</ErrorMessage>
-      </section>
-      )}
+          </section>
+        )}
+
+        {view === 'check' && (
+          <section className="flex flex-col gap-6" aria-labelledby="check">
+            <h2 id="check" className="sr-only">
+              {T.VIEW_CHECK}
+            </h2>
+            <CheckGroup title={T.CHECK_MACHINE} items={lists.machine} />
+            <CheckGroup title={T.CHECK_READER} items={lists.reader} />
+            <div className="flex flex-col gap-2">
+              <h3 className="px-1 text-subhead font-semibold text-text-secondary">{T.CHECK_ADVERT}</h3>
+              <div className="flex flex-col gap-3 rounded-card bg-grouped p-4">
+                {!jobId && <p className="text-subhead text-text-secondary">{T.CHECK_NO_JOB}</p>}
+                {jobId && advert.state === 'failed' && <p className="text-subhead text-text-secondary">{T.CHECK_WORDS_FAILED}</p>}
+                {jobId && advert.state === 'ready' && advert.words.length === 0 && (
+                  <p className="text-subhead text-text-secondary">{T.CHECK_NO_WORDS}</p>
+                )}
+                {jobId && advert.state === 'ready' && advert.words.length > 0 && (
+                  <>
+                    <ul className="flex flex-wrap gap-2">
+                      {advertList(advert.words, profile, held).map(({ word, present }) => (
+                        <li
+                          key={word}
+                          className={`inline-flex min-h-8 items-center gap-1 rounded-full border px-3 text-subhead ${
+                            present ? 'border-edge bg-page font-semibold text-text' : 'border-separator bg-page text-text-secondary'
+                          }`}
+                        >
+                          {present ? (
+                            <Check aria-hidden="true" strokeWidth={2.2} className="size-[1em]" />
+                          ) : (
+                            <Plus aria-hidden="true" strokeWidth={2.2} className="size-[1em]" />
+                          )}
+                          {word}
+                          <span className="sr-only">: {present ? T.CHECK_PRESENT : T.CHECK_ABSENT}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="text-subhead text-text-secondary">{T.CHECK_ADVERT_HELP}</p>
+                  </>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {view === 'download' && (
+          <section className={panelClass} aria-labelledby="download">
+            <h2 id="download" className="sr-only">
+              {T.DOWNLOAD_HEADING}
+            </h2>
+            {notBuilt.length > 0 && (
+              <Notice>
+                <p>{T.NOTICE}</p>
+                <p>
+                  {T.NOTICE_LEAD}
+                  {notBuilt.map((entry) => entry.title).join('; ')}
+                </p>
+              </Notice>
+            )}
+            <p className="text-subhead text-text-secondary">{T.DOWNLOAD_HELP_BUILDER}</p>
+            <div className="flex flex-wrap gap-2">
+              <PrimaryButton type="button" busy={downloading} onClick={() => download('pdf')}>
+                {downloading ? T.DOWNLOADING : T.DOWNLOAD_PDF}
+              </PrimaryButton>
+              <button type="button" className={secondaryButtonClass} disabled={downloading} onClick={() => download('docx')}>
+                {T.DOWNLOAD_WORD}
+              </button>
+            </div>
+            <ErrorMessage>{downloadError}</ErrorMessage>
+          </section>
+        )}
       </div>
 
       <section className={panelClass} aria-labelledby="coach">
@@ -721,6 +871,98 @@ export function CvVersion() {
           <p className="text-subhead">{T.COACH_NEEDS_JOB}</p>
         )}
       </section>
+
+      {sheet?.entry && (
+        <EntrySheet
+          title={T.FORM_EDIT_HEADING}
+          kinds={[sheet.entry.kind]}
+          editing
+          initial={formOf(sheet.entry)}
+          onClose={() => setSheet(null)}
+          onSave={async (body) => {
+            const kept = await updateRecordEntry(sheet.entry.id, body)
+            setAll((current) => current.map((entry) => (entry.id === kept.id ? kept : entry)))
+          }}
+        />
+      )}
+      {sheet && !sheet.entry && (
+        <EntrySheet
+          title={T.ADD_TO_SECTION[sheet.kind]}
+          kinds={[sheet.kind]}
+          draftKey={`cv.new.${sheet.kind}`}
+          initial={{ ...EMPTY_FORM, kind: sheet.kind, status: 'built' }}
+          addLabel={T.ADD_TO_RECORD_AND_CV}
+          onClose={() => setSheet(null)}
+          onSave={async (body) => {
+            // saved to the record and ticked in this CV in one press (FR-13 rule 22); the CV then saves itself as any change does
+            const made = await saveRecordEntry(body, 'form')
+            setAll((current) => [...current, made])
+            setChosen((current) => [...current, made.id])
+            setSheet(null)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+/** One section of the builder: a row that says what it is and how much of it is in, and opens in place. */
+function BuilderSection({ id, icon: Icon, title, quiet, open, onToggle, children }) {
+  const panel = `builder-${id}`
+  return (
+    <li>
+      <h3>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={panel}
+          onClick={() => onToggle(id)}
+          className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0"
+        >
+          <span aria-hidden="true" className="inline-flex size-8 shrink-0 items-center justify-center rounded-control bg-fill text-action">
+            <Icon strokeWidth={1.75} className="size-[1.125rem]" />
+          </span>
+          <span className="min-w-0 grow wrap-anywhere">{title}</span>
+          <span className="shrink-0 text-subhead tabular-nums text-text-secondary">{quiet}</span>
+          <ChevronDown
+            aria-hidden="true"
+            strokeWidth={1.75}
+            className={`size-5 shrink-0 text-text-secondary transition-transform duration-(--duration-fast) ease-standard ${open ? 'rotate-180' : ''}`}
+          />
+        </button>
+      </h3>
+      {open && (
+        <div id={panel} role="region" aria-label={title} className="flex flex-col gap-3 px-4 pb-3">
+          {children}
+        </div>
+      )}
+    </li>
+  )
+}
+
+/** One of the Check's lists: each item a tick or an "i", its name and one plain line. Never a score. */
+function CheckGroup({ title, items }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="px-1 text-subhead font-semibold text-text-secondary">{title}</h3>
+      <ul className="flex flex-col divide-y divide-separator rounded-card bg-grouped px-4">
+        {items.map((item) => (
+          <li key={item.title} className="flex items-start gap-3 py-3">
+            {item.ok ? (
+              <CircleCheck aria-hidden="true" strokeWidth={1.75} className="mt-1 size-5 shrink-0 text-text" />
+            ) : (
+              <Info aria-hidden="true" strokeWidth={1.75} className="mt-1 size-5 shrink-0 text-text-secondary" />
+            )}
+            <span className="flex min-w-0 flex-col">
+              <span className="font-semibold">
+                {item.title}
+                <span className="sr-only">: {item.ok ? T.CHECK_OK : T.CHECK_LOOK}</span>
+              </span>
+              <span className="text-subhead text-text-secondary wrap-anywhere">{item.detail}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

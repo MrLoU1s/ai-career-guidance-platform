@@ -119,7 +119,7 @@ describe('Stories, To file (Sprint 8E.4)', () => {
   it('opens the add sheet with the story written in, the student picks Work, Project or Activity, and the story is then in the record', async () => {
     const user = userEvent.setup()
     let saved = null
-    open('/you/stories', {
+    const view = open('/you/stories', {
       'GET /api/stories': [reply(200, { toFile: six.slice(0, 1), all: six.slice(0, 1) }), reply(200, { toFile: [], all: [story(6, 'Story number 6', { state: 'in-record' })] })],
       'POST /api/record/entries': (init) => {
         saved = JSON.parse(init.body)
@@ -134,11 +134,25 @@ describe('Stories, To file (Sprint 8E.4)', () => {
     expect(kinds).toEqual(['Work or attachment', 'Project', 'Activity or volunteering'])
     await user.selectOptions(within(form).getByLabelText('Kind'), 'project')
     await user.type(within(form).getByLabelText('Project'), 'Clean-water drive')
-    await user.click(within(form).getByRole('button', { name: 'Save' }))
+    await user.click(within(form).getByRole('button', { name: 'Add to my record' }))
+    // it shows as added from the press, with five seconds to undo it; Undo sends nothing (Decision 138)
+    expect(await screen.findByRole('status')).toHaveTextContent('Added to your record.')
+    expect(screen.queryByRole('button', { name: /Add to my record: Story number 6/ })).not.toBeInTheDocument()
+    expect(saved).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByRole('button', { name: /Add to my record: Story number 6/ })).toBeInTheDocument()
+    expect(api.calls).not.toContain('POST /api/record/entries')
+
+    // added again and left alone: the entry is saved and the story marked as in the record
+    await user.click(screen.getByRole('button', { name: /Add to my record: Story number 6/ }))
+    const again = within(await screen.findByRole('dialog', { name: 'Add an entry' })).getByRole('form', { name: 'Add an entry' })
+    // what was typed before the Undo is still there
+    expect(within(again).getByLabelText('Project')).toHaveValue('Clean-water drive')
+    await user.click(within(again).getByRole('button', { name: 'Add to my record' }))
+    view.unmount()
     await waitFor(() => expect(api.calls).toContain('PUT /api/stories/6/state'))
     expect(saved).toMatchObject({ kind: 'project', title: 'Clean-water drive', source: 'story' })
     expect(api.bodyOf('PUT /api/stories/6/state')).toEqual({ state: 'in-record' })
-    expect(await screen.findByText('Added to your record.')).toBeInTheDocument()
   })
 
   it('says so when nothing waits, or nothing has been kept', async () => {

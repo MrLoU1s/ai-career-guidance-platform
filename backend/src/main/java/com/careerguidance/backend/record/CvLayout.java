@@ -76,7 +76,7 @@ public final class CvLayout {
                 continue;
             }
             for (Entry e : entries) {
-                out.add(new Block(Style.ENTRY_TITLE, e.organisation() == null ? e.title() : e.title() + ", " + e.organisation()));
+                out.add(new Block(Style.ENTRY_TITLE, titleLine(e)));
                 String dates = dates(e);
                 if (!dates.isEmpty()) {
                     out.add(new Block(Style.ENTRY_DATES, dates));
@@ -102,6 +102,18 @@ public final class CvLayout {
             }
         }
         return out;
+    }
+
+    /** "Title, Organisation, Location", each part only when the student gave it (FR-13 rule 9 as amended, Decision 137). */
+    static String titleLine(Entry e) {
+        StringBuilder line = new StringBuilder(e.title());
+        if (e.organisation() != null) {
+            line.append(", ").append(e.organisation());
+        }
+        if (e.location() != null) {
+            line.append(", ").append(e.location());
+        }
+        return line.toString();
     }
 
     /** The dates as the student wrote them: "Sept 2023 – Present", or the one they gave. */
