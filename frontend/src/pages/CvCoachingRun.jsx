@@ -92,7 +92,7 @@ function AddToCv({ index }) {
     <div className="flex flex-col gap-1">
       {state.status === 'added' ? (
         <p>
-          {state.message} <TextLink inline to="/cv/record">{RECORD_LINK}</TextLink>
+          {state.message} <TextLink inline to="/you/record">{RECORD_LINK}</TextLink>
         </p>
       ) : (
         <button type="button" className={`${secondaryButtonClass} self-start`} disabled={state.status === 'saving'} onClick={add}>

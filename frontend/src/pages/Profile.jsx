@@ -1,22 +1,25 @@
-import { useRef, useState } from 'react'
-import { BookOpen, Brain, Camera, Compass, Lightbulb, Pencil, ShieldAlert, Star } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { BookOpen, Brain, Camera, Flag, Heart, Lightbulb, Pencil, Quote, Zap } from 'lucide-react'
 
 import { PhotoSheet } from '../components/PhotoSheet.jsx'
 import { Row, RowGroup } from '../components/ListRows.jsx'
 import { LoadFailed, Loading, SkeletonCard } from '../components/states.jsx'
 import { UserAvatar } from '../components/UserAvatar.jsx'
 import { ErrorMessage, inputClass } from '../components/ui.jsx'
+import { getRecord, getStories } from '../api.js'
 import { describe } from '../errors.js'
 import { saveIdentity, useIdentity } from '../identity.js'
 import { useProfileSummary } from '../profileEditor.js'
+import { RECORD, STORIES } from '../routes.js'
 
 /** The first few entries of a list, as a line under a row. */
 const preview = (items, none) => (items.length === 0 ? none : items.slice(0, 4).join(', ') + (items.length > 4 ? '…' : ''))
 
 /**
- * You (the redesign, phase 3): a hub, not a long form. The photo (a tap opens a sheet), the name (a tap edits it where it stands; Enter or
- * leaving the box saves it), the programme, then three short lists that each open a focused screen: About you, From your practice and the
- * Assistant's memory. Everything on those screens saves itself (T-21), so there is no Save here either.
+ * You (the redesign, phase 3; regrouped in Sprint 8E.4): a hub, not a long form. The photo (a tap opens a sheet), the name (a tap edits it
+ * where it stands; Enter or leaving the box saves it), the programme, then three groups that each open a focused screen: who you are,
+ * where you are heading, and what you have done (My record, and Stories with the number waiting). Everything on those screens saves
+ * itself (T-21), so there is no Save here either.
  */
 export function Profile() {
   const identity = useIdentity()
@@ -27,6 +30,21 @@ export function Profile() {
   const [problem, setProblem] = useState(null)
   const photoButton = useRef(null)
   const draft = summary.draft
+  // what the last group says about itself: how many entries the record holds and how many stories wait; a convenience, so a failed read
+  // leaves the row without a count
+  const [counts, setCounts] = useState({ entries: null, waiting: null })
+  useEffect(() => {
+    let current = true
+    getRecord()
+      .then((record) => current && setCounts((now) => ({ ...now, entries: Array.isArray(record?.entries) ? record.entries.length : null })))
+      .catch(() => {})
+    getStories()
+      .then((shelf) => current && setCounts((now) => ({ ...now, waiting: Array.isArray(shelf?.toFile) ? shelf.toFile.length : null })))
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [])
 
   async function commit() {
     if (!editing) {
@@ -113,34 +131,45 @@ export function Profile() {
         </LoadFailed>
       )}
 
-      <RowGroup label="About you">
+      <RowGroup label="Who you are">
         <Row
           to="/you/about"
-          icon={Star}
+          icon={Zap}
           title="Skills, interests, courses"
           subtitle={summary.load === 'ready' ? preview([...draft.declaredSkills, ...draft.interests], 'Nothing added yet') : null}
         />
+        <Row to="/settings/memory" icon={Brain} title="What I remember about you" subtitle="Goals, strengths, limits and more" />
+      </RowGroup>
+
+      <RowGroup label="Where you are heading">
         <Row
           to="/you/work"
-          icon={Compass}
+          icon={Heart}
           title="The work I want"
           subtitle={summary.load === 'ready' ? preview(draft.aspiration ? [draft.aspiration] : [], 'Not written yet') : null}
         />
+        <Row to="/you/interests" icon={Lightbulb} title="Interest check" subtitle="What you enjoy, as the check saw it" />
         <Row
           to="/you/limits"
-          icon={ShieldAlert}
+          icon={Flag}
           title="Limits on your plans"
           subtitle={summary.load === 'ready' ? `${draft.personalConstraints.length} chosen` : null}
         />
       </RowGroup>
 
-      <RowGroup label="From your practice">
-        <Row to="/you/stories" icon={BookOpen} title="Stories for interviews" subtitle="Experiences kept from practice and conversations" />
-        <Row to="/you/interests" icon={Lightbulb} title="Interest check" subtitle="What you enjoy, as the check saw it" />
-      </RowGroup>
-
-      <RowGroup label="Assistant" note="Also under Settings, then Memory. Everything you change saves itself.">
-        <Row to="/settings/memory" icon={Brain} title="What I remember about you" subtitle="Goals, strengths, limits and more" />
+      <RowGroup label="What you have done">
+        <Row
+          to={RECORD}
+          icon={BookOpen}
+          title="My record"
+          subtitle={counts.entries === null ? 'What you have studied, done and built' : `${counts.entries} ${counts.entries === 1 ? 'entry' : 'entries'}`}
+        />
+        <Row
+          to={STORIES}
+          icon={Quote}
+          title="Stories"
+          subtitle={counts.waiting === null ? 'Experiences kept from practice and conversations' : counts.waiting === 0 ? 'None waiting' : `${counts.waiting} waiting`}
+        />
       </RowGroup>
 
       {photoOpen && <PhotoSheet onClose={() => setPhotoOpen(false)} returnFocus={() => photoButton.current} />}

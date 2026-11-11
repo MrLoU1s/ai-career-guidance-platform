@@ -20,17 +20,20 @@ export const ASSISTANT = '/assistant'
 export const CAREERS = '/careers'
 export const INTERESTS = '/careers/interests'
 export const CV = '/cv'
-export const RECORD = '/cv/record'
+// My record moved from the CV tab to You (Sprint 8E.4); the CV tab's second section is My CVs
+export const RECORD = '/you/record'
+export const STORIES = '/you/stories'
+export const MY_CVS = '/cv/mine'
 export const INTERVIEW = '/interview'
 export const PROFILE = '/you'
 export const SETTINGS = '/settings'
 export const ABOUT_YOU = '/you/about'
 export const WORK_I_WANT = '/you/work'
 
-/** The CV tab's two sections (T-04; Decision 111): coaching a CV, and the record and CVs built from it. */
+/** The CV tab's two sections (T-04; Decision 111; Sprint 8E.4): coaching a CV, and the CVs made from the record. */
 export const CV_SECTIONS = [
   { to: CV, label: 'Coaching' },
-  { to: RECORD, label: 'My record and CVs' },
+  { to: MY_CVS, label: 'My CVs' },
 ]
 
 export const conversationPath = (conversationId) => `${ASSISTANT}/${conversationId}`
@@ -59,8 +62,8 @@ export const PAGES = [
   // opened from the Careers tab or from a conversation: its arrow goes back to whichever it came from, and to Careers when opened directly
   { path: INTERESTS, title: 'Interest check', area: CAREERS, back: 'history', backTo: CAREERS },
   { path: CV, title: 'CV', area: CV },
-  { path: RECORD, title: 'My record and CVs', area: CV, back: CV },
-  { path: `${CV}/versions/:versionId`, title: 'CV version', area: CV, back: RECORD },
+  { path: MY_CVS, title: 'My CVs', area: CV, root: true },
+  { path: `${CV}/versions/:versionId`, title: 'CV version', area: CV, back: MY_CVS },
   { path: `${CV}/:coachingRunId`, title: 'Coaching', area: CV, back: CV },
   { path: INTERVIEW, title: 'Interview', area: INTERVIEW },
   { path: `${INTERVIEW}/earlier/:conversationId`, title: 'Earlier practice', area: INTERVIEW, back: INTERVIEW },
@@ -69,7 +72,8 @@ export const PAGES = [
   { path: ABOUT_YOU, title: 'Skills, interests, courses', area: PROFILE, back: PROFILE },
   { path: WORK_I_WANT, title: 'The work I want', area: PROFILE, back: PROFILE },
   { path: `${PROFILE}/limits`, title: 'Limits on your plans', area: PROFILE, back: PROFILE },
-  { path: `${PROFILE}/stories`, title: 'Stories for interviews', area: PROFILE, back: PROFILE },
+  { path: RECORD, title: 'My record', area: PROFILE, back: PROFILE },
+  { path: STORIES, title: 'Stories', area: PROFILE, back: PROFILE },
   { path: `${PROFILE}/interests`, title: 'Interest check', area: PROFILE, back: PROFILE },
   // reached from the You hub and from Settings: its arrow goes back to wherever the student came from
   { path: `${SETTINGS}/memory`, title: 'Memory', area: PROFILE, back: 'history', backTo: PROFILE },
@@ -87,7 +91,8 @@ export const PAGES = [
 export const NOT_FOUND = { title: 'Page not found', area: null, back: ASSISTANT }
 
 /** Whether a page is one of the five areas' own screens (the root header) and not a screen pushed from one (the pushed header with Back). */
-export const isRoot = (page) => (page.back === undefined && page.area === page.path) || page.path === `${ASSISTANT}/:conversationId?`
+export const isRoot = (page) =>
+  page.root === true || (page.back === undefined && page.area === page.path) || page.path === `${ASSISTANT}/:conversationId?`
 
 /** The page an address is, or the not-found page. */
 export function pageFor(pathname) {

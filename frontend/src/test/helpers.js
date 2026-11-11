@@ -27,7 +27,7 @@ export function stubFetch(...responses) {
   // Its "Stories you kept" (T-04) reads the record's stories, answered the same way.
   vi.stubGlobal('fetch', (url, init = {}) =>
     (url === '/api/memory' || url === '/api/interests' || url === '/api/interests/facets' || url === '/api/account/consent' ||
-      url === '/api/picture' || url === '/api/record' || url === '/api/account/me') &&
+      url === '/api/picture' || url === '/api/record' || url === '/api/stories' || url === '/api/account/me') &&
     (init.method ?? 'GET') === 'GET'
       ? Promise.resolve(
           url === '/api/memory'
@@ -38,6 +38,8 @@ export function stubFetch(...responses) {
               ? respond(200, NO_NAME)
             : url === '/api/record'
               ? respond(200, { entries: [], stories: [] })
+            : url === '/api/stories'
+              ? respond(200, { toFile: [], all: [] })
             : url === '/api/interests'
               ? respond(204)
               : url === '/api/interests/facets'
@@ -120,6 +122,8 @@ export function stubApi(given) {
     'GET /api/cv-coaching': reply(200, []),
     // Profile's "Stories you kept" (T-04) reads the record's stories; a test that is not about them gets none.
     'GET /api/record': reply(200, { entries: [], stories: [] }),
+    // Sprint 8E.4: the stories and where each stands; a test that is not about them has none
+    'GET /api/stories': reply(200, { toFile: [], all: [] }),
     'GET /api/interviews': reply(200, { sessions: [], earlier: [] }),
     // The Profile screen's memory panel (item M3) loads its notes; a test that is not about memory gets none.
     'GET /api/memory': reply(200, NO_NOTES),

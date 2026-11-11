@@ -184,15 +184,18 @@ describe('an empty place ends in the button its words name (T-15)', () => {
     await waitFor(() => expect(document.getElementById('career')).toHaveFocus())
   })
 
-  it('the record and its CV list: the ways in are buttons, and the CV list names the form below it', async () => {
+  it('the record: the ways in are buttons', async () => {
+    open('/you/record', { 'GET /api/record': reply(200, { entries: [], stories: [], maxEntries: 60 }) })
+    expect(await screen.findByRole('button', { name: 'Start from a CV' })).toBeInTheDocument()
+  })
+
+  it('My CVs: the CV list names the form below it', async () => {
     const user = userEvent.setup()
-    open('/cv/record', {
-      'GET /api/record': reply(200, { entries: [], stories: [], maxEntries: 60 }),
+    open('/cv/mine', {
       'GET /api/cv-versions': reply(200, []),
       'GET /api/job-descriptions': reply(200, []),
     })
-    expect(await screen.findByRole('button', { name: 'Start from a CV' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Name your first CV' }))
+    await user.click(await screen.findByRole('button', { name: 'Name your first CV' }))
     expect(document.getElementById('version-name')).toHaveFocus()
   })
 

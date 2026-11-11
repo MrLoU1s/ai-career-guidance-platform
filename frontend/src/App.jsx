@@ -12,6 +12,7 @@ import { CreateAccount } from './pages/CreateAccount.jsx'
 import { CvCoaching } from './pages/CvCoaching.jsx'
 import { Guidance } from './pages/Guidance.jsx'
 import { ForgotPassword } from './pages/ForgotPassword.jsx'
+import { MyCvs } from './pages/MyCvs.jsx'
 import { Record } from './pages/Record.jsx'
 import { SetPassword } from './pages/SetPassword.jsx'
 import { NotFound } from './pages/NotFound.jsx'
@@ -36,7 +37,7 @@ const InterviewSession = lazyScreen(() => import('./pages/InterviewSession.jsx')
 const YouAbout = lazyScreen(() => import('./pages/YouAbout.jsx'), 'YouAbout')
 const YouInterests = lazyScreen(() => import('./pages/YouPractice.jsx'), 'YouInterests')
 const YouLimits = lazyScreen(() => import('./pages/YouLimits.jsx'), 'YouLimits')
-const YouStories = lazyScreen(() => import('./pages/YouPractice.jsx'), 'YouStories')
+const YouStories = lazyScreen(() => import('./pages/YouStories.jsx'), 'YouStories')
 const YouWork = lazyScreen(() => import('./pages/YouWork.jsx'), 'YouWork')
 const Memory = lazyScreen(() => import('./pages/Memory.jsx'), 'Memory')
 const Settings = lazyScreen(() => import('./pages/Settings.jsx'), 'Settings')
@@ -170,14 +171,17 @@ export function App() {
               <Route path="/careers" element={<Recommendations />} />
               <Route path="/careers/interests" element={<InterestCheck />} />
               <Route path="/cv" element={<CvCoaching />} />
-              {/* FR-13: the record and the CVs built from it, the CV tab's second section (Decision 111); before the run's own route */}
-              <Route path="/cv/record" element={<Record />} />
+              {/* FR-13: the CVs made from the record, the CV tab's second section (Decision 111; Sprint 8E.4); before the run's own route.
+                  The record itself moved to You, and its old address redirects. */}
+              <Route path="/cv/mine" element={<MyCvs />} />
+              <Route path="/cv/record" element={<Moved to="/you/record" />} />
               <Route path="/cv/versions/:versionId" element={<CvVersion />} />
               <Route path="/cv/:coachingRunId" element={<CvCoachingRun />} />
               <Route path="/interview" element={<Interview />} />
               <Route path="/interview/earlier/:conversationId" element={<InterviewEarlier />} />
               <Route path="/interview/:sessionId" element={<InterviewSession />} />
               <Route path="/you" element={<Profile />} />
+              <Route path="/you/record" element={<Record />} />
               <Route path="/you/about" element={<YouAbout />} />
               <Route path="/you/work" element={<YouWork />} />
               <Route path="/you/limits" element={<YouLimits />} />
@@ -199,7 +203,7 @@ export function App() {
               <Route path="/recommendations" element={<Moved to="/careers" />} />
               <Route path="/interests" element={<Moved to="/careers/interests" />} />
               <Route path="/cv-coaching" element={<Moved to="/cv" />} />
-              <Route path="/cv-coaching/record" element={<Moved to="/cv/record" />} />
+              <Route path="/cv-coaching/record" element={<Moved to="/you/record" />} />
               <Route path="/cv-coaching/cv/:versionId" element={<Moved to={({ versionId }) => `/cv/versions/${versionId}`} />} />
               <Route path="/cv-coaching/:coachingRunId" element={<Moved to={({ coachingRunId }) => `/cv/${coachingRunId}`} />} />
               <Route path="/cv-review/*" element={<Moved to="/cv" />} />

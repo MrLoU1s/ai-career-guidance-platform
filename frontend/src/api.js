@@ -544,6 +544,11 @@ export const purgeStudents = (expectedCount) =>
 
 // FR-13: the student's record and the CVs built from it. Every entry is saved only by the student's own press.
 export const getRecord = () => request('/record')
+// Sprint 8E.4: the stories the student kept and where each stands: { toFile: [...], all: [...] }, each { id, text, state, changedAt, origin }
+export const getStories = () => request('/stories')
+export const setStoryState = (id, state) => request(`/stories/${encodeURIComponent(id)}/state`, { method: 'PUT', body: { state } })
+export const setAllStoriesState = (state) => request('/stories/state', { method: 'PUT', body: { from: 'to-file', state } })
+export const deleteStory = (id) => request(`/stories/${encodeURIComponent(id)}`, { method: 'DELETE' })
 // source: 'form' | 'conversation' | 'cv' | 'story'
 export const saveRecordEntry = (entry, source = 'form') =>
   request('/record/entries', { method: 'POST', body: { ...entry, source } })

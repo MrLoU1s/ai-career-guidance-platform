@@ -1,10 +1,10 @@
 // The words of the record and CV screens (FR-13; v2 plan 6.18). Nothing here scores, rates or speaks of anyone's chances (FR-05's
 // non-outputs). The notice is Decision 100(e)'s, word for word.
 
-export const RECORD_HEADING = 'My record and CVs'
+export const RECORD_HEADING = 'My record'
 export const RECORD_ENTRIES_HEADING = 'Your record'
 export const RECORD_INTRO = 'Keep what you have studied, done and built in one place, then make a CV from it for each job.'
-export const RECORD_LINK = 'My record and CVs'
+export const RECORD_LINK = 'My record'
 
 export const KIND_LABELS = {
   education: 'Education',
@@ -59,11 +59,21 @@ export const FIELD_TITLE = 'Title'
 export const FIELD_TITLE_HELP = 'The degree, job title, project name, activity, certificate or skill.'
 export const FIELD_ORGANISATION = 'Organisation'
 export const FIELD_ORGANISATION_HELP = 'The institution, employer, club or issuer.'
+// Sprint 8E.4: each section's own two fields, and the dates as one group
+export const FIELD_LABELS = {
+  education: ['Qualification', 'School'],
+  work: ['Role', 'Employer'],
+  project: ['Project', 'Where you did it'],
+  activity: ['Activity', 'Club or group'],
+  certification: ['Certificate', 'Issued by'],
+  skill: ['Skill', null],
+}
+export const FIELD_DATES = 'Dates'
 export const FIELD_START = 'From'
 export const FIELD_END = 'To'
 export const FIELD_DATES_HELP = 'As you would write them on a CV, such as Sept 2023 or Present.'
-export const FIELD_LINES = 'What you did'
-export const FIELD_LINES_HELP = 'One point a line: what you did, with what, and the result. At most eight lines.'
+export const FIELD_LINES = 'What you did, one line each'
+export const FIELD_LINES_HELP = 'What you did, with what, and the result. At most eight lines.'
 export const FIELD_LINK = 'Link'
 export const FIELD_LINK_HELP = 'A repository, a demo or a report: its full web address, as your browser shows it.'
 export const FIELD_STATUS = 'Status'
@@ -106,12 +116,34 @@ export const emptyKind = (kind) => `Nothing here yet. Add your first ${NOUNS[kin
 /** Asked inside the entry's sheet before it goes; the entry can then be brought back for five seconds. */
 export const deleteQuestion = (title) => `Delete “${title}”? You can undo it for a few seconds afterwards.`
 
-export const STORIES_HEADING = 'Stories you kept'
+export const STORIES_HEADING = 'Stories'
 export const STORIES_HELP =
-  'Experiences you kept from interview practice or a conversation. Add one to your record if it belongs on a CV.'
+  'Experiences you kept from interview practice or a conversation. Add one to your record if it belongs on a CV, or keep it for interviews only.'
 export const ADD_STORY = 'Add to my record'
+// Sprint 8E.4: the Stories page, its two tabs, the states and the row at the foot of the record
+export const STORIES_ROW = 'Stories'
+export const storiesWaiting = (n) => (n === 0 ? 'None waiting' : `${n} waiting`)
+export const TAB_TO_FILE = 'To file'
+export const TAB_ALL = 'All'
+export const LOADING_STORIES = 'Loading your stories…'
+export const NO_STORIES = 'No stories kept yet. When you tell an experience in a practice or a conversation, it can wait here for you to keep.'
+export const NOTHING_TO_FILE = 'Nothing is waiting to be filed. Every story you kept is under All.'
+export const INTERVIEWS_ONLY = 'Interviews only'
+export const keepAllForInterviews = (n) => `Keep all ${n} for interviews only`
+export const showOlder = (n) => `Show ${n} older`
+export const STORY_SHEET_TITLE = 'Story'
+export const STATE_LABELS = { 'to-file': 'To file', 'in-record': 'In my record', interviews: 'Interviews only' }
+export const fromPractice = (title, when) => `Practice: ${[title, when].filter(Boolean).join(', ')}`
+export const fromConversation = (when) => (when ? `Conversation, ${when}` : 'A conversation')
+export const FROM_ELSEWHERE = 'Kept earlier'
+export const STORY_FOR_INTERVIEWS_DONE = 'Kept for interviews only.'
+export const ALL_FOR_INTERVIEWS_DONE = 'All kept for interviews only.'
+export const STORY_DELETED = 'Story deleted.'
+export const ADDED_TO_RECORD = 'Added to your record.'
 
 export const VERSIONS_HEADING = 'Your CVs'
+export const LOADING_VERSIONS = 'Loading your CVs…'
+export const RECORD_ROW_HELP = 'What you have studied, done and built. Your CVs are made from it.'
 export const VERSIONS_HELP = 'Make one CV for each job: choose and order the entries it holds.'
 export const NO_VERSIONS = 'You have not made a CV yet.'
 export const VERSION_NAME = 'Name of this CV'

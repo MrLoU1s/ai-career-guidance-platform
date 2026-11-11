@@ -136,7 +136,7 @@ describe('the address a student returns to after signing in again (T-21, IX-10)'
     expect(returnPath('STUDENT', '/_preview/turn')).toBe('/assistant')
   })
 
-  it('takes a student who was turned away from /cv/record back there after they sign in', async () => {
+  it('takes a student who was turned away from /you/record back there after they sign in', async () => {
     const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
     api = stubApi({
       'POST /api/auth/login': reply(200, { accessToken: 't', tokenType: 'Bearer', expiresAt: future, role: 'STUDENT' }),
@@ -145,14 +145,14 @@ describe('the address a student returns to after signing in again (T-21, IX-10)'
       'GET /api/job-descriptions': reply(200, []),
     })
     render(
-      <MemoryRouter initialEntries={['/cv/record']}>
+      <MemoryRouter initialEntries={['/you/record']}>
         <App />
       </MemoryRouter>,
     )
     await userEvent.type(await screen.findByLabelText('Email'), 'a.student@strathmore.edu')
     await userEvent.type(screen.getByLabelText('Password'), 'correct horse')
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'My record and CVs' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'My record' })).toBeInTheDocument()
   })
 })
 
@@ -515,17 +515,19 @@ describe('a CV version, the record and an interview answer keep what was typed (
 
   it("brings the record's form back as it was", async () => {
     const record = { 'GET /api/record': reply(200, { entries: [], stories: [] }), 'GET /api/cv-versions': reply(200, []), 'GET /api/job-descriptions': reply(200, []), 'POST /api/record/entries': reply(201, {}) }
-    const first = open('/cv/record', record)
-    await userEvent.click(await screen.findByRole('button', { name: 'Add an entry' }))
-    await userEvent.type(await screen.findByLabelText(/^Title/), 'Treasury attachment')
+    const first = open('/you/record', record)
+    // a section opens in place and its Add opens the sheet, with that section's own labels
+    await userEvent.click(await screen.findByRole('button', { name: /^Work and attachments/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Add work or an attachment' }))
+    await userEvent.type(await screen.findByLabelText('Role'), 'Treasury attachment')
     expect(readDraft('record.new')).toMatchObject({ title: 'Treasury attachment' })
     first.unmount()
     render(
-      <MemoryRouter initialEntries={['/cv/record']}>
+      <MemoryRouter initialEntries={['/you/record']}>
         <App />
       </MemoryRouter>,
     )
-    expect(await screen.findByLabelText(/^Title/)).toHaveValue('Treasury attachment')
+    expect(await screen.findByLabelText('Role')).toHaveValue('Treasury attachment')
   })
 
   it('keeps an answer being written for the practice session it is for', async () => {
@@ -606,7 +608,7 @@ describe('after a session ends on its own (T-21, IX-10)', () => {
     signedIn()
     writeDraft('record.new', { kind: 'education', title: 'Half typed', organisation: '', start: '', end: '', lines: '', link: '', status: 'suggested' })
     render(
-      <MemoryRouter initialEntries={['/cv/record']}>
+      <MemoryRouter initialEntries={['/you/record']}>
         <App />
       </MemoryRouter>,
     )
@@ -615,7 +617,7 @@ describe('after a session ends on its own (T-21, IX-10)', () => {
     await userEvent.type(screen.getByLabelText('Email'), 'a.student@strathmore.edu')
     await userEvent.type(screen.getByLabelText('Password'), 'correct horse')
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'My record and CVs' })).toBeInTheDocument()
-    expect(await screen.findByLabelText(/^Title/)).toHaveValue('Half typed')
+    expect(await screen.findByRole('heading', { level: 1, name: 'My record' })).toBeInTheDocument()
+    expect(await screen.findByLabelText('Qualification')).toHaveValue('Half typed')
   })
 })

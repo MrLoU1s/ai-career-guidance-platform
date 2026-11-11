@@ -47,7 +47,7 @@ describe('the page header (redesign, phase 1)', () => {
         expect(page.back, page.path).toBeDefined()
       }
     }
-    expect(PAGES.filter(isRoot).map((page) => page.title)).toEqual(['Assistant', 'Careers', 'CV', 'Interview', 'You'])
+    expect(PAGES.filter(isRoot).map((page) => page.title)).toEqual(['Assistant', 'Careers', 'CV', 'My CVs', 'Interview', 'You'])
   })
 
   it('the mark is a sprout in the accent, the wordmark says TunzaCV with CV in the accent, and signed-out pages carry both', () => {

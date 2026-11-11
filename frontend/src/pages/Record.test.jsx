@@ -7,7 +7,7 @@ import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
 import { fileInputOf, reply, stubApi } from '../test/helpers.js'
 import { DETAILS_KEY, cvFileName, detailsBody } from './CvVersion.jsx'
-import { DELETE_VERSION, DELETE_VERSION_TITLE, DELETE_VERSION_WARNING, ENTRY_DELETED, NOTICE, PREVIEW_HEADING, RECORD_ENTRIES_HEADING, RECORD_HEADING } from '../recordText.js'
+import { DELETE_VERSION, DELETE_VERSION_TITLE, DELETE_VERSION_WARNING, ENTRY_DELETED, NOTICE, PREVIEW_HEADING, RECORD_ENTRIES_HEADING } from '../recordText.js'
 import { UNDO } from '../components/UndoNotice.jsx'
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
@@ -74,7 +74,7 @@ describe('My record and CV (FR-13)', () => {
   it('divides an uploaded CV into entries and saves none until Keep is pressed', async () => {
     const user = userEvent.setup()
     let kept = null
-    open('/cv/record', {
+    open('/you/record', {
       'POST /api/record/split': reply(200, {
         entries: [
           {
@@ -111,7 +111,7 @@ describe('My record and CV (FR-13)', () => {
   it('keeps an entry once when Keep is pressed twice before the reply (T-25, IX-05)', async () => {
     const user = userEvent.setup()
     let answer
-    open('/cv/record', {
+    open('/you/record', {
       'POST /api/record/split': reply(200, {
         entries: [{ kind: 'skill', title: 'R', organisation: null, start: null, end: null, lines: [], status: null }],
       }),
@@ -136,7 +136,7 @@ describe('My record and CV (FR-13)', () => {
     const user = userEvent.setup()
     const entry = (title) => ({ kind: 'skill', title, organisation: null, start: null, end: null, lines: [], status: null })
     const sent = []
-    open('/cv/record', {
+    open('/you/record', {
       'POST /api/record/split': reply(200, { entries: [entry('R'), entry('SQL'), entry('Excel')] }),
       'POST /api/record/entries': (init) => {
         sent.push(JSON.parse(init.body).title)
@@ -154,40 +154,6 @@ describe('My record and CV (FR-13)', () => {
     await waitFor(() => expect(sent).toEqual(['R', 'SQL', 'Excel']))
     expect(screen.getAllByText('Kept')).toHaveLength(3)
     expect(screen.queryByRole('button', { name: 'Keep all' })).not.toBeInTheDocument()
-  })
-
-  it('opens the record with a story from Profile already in its form (T-04)', async () => {
-    open('/cv/record', { 'GET /api/record': reply(200, { entries: [], stories: [] }) }, { story: { memoryId: 4, text: 'Led the hostel clean-water drive' } })
-    expect(await screen.findByLabelText('What you did')).toHaveValue('Led the hostel clean-water drive')
-  })
-
-  it('shows a story as a filled-in form, saved only on Save, from the story', async () => {
-    const user = userEvent.setup()
-    let saved = null
-    open('/cv/record', {
-      'GET /api/record': reply(200, {
-        entries: [],
-        stories: [{ memoryId: 4, text: 'Led the hostel clean-water drive' }],
-        maxEntries: 60,
-      }),
-      'POST /api/record/entries': (init) => {
-        saved = JSON.parse(init.body)
-        return reply(201, { ...saved, id: 10 })
-      },
-    })
-    await user.click(await screen.findByRole('button', { name: 'Add to my record' }))
-    const form = screen.getByRole('form', { name: 'Add an entry' })
-    expect(within(form).getByLabelText('What you did')).toHaveValue('Led the hostel clean-water drive')
-    expect(saved).toBeNull()
-    await user.type(within(form).getByLabelText('Title'), 'Clean-water drive')
-    await user.click(within(form).getByRole('button', { name: 'Save' }))
-    await waitFor(() =>
-      expect(saved).toMatchObject({
-        title: 'Clean-water drive',
-        source: 'story',
-      }),
-    )
-    expect(saved.lines).toEqual(['Led the hostel clean-water drive'])
   })
 
   it('shows the notice beside a version that holds a project not built, and keeps the details in this browser only', async () => {
@@ -329,12 +295,12 @@ describe('My record and CV (FR-13)', () => {
   })
 
 
-  it('shows the record as tiles with a count each, opens the first part that has entries, and one part at a time (Decision 131)', async () => {
+  it('shows the record as one grouped list with a count each, and a section opens in place, as many as the student likes (Sprint 8E.4)', async () => {
     const user = userEvent.setup()
-    open('/cv/record')
+    open('/you/record')
     const entries = await screen.findByRole('region', { name: RECORD_ENTRIES_HEADING })
-    const tiles = within(entries).getByRole('group', { name: 'Parts of your record' })
-    expect(within(tiles).getAllByRole('button').map((tile) => tile.textContent)).toEqual([
+    const rows = within(entries).getAllByRole('button', { expanded: false })
+    expect(rows.map((row) => row.textContent)).toEqual([
       'Education1 entry',
       'Work and attachments0 entries',
       'Projects1 entry',
@@ -342,63 +308,54 @@ describe('My record and CV (FR-13)', () => {
       'Certifications0 entries',
       'Skills0 entries',
     ])
-    // education is the first with entries, so it is open: its entry and nothing of the projects
-    expect(within(tiles).getByRole('button', { name: /^Education/ })).toHaveAttribute('aria-pressed', 'true')
-    const panel = within(entries).getByRole('region', { name: 'Education' })
-    expect(within(panel).getByText('BSc Statistics')).toBeInTheDocument()
-    expect(within(entries).queryByText('Budget absorption dashboard')).not.toBeInTheDocument()
-
-    await user.click(within(tiles).getByRole('button', { name: /^Projects/ }))
-    expect(within(entries).getByRole('region', { name: 'Projects' })).toBeInTheDocument()
-    expect(within(entries).queryByRole('region', { name: 'Education' })).not.toBeInTheDocument()
-    expect(within(entries).getByText('Budget absorption dashboard')).toBeInTheDocument()
-    // a project shows where it stands; only the student changes that
+    // nothing is open to begin with; a press opens a section where it is, its entries with their quiet line and a pencil each
+    expect(within(entries).queryByText('BSc Statistics')).not.toBeInTheDocument()
+    await user.click(within(entries).getByRole('button', { name: /^Education/ }))
+    const education = within(entries).getByRole('region', { name: 'Education' })
+    expect(within(education).getByText('BSc Statistics')).toBeInTheDocument()
+    expect(within(education).getByText('Strathmore University · 2023 – 2027')).toBeInTheDocument()
+    await user.click(within(entries).getByRole('button', { name: /^Projects/ }))
+    // the two are open together, and a project shows where it stands; only the student changes that
+    expect(within(entries).getByRole('region', { name: 'Education' })).toBeInTheDocument()
     expect(within(entries).getByText('Suggested (not started)')).toBeInTheDocument()
-
-    // pressing the open tile closes it
-    await user.click(within(tiles).getByRole('button', { name: /^Projects/ }))
+    expect(within(entries).getByText('1 point')).toBeInTheDocument()
+    // pressing an open section closes it
+    await user.click(within(entries).getByRole('button', { name: /^Projects/ }))
     expect(within(entries).queryByRole('region', { name: 'Projects' })).not.toBeInTheDocument()
-    expect(within(entries).getByText('Choose a part above to see what is in it.')).toBeInTheDocument()
   })
 
-  it('shows the first two points of an entry and says how many more there are', async () => {
-    const user = userEvent.setup()
-    const many = { ...EDUCATION, lines: ['One', 'Two', 'Three', 'Four'] }
-    open('/cv/record', { 'GET /api/record': reply(200, { entries: [many], stories: [], maxEntries: 60 }) })
-    const entries = await screen.findByRole('region', { name: RECORD_ENTRIES_HEADING })
-    expect(await within(entries).findByText('Two')).toBeInTheDocument()
-    expect(within(entries).queryByText('Three')).not.toBeInTheDocument()
-    await user.click(within(entries).getByRole('button', { name: 'Show 2 more' }))
-    expect(within(entries).getByText('Four')).toBeInTheDocument()
-    await user.click(within(entries).getByRole('button', { name: 'Show fewer' }))
-    expect(within(entries).queryByText('Three')).not.toBeInTheDocument()
-  })
-
-  it('edits an entry in its sheet: the form is filled in and nothing is sent until Save', async () => {
+  it("edits an entry in its sheet with the section's own two fields, Dates and one line each: nothing is sent until Save", async () => {
     const user = userEvent.setup()
     let sent = null
-    open('/cv/record', {
+    open('/you/record', {
       'PUT /api/record/entries/3': (init) => {
         sent = JSON.parse(init.body)
         return reply(200, { ...EDUCATION, ...sent })
       },
     })
+    await user.click(await screen.findByRole('button', { name: /^Education/ }))
     await user.click(await screen.findByRole('button', { name: 'Edit BSc Statistics' }))
     const sheet = screen.getByRole('dialog', { name: 'Edit the entry' })
     const form = within(sheet).getByRole('form', { name: 'Edit the entry' })
-    expect(within(form).getByLabelText('Title')).toHaveValue('BSc Statistics')
+    // education's two fields, then Dates, then what was done, a line each
+    expect(within(form).getByLabelText('Qualification')).toHaveValue('BSc Statistics')
+    expect(within(form).getByLabelText('School')).toHaveValue('Strathmore University')
+    expect(within(form).getByRole('group', { name: 'Dates' })).toBeInTheDocument()
+    expect(within(form).getByLabelText('From')).toHaveValue('2023')
+    expect(within(form).getByLabelText('What you did, one line each')).toBeInTheDocument()
+    expect(within(form).queryByLabelText('Kind')).not.toBeInTheDocument()
     expect(sent).toBeNull()
-    await user.clear(within(form).getByLabelText('Title'))
-    await user.type(within(form).getByLabelText('Title'), 'BSc Actuarial Science')
+    await user.clear(within(form).getByLabelText('Qualification'))
+    await user.type(within(form).getByLabelText('Qualification'), 'BSc Actuarial Science')
     await user.click(within(form).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(sent).toMatchObject({ title: 'BSc Actuarial Science', kind: 'education' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
-  it('adds from the open part with its kind already chosen, saved only on Save', async () => {
+  it('adds from the open section with its kind already chosen, saved only on Save', async () => {
     const user = userEvent.setup()
     let saved = null
-    open('/cv/record', {
+    open('/you/record', {
       'POST /api/record/entries': (init) => {
         saved = JSON.parse(init.body)
         return reply(201, { ...saved, id: 11 })
@@ -409,17 +366,21 @@ describe('My record and CV (FR-13)', () => {
     expect(within(entries).getByText('Nothing here yet. Add your first skill.')).toBeInTheDocument()
     await user.click(within(entries).getByRole('button', { name: 'Add a skill' }))
     const form = within(screen.getByRole('dialog', { name: 'Add an entry' })).getByRole('form', { name: 'Add an entry' })
-    expect(within(form).getByLabelText('Kind')).toHaveValue('skill')
+    // a skill has only its name: no organisation, dates or lines
+    expect(within(form).queryByLabelText('Kind')).not.toBeInTheDocument()
+    expect(within(form).queryByRole('group', { name: 'Dates' })).not.toBeInTheDocument()
     expect(saved).toBeNull()
-    await user.type(within(form).getByLabelText('Title'), 'Python')
+    await user.type(within(form).getByLabelText('Skill'), 'Python')
     await user.click(within(form).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(saved).toMatchObject({ kind: 'skill', title: 'Python', source: 'form' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
-  it('deletes from the entry\'s sheet: it asks once there, then the entry goes at once with Undo, and the request is sent only when the student leaves the screen (T-11)', async () => {
+  it("deletes from the entry's sheet: it asks once there, then the entry goes at once with Undo, and the request is sent only when the student leaves the screen (T-11)", async () => {
     const user = userEvent.setup()
-    const view = open('/cv/record', { 'DELETE /api/record/entries/3': reply(204) })
+    const view = open('/you/record', { 'DELETE /api/record/entries/3': reply(204) })
     const entries = await screen.findByRole('region', { name: RECORD_ENTRIES_HEADING })
+    await user.click(await within(entries).findByRole('button', { name: /^Education/ }))
     await within(entries).findByText('BSc Statistics')
     // no entry carries a delete button of its own: delete lives in the sheet
     expect(within(entries).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
@@ -448,6 +409,16 @@ describe('My record and CV (FR-13)', () => {
     await waitFor(() => expect(api.count('DELETE /api/record/entries/3')).toBe(1))
   })
 
+  it('keeps one row for the stories at the foot, with how many wait, and nothing else about them (Sprint 8E.4)', async () => {
+    open('/you/record', {
+      'GET /api/stories': reply(200, { toFile: [{ id: 1, text: 'A', state: 'to-file', changedAt: at, origin: { type: 'other' } }], all: [] }),
+    })
+    const row = await screen.findByRole('link', { name: /Stories/ })
+    expect(row).toHaveAttribute('href', '/you/stories')
+    await waitFor(() => expect(row).toHaveTextContent('1 waiting'))
+    expect(screen.queryByText(/Add to my record/)).not.toBeInTheDocument()
+  })
+
   it('asks in a sheet before a whole CV is deleted, and deletes it only on the red button (T-11)', async () => {
     const user = userEvent.setup()
     open('/cv/versions/5', {
@@ -468,6 +439,7 @@ describe('My record and CV (FR-13)', () => {
     await user.click(screen.getByRole('button', { name: DELETE_VERSION }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: DELETE_VERSION }))
     await waitFor(() => expect(api.count('DELETE /api/cv-versions/5')).toBe(1))
-    expect(await screen.findByRole('heading', { level: 1, name: RECORD_HEADING })).toBeInTheDocument()
+    // a deleted CV leaves for the CV tab's list of CVs
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your CVs' })).toBeInTheDocument()
   })
 })

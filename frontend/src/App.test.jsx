@@ -181,10 +181,10 @@ describe('the navigation (T-01; design-system.md §5 and §19)', () => {
       'GET /api/job-descriptions': reply(200, []),
     })
     signedInAs('STUDENT')
-    renderAt('/cv/record')
-    await screen.findByRole('heading', { level: 1, name: /My record/ })
+    renderAt('/cv/mine')
+    await screen.findByRole('heading', { level: 1, name: /Your CVs/ })
     const nav = screen.getByRole('navigation', { name: 'Main' })
-    expect(within(nav).getByRole('link', { name: 'CV' })).toHaveAttribute('aria-current', 'true')
+    expect(within(nav).getAllByRole('link', { name: 'CV' })[0]).toHaveAttribute('aria-current', 'true')
     expect(within(nav).getByRole('link', { name: 'Careers' })).not.toHaveAttribute('aria-current')
   })
 
@@ -234,7 +234,8 @@ describe('the addresses follow the tabs, and the old ones redirect (IA-09; triag
     ['/recommendations', '/careers'],
     ['/interests', '/careers/interests'],
     ['/cv-coaching', '/cv'],
-    ['/cv-coaching/record', '/cv/record'],
+    ['/cv-coaching/record', '/you/record'],
+    ['/cv/record', '/you/record'],
     ['/cv-coaching/cv/4', '/cv/versions/4'],
     ['/cv-coaching/7', '/cv/7'],
     ['/cv-review/anything', '/cv'],
@@ -273,7 +274,7 @@ describe('the addresses follow the tabs, and the old ones redirect (IA-09; triag
 })
 
 describe('a sub-screen has a way back in the top bar (T-04)', () => {
-  it('goes from the record to the CV tab, named by where it goes', async () => {
+  it('goes from the record to You, named by where it goes', async () => {
     stubApi({
       'GET /api/record': reply(200, { entries: [], stories: [] }),
       'GET /api/cv-versions': reply(200, []),
@@ -282,13 +283,13 @@ describe('a sub-screen has a way back in the top bar (T-04)', () => {
       'GET /api/profile': reply(200, {}),
     })
     signedInAs('STUDENT')
-    renderAt('/cv/record')
+    renderAt('/you/record')
     await screen.findByRole('heading', { level: 1, name: /My record/ })
-    const back = within(screen.getByRole('banner')).getByRole('link', { name: 'Back to CV' })
-    expect(back).toHaveAttribute('href', '/cv')
+    const back = within(screen.getByRole('banner')).getByRole('link', { name: 'Back to You' })
+    expect(back).toHaveAttribute('href', '/you')
     await userEvent.click(back)
-    expect(await screen.findByRole('heading', { level: 1, name: 'CV coaching' })).toBeInTheDocument()
-    expect(where()).toBe('/cv')
+    expect(await screen.findByRole('heading', { level: 1, name: 'You' })).toBeInTheDocument()
+    expect(where()).toBe('/you')
   })
 
   it('has none on a top-level screen of the five tabs', async () => {

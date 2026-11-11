@@ -1,195 +1,33 @@
-import { useEffect, useId, useState } from 'react'
-import { Plus } from 'lucide-react'
-import { useLocation, useNavigate } from 'react-router'
+import { useEffect, useState } from 'react'
+import { ChevronDown, ChevronRight, Plus, Quote } from 'lucide-react'
+import { Link, useNavigate } from 'react-router'
 
-import { EmptyState, LoadFailed, Loading, SkeletonRows } from '../components/states.jsx'
-import { SectionSwitch } from '../components/SectionSwitch.jsx'
-import { CV_SECTIONS, RECORD } from '../routes.js'
-
-import {
-  createCvVersion,
-  deleteRecordEntry,
-  getRecord,
-  listCvVersions,
-  listJobDescriptions,
-  saveRecordEntry,
-  splitCv,
-  startConversation,
-  updateRecordEntry,
-} from '../api.js'
+import { deleteRecordEntry, getRecord, getStories, saveRecordEntry, splitCv, startConversation, updateRecordEntry } from '../api.js'
 import { MAX_FILE_BYTES, TOO_LARGE } from '../coachingText.js'
-import { jobLabel } from '../jobLabel.js'
-import { ErrorMessage, PrimaryButton, TextLink, inputClass, rowClass, secondaryButtonClass } from '../components/ui.jsx'
-import { TrashIcon } from '../components/AnimatedIcons.jsx'
-import { Button, Select } from '../components/controls.jsx'
+import { PenIcon, TrashIcon } from '../components/AnimatedIcons.jsx'
+import { Button, IconButton } from '../components/controls.jsx'
+import { EMPTY_FORM, EntrySheet, firstError, formOf } from '../components/EntrySheet.jsx'
 import { EntrySummary } from '../components/EntrySummary.jsx'
 import { FileUpload } from '../components/FileUpload.jsx'
-import { RecordPanel, RecordTiles } from '../components/RecordSections.jsx'
-import { Sheet } from '../components/Sheet.jsx'
+import { KIND_ICONS } from '../components/RecordSections.jsx'
+import { LoadFailed, Loading, EmptyState, SkeletonRows } from '../components/states.jsx'
+import { ErrorMessage, rowClass, secondaryButtonClass } from '../components/ui.jsx'
 import { UndoNotice, useUndo } from '../components/UndoNotice.jsx'
 import { describe } from '../errors.js'
-import { readDraft, useDraft } from '../drafts.js'
+import { readDraft } from '../drafts.js'
 import * as T from '../recordText.js'
+import { STORIES } from '../routes.js'
 
 const panelClass = 'flex max-w-content flex-col gap-4 rounded-card bg-grouped p-6'
-const EMPTY_FORM = {
-  kind: 'project',
-  title: '',
-  organisation: '',
-  start: '',
-  end: '',
-  lines: '',
-  link: '',
-  status: 'suggested',
-}
+const KINDS = Object.keys(T.KIND_LABELS)
 
-function formOf(entry) {
-  return {
-    kind: entry.kind,
-    title: entry.title ?? '',
-    organisation: entry.organisation ?? '',
-    start: entry.start ?? '',
-    end: entry.end ?? '',
-    lines: (entry.lines ?? []).join('\n'),
-    link: entry.link ?? '',
-    status: entry.status ?? 'suggested',
-  }
-}
-
-function bodyOf(form) {
-  return {
-    kind: form.kind,
-    title: form.title,
-    organisation: form.organisation,
-    start: form.start,
-    end: form.end,
-    lines: T.linesOf(form.lines),
-    link: form.link,
-    status: form.kind === 'project' ? form.status : null,
-  }
-}
-
-function firstError(error) {
-  return describe(error) ?? Object.values(error?.fieldErrors ?? {})[0] ?? null
-}
-
-/** A labelled field whose help is its description, so the label alone is its name. */
-function Field({ id, label, help, children }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id}>{label}</label>
-      {children({ id, 'aria-describedby': help ? `${id}-help` : undefined })}
-      {help && (
-        <span id={`${id}-help`} className="text-subhead">
-          {help}
-        </span>
-      )}
-    </div>
-  )
-}
-
-/** The form for one entry: add or edit, inside the entry's sheet. Saving is the student's press; nothing is kept before it. */
-function EntryForm({ initial, heading, onSave, onCancel, draftKey = null }) {
-  const base = useId()
-  // what is typed is kept on the device until the entry is saved (T-21); nothing is sent before the student's press
-  const [form, setForm, clearForm] = useDraft(draftKey, { initial })
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState(null)
-  const set = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }))
-  const skill = form.kind === 'skill'
-
-  async function save(event) {
-    event.preventDefault()
-    setSaving(true)
-    setError(null)
-    try {
-      await onSave(bodyOf(form))
-      clearForm()
-    } catch (failure) {
-      setError(firstError(failure))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <form onSubmit={save} className="flex flex-col gap-3" aria-label={heading}>
-      <Field id={`${base}-kind`} label={T.FIELD_KIND}>
-        {(props) => (
-          <Select {...props} value={form.kind} onChange={set('kind')}>
-            {Object.entries(T.KIND_OPTIONS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
-      <Field id={`${base}-title`} label={T.FIELD_TITLE} help={T.FIELD_TITLE_HELP}>
-        {(props) => (
-          <input {...props} className={inputClass} value={form.title} onChange={set('title')} maxLength={150} required />
-        )}
-      </Field>
-      {!skill && (
-        <>
-          <Field id={`${base}-organisation`} label={T.FIELD_ORGANISATION} help={T.FIELD_ORGANISATION_HELP}>
-            {(props) => (
-              <input {...props} className={inputClass} value={form.organisation} onChange={set('organisation')} maxLength={150} />
-            )}
-          </Field>
-          <div className="flex flex-wrap gap-3">
-            <Field id={`${base}-start`} label={T.FIELD_START} help={T.FIELD_DATES_HELP}>
-              {(props) => <input {...props} className={inputClass} value={form.start} onChange={set('start')} maxLength={30} />}
-            </Field>
-            <Field id={`${base}-end`} label={T.FIELD_END}>
-              {(props) => <input {...props} className={inputClass} value={form.end} onChange={set('end')} maxLength={30} />}
-            </Field>
-          </div>
-          <Field id={`${base}-lines`} label={T.FIELD_LINES} help={T.FIELD_LINES_HELP}>
-            {(props) => <textarea {...props} className={inputClass} rows={4} value={form.lines} onChange={set('lines')} />}
-          </Field>
-        </>
-      )}
-      {['project', 'activity', 'certification'].includes(form.kind) && (
-        <Field id={`${base}-link`} label={T.FIELD_LINK} help={T.FIELD_LINK_HELP}>
-          {(props) => <input {...props} className={inputClass} value={form.link} onChange={set('link')} maxLength={300} />}
-        </Field>
-      )}
-      {form.kind === 'project' && (
-        <Field id={`${base}-status`} label={T.FIELD_STATUS}>
-          {(props) => (
-            <Select {...props} value={form.status} onChange={set('status')}>
-              {Object.entries(T.STATUS_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <PrimaryButton type="submit" busy={saving}>
-          {saving ? T.SAVING : T.SAVE}
-        </PrimaryButton>
-        {onCancel && (
-          <button
-            type="button"
-            className={secondaryButtonClass}
-            onClick={() => {
-              // Cancel is the student's word to let it go; closing the sheet any other way keeps what was typed (T-21)
-              clearForm()
-              onCancel()
-            }}
-          >
-            {T.CANCEL}
-          </button>
-        )}
-      </div>
-      <ErrorMessage>{error}</ErrorMessage>
-    </form>
-  )
-}
+const entriesWord = (n) => `${n} ${n === 1 ? 'entry' : 'entries'}`
+const datesOf = (entry) => [entry.start, entry.end].filter(Boolean).join(' – ')
+/** The quiet line under an entry: who with, when, and how many points it holds. */
+const quietOf = (entry) =>
+  [entry.organisation, datesOf(entry), (entry.lines ?? []).length > 0 ? `${entry.lines.length} ${entry.lines.length === 1 ? 'point' : 'points'}` : null]
+    .filter(Boolean)
+    .join(' · ')
 
 /**
  * Delete, inside the entry's sheet (Decision 131): the quiet clay button with the trash, which asks once more in the sheet itself, in the
@@ -221,63 +59,100 @@ function DeleteEntry({ entry, onDelete }) {
   )
 }
 
-// FR-13: the student's record and their CV versions. Filled from a CV they upload (divided, then kept entry by entry), a guided
-// conversation, kept stories, coaching's projects, or the form; nothing is saved without a press.
+/** One section of the record: a row with its name and count, which opens in place to its entries and the one way to add to it. */
+function Section({ kind, entries, open, onToggle, onEdit, onAdd }) {
+  const Icon = KIND_ICONS[kind]
+  const id = `record-${kind}`
+  return (
+    <li>
+      <h3>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => onToggle(kind)}
+          className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0"
+        >
+          <span aria-hidden="true" className="inline-flex size-8 shrink-0 items-center justify-center rounded-control bg-fill text-action">
+            <Icon strokeWidth={1.75} className="size-[1.125rem]" />
+          </span>
+          <span className="min-w-0 grow wrap-anywhere">{T.KIND_LABELS[kind]}</span>
+          <span className="shrink-0 text-subhead tabular-nums text-text-secondary">{entriesWord(entries.length)}</span>
+          <ChevronDown
+            aria-hidden="true"
+            strokeWidth={1.75}
+            className={`size-5 shrink-0 text-text-secondary transition-transform duration-(--duration-fast) ease-standard ${open ? 'rotate-180' : ''}`}
+          />
+        </button>
+      </h3>
+      {open && (
+        <div id={id} role="region" aria-label={T.KIND_LABELS[kind]} className="flex flex-col px-4 pb-2">
+          {entries.length === 0 && <p className="py-2 text-subhead text-text-secondary">{T.emptyKind(kind)}</p>}
+          {entries.length > 0 && (
+            <ul className="flex flex-col divide-y divide-separator border-t border-separator">
+              {entries.map((entry) => (
+                <li key={entry.id} className="flex items-center gap-1 py-2">
+                  <span className="flex min-w-0 grow flex-col">
+                    <span className="font-semibold wrap-anywhere">{entry.title}</span>
+                    {quietOf(entry) && <span className="text-subhead text-text-secondary wrap-anywhere">{quietOf(entry)}</span>}
+                    {kind === 'project' && (
+                      <span className="text-footnote text-text-secondary">{T.STATUS_LABELS[entry.status] ?? T.STATUS_LABELS.suggested}</span>
+                    )}
+                  </span>
+                  <IconButton label={T.editEntry(entry.title)} icon={PenIcon} onClick={() => onEdit(entry)} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <button
+            type="button"
+            onClick={() => onAdd(kind)}
+            className="flex min-h-11 w-full items-center gap-2 border-t border-separator font-semibold text-action active:bg-fill"
+          >
+            <Plus aria-hidden="true" strokeWidth={2.2} className="size-[1.125em]" />
+            {T.ADD_LABELS[kind]}
+          </button>
+        </div>
+      )}
+    </li>
+  )
+}
+
+// FR-13: the student's record, a page of You (Sprint 8E.4). One grouped list with a count for each section; a section opens in place, and
+// Add and the pencil open one short sheet over the page. Filled from a CV they upload (divided, then kept entry by entry), a guided
+// conversation, kept stories (on their own page), coaching's projects, or the sheet; nothing is saved without a press.
 export function Record() {
   const navigate = useNavigate()
-  const location = useLocation()
-  const [record, setRecord] = useState({
-    state: 'loading',
-    entries: [],
-    stories: [],
-    error: null,
+  const [record, setRecord] = useState({ state: 'loading', entries: [], error: null })
+  const [waiting, setWaiting] = useState(null)
+  // the sections that are open, by kind, and the sheet ({ entry } to edit, { kind } to add); a half-typed new entry from before a reload comes
+  // back open (T-21)
+  const [open, setOpen] = useState(() => new Set())
+  const [sheet, setSheet] = useState(() => {
+    const draft = readDraft('record.new')
+    return draft ? { kind: KINDS.includes(draft.kind) ? draft.kind : 'project' } : null
   })
-  const [versions, setVersions] = useState([])
-  const [jobs, setJobs] = useState([])
-  // the kind open under the tiles (undefined: the first that has entries; null: none), and the entry's sheet ({ entry } to edit, { kind } to add)
-  const [active, setActive] = useState(undefined)
-  // a half-typed new entry from before a reload comes back open, as the form always did (T-21)
-  const [sheet, setSheet] = useState(() => (readDraft('record.new') ? { kind: null } : null))
-  // a kept story opened from Profile arrives in the add form, as one pressed here does (T-04)
-  const [prefill, setPrefill] = useState(() => (location.state?.story ? { ...location.state.story, source: 'story' } : null))
-  const [proposed, setProposed] = useState({
-    state: 'idle',
-    items: [],
-    error: null,
-  })
+  const [proposed, setProposed] = useState({ state: 'idle', items: [], error: null })
   const [keptProposed, setKeptProposed] = useState({})
   const [failure, setFailure] = useState(null)
-  const [versionName, setVersionName] = useState('')
-  const [versionJob, setVersionJob] = useState('')
   // a deleted entry goes at once and can be brought back for five seconds (T-11)
   const undo = useUndo({ returnFocus: () => document.getElementById('entries') })
 
   async function load() {
     try {
       const loaded = await getRecord()
-      setRecord({
-        state: 'ready',
-        entries: loaded.entries,
-        stories: loaded.stories,
-        error: null,
-      })
+      setRecord({ state: 'ready', entries: loaded.entries, error: null })
     } catch (error) {
-      setRecord((current) => ({
-        ...current,
-        state: 'failed',
-        error: describe(error),
-      }))
+      setRecord((current) => ({ ...current, state: 'failed', error: describe(error) }))
     }
   }
 
   useEffect(() => {
     load()
-    listCvVersions()
-      .then(setVersions)
-      .catch(() => setVersions([]))
-    listJobDescriptions()
-      .then(setJobs)
-      .catch(() => setJobs([]))
+    // how many stories wait, for the row at the foot; a convenience, so a failed read leaves the row without a count
+    getStories()
+      .then((shelf) => setWaiting(Array.isArray(shelf?.toFile) ? shelf.toFile.length : null))
+      .catch(() => setWaiting(null))
   }, [])
 
   // "Try again" on a failed read of the record (T-32): back to loading, with the old reason gone
@@ -286,10 +161,16 @@ export function Record() {
     return load()
   }
 
-  async function add(body) {
-    await saveRecordEntry(body, prefill?.source ?? 'form')
-    setPrefill(null)
-    await load()
+  function toggle(kind) {
+    setOpen((current) => {
+      const next = new Set(current)
+      if (next.has(kind)) {
+        next.delete(kind)
+      } else {
+        next.add(kind)
+      }
+      return next
+    })
   }
 
   async function chooseCv(chosen) {
@@ -357,42 +238,83 @@ export function Record() {
     })
   }
 
-  async function makeVersion(event) {
-    event.preventDefault()
-    setFailure(null)
-    try {
-      const made = await createCvVersion({
-        name: versionName,
-        jobDescriptionId: versionJob ? Number(versionJob) : null,
-        profile: null,
-        entries: record.entries.map((entry) => entry.id),
-        wording: {},
-      })
-      navigate(`/cv/versions/${made.id}`)
-    } catch (error) {
-      setFailure(firstError(error))
-    }
-  }
-
   const shown = record.entries.filter((entry) => !undo.hides(entry.id))
-  const byKind = Object.keys(T.KIND_LABELS).map((kind) => [kind, shown.filter((entry) => entry.kind === kind)])
-  const activeKind = active === undefined ? (byKind.find(([, entries]) => entries.length > 0)?.[0] ?? null) : active
-  // a story from Profile, or pressed here, opens the add sheet already filled in (T-04)
-  const sheetNow = sheet ?? (prefill ? { kind: null } : null)
-
-  function closeSheet() {
-    setSheet(null)
-    setPrefill(null)
-  }
+  const byKind = KINDS.map((kind) => [kind, shown.filter((entry) => entry.kind === kind)])
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex max-w-content flex-col gap-2">
-        <h1 className="text-title-1">{T.RECORD_HEADING}</h1>
+        <h1 className="sr-only">{T.RECORD_HEADING}</h1>
         <p className="text-text-secondary">{T.RECORD_INTRO}</p>
-        <SectionSwitch label="CV sections" items={CV_SECTIONS} current={RECORD} />
       </div>
       <ErrorMessage>{failure}</ErrorMessage>
+
+      <section aria-labelledby="entries" className="flex max-w-content flex-col gap-3">
+        <h2 id="entries" tabIndex={-1} className="px-1 text-subhead font-semibold text-text-secondary">
+          {T.RECORD_ENTRIES_HEADING}
+        </h2>
+        {record.state === 'loading' && (
+          <Loading what={T.LOADING_RECORD}>
+            <SkeletonRows rows={3} />
+          </Loading>
+        )}
+        {record.state === 'failed' && (
+          <LoadFailed what="Your record" onRetry={retry}>
+            {record.error}
+          </LoadFailed>
+        )}
+        {/* an empty record ends in the buttons its words name (T-15) */}
+        {record.state === 'ready' && shown.length === 0 && (
+          <EmptyState
+            action={
+              <div className="flex flex-wrap gap-3">
+                <Button
+                  onClick={() => {
+                    const field = document.getElementById('from-cv-file')
+                    field?.scrollIntoView?.({ block: 'center' })
+                    field?.focus()
+                  }}
+                >
+                  {T.EMPTY_START_FROM_CV}
+                </Button>
+                <Button onClick={talk}>{T.CONVERSATION_BUTTON}</Button>
+              </div>
+            }
+          >
+            {T.EMPTY_RECORD}
+          </EmptyState>
+        )}
+        {record.state === 'ready' && (
+          <ul className="flex flex-col divide-y divide-separator overflow-hidden rounded-card bg-grouped">
+            {byKind.map(([kind, entries]) => (
+              <Section
+                key={kind}
+                kind={kind}
+                entries={entries}
+                open={open.has(kind)}
+                onToggle={toggle}
+                onEdit={(entry) => setSheet({ entry })}
+                onAdd={(next) => setSheet({ kind: next })}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* Stories are on a page of their own; this row is all the record keeps of them (Sprint 8E.4) */}
+      <Link
+        to={STORIES}
+        className="flex min-h-14 max-w-content items-center gap-3 rounded-card bg-grouped px-4 py-2 transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0"
+      >
+        <span aria-hidden="true" className="inline-flex size-8 shrink-0 items-center justify-center rounded-control bg-fill text-action">
+          <Quote strokeWidth={1.75} className="size-[1.125rem]" />
+        </span>
+        <span className="flex min-w-0 grow flex-col">
+          <span>{T.STORIES_ROW}</span>
+          {waiting !== null && <span className="text-subhead text-text-secondary">{T.storiesWaiting(waiting)}</span>}
+        </span>
+        <ChevronRight aria-hidden="true" strokeWidth={1.75} className="size-5 shrink-0 text-text-secondary" />
+      </Link>
 
       <section className={panelClass} aria-labelledby="from-cv">
         <h2 id="from-cv" className="text-title-2">
@@ -432,12 +354,7 @@ export function Record() {
                     <button
                       type="button"
                       className={secondaryButtonClass}
-                      onClick={() =>
-                        setKeptProposed((current) => ({
-                          ...current,
-                          [index]: 'skipped',
-                        }))
-                      }
+                      onClick={() => setKeptProposed((current) => ({ ...current, [index]: 'skipped' }))}
                     >
                       {T.SKIP}
                     </button>
@@ -459,190 +376,42 @@ export function Record() {
         </button>
       </section>
 
-      <section aria-labelledby="entries" className="flex max-w-content flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="entries" tabIndex={-1} className="text-title-2">
-            {T.RECORD_ENTRIES_HEADING}
-          </h2>
-          {record.state === 'ready' && (
-            <Button onClick={() => setSheet({ kind: activeKind })}>
-              <Plus aria-hidden="true" strokeWidth={2.2} className="size-[1.125em]" />
-              {T.ADD_ENTRY}
-            </Button>
-          )}
-        </div>
-        {record.state === 'loading' && (
-          <Loading what={T.LOADING_RECORD}>
-            <SkeletonRows rows={3} />
-          </Loading>
-        )}
-        {record.state === 'failed' && (
-          <LoadFailed what="Your record" onRetry={retry}>
-            {record.error}
-          </LoadFailed>
-        )}
-        {/* an empty record ends in the buttons its words name (T-15) */}
-        {record.state === 'ready' && shown.length === 0 && (
-          <EmptyState
-            action={
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  onClick={() => {
-                    const field = document.getElementById('from-cv-file')
-                    field?.scrollIntoView?.({ block: 'center' })
-                    field?.focus()
-                  }}
-                >
-                  {T.EMPTY_START_FROM_CV}
-                </Button>
-                <Button onClick={talk}>{T.CONVERSATION_BUTTON}</Button>
-              </div>
-            }
-          >
-            {T.EMPTY_RECORD}
-          </EmptyState>
-        )}
-        {record.state === 'ready' && shown.length > 0 && (
-          <>
-            <RecordTiles groups={byKind} active={activeKind} onChoose={setActive} controls="record-panel" />
-            {activeKind ? (
-              <RecordPanel
-                key={activeKind}
-                id="record-panel"
-                kind={activeKind}
-                entries={byKind.find(([kind]) => kind === activeKind)[1]}
-                onEdit={(entry) => setSheet({ entry })}
-                onAdd={(kind) => setSheet({ kind })}
-                onClose={() => setActive(null)}
-              />
-            ) : (
-              <p className="text-subhead text-text-secondary">{T.CHOOSE_KIND}</p>
-            )}
-          </>
-        )}
-      </section>
-
-      {record.stories.length > 0 && (
-        <section className={panelClass} aria-labelledby="stories">
-          <h2 id="stories" className="text-title-2">
-            {T.STORIES_HEADING}
-          </h2>
-          <p>{T.STORIES_HELP}</p>
-          {record.stories.map((story) => (
-            <div key={story.memoryId} className={rowClass}>
-              <p>{story.text}</p>
-              <button
-                type="button"
-                className={`${secondaryButtonClass} self-start`}
-                onClick={() => setPrefill({ ...story, source: 'story' })}
-              >
-                {T.ADD_STORY}
-              </button>
-            </div>
-          ))}
-        </section>
-      )}
-
-      <section className={panelClass} aria-labelledby="versions">
-        <h2 id="versions" className="text-title-2">
-          {T.VERSIONS_HEADING}
-        </h2>
-        <p>{T.VERSIONS_HELP}</p>
-        {versions.length === 0 ? (
-          <EmptyState
-            action={
-              <Button
-                onClick={() => {
-                  const field = document.getElementById('version-name')
-                  field?.scrollIntoView?.({ block: 'center' })
-                  field?.focus()
-                }}
-              >
-                {T.NAME_FIRST_VERSION}
-              </Button>
-            }
-          >
-            {T.NO_VERSIONS}
-          </EmptyState>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {versions.map((version) => (
-              <li key={version.id}>
-                <TextLink to={`/cv/versions/${version.id}`}>{version.name}</TextLink>
-              </li>
-            ))}
-          </ul>
-        )}
-        <form onSubmit={makeVersion} className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1">
-            {T.VERSION_NAME}
-            <input
-              id="version-name"
-              className={inputClass}
-              value={versionName}
-              onChange={(e) => setVersionName(e.target.value)}
-              maxLength={80}
-              required
-            />
-            <span className="text-subhead">{T.VERSION_NAME_HELP}</span>
-          </label>
-          <label className="flex flex-col gap-1">
-            {T.VERSION_JOB}
-            <Select value={versionJob} onChange={(e) => setVersionJob(e.target.value)}>
-              <option value="">{T.VERSION_NO_JOB}</option>
-              {jobs.map((job) => (
-                <option key={job.jobDescriptionId} value={job.jobDescriptionId}>
-                  {jobLabel(job.title)}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <PrimaryButton type="submit" className="self-start">
-            {T.MAKE_VERSION}
-          </PrimaryButton>
-        </form>
-      </section>
-      {sheetNow?.entry && (
-        <Sheet tall title={T.FORM_EDIT_HEADING} onClose={closeSheet}>
-          <div className="flex flex-col gap-4">
-            <EntryForm
-              heading={T.FORM_EDIT_HEADING}
-              draftKey={`record.edit.${sheetNow.entry.id}`}
-              initial={formOf(sheetNow.entry)}
-              onSave={async (body) => {
-                await updateRecordEntry(sheetNow.entry.id, body)
-                closeSheet()
-                await load()
-              }}
-              onCancel={closeSheet}
-            />
-            <DeleteEntry
-              entry={sheetNow.entry}
-              onDelete={(entry) => {
-                closeSheet()
-                remove(entry)
-              }}
-            />
-          </div>
-        </Sheet>
-      )}
-      {sheetNow && !sheetNow.entry && (
-        <Sheet tall title={T.FORM_ADD_HEADING} onClose={closeSheet}>
-          <EntryForm
-            key={prefill ? `story-${prefill.memoryId}` : 'new'}
-            heading={T.FORM_ADD_HEADING}
-            draftKey={prefill ? `record.story.${prefill.memoryId}` : 'record.new'}
-            initial={prefill ? { ...EMPTY_FORM, lines: prefill.text } : { ...EMPTY_FORM, kind: sheetNow.kind ?? EMPTY_FORM.kind }}
-            onSave={async (body) => {
-              await add(body)
-              if (!prefill) {
-                setActive(body.kind)
-              }
-              closeSheet()
+      {sheet?.entry && (
+        <EntrySheet
+          title={T.FORM_EDIT_HEADING}
+          kinds={[sheet.entry.kind]}
+          draftKey={`record.edit.${sheet.entry.id}`}
+          initial={formOf(sheet.entry)}
+          onClose={() => setSheet(null)}
+          onSave={async (body) => {
+            await updateRecordEntry(sheet.entry.id, body)
+            setSheet(null)
+            await load()
+          }}
+        >
+          <DeleteEntry
+            entry={sheet.entry}
+            onDelete={(entry) => {
+              setSheet(null)
+              remove(entry)
             }}
-            onCancel={closeSheet}
           />
-        </Sheet>
+        </EntrySheet>
+      )}
+      {sheet && !sheet.entry && (
+        <EntrySheet
+          title={T.FORM_ADD_HEADING}
+          kinds={[sheet.kind]}
+          draftKey="record.new"
+          initial={{ ...EMPTY_FORM, kind: sheet.kind }}
+          onClose={() => setSheet(null)}
+          onSave={async (body) => {
+            await saveRecordEntry(body, 'form')
+            setOpen((current) => new Set(current).add(body.kind))
+            setSheet(null)
+            await load()
+          }}
+        />
       )}
       <UndoNotice undo={undo} />
     </div>

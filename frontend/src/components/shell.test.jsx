@@ -155,7 +155,7 @@ describe('the shell (T-01, T-02, T-04, T-17; design-system.md §19)', () => {
     await waitFor(() => expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1))
   })
 
-  it('shows the CV tab as two sections, Coaching and My record and CVs, on both of its screens', async () => {
+  it('shows the CV tab as two sections, Coaching and My CVs, on both of its screens (Sprint 8E.4: the record is on You)', async () => {
     open('/cv', {
       'GET /api/careers': reply(200, []),
       'GET /api/job-descriptions': reply(200, []),
@@ -165,13 +165,15 @@ describe('the shell (T-01, T-02, T-04, T-17; design-system.md §19)', () => {
     const sections = await screen.findByRole('navigation', { name: 'CV sections' })
     expect(within(sections).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Coaching', '/cv'],
-      ['My record and CVs', '/cv/record'],
+      ['My CVs', '/cv/mine'],
     ])
     expect(within(sections).getByRole('link', { name: 'Coaching' })).toHaveAttribute('aria-current', 'page')
-    await userEvent.click(within(sections).getByRole('link', { name: 'My record and CVs' }))
+    await userEvent.click(within(sections).getByRole('link', { name: 'My CVs' }))
     const there = await screen.findByRole('navigation', { name: 'CV sections' })
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/cv/record'))
-    expect(within(there).getByRole('link', { name: 'My record and CVs' })).toHaveAttribute('aria-current', 'page')
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/cv/mine'))
+    expect(within(there).getByRole('link', { name: 'My CVs' })).toHaveAttribute('aria-current', 'page')
+    // and the record, which moved to You, is one row away
+    expect(screen.getByRole('link', { name: /My record/ })).toHaveAttribute('href', '/you/record')
     expect(within(there).getByRole('link', { name: 'Coaching' })).not.toHaveAttribute('aria-current')
   })
 
@@ -190,18 +192,18 @@ describe('the shell (T-01, T-02, T-04, T-17; design-system.md §19)', () => {
     expect(back).toHaveAttribute('href', '/careers')
   })
 
-  it('shows Stories you kept on its own screen of You, each opening the record with the story in its form (T-04)', async () => {
+  it('shows Stories on its own page of You, and the add sheet opens with the story written in (Sprint 8E.4)', async () => {
     open('/you/stories', {
       'GET /api/profile': reply(200, {}),
-      'GET /api/record': reply(200, { entries: [], stories: [{ memoryId: 4, text: 'Led the hostel clean-water drive' }] }),
-      'GET /api/cv-versions': reply(200, []),
-      'GET /api/job-descriptions': reply(200, []),
+      'GET /api/stories': reply(200, {
+        toFile: [{ id: 4, text: 'Led the hostel clean-water drive', state: 'to-file', changedAt: '2026-11-05T09:00:00Z', origin: { type: 'other' } }],
+        all: [{ id: 4, text: 'Led the hostel clean-water drive', state: 'to-file', changedAt: '2026-11-05T09:00:00Z', origin: { type: 'other' } }],
+      }),
     })
-    const stories = await screen.findByRole('region', { name: 'Stories you kept' })
-    expect(within(stories).getByText('Led the hostel clean-water drive')).toBeInTheDocument()
-    await userEvent.click(within(stories).getByRole('link', { name: 'Add to my record' }))
-    expect(await screen.findByLabelText('What you did')).toHaveValue('Led the hostel clean-water drive')
-    expect(screen.getByTestId('where')).toHaveTextContent('/cv/record')
+    expect(await screen.findByText('Led the hostel clean-water drive')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Add to my record/ }))
+    expect(await screen.findByLabelText('What you did, one line each')).toHaveValue('Led the hostel clean-water drive')
+    expect(screen.getByTestId('where')).toHaveTextContent('/you/stories')
   })
 
   it('gathers what the platform keeps about the student on You in three lists, each row opening its screen, and leaves the account to Settings (T-04, T-01; §24)', async () => {
@@ -209,7 +211,7 @@ describe('the shell (T-01, T-02, T-04, T-17; design-system.md §19)', () => {
     await screen.findByRole('heading', { level: 1, name: 'You' })
     await screen.findByRole('link', { name: /Skills, interests, courses/ })
     const names = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
-    expect(names).toEqual(['About you', 'From your practice', 'Assistant'])
+    expect(names).toEqual(['Who you are', 'Where you are heading', 'What you have done'])
     expect(screen.queryByRole('heading', { name: 'Account' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Delete your account' })).not.toBeInTheDocument()
   })
@@ -235,7 +237,9 @@ describe('the route table the shell reads', () => {
     ['/careers', 'Careers'],
     ['/careers/interests', 'Interest check'],
     ['/cv', 'CV'],
-    ['/cv/record', 'My record and CVs'],
+    ['/you/record', 'My record'],
+    ['/cv/mine', 'My CVs'],
+    ['/you/stories', 'Stories'],
     ['/cv/versions/5', 'CV version'],
     ['/cv/7', 'Coaching'],
     ['/interview', 'Interview'],
@@ -249,8 +253,8 @@ describe('the route table the shell reads', () => {
   })
 
   it('gives each sub-screen a way back to its parent, and a tab\'s own screen none', () => {
-    expect(titleOf(pageFor('/cv/versions/5').back)).toBe('My record and CVs')
-    expect(pageFor('/cv/record').back).toBe('/cv')
+    expect(titleOf(pageFor('/cv/versions/5').back)).toBe('My CVs')
+    expect(pageFor('/you/record').back).toBe('/you')
     expect(pageFor('/interview/9').back).toBe('/interview')
     for (const tab of TABS) {
       expect(pageFor(tab.path).back).toBeUndefined()

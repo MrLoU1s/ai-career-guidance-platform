@@ -39,6 +39,11 @@ class RecordConfig {
     }
 
     @Bean
+    Stories stories(JdbcTemplate jdbc, MemoryStore memory, Clock clock) {
+        return new Stories(jdbc, memory, clock);
+    }
+
+    @Bean
     CvSplitter cvSplitter(CoachingModel model, GenerationGuard guard, CoachingProperties limits) {
         return new CvSplitter(CvText.forCv(limits), model, guard, limits.maxTokens());
     }

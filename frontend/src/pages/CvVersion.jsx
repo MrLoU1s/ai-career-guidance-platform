@@ -440,7 +440,7 @@ export function CvVersion() {
   const [deleting, setDeleting] = useState(false)
   async function remove() {
     await deleteCvVersion(versionId)
-    navigate('/cv/record')
+    navigate('/cv/mine')
   }
 
   // The heading is drawn in every state, at the same place, so the screen always has its one h1 and focus on it survives the load (T-17)
