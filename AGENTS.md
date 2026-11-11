@@ -44,9 +44,10 @@ agent would otherwise infer. Read, in the documentation repository:
    non-output, exceptions, non-features and acceptance test** (Decision 27).
    §4.3.1 holds the use-case descriptions with their alternate flows.
 3. **`Documentation/Decisions/design-system.md`** — before any frontend work.
-   Two looks, Warm (the default: sand paper tones and one deep green for what can be pressed) and Plain
-   (neutral greys and `#0066CC`), each in light and dark following the device unless the student chooses in
-   Settings (Decisions 128 and 129; the product is **TunzaCV**); red only for destruction and errors; the system
+   Four looks, Warm (the default: sand paper tones and one deep green for what can be pressed), Plain
+   (neutral greys and `#0066CC`), Cool and High contrast, each in light and dark following the device unless the
+   student chooses in Settings, with six accents that change only what can be pressed (Decisions 128, 129 and 132;
+   §27 holds the redesign's values; the product is **TunzaCV**); red only for errors, clay for destruction; the system
    font on Apple devices and Inter elsewhere, or the typeface the student chose; every value a token, the colours
    in `frontend/src/palettes.css` and the rest in `frontend/src/index.css`, and every pair of colours checked for
    contrast in each look. Tailwind's default palette stays removed.
