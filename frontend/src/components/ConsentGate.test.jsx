@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
-import { CONSENT_CHECKBOX_LABEL, CONSENT_NEEDED, CONSENT_SECTIONS } from '../consent.js'
+import { CONSENT_CHECKBOX_LABEL, CONSENT_NEEDED, CONSENT_SECTIONS, partsOf } from '../consent.js'
 import { reply, stubApi } from '../test/helpers.js'
 import { CONSENT_CHANGES, changesSince } from '../consentChanges.js'
 import { RECONSENT_TITLE } from './ConsentGate.jsx'
@@ -63,17 +63,17 @@ describe('the re-consent screen (Decision 90; v2 plan 6.3)', () => {
     const second = screen.getByRole('button', { name: CONSENT_SECTIONS[1].heading })
     expect(first).toHaveAttribute('aria-expanded', 'true')
     expect(second).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByText(CONSENT_SECTIONS[0].text)).toBeVisible()
-    expect(screen.getByText(CONSENT_SECTIONS[1].text)).not.toBeVisible()
+    expect(screen.getByText(partsOf(CONSENT_SECTIONS[0])[0].text)).toBeVisible()
+    expect(screen.getByText(partsOf(CONSENT_SECTIONS[1])[0].text)).not.toBeVisible()
 
     await user.click(second)
-    expect(screen.getByText(CONSENT_SECTIONS[1].text)).toBeVisible()
+    expect(screen.getByText(partsOf(CONSENT_SECTIONS[1])[0].text)).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Open all' }))
     for (const section of CONSENT_SECTIONS) {
-      expect(screen.getByText(section.text)).toBeVisible()
+      expect(screen.getByText(partsOf(section)[0].text)).toBeVisible()
     }
     await user.click(screen.getByRole('button', { name: 'Close all' }))
-    expect(screen.getByText(CONSENT_SECTIONS[0].text)).not.toBeVisible()
+    expect(screen.getByText(partsOf(CONSENT_SECTIONS[0])[0].text)).not.toBeVisible()
   })
 
   it('keeps the checkbox and "Agree and continue" together in one bar at the foot, with "Sign out instead" after the statement', async () => {

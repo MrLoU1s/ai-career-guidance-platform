@@ -1,29 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { ChevronRight } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router'
 
 import {
   getInterviewProgress,
   getRecord,
-  keepJobDescription,
   listCareers,
   listInterviews,
-  listJobDescriptions,
   startInterview,
 } from '../api.js'
 import { CareerPicker } from '../components/CareerPicker.jsx'
 import { HowThisWorks } from '../components/HowThisWorks.jsx'
-import { Button, Checkbox, Select, choiceRowClass } from '../components/controls.jsx'
+import { JobDescriptionPicker } from '../components/JobDescriptionPicker.jsx'
+import { Checkbox, choiceRowClass } from '../components/controls.jsx'
 import { MissingNote, useMissing } from '../components/missing.jsx'
 import { useHistorySource } from '../components/shell.jsx'
 import { LoadFailed, Loading, Skeleton } from '../components/states.jsx'
-import { ErrorMessage, PrimaryButton, inputClass, rowClass, secondaryButtonClass } from '../components/ui.jsx'
+import { ErrorMessage, PrimaryButton } from '../components/ui.jsx'
 import { pollAfter } from '../attention.js'
-import { useDraft } from '../drafts.js'
 import { useBackground } from '../components/BackgroundWork.jsx'
 import { describe } from '../errors.js'
 import { INCLUDE_PROJECTS, INCLUDE_PROJECTS_HELP } from '../recordText.js'
 import {
-  ADD_JOB,
   CAREER_LABEL,
   CHOOSE_CAREER,
   EARLIER_QUIET,
@@ -41,16 +39,10 @@ import {
   JOB_HELP,
   JOB_LABEL,
   SESSIONS_POLL_MS,
-  JOB_TEXT_LABEL,
-  JOB_TITLE_LABEL,
-  KEEP_JOB,
   LOADING_CAREERS,
-  LOADING_JOBS,
   LOADING_SESSIONS,
   NEEDS_CAREER,
-  NEEDS_JOB_TEXT,
   NO_CAREERS,
-  NO_JOB,
   NO_SESSIONS,
   PAST_SESSIONS,
   PRACTISED,
@@ -59,13 +51,13 @@ import {
   RETURNING_HELP,
   START,
   STARTING,
-  jobOption,
   sessionsCount,
   PRACTISE_FIRST,
+  CONTINUE_HEADING,
+  PRACTICE_GROUP,
 } from '../interviewText.js'
 import { INTERVIEW } from '../routes.js'
 
-const panelClass = 'flex max-w-content flex-col gap-6 rounded-card bg-grouped p-6'
 
 // FR-06 / UC-06, version 2 (Decision 99). The student chooses one of the active careers (no career, no session) and, if they wish,
 // one of the job descriptions they keep, which they may paste here as on CV coaching. Starting a session opens it at once; its
@@ -90,19 +82,14 @@ export function Interview() {
       .catch(() => setHasProjects(false))
   }, [])
   const [careers, setCareers] = useState({ state: 'loading', items: [], error: null })
-  const [jobs, setJobs] = useState({ state: 'loading', items: [], error: null })
   const [sessions, setSessions] = useState({ state: 'loading', items: [], earlier: [], error: null })
   const [progress, setProgress] = useState(null)
-  const [adding, setAdding] = useState(false)
-  // a pasted job description is kept on the device until it is kept on the platform (T-21)
-  const [jobTitle, setJobTitle] = useDraft('interview.job-title')
-  const [jobText, setJobText] = useDraft('interview.job-text')
-  const [keeping, setKeeping] = useState(false)
   const [starting, setStarting] = useState(false)
   const [alert, setAlert] = useState(null)
+  // the first session still being prepared or answered, if any: it is first on the page
+  const unfinished = sessions.state === 'ready' ? (sessions.items.find((session) => ['READY', 'PREPARING'].includes(session.status)) ?? null) : null
   // what each press needs, said beside its field when pressed without it (T-03)
   const toStart = useMissing([{ field: 'career', missing: careerId === '', say: NEEDS_CAREER }])
-  const toKeep = useMissing([{ field: 'job-text', missing: jobText.trim() === '', say: NEEDS_JOB_TEXT }])
 
   useEffect(() => {
     if (location.state?.careerId !== undefined) {
@@ -127,12 +114,6 @@ export function Interview() {
       })
       .catch((error) => alive.current && setCareers({ state: 'failed', items: [], error: describe(error) }))
   }, [requestedCareer])
-  const loadJobs = useCallback(() => {
-    setJobs({ state: 'loading', items: [], error: null })
-    return listJobDescriptions()
-      .then((items) => alive.current && setJobs({ state: 'ready', items, error: null }))
-      .catch((error) => alive.current && setJobs({ state: 'failed', items: [], error: describe(error) }))
-  }, [])
   const loadSessions = useCallback(() => {
     setSessions({ state: 'loading', items: [], earlier: [], error: null })
     getInterviewProgress()
@@ -210,32 +191,11 @@ export function Interview() {
   useEffect(() => {
     alive.current = true
     loadCareers()
-    loadJobs()
     loadSessions()
     return () => {
       alive.current = false
     }
-  }, [loadCareers, loadJobs, loadSessions])
-
-  async function keepJob() {
-    if (keeping || toKeep.check()) {
-      return
-    }
-    setAlert(null)
-    setKeeping(true)
-    try {
-      const kept = await keepJobDescription(jobTitle.trim(), jobText)
-      setJobs((previous) => ({ ...previous, items: [kept, ...previous.items] }))
-      setJobId(String(kept.jobDescriptionId))
-      setAdding(false)
-      setJobTitle('')
-      setJobText('')
-    } catch (error) {
-      setAlert(describe(error))
-    } finally {
-      setKeeping(false)
-    }
-  }
+  }, [loadCareers, loadSessions])
 
   async function begin(event) {
     event.preventDefault()
@@ -270,139 +230,109 @@ export function Interview() {
         </HowThisWorks>
       </div>
 
-      <form onSubmit={begin} className={panelClass}>
+      {/* a session not finished is first on the page (Sprint 8E.5): one press goes back to it */}
+      {unfinished !== null && (
+        <Link
+          to={`/interview/${unfinished.interviewSessionId}`}
+          className="flex min-h-14 max-w-content items-center gap-3 rounded-card bg-grouped px-4 py-3 transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0"
+        >
+          <span className="flex min-w-0 grow flex-col">
+            <span className="text-footnote font-semibold text-text-secondary">{CONTINUE_HEADING}</span>
+            <span className="font-semibold wrap-anywhere">{sessionTitle(unfinished)}</span>
+            <span className="text-subhead text-text-secondary">{sessionQuiet(unfinished)}</span>
+          </span>
+          <ChevronRight aria-hidden="true" strokeWidth={1.75} className="size-5 shrink-0 text-text-secondary" />
+        </Link>
+      )}
+
+      <form onSubmit={begin} className="flex grow flex-col gap-6">
         <ErrorMessage>{alert}</ErrorMessage>
-        <div className="flex flex-col gap-2">
-          <label id="career-label" htmlFor="career" className="font-semibold">
-            {CAREER_LABEL}
-          </label>
-          {careers.state === 'loading' && (
-            <Loading what={LOADING_CAREERS}>
-              <Skeleton className="h-4 w-1/3" />
-            </Loading>
-          )}
-          {careers.state === 'failed' && (
-            <LoadFailed what="The list of careers" onRetry={loadCareers}>
-              {careers.error}
-            </LoadFailed>
-          )}
-          {careers.state === 'ready' && careers.items.length === 0 && <p className="text-text-secondary">{NO_CAREERS}</p>}
-          <CareerPicker
-            id="career"
-            labelId="career-label"
-            careers={careers.items}
-            value={careerId}
-            onChange={setCareerId}
-            placeholder={CHOOSE_CAREER}
-            disabled={starting || careers.state !== 'ready'}
-            {...toStart.field('career')}
-          />
-          <MissingNote need={toStart} field="career" />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <label htmlFor="job" className="font-semibold">
-            {JOB_LABEL}
-          </label>
-          <p id="job-help" className="text-subhead text-text-secondary">
-            {JOB_HELP}
-          </p>
-          {jobs.state === 'loading' && (
-            <Loading what={LOADING_JOBS}>
-              <Skeleton className="h-4 w-1/2" />
-            </Loading>
-          )}
-          {jobs.state === 'failed' && (
-            <LoadFailed what="Your job descriptions" onRetry={loadJobs}>
-              {jobs.error}
-            </LoadFailed>
-          )}
-          <Select
-            id="job"
-            aria-describedby="job-help"
-            value={jobId}
-            disabled={starting || jobs.state !== 'ready'}
-            onChange={(event) => setJobId(event.target.value)}
-          >
-            <option value="">{NO_JOB}</option>
-            {jobs.items.map((job) => (
-              <option key={job.jobDescriptionId} value={job.jobDescriptionId}>
-                {jobOption(job)}
-              </option>
-            ))}
-          </Select>
-          {!adding && (
-            <button type="button" className={`${secondaryButtonClass} w-fit`} onClick={() => setAdding(true)} disabled={starting}>
-              {ADD_JOB}
-            </button>
-          )}
-          {adding && (
-            <div className={`${rowClass} pt-4`}>
-              <label htmlFor="job-title" className="font-semibold">
-                {JOB_TITLE_LABEL}
-              </label>
-              <input id="job-title" value={jobTitle} onChange={(event) => setJobTitle(event.target.value)} className={inputClass} />
-              <label htmlFor="job-text" className="font-semibold">
-                {JOB_TEXT_LABEL}
-              </label>
-              <textarea
-                id="job-text"
-                rows={6}
-                value={jobText}
-                onChange={(event) => setJobText(event.target.value)}
-                {...toKeep.field('job-text')}
-                className={`${inputClass} resize-y`}
-              />
-              <MissingNote need={toKeep} field="job-text" />
-              <Button busy={keeping} onClick={keepJob} className="w-fit">
-                {KEEP_JOB}
-              </Button>
-            </div>
-          )}
-        </div>
-
-        <fieldset className="flex flex-col gap-2" disabled={starting}>
-          <legend className="mb-2 font-semibold">{EXAMPLE_KIND_LABEL}</legend>
-          {/* the choices are chips: real radios, so the keyboard and assistive technology work as they always do, drawn as the chosen one filled */}
-          <div className="flex flex-wrap gap-2">
-            {EXAMPLE_KINDS.map((kind) => (
-              <label
-                key={kind.value}
-                htmlFor={`example-kind-${kind.value || 'none'}`}
-                className="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-page px-4 text-subhead transition-colors duration-(--duration-fast) ease-standard has-[:checked]:bg-action has-[:checked]:text-on-action has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-action"
-              >
-                <input
-                  id={`example-kind-${kind.value || 'none'}`}
-                  type="radio"
-                  name="example-kind"
-                  value={kind.value}
-                  checked={exampleKind === kind.value}
-                  onChange={() => setExampleKind(kind.value)}
-                  className="sr-only"
-                />
-                {kind.label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        {hasProjects && (
-          <label htmlFor="include-projects" className={choiceRowClass}>
-            <Checkbox
-              id="include-projects"
-              checked={includeProjects}
-              onChange={(event) => setIncludeProjects(event.target.checked)}
-              disabled={starting}
+        {/* one group of rows: the career, the job description, where the examples come from, and the projects */}
+        <section aria-label={PRACTICE_GROUP} className="flex max-w-content flex-col gap-4 rounded-card bg-grouped p-4">
+          <div className="flex flex-col gap-2">
+            <label id="career-label" htmlFor="career" className="font-semibold">
+              {CAREER_LABEL}
+            </label>
+            {careers.state === 'loading' && (
+              <Loading what={LOADING_CAREERS}>
+                <Skeleton className="h-4 w-1/3" />
+              </Loading>
+            )}
+            {careers.state === 'failed' && (
+              <LoadFailed what="The list of careers" onRetry={loadCareers}>
+                {careers.error}
+              </LoadFailed>
+            )}
+            {careers.state === 'ready' && careers.items.length === 0 && <p className="text-text-secondary">{NO_CAREERS}</p>}
+            <CareerPicker
+              id="career"
+              labelId="career-label"
+              careers={careers.items}
+              value={careerId}
+              onChange={setCareerId}
+              placeholder={CHOOSE_CAREER}
+              disabled={starting || careers.state !== 'ready'}
+              {...toStart.field('career')}
             />
-            <span>
-              <span className="font-semibold">{INCLUDE_PROJECTS}</span>
-              <span className="block text-subhead text-text-secondary">{INCLUDE_PROJECTS_HELP}</span>
-            </span>
-          </label>
-        )}
-        <div>
-          <PrimaryButton type="submit" busy={starting}>
-            {starting ? STARTING : START}
-          </PrimaryButton>
+            <MissingNote need={toStart} field="career" />
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <label htmlFor="job" className="font-semibold">
+              {JOB_LABEL}
+            </label>
+            <JobDescriptionPicker id="job" label={JOB_LABEL} value={jobId} onChange={setJobId} draftKey="interview" disabled={starting} aria-describedby="job-help" />
+            <p id="job-help" className="text-subhead text-text-secondary">
+              {JOB_HELP}
+            </p>
+          </div>
+
+          <fieldset className="flex flex-col gap-2" disabled={starting}>
+            <legend className="mb-2 font-semibold">{EXAMPLE_KIND_LABEL}</legend>
+            {/* the choices are chips: real radios, so the keyboard and assistive technology work as they always do, drawn as the chosen one filled */}
+            <div className="flex flex-wrap gap-2">
+              {EXAMPLE_KINDS.map((kind) => (
+                <label
+                  key={kind.value}
+                  htmlFor={`example-kind-${kind.value || 'none'}`}
+                  className="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-page px-4 text-subhead transition-colors duration-(--duration-fast) ease-standard has-[:checked]:bg-action has-[:checked]:text-on-action has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-action"
+                >
+                  <input
+                    id={`example-kind-${kind.value || 'none'}`}
+                    type="radio"
+                    name="example-kind"
+                    value={kind.value}
+                    checked={exampleKind === kind.value}
+                    onChange={() => setExampleKind(kind.value)}
+                    className="sr-only"
+                  />
+                  {kind.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {hasProjects && (
+            <label htmlFor="include-projects" className={choiceRowClass}>
+              <Checkbox
+                id="include-projects"
+                checked={includeProjects}
+                onChange={(event) => setIncludeProjects(event.target.checked)}
+                disabled={starting}
+              />
+              <span>
+                <span className="font-semibold">{INCLUDE_PROJECTS}</span>
+                <span className="block text-subhead text-text-secondary">{INCLUDE_PROJECTS_HELP}</span>
+              </span>
+            </label>
+          )}
+        </section>
+        {/* pinned above the tab bar (Sprint 8E.5): the one filled button of the screen is never below the fold */}
+        <div className="sticky bottom-(--shell-bottom) z-20 mt-auto -mx-4 border-t border-separator bg-page px-4 py-3 md:-mx-6 md:px-6">
+          <div className="mx-auto max-w-content">
+            <PrimaryButton type="submit" busy={starting} className="w-full">
+              {starting ? STARTING : START}
+            </PrimaryButton>
+          </div>
         </div>
       </form>
 

@@ -92,28 +92,38 @@ export function AppearanceSettings() {
 
       <section className="flex flex-col gap-2">
         <Label>{LOOK_LABEL}</Label>
-        <div role="radiogroup" aria-label={LOOK_LABEL} className="flex flex-col overflow-hidden rounded-card bg-grouped [&>button+button]:border-t [&>button+button]:border-separator">
-          {OPTIONS.palette.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={settings.palette === option.value}
-              onClick={() => set({ palette: option.value })}
-              className="flex min-h-14 items-center gap-3 px-4 py-2 text-left active:bg-fill"
-            >
-              <span className="flex min-w-0 grow flex-col">
-                <span className="font-semibold">{option.label}</span>
-                <span className="text-subhead text-text-secondary">{option.note}</span>
-              </span>
-              <span aria-hidden="true" className="flex shrink-0 gap-1">
-                {[0, 1, 2, 3].map((index) => (
-                  <i key={index} className={`block h-6 w-4 border border-separator sw-${option.value}-${tone}-${index}`} />
-                ))}
-              </span>
-              <span className="w-6 shrink-0 text-action">{settings.palette === option.value && <Check aria-hidden="true" strokeWidth={2} className="size-5" />}</span>
-            </button>
-          ))}
+        {/* the looks as swatch cards (Sprint 8E.5): the four colours of each in a strip on top, its name and what it is under, and the chosen
+            one told by a tick and a heavier edge, never by colour alone */}
+        <div role="radiogroup" aria-label={LOOK_LABEL} className="grid grid-cols-2 gap-3">
+          {OPTIONS.palette.map((option) => {
+            const on = settings.palette === option.value
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => set({ palette: option.value })}
+                className={
+                  'flex min-h-11 flex-col overflow-hidden rounded-card bg-grouped text-left transition-colors duration-(--duration-fast) ease-standard active:bg-fill ' +
+                  (on ? 'border-2 border-action' : 'border-2 border-transparent')
+                }
+              >
+                <span aria-hidden="true" className="flex h-10 w-full">
+                  {[0, 1, 2, 3].map((index) => (
+                    <i key={index} className={`block grow sw-${option.value}-${tone}-${index}`} />
+                  ))}
+                </span>
+                <span className="flex items-start gap-2 p-3">
+                  <span className="flex min-w-0 grow flex-col">
+                    <span className="font-semibold">{option.label}</span>
+                    <span className="text-subhead text-text-secondary">{option.note}</span>
+                  </span>
+                  {on && <Check aria-hidden="true" strokeWidth={2.25} className="mt-1 size-5 shrink-0 text-action" />}
+                </span>
+              </button>
+            )
+          })}
         </div>
       </section>
 
@@ -159,10 +169,14 @@ export function AppearanceSettings() {
               aria-checked={settings.text === option.value}
               aria-label={option.label}
               onClick={() => set({ text: option.value })}
-              style={{ fontSize: TEXT_STEPS[option.value] }}
-              className={`min-h-11 grow rounded-control ${settings.text === option.value ? 'bg-page font-semibold text-text' : 'text-text-secondary'}`}
+              className={`flex min-h-14 grow flex-col items-center justify-end gap-1 rounded-control px-1 py-1 ${settings.text === option.value ? 'bg-page font-semibold text-text' : 'text-text-secondary'}`}
             >
-              A
+              <span aria-hidden="true" style={{ fontSize: TEXT_STEPS[option.value], lineHeight: 1 }}>
+                A
+              </span>
+              <span aria-hidden="true" className="text-footnote">
+                {option.label}
+              </span>
             </button>
           ))}
         </div>

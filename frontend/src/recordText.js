@@ -143,6 +143,9 @@ export const ADDED_TO_RECORD = 'Added to your record.'
 
 export const VERSIONS_HEADING = 'Your CVs'
 export const LOADING_VERSIONS = 'Loading your CVs…'
+export const NEW_CV = 'New CV'
+export const CV_FOR_NOTHING = 'No job description'
+export const editedOn = (day) => `Edited ${day}`
 export const RECORD_ROW_HELP = 'What you have studied, done and built. Your CVs are made from it.'
 export const VERSIONS_HELP = 'Make one CV for each job: choose and order the entries it holds.'
 export const NO_VERSIONS = 'You have not made a CV yet.'

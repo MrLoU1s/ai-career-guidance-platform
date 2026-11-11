@@ -35,6 +35,9 @@ export const jobOption = (job) => `${jobLabel(job.title)} · ${job.words} words`
 export const deleteJobLabel = (job) => `Delete the job description ${jobLabel(job.title)}`
 
 export const SUBMIT = 'Coach my CV'
+// Sprint 8E.5: the screen's two short groups
+export const YOUR_CV = 'Your CV'
+export const COACH_AGAINST = 'What to coach it against'
 export const NEEDS_TARGET = 'Choose a career, a job description, or both.'
 /** Said beside the file control when "Coach my CV" is pressed without a CV (T-03: the button stays enabled and says what it needs). */
 export const NEEDS_FILE = 'Choose your CV file first.'

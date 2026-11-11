@@ -50,6 +50,84 @@
 
 export const CONSENT_TITLE = 'Before you create an account'
 
+// How the long sections are drawn (Sprint 8E.5; second-redesign-plan.md): each is broken at its own joins into parts under small labels, so a
+// student can find the part they want. Not one sentence changes: a part begins at the sentence named in `at`, and the parts read one after
+// the other are the section's text exactly (a test joins them and compares). `first` labels the part before the first join. A label is a
+// name for a part of the layout, not a sentence of the statement, so it does not raise the version.
+export const CONSENT_PARTS = {
+  'What we store.': {
+    first: 'Your account',
+    joins: [
+      { at: 'Your name and how you want', label: 'Your name and photo' },
+      { at: 'Your password, stored only', label: 'Your password and profile' },
+      { at: 'Your conversations with the careers assistant', label: 'Conversations' },
+      { at: 'What the assistant remembers about you, so', label: 'What the assistant remembers' },
+      { at: 'If you take the interest check', label: 'The interest check' },
+      { at: 'A picture of the work you want', label: 'Your picture of the work you want' },
+      { at: 'If you fill in your record', label: 'Your record and CVs' },
+    ],
+  },
+  'How answers are produced.': {
+    first: 'The language model',
+    joins: [
+      { at: 'Before anything is sent', label: 'What is hidden first' },
+      { at: 'On 26 October 2026', label: 'What the provider says' },
+      { at: 'The assistant may also search', label: 'Web search' },
+      { at: 'When you upload a CV', label: 'Uploading a CV' },
+    ],
+  },
+  'What is sent outside Kenya.': {
+    first: 'Where it goes',
+    joins: [
+      { at: 'Your saved profile', label: 'What stays here' },
+      { at: 'The Data Protection Act', label: 'The law, and your consent' },
+    ],
+  },
+  'How it is used.': {
+    first: 'Only for guidance',
+    joins: [
+      { at: 'What the assistant remembers is used', label: 'Memory' },
+      { at: 'Your picture, with', label: 'Your picture' },
+      { at: 'Your record is used', label: 'Your record' },
+    ],
+  },
+  'How long it is kept.': {
+    first: 'Your data',
+    joins: [
+      { at: 'What the assistant remembers is kept', label: 'Memory' },
+      { at: 'If you delete your account', label: 'Deleting your account' },
+      { at: 'Copies of the database', label: 'Copies of the database' },
+    ],
+  },
+}
+
+/**
+ * A section as parts: `[{ label, text }]`, in order. A section with no joins is one part with no label. The text of the parts, joined
+ * with one space, is the section's text exactly. A join whose sentence is not in the text, or is in it twice, is a fault, so a change to
+ * the statement that moves a sentence cannot leave a label pointing at nothing.
+ */
+export function partsOf(section) {
+  const layout = CONSENT_PARTS[section.heading]
+  if (!layout) {
+    return [{ label: null, text: section.text }]
+  }
+  const parts = []
+  let rest = section.text
+  let label = layout.first
+  for (const join of layout.joins) {
+    const marker = ` ${join.at}`
+    const first = rest.indexOf(marker)
+    if (first < 0 || rest.indexOf(marker, first + 1) >= 0) {
+      throw new Error(`The consent layout's join "${join.at}" is not in "${section.heading}" exactly once.`)
+    }
+    parts.push({ label, text: rest.slice(0, first) })
+    rest = rest.slice(first + 1)
+    label = join.label
+  }
+  parts.push({ label, text: rest })
+  return parts
+}
+
 export const CONSENT_INTRO =
   'This platform is part of a final-year research project at Strathmore University.'
 

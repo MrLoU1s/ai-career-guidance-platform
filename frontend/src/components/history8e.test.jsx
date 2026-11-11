@@ -129,7 +129,7 @@ describe('the CV and Interview pages no longer list past runs under their forms 
   })
 
   it('Interview practice', async () => {
-    open('/interview', { 'GET /api/interviews': reply(200, SESSIONS) })
+    open('/interview', { 'GET /api/interviews': reply(200, { ...SESSIONS, sessions: [{ ...SESSIONS.sessions[0], status: 'FINISHED' }] }) })
     await screen.findByRole('button', { name: 'Open your practice sessions' })
     await waitFor(() => expect(api.count('GET /api/interviews')).toBeGreaterThan(0))
     expect(within(screen.getByRole('main')).queryByRole('link', { name: /Statistician/ })).not.toBeInTheDocument()

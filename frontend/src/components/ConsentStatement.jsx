@@ -8,6 +8,7 @@ import {
   CONSENT_SUMMARY_POINTS,
   CONSENT_SUMMARY_TITLE,
   CONSENT_TITLE,
+  partsOf,
 } from '../consent.js'
 
 export const OPEN_ALL = 'Open all'
@@ -19,10 +20,10 @@ export const CLOSE_ALL = 'Close all'
  * summary first, labelled as not the statement; then nine headings, each opening to its whole text, the first open and "Open all" for a
  * student who wants it as one page; and no card inside the card, so the statement stands in the layout beside it.
  */
-export function ConsentStatement({ id = 'consent-statement', titleId = 'consent-title', title = CONSENT_TITLE }) {
+export function ConsentStatement({ id = 'consent-statement', titleId = 'consent-title', title = CONSENT_TITLE, sections = CONSENT_SECTIONS }) {
   const base = useId()
   const [open, setOpen] = useState(() => new Set([0]))
-  const all = open.size === CONSENT_SECTIONS.length
+  const all = open.size === sections.length
 
   const toggle = (index) =>
     setOpen((current) => {
@@ -56,14 +57,14 @@ export function ConsentStatement({ id = 'consent-statement', titleId = 'consent-
           </h2>
           <button
             type="button"
-            onClick={() => setOpen(all ? new Set() : new Set(CONSENT_SECTIONS.keys()))}
+            onClick={() => setOpen(all ? new Set() : new Set(sections.keys()))}
             className="min-h-11 shrink-0 rounded-control px-2 font-semibold text-action active:bg-fill"
           >
             {all ? CLOSE_ALL : OPEN_ALL}
           </button>
         </div>
         <p className="pb-2">{CONSENT_INTRO}</p>
-        {CONSENT_SECTIONS.map((section, index) => {
+        {sections.map((section, index) => {
           const isOpen = open.has(index)
           return (
             <div key={section.heading} className="border-t border-separator">
@@ -83,9 +84,17 @@ export function ConsentStatement({ id = 'consent-statement', titleId = 'consent-
                   />
                 </button>
               </h3>
-              <p id={`${base}-${index}`} hidden={!isOpen} className="pb-3">
-                {section.text}
-              </p>
+              {/* one plain line under the heading, for a section that has one (they ship with consent version 10; none has one yet) */}
+              {section.summary && <p className="max-w-statement pb-2 text-subhead text-text-secondary">{section.summary}</p>}
+              {/* the statement itself, in parts under small labels, set for reading: 16 px, a line height of 1.6, about 62 characters wide */}
+              <div id={`${base}-${index}`} hidden={!isOpen} className="flex max-w-statement flex-col gap-3 pb-3 text-statement">
+                {partsOf(section).map((part) => (
+                  <div key={part.label ?? 'whole'} className="flex flex-col gap-1">
+                    {part.label && <h4 className="text-footnote font-semibold text-text-secondary">{part.label}</h4>}
+                    <p>{part.text}</p>
+                  </div>
+                ))}
+              </div>
             </div>
           )
         })}

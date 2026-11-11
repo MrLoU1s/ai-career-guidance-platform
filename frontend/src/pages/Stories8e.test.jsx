@@ -197,10 +197,14 @@ describe('the record has moved to You (Sprint 8E.4)', () => {
 
   it('has My CVs in the CV tab with one row to the record, and the list of CVs under it', async () => {
     open('/cv/mine', {
-      'GET /api/cv-versions': reply(200, [{ id: 5, name: 'CV for Treasury trainee' }]),
+      'GET /api/cv-versions': reply(200, [{ id: 5, name: 'CV for Treasury trainee', jobTitle: 'Treasury trainee at KRA', updatedAt: '2026-11-04T10:00:00Z' }]),
       'GET /api/job-descriptions': reply(200, []),
     })
-    expect(await screen.findByRole('link', { name: 'CV for Treasury trainee' })).toHaveAttribute('href', '/cv/versions/5')
+    // a CV is drawn as a document: its name, what it is for, when it changed
+    const cv = await screen.findByRole('link', { name: /CV for Treasury trainee/ })
+    expect(cv).toHaveAttribute('href', '/cv/versions/5')
+    expect(cv).toHaveTextContent('Treasury trainee at KRA')
+    expect(cv).toHaveTextContent('Edited 4 Nov 2026')
     expect(screen.getByRole('link', { name: /My record/ })).toHaveAttribute('href', '/you/record')
     // the record's sections are not on this page any more
     expect(screen.queryByText('Work and attachments')).not.toBeInTheDocument()

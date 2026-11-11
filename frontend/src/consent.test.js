@@ -131,3 +131,43 @@ describe('the consent statement (DR-06; Decision 53, D9)', () => {
     expect(CONSENT_SECTIONS).toHaveLength(9)
   })
 })
+
+// Sprint 8E.5 (second-redesign-plan.md): the statement's layout. Parts under small labels, and not one sentence changed.
+describe('the statement laid out in parts (Sprint 8E.5)', () => {
+  it('reads, joined, as every section\'s text exactly, so no sentence has changed', async () => {
+    const { CONSENT_SECTIONS, partsOf } = await import('./consent.js')
+    for (const section of CONSENT_SECTIONS) {
+      expect(partsOf(section).map((part) => part.text).join(' ')).toBe(section.text)
+    }
+  })
+
+  it('breaks the long sections at their joins under labels, and leaves a short one whole', async () => {
+    const { CONSENT_PARTS, CONSENT_SECTIONS, partsOf } = await import('./consent.js')
+    expect(Object.keys(CONSENT_PARTS).every((heading) => CONSENT_SECTIONS.some((section) => section.heading === heading))).toBe(true)
+    const store = partsOf(CONSENT_SECTIONS.find((section) => section.heading === 'What we store.'))
+    expect(store.map((part) => part.label)).toEqual([
+      'Your account',
+      'Your name and photo',
+      'Your password and profile',
+      'Conversations',
+      'What the assistant remembers',
+      'The interest check',
+      'Your picture of the work you want',
+      'Your record and CVs',
+    ])
+    expect(partsOf(CONSENT_SECTIONS.find((section) => section.heading === 'Who can see it.'))).toHaveLength(1)
+    expect(partsOf(CONSENT_SECTIONS.find((section) => section.heading === 'Who can see it.'))[0].label).toBeNull()
+  })
+
+  it('refuses a join that is not in the text exactly once', async () => {
+    const { CONSENT_PARTS, partsOf } = await import('./consent.js')
+    CONSENT_PARTS['A made-up section.'] = { first: 'One', joins: [{ at: 'Nowhere in it', label: 'Two' }] }
+    try {
+      expect(() => partsOf({ heading: 'A made-up section.', text: 'It says one thing. It says another.' })).toThrow(/exactly once/)
+      CONSENT_PARTS['A made-up section.'] = { first: 'One', joins: [{ at: 'It says', label: 'Two' }] }
+      expect(() => partsOf({ heading: 'A made-up section.', text: 'Start. It says one thing. It says another.' })).toThrow(/exactly once/)
+    } finally {
+      delete CONSENT_PARTS['A made-up section.']
+    }
+  })
+})

@@ -41,6 +41,9 @@ export const NEEDS_JOB_TEXT = 'Paste the job description first.'
 export const STARTING = 'Starting…'
 
 export const PAST_SESSIONS = 'Your practice sessions'
+// Sprint 8E.5: the session to go back to, first on the page, and the one group the form is
+export const CONTINUE_HEADING = 'Continue where you left off'
+export const PRACTICE_GROUP = 'Set up a practice'
 export const LOADING_SESSIONS = 'Loading your sessions…'
 export const NO_SESSIONS = 'No practice sessions yet.'
 // T-15 (Sprint 8C.4, layer 6): the button an empty list of sessions ends in; it takes the student to the career field above

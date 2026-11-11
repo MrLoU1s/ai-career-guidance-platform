@@ -63,7 +63,9 @@ describe('CV coaching: starting a run (Decision 98)', () => {
     open('/cv', { 'GET /api/job-descriptions': reply(200, []) })
     await waitFor(() => expect(screen.getByLabelText(text.CAREER_LABEL)).toBeEnabled())
 
-    await user.click(screen.getByRole('button', { name: text.KEEP_JOB }))
+    // the job description is chosen in a sheet (Sprint 8E.5): none are kept yet, so it opens on Paste
+    await user.click(screen.getByRole('button', { name: /^Job description/ }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Job description' })).getByRole('button', { name: text.KEEP_JOB }))
 
     expect(screen.getByText(text.NEEDS_JOB_TEXT)).toBeInTheDocument()
     expect(screen.getByLabelText(text.JOB_TEXT_LABEL)).toHaveFocus()
@@ -93,7 +95,11 @@ describe('CV coaching: starting a run (Decision 98)', () => {
 
     await user.upload(fileInputOf('cv-file'), cvFile())
     await chooseCareer(user, text.CAREER_LABEL, 'Actuary')
-    await user.click(screen.getByRole('radio', { name: text.jobOption(JOB) }))
+    await user.click(screen.getByRole('button', { name: /^Job description/ }))
+    await user.click(await screen.findByRole('button', { name: text.jobOption(JOB) }))
+    // the sheet closes on a choice, and the field shows the chosen job description
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Job description' })).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: /^Job description/ })).toHaveTextContent(JOB.title)
     await user.click(screen.getByRole('button', { name: text.SUBMIT }))
 
     expect(await screen.findByText(text.RUNNING)).toBeInTheDocument()
@@ -107,17 +113,49 @@ describe('CV coaching: starting a run (Decision 98)', () => {
       'POST /api/job-descriptions': reply(201, kept),
       'DELETE /api/job-descriptions/3': reply(204),
     })
-    await screen.findByRole('radio', { name: text.jobOption(JOB) })
+    await user.click(await screen.findByRole('button', { name: /^Job description/ }))
+    const sheet = await screen.findByRole('dialog', { name: 'Job description' })
+    // Saved, Paste, Upload and None
+    expect(within(sheet).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Saved', 'Paste', 'Upload', 'None'])
+    await within(sheet).findByRole('button', { name: text.jobOption(JOB) })
 
-    await user.type(screen.getByLabelText(text.JOB_TITLE_LABEL), 'Analyst')
-    await user.type(screen.getByLabelText(text.JOB_TEXT_LABEL), 'We need SQL and Tableau for reporting.')
-    await user.click(screen.getByRole('button', { name: text.KEEP_JOB }))
-
-    expect(await screen.findByRole('radio', { name: text.jobOption(kept) })).toBeChecked()
+    // paste one: it is kept, chosen, and the sheet closes
+    await user.click(within(sheet).getByRole('tab', { name: 'Paste' }))
+    await user.type(within(sheet).getByLabelText(text.JOB_TITLE_LABEL), 'Analyst')
+    await user.type(within(sheet).getByLabelText(text.JOB_TEXT_LABEL), 'We need SQL and Tableau for reporting.')
+    await user.click(within(sheet).getByRole('button', { name: text.KEEP_JOB }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Job description' })).not.toBeInTheDocument())
     expect(api.bodyOf('POST /api/job-descriptions')).toEqual({ title: 'Analyst', text: 'We need SQL and Tableau for reporting.' })
+    expect(screen.getByRole('button', { name: /^Job description/ })).toHaveTextContent('Analyst')
 
-    await user.click(screen.getByRole('button', { name: text.deleteJobLabel(JOB) }))
-    await waitFor(() => expect(screen.queryByRole('radio', { name: text.jobOption(JOB) })).not.toBeInTheDocument())
+    // delete a saved one: it goes at once with Undo, and the request is held
+    await user.click(screen.getByRole('button', { name: /^Job description/ }))
+    await user.click(await screen.findByRole('button', { name: text.deleteJobLabel(JOB) }))
+    expect(screen.getByRole('status')).toHaveTextContent(text.JOB_DELETED)
+    expect(screen.queryByRole('button', { name: text.jobOption(JOB) })).not.toBeInTheDocument()
+    expect(api.calls).not.toContain('DELETE /api/job-descriptions/3')
+  })
+
+  it('chooses no job description from the sheet, and the field says so', async () => {
+    const user = userEvent.setup()
+    open('/cv', {})
+    await user.click(await screen.findByRole('button', { name: /^Job description/ }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Job description' })).getByRole('tab', { name: 'None' }))
+    await user.click(screen.getByRole('button', { name: 'Use no job description' }))
+    expect(screen.getByRole('button', { name: /^Job description/ })).toHaveTextContent(text.NO_JOB)
+  })
+
+  it('pins "Coach my CV" above the tab bar and draws two short groups, your CV and what to coach it against (Sprint 8E.5)', async () => {
+    open('/cv', {})
+    await waitFor(() => expect(screen.getByLabelText(text.CAREER_LABEL)).toBeEnabled())
+    expect(screen.getByRole('heading', { level: 2, name: 'Your CV' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'What to coach it against' })).toBeInTheDocument()
+    const submit = screen.getByRole('button', { name: text.SUBMIT })
+    // sticky above the navigation's own height, so it is never below the fold
+    expect(submit.parentElement.parentElement.className).toMatch(/sticky/)
+    expect(submit.parentElement.parentElement.className).toMatch(/bottom-\(--shell-bottom\)/)
+    // and the history is where the past runs are, not under the form
+    expect(screen.queryByRole('heading', { name: 'Past coaching' })).not.toBeInTheDocument()
   })
 
   it('says beside the file, as soon as it is chosen, that a file over 5 MB cannot be read, and sends nothing (K-12, T-14)', async () => {

@@ -63,8 +63,9 @@ describe('Interview practice, version 2: starting a session (FR-06; Decision 99)
     expect(api.calls.filter((c) => c.startsWith('POST'))).toEqual([])
     await chooseCareer(user, 'Career to practise for', 'Software Engineer')
     expect(screen.queryByText('Choose a career first.')).not.toBeInTheDocument()
-    await screen.findByRole('option', { name: 'Junior Developer · 120 words' })
-    await user.selectOptions(screen.getByLabelText('Job description (optional)'), '4')
+    // the job description is chosen in the one picker's sheet (Sprint 8E.5)
+    await user.click(screen.getByRole('button', { name: /^Job description/ }))
+    await user.click(await screen.findByRole('button', { name: 'Junior Developer · 120 words' }))
     await user.click(screen.getByLabelText('Study or projects'))
     await user.click(start)
 
@@ -77,11 +78,40 @@ describe('Interview practice, version 2: starting a session (FR-06; Decision 99)
     open('/interview', {
       'POST /api/job-descriptions': reply(201, { jobDescriptionId: 5, title: 'Data Analyst', createdAt: at, words: 80 }),
     })
-    await user.click(await screen.findByRole('button', { name: 'Paste a new job description' }))
-    await user.type(screen.getByLabelText('Name it (optional)'), 'Data Analyst')
-    await user.type(screen.getByLabelText('The job description'), 'We need SQL and teamwork.')
-    await user.click(screen.getByRole('button', { name: 'Keep this job description' }))
-    await waitFor(() => expect(screen.getByLabelText('Job description (optional)')).toHaveValue('5'))
+    await user.click(await screen.findByRole('button', { name: /^Job description/ }))
+    const sheet = await screen.findByRole('dialog', { name: 'Job description' })
+    await user.click(within(sheet).getByRole('tab', { name: 'Paste' }))
+    await user.type(within(sheet).getByLabelText('Name it (optional)'), 'Data Analyst')
+    await user.type(within(sheet).getByLabelText('Paste the job description'), 'We need SQL and teamwork.')
+    await user.click(within(sheet).getByRole('button', { name: 'Keep this job description' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: /^Job description/ })).toHaveTextContent('Data Analyst')
+  })
+
+  it('puts a session not finished first on the page, and the form is one group with "Start practice" pinned (Sprint 8E.5)', async () => {
+    open('/interview', {
+      'GET /api/interviews': reply(200, {
+        sessions: [
+          { interviewSessionId: 9, createdAt: at, status: 'READY', career: { careerId: 'C001', title: 'Software Engineer' }, jobTitle: null, planned: 6, answered: 2 },
+          { interviewSessionId: 8, createdAt: at, status: 'FINISHED', career: { careerId: 'C001', title: 'Software Engineer' }, jobTitle: null, planned: 6, answered: 6 },
+        ],
+        earlier: [],
+      }),
+    })
+    const main = within(await screen.findByRole('main'))
+    const resume = await main.findByRole('link', { name: /Software Engineer/ })
+    expect(resume).toHaveAttribute('href', '/interview/9')
+    expect(resume).toHaveTextContent('Continue where you left off')
+    expect(resume).toHaveTextContent('2 of 6 answered')
+    // first on the page: before the form
+    expect(resume.compareDocumentPosition(main.getByRole('button', { name: 'Start practice' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // one group of rows, and the button pinned above the tab bar
+    expect(main.getByRole('region', { name: 'Set up a practice' })).toBeInTheDocument()
+    const start = main.getByRole('button', { name: 'Start practice' })
+    expect(start.parentElement.parentElement.className).toMatch(/sticky/)
+    expect(start.parentElement.parentElement.className).toMatch(/bottom-\(--shell-bottom\)/)
+    // a finished session is not offered to continue
+    expect(main.getAllByRole('link', { name: /Software Engineer/ })).toHaveLength(1)
   })
 
   it('lists the sessions, the earlier version read only, and progress with no score', async () => {

@@ -80,6 +80,10 @@
   --text-subhead--line-height: 1.25rem;
   --text-footnote: 0.8125rem;
   --text-footnote--line-height: 1.125rem;
+  /* the consent statement's own text (Sprint 8E.5; second-redesign-plan.md): 16 px on a line height of 1.6, read in a column of about 62
+     characters, because a student reads it once and must be able to read all of it */
+  --text-statement: 1rem;
+  --text-statement--line-height: 1.6;
 
   /* What the navigation chrome draws at (the tab bar's labels and icons, the top bar's title), added at 8C.4's look pass (§22): rem up to a
      cap in px, so the bars that stay on screen keep their size when the text is set to 200 % and the screen between them is not eaten. The
@@ -126,6 +130,7 @@
   --container-answer: var(--answer-measure);
   --container-content: 45rem;
   --container-wide: 60rem;
+  --container-statement: 62ch;
 }
 
 /* Durations are read as `duration-(--duration-fast)`: Tailwind has no theme namespace for them, so they live here (§4.5). */
@@ -173,6 +178,9 @@
   --radius-bubble: 0.75rem;
 }
 :root[data-palette='contrast'] :is(.border, .border-t, .border-b, .border-l, .border-r) { border-width: 2px; }
+/* the bars keep one hairline and get no box (Sprint 8E.5): the thick lines are for what a student reads and presses, not for the frame around it */
+:root[data-palette='contrast'] header.sticky { border-bottom-width: 1px; }
+:root[data-palette='contrast'] nav[aria-label='Main'] { border-top-width: 1px; border-right-width: 1px; }
 :root[data-width='narrow'] { --conversation-width: 36rem; --answer-measure: 30em; }
 :root[data-width='wide'] { --conversation-width: 60rem; --answer-measure: 46em; }
 :root[data-text='small'] { --transcript-scale: 0.9; }
