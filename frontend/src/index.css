@@ -297,7 +297,9 @@
 }
 :root[data-palette='contrast'] .tab-current .tab-label {
   text-decoration: underline;
-  text-underline-offset: 3px;
+  /* the label is truncated (overflow hidden) and its box is one line tall, so the line has to sit inside the box or it is cut off */
+  text-underline-offset: 1px;
+  text-decoration-thickness: 2px;
 }
 
 /* The time left to undo a small deletion (components/UndoNotice.jsx; §26): a ring that empties over the five seconds. Under reduced motion it

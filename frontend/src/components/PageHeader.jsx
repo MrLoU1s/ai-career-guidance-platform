@@ -56,7 +56,7 @@ function Mark() {
       to="/assistant"
       aria-label="TunzaCV: go to the assistant"
       title="TunzaCV: go to the assistant"
-      className="inline-flex h-11 w-10 shrink-0 items-center justify-center rounded-card transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0"
+      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-card transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0"
     >
       <LogoMark size={26} />
     </Link>
