@@ -231,7 +231,7 @@ describe('the account screens (they were the Profile’s until Decision 128)', (
   it('shows the consent statement as it stands', async () => {
     open('/settings/consent')
     expect(await screen.findByRole('heading', { level: 1, name: 'Consent statement' })).toBeInTheDocument()
-    expect(screen.getByText('The consent statement')).toBeInTheDocument()
+    expect(screen.getByText('The full statement')).toBeInTheDocument()
   })
 })
 

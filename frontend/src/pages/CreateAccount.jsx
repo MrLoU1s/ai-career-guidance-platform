@@ -4,27 +4,16 @@ import { useNavigate } from 'react-router'
 import { completeGoogleSignUp, register } from '../api.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { CodeStep } from '../components/CodeStep.jsx'
-import { ConsentStatement } from '../components/ConsentStatement.jsx'
 import { GoogleButton, readGoogleReturn, useGoogleOffered } from '../components/GoogleButton.jsx'
 import { Checkbox, choiceRowClass } from '../components/controls.jsx'
 import { ErrorMessage, FieldError, PrimaryButton, PublicPage, TextLink, cardClass, inputClass } from '../components/ui.jsx'
-import { CONSENT_LINK, CONSENT_NEEDED, CONSENT_SENTENCE_AFTER, CONSENT_SENTENCE_BEFORE } from '../consent.js'
+import { CONSENT_LINK, CONSENT_NEEDED, CONSENT_PAGE, CONSENT_SENTENCE_AFTER, CONSENT_SENTENCE_BEFORE } from '../consent.js'
 import { describe } from '../errors.js'
 
 export const ENTER_NAME = 'Enter your name'
 export const ENTER_EMAIL = 'Enter your email address'
 
-/** Moves to the statement lower on the page, and puts focus on its heading so a keyboard or a screen reader lands there too. */
-function readStatement(event) {
-  event.preventDefault()
-  const statement = document.getElementById('consent-statement')
-  statement?.scrollIntoView?.({ block: 'start' })
-  const title = document.getElementById('consent-title')
-  title?.setAttribute('tabindex', '-1')
-  title?.focus()
-}
-
-/** The one sentence of consent, with a link to the full statement lower on the same page, and its box. */
+/** The one sentence of consent, with a link to the full statement, which is a page of its own, and its box. */
 function ConsentBox({ checked, onChange, error }) {
   return (
     <div className="flex flex-col gap-2">
@@ -42,7 +31,8 @@ function ConsentBox({ checked, onChange, error }) {
           <label htmlFor="consent" className="cursor-pointer">
             {CONSENT_SENTENCE_BEFORE}
           </label>
-          <a href="#consent-statement" onClick={readStatement} className="font-semibold text-action underline">
+          {/* a page of its own, in a new tab so that what has been typed here is still here when the student comes back */}
+          <a href={CONSENT_PAGE} target="_blank" rel="noopener" className="font-semibold text-action underline">
             {CONSENT_LINK}
           </a>
           <label htmlFor="consent" className="cursor-pointer">
@@ -57,9 +47,8 @@ function ConsentBox({ checked, onChange, error }) {
 
 // FR-12 / UC-12 as Decision 134 changed it (sprint-8e-specification.md): Google, or a name and an email address; consent as one sentence
 // with a link to the full statement and a box; then a six-digit code sent to the address, and after it the password. The form is short
-// enough for its button to be seen on a phone, and the full statement stands on the same page below it, without signing in and without
-// a press: this page is the privacy and terms address the Google client holds, so what it promises must be readable here by anyone. The
-// screen never says whether an address has an account.
+// enough for its button to be seen on a phone. The full statement is a page of its own, `/consent` (Decision 140), open to anyone: that
+// page, not this one, is the privacy and terms address the Google client holds. The screen never says whether an address has an account.
 export function CreateAccount() {
   const offered = useGoogleOffered()
   const navigate = useNavigate()
@@ -174,9 +163,6 @@ export function CreateAccount() {
           </PrimaryButton>
           <TextLink to="/sign-in">Back to sign in</TextLink>
         </form>
-        <section className={cardClass}>
-          <ConsentStatement />
-        </section>
       </PublicPage>
     )
   }
@@ -235,9 +221,6 @@ export function CreateAccount() {
           Have an account? <TextLink to="/sign-in" inline>Sign in</TextLink>
         </p>
       </form>
-      <section className={cardClass}>
-        <ConsentStatement />
-      </section>
     </PublicPage>
   )
 }

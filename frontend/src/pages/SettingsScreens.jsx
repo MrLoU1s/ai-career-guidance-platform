@@ -152,7 +152,7 @@ export function SettingsConsent() {
   return (
     <div className="flex max-w-content flex-col gap-4">
       <h1 className="sr-only">Consent statement</h1>
-      <ConsentStatement id="settings-consent" titleId="settings-consent-title" title="The consent statement" />
+      <ConsentStatement id="settings-consent" titleId="settings-consent-title" title="The full statement" />
     </div>
   )
 }

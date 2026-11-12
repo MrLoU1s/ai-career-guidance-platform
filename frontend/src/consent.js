@@ -263,19 +263,35 @@ export const CONSENT_SECTIONS = [
 // User.CONSENT_VERSION was 8 then. Each point restates a sentence the statement makes (the store, Fireworks AI and the masking, no training, the
 // 14 and 30 days); a test holds each to its source. Muiyuro read and approved the wording on 2026-11-09.
 export const CONSENT_SUMMARY_TITLE = 'In short'
+// Four points with an icon and a title each, as Muiyuro's review page draws them (Decision 140). The sentences restate the statement; the
+// titles are names for the layout. `icon` names the icon the component draws (server, globe, ban, trash).
 export const CONSENT_SUMMARY_POINTS = [
-  'We store your email, profile, conversations, CVs and what the assistant remembers about you, on one server.',
-  'Your questions go to an AI service outside Kenya (Fireworks AI), with contact details hidden and never your name.',
-  'Your data is never used to train any model.',
-  'You can delete your account in Settings at any time. It is deleted 14 days later, and copies of the database can keep it up to 30 days more.',
+  {
+    icon: 'server',
+    title: 'What we keep',
+    text: 'Your email, profile, conversations, CVs and what the assistant remembers, on one server.',
+  },
+  {
+    icon: 'globe',
+    title: 'What leaves Kenya',
+    text: 'Your questions go to an AI service (Fireworks AI) with contact details hidden and never your name.',
+  },
+  { icon: 'ban', title: 'No training', text: 'Your data is never used to train any model.' },
+  {
+    icon: 'trash',
+    title: 'You can leave',
+    text: 'Delete your account in Settings at any time. It is gone 14 days later; database copies can keep it up to 30 days more.',
+  },
 ]
 export const CONSENT_SUMMARY_NOTE =
-  'A summary to help you read, not the statement. What you agree to is the full statement below.'
+  'A summary to help you read. What you agree to is the full statement below.'
 
-// The sentence beside the box on "Create an account" (Sprint 8E.8; Decision 134): the statement is one press away, in full, in a sheet on
-// the same page. `CONSENT_LINK` is the part that is the link.
+// The sentence beside the box on "Create an account" (Sprint 8E.8; Decision 134, as Decision 140 changed it): the statement is one press
+// away, in full, on a page of its own that anyone can read (`/consent`). `CONSENT_LINK` is the part that is the link.
 export const CONSENT_SENTENCE_BEFORE = 'I have read '
 export const CONSENT_LINK = 'the consent statement'
+/** Where the full statement is read without signing in: the address Google's consent screen links to as the privacy policy and the terms. */
+export const CONSENT_PAGE = '/consent'
 export const CONSENT_SENTENCE_AFTER = ' and agree to my data being stored and used as it describes.'
 
 export const CONSENT_CHECKBOX_LABEL =

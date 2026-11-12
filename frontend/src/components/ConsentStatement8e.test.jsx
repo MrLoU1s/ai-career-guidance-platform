@@ -16,7 +16,7 @@ describe('the consent statement laid out (Sprint 8E.5)', () => {
     const summary = screen.getByRole('heading', { level: 2, name: 'In short' }).parentElement
     expect(within(summary).getAllByRole('listitem')).toHaveLength(4)
     // the first section is open, in its parts, each under a small label
-    const store = screen.getByRole('button', { name: 'What we store.' })
+    const store = screen.getByRole('button', { name: 'What we store' })
     const body = document.getElementById(store.getAttribute('aria-controls'))
     expect([...body.querySelectorAll('h4')].map((label) => label.textContent)).toEqual([
       'Your account',
@@ -31,15 +31,15 @@ describe('the consent statement laid out (Sprint 8E.5)', () => {
     // and the words the parts hold, read in order, are the statement's, not one changed
     expect([...body.querySelectorAll('p')].map((part) => part.textContent).join(' ')).toBe(CONSENT_SECTIONS[0].text)
     // a section that is short stays one paragraph with no label
-    await user.click(screen.getByRole('button', { name: 'Who can see it.' }))
-    const short = document.getElementById(screen.getByRole('button', { name: 'Who can see it.' }).getAttribute('aria-controls'))
+    await user.click(screen.getByRole('button', { name: 'Who can see it' }))
+    const short = document.getElementById(screen.getByRole('button', { name: 'Who can see it' }).getAttribute('aria-controls'))
     expect(short.querySelectorAll('h4')).toHaveLength(0)
     expect(short.querySelectorAll('p')).toHaveLength(1)
   })
 
   it('sets the statement at 16 px on a line height of 1.6, in a column of about 62 characters', () => {
     render(<ConsentStatement />)
-    const body = document.getElementById(screen.getByRole('button', { name: 'What we store.' }).getAttribute('aria-controls'))
+    const body = document.getElementById(screen.getByRole('button', { name: 'What we store' }).getAttribute('aria-controls'))
     expect(body.className).toMatch(/text-statement/)
     expect(body.className).toMatch(/max-w-statement/)
   })
@@ -52,9 +52,9 @@ describe('the consent statement laid out (Sprint 8E.5)', () => {
     render(<ConsentStatement sections={sections} />)
     expect(screen.getByText('The first, in one line.')).toBeInTheDocument()
     // under its own heading, not the other's
-    const first = screen.getByRole('button', { name: 'First.' }).closest('div')
+    const first = screen.getByRole('button', { name: 'First' }).closest('div')
     expect(first).toHaveTextContent('The first, in one line.')
-    expect(screen.getByRole('button', { name: 'Second.' }).closest('div')).not.toHaveTextContent(/in one line/)
+    expect(screen.getByRole('button', { name: 'Second' }).closest('div')).not.toHaveTextContent(/in one line/)
     // version 10 ships the approved line under every heading (Decision 135)
     expect(CONSENT_SECTIONS.every((section) => typeof section.summary === 'string' && section.summary.length > 0)).toBe(true)
   })

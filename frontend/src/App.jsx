@@ -28,6 +28,7 @@ const AdminDatasets = lazyScreen(() => import('./pages/AdminDatasets.jsx'), 'Adm
 const AdminHome = lazyScreen(() => import('./pages/AdminHome.jsx'), 'AdminHome')
 const AdminLayout = lazyScreen(() => import('./components/AdminLayout.jsx'), 'AdminLayout')
 const AdminPersonalData = lazyScreen(() => import('./pages/AdminPersonalData.jsx'), 'AdminPersonalData')
+const Consent = lazyScreen(() => import('./pages/Consent.jsx'), 'Consent')
 const CvCoachingRun = lazyScreen(() => import('./pages/CvCoachingRun.jsx'), 'CvCoachingRun')
 const CvVersion = lazyScreen(() => import('./pages/CvVersion.jsx'), 'CvVersion')
 const InterestCheck = lazyScreen(() => import('./pages/InterestCheck.jsx'), 'InterestCheck')
@@ -136,6 +137,8 @@ export function App() {
                 }
               />
             )}
+            {/* Open to anyone, signed in or not: the full consent statement, which Google's consent screen links to (Decision 140). */}
+            <Route path="/consent" element={<Consent />} />
             {/* Open to anyone: the emailed link's token decides what happens (FR-11, FR-12). */}
             <Route path="/set-password" element={<SetPassword />} />
             <Route

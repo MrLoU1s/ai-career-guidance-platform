@@ -93,7 +93,7 @@ export function ConsentGate({ children }) {
           <div aria-live="polite">
             <ErrorMessage>{error}</ErrorMessage>
           </div>
-          <ConsentStatement id="reconsent-statement" titleId="reconsent-title" title={RECONSENT_STATEMENT_TITLE} />
+          <ConsentStatement id="reconsent-statement" titleId="reconsent-title" title={RECONSENT_STATEMENT_TITLE} surface="page" />
           {/* the way to agree stays at the foot of the screen while the statement is read (Decision 131), so it is never a long scroll away */}
           <div className="sticky bottom-0 -mx-4 flex flex-col gap-3 border-t border-separator bg-grouped px-4 py-3 sm:-mx-8 sm:px-8">
           <div className="flex flex-col gap-2">

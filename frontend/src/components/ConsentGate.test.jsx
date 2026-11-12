@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
 import { CONSENT_CHECKBOX_LABEL, CONSENT_NEEDED, CONSENT_SECTIONS, partsOf } from '../consent.js'
+import { headingOf } from './ConsentStatement.jsx'
 import { reply, stubApi } from '../test/helpers.js'
 import { CONSENT_CHANGES, changesSince } from '../consentChanges.js'
 import { RECONSENT_TITLE } from './ConsentGate.jsx'
@@ -37,7 +38,7 @@ describe('the re-consent screen (Decision 90; v2 plan 6.3)', () => {
 
     expect(await screen.findByRole('heading', { name: RECONSENT_TITLE })).toBeInTheDocument()
     for (const section of CONSENT_SECTIONS) {
-      expect(screen.getByText(section.heading)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: headingOf(section) })).toBeInTheDocument()
     }
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Agree and continue' })).toBeEnabled()
@@ -53,16 +54,20 @@ describe('the re-consent screen (Decision 90; v2 plan 6.3)', () => {
 
   // Decision 131: the statement is the same words, dressed so that it is not one long block: a summary first, nine headings that open, and the
   // way to agree kept at the foot of the screen
-  it('opens on a summary and the first section, keeps the others closed, and opens every one on request', async () => {
+  it('opens on a summary and the nine headings, all closed, and opens one or every one on request', async () => {
     const user = userEvent.setup()
     open({ 'GET /api/account/consent': reply(200, { version: 8, agreed: false }) })
 
     expect(await screen.findByRole('heading', { level: 2, name: 'In short' })).toBeInTheDocument()
-    expect(screen.getByText(/not the statement/)).toBeInTheDocument()
-    const first = screen.getByRole('button', { name: CONSENT_SECTIONS[0].heading })
-    const second = screen.getByRole('button', { name: CONSENT_SECTIONS[1].heading })
-    expect(first).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText(/A summary to help you read/)).toBeInTheDocument()
+    const first = screen.getByRole('button', { name: headingOf(CONSENT_SECTIONS[0]) })
+    const second = screen.getByRole('button', { name: headingOf(CONSENT_SECTIONS[1]) })
+    // every heading starts closed, so that all nine lines can be read at once (Decision 140)
+    expect(first).toHaveAttribute('aria-expanded', 'false')
     expect(second).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText(partsOf(CONSENT_SECTIONS[0])[0].text)).not.toBeVisible()
+    await user.click(first)
+    expect(first).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText(partsOf(CONSENT_SECTIONS[0])[0].text)).toBeVisible()
     expect(screen.getByText(partsOf(CONSENT_SECTIONS[1])[0].text)).not.toBeVisible()
 

@@ -46,24 +46,34 @@ describe('create an account (FR-12 as Decision 134 changed it)', () => {
     expect(document.querySelector('input[type="password"]')).toBeNull()
     expect(screen.getAllByRole('checkbox')).toHaveLength(1)
     expect(screen.getByText(/and agree to my data being stored and used as it describes\./)).toBeInTheDocument()
-    // the button comes before the statement, which stands below the form
-    const button = screen.getByRole('button', { name: 'Send me a code' })
-    const statement = document.getElementById('consent-statement')
-    expect(button.compareDocumentPosition(statement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // the statement is not on this page: the button is the last thing in the form, and the link goes to a page of its own
+    expect(document.getElementById('consent-statement')).toBeNull()
     // with Google not offered there is no Google button
     await waitFor(() => expect(api.calls).toContain('GET /api/auth/providers'))
     expect(screen.queryByRole('link', { name: 'Continue with Google' })).not.toBeInTheDocument()
   })
 
-  it('shows the whole statement on the same page without signing in or pressing anything, and the link goes to it', async () => {
+  it('links to the full statement, a page of its own that anyone can read without signing in (Decision 140)', async () => {
     open()
+    const link = screen.getByRole('link', { name: 'the consent statement' })
+    expect(link).toHaveAttribute('href', '/consent')
+    // a new tab, so that what has been typed is still here when the student comes back
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
+  })
+
+  it('reads the whole statement on /consent without signing in: the four points, and every heading with its line', async () => {
+    open({}, '/consent')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Consent statement' })).toBeInTheDocument()
     const sheet = document.getElementById('consent-statement')
-    await userEvent.click(screen.getByRole('link', { name: 'the consent statement' }))
-    expect(document.getElementById('consent-title')).toHaveFocus()
+    for (const title of ['What we keep', 'What leaves Kenya', 'No training', 'You can leave']) {
+      expect(within(sheet).getByText(title)).toBeInTheDocument()
+    }
     for (const section of CONSENT_SECTIONS) {
-      expect(within(sheet).getByRole('button', { name: section.heading })).toBeInTheDocument()
+      expect(within(sheet).getByRole('button', { name: section.heading.replace(/\.$/, '') })).toBeInTheDocument()
       expect(within(sheet).getByText(section.summary)).toBeInTheDocument()
     }
+    expect(screen.getByRole('link', { name: 'Create an account' })).toHaveAttribute('href', '/create-account')
     // version 10 names Google, the codes and the title
     const text = CONSENT_SECTIONS.map((section) => section.text).join(' ')
     expect(text).toMatch(/If you sign in with Google, the email address and name Google gives/)

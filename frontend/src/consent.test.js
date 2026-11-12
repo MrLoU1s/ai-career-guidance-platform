@@ -14,10 +14,10 @@ const fullText = [CONSENT_INTRO, ...CONSENT_SECTIONS.map((section) => `${section
 // Decision 131: the summary above the statement is not the statement. Each of its points restates what the statement says, and a number it
 // gives is a number the statement gives, so the two cannot drift apart without this saying so.
 describe('the summary above the consent statement (Decision 131)', () => {
-  const summary = CONSENT_SUMMARY_POINTS.join(' ')
+  const summary = CONSENT_SUMMARY_POINTS.map((point) => point.text).join(' ')
 
   it('says it is a summary and not the statement', () => {
-    expect(CONSENT_SUMMARY_NOTE).toMatch(/not the statement/)
+    expect(CONSENT_SUMMARY_NOTE).toMatch(/summary/)
     expect(CONSENT_SUMMARY_NOTE).toMatch(/full statement/)
   })
 
