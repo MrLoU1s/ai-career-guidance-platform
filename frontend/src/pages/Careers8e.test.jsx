@@ -37,6 +37,7 @@ function open(entries, routes = {}, index = entries.length - 1) {
   api = stubApi({
     'GET /api/profile': reply(200, { declaredSkills: [], interests: [], courseHistory: { programme: null, courses: [] }, personalConstraints: [] }),
     'POST /api/recommendations/aspiration': reply(409, { status: 409, detail: 'No note.' }),
+    'POST /api/recommendations/directions': reply(409, { status: 409, detail: 'Nothing known yet.' }),
     'POST /api/recommendations': reply(200, { results: [career(1, 'Accountant'), career(2, 'Actuary')], marking: true, setAside: [{ careerId: 'C9', title: 'Pilot' }] }),
     ...routes,
   })

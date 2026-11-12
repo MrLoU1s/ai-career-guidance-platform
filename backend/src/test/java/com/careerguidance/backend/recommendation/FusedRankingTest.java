@@ -137,13 +137,16 @@ class FusedRankingTest {
 
     @Test
     void anExplanationWithANumberAScoreAFitLabelOrAPredictionIsRefused() {
-        for (String bad : List.of("You are a 90% match.", "This is a good fit for you.", "You have a strong chance.",
+        for (String bad : List.of("You are a 90% match.", "You have a strong chance.",
                 "You would likely be hired.", "It pays well.", "You need a grade B.", "Your score is high.", "Ranked first.",
                 "See https://example.com")) {
             assertThat(CareerExplanations.refusal(bad, "Build a project.")).as(bad).isNotNull();
         }
         assertThat(CareerExplanations.refusal("You enjoy taking things apart, and this work is about repairing machines.",
                 "You have not shown troubleshooting yet; a robotics club would build it.")).isNull();
+        // Decision 143: what suits the student may be said in words; only a number, a score or a prediction is refused
+        assertThat(CareerExplanations.refusal("This is a good fit for you, though the lab work would be a stretch.",
+                "Build a project.")).isNull();
         assertThat(CareerExplanations.parse("{\"why\": \"\", \"what_it_takes\": \"x\"}")).isNull();
         assertThat(CareerExplanations.parse("not json")).isNull();
     }

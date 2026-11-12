@@ -124,6 +124,7 @@ describe('a load that fails says why and has its own "Try again" (T-32)', () => 
       'POST /api/recommendations': [reply(500, { status: 500, detail: 'The ranking failed.' }), reply(200, { results: [] })],
       // a ranking that is made goes on to ask for the two lists after it
       'POST /api/recommendations/aspiration': reply(409, { status: 409, detail: 'No note.' }),
+      'POST /api/recommendations/directions': reply(409, { status: 409, detail: 'Nothing known yet.' }),
     })
     expect(await screen.findByText('The ranking failed.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Try again' }))

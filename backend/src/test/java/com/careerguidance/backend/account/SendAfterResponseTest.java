@@ -53,6 +53,16 @@ class SendAfterResponseTest {
             return new JavaMailSenderImpl() {
                 @Override
                 public void send(SimpleMailMessage... messages) {
+                    slow();
+                }
+
+                /** Decision 144: the account messages are multipart, so the relay is slow on this door too. */
+                @Override
+                public void send(jakarta.mail.internet.MimeMessage... messages) {
+                    slow();
+                }
+
+                private void slow() {
                     try {
                         Thread.sleep(RELAY_DELAY.toMillis());
                     }
