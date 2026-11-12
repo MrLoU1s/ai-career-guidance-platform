@@ -500,6 +500,10 @@ export const markCareer = (careerId, mark) =>
 // confirmed, on a tap. Kept by the server for the data it was written from, so a second tap is quick.
 export const explainCareer = (careerId) =>
   request(`/recommendations/${encodeURIComponent(careerId)}/explanation`, { method: 'POST', timeoutMs: ANSWER_TIMEOUT_MS })
+// Decision 142: "Directions beyond the catalogue", written by the model from everything the student confirmed and their list, kept by the
+// server for the data they were written from. 409 when nothing is known about the student yet.
+export const recommendDirections = () =>
+  request('/recommendations/directions', { method: 'POST', timeoutMs: ANSWER_TIMEOUT_MS })
 // The careers closest to the note the student kept about what they enjoy (Decision 73): the same view, or 409 if they kept none.
 export const recommendCloseToNote = () =>
   request('/recommendations/aspiration', { method: 'POST', read: true, timeoutMs: RECOMMEND_TIMEOUT_MS })

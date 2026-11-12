@@ -30,16 +30,25 @@ public record RecommendationView(List<Result> results, Result different, List<Se
      * sourced field); {@code routeNotes} is always present and empty when there are none; {@code mark} is
      * {@code "interested"} when the student marked the career so, and null otherwise. {@code knowledge}, {@code tools} and
      * {@code activities} are the career's distinctive knowledge areas, tools and technology and work activities from its O*NET
-     * occupation (Decision 98, D2), each the dataset's list, empty when it has none.
+     * occupation (Decision 98, D2), each the dataset's list, empty when it has none. {@code reasons} (Decision 142) names the kinds of
+     * work the career shares with what the student said they want, by the scorer's own rule, as labels and never numbers; empty under
+     * the sealed and fused methods and when the student has said nothing about the work they want.
      */
     public record Result(int rank, String careerId, String title, String industry, String description,
             List<String> requiredSkills, String entryRoutes, List<String> routeNotes, String mark, List<String> knowledge,
-            List<String> tools, List<String> activities) {
+            List<String> tools, List<String> activities, List<String> reasons) {
+
+        public Result(int rank, String careerId, String title, String industry, String description, List<String> requiredSkills,
+                String entryRoutes, List<String> routeNotes, String mark, List<String> knowledge, List<String> tools,
+                List<String> activities) {
+            this(rank, careerId, title, industry, description, requiredSkills, entryRoutes, routeNotes, mark, knowledge, tools,
+                    activities, List.of());
+        }
 
         public Result(int rank, String careerId, String title, String industry, String description, List<String> requiredSkills,
                 String entryRoutes, List<String> routeNotes, String mark) {
             this(rank, careerId, title, industry, description, requiredSkills, entryRoutes, routeNotes, mark, List.of(), List.of(),
-                    List.of());
+                    List.of(), List.of());
         }
 
         public Result(int rank, String careerId, String title, String industry, String description, List<String> requiredSkills,

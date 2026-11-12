@@ -42,7 +42,8 @@ public class InputScreen {
 
     /** The tools' names, which a web page may not spell as a call: an underscore becomes a space in web text. */
     static final List<String> TOOL_NAMES = List.of("search_knowledge_base", "search_web", "get_profile", "get_recommendations",
-            "get_career", "get_interest_result", "get_cv_coaching", "next_steps", "propose_profile_change", "raise_concern");
+            "get_career", "get_interest_result", "get_cv_coaching", "next_steps", "propose_profile_change", "raise_concern",
+            "draft_document");
 
     /**
      * What the screen found in one message.

@@ -47,8 +47,8 @@
     },
     {
       "id": "builds",
-      "label": "Building, fixing and maintaining things",
-      "sentence": "Construction, repairs, installing and servicing equipment.",
+      "label": "Building, fixing and maintaining physical things",
+      "sentence": "Construction, repairs, installing and servicing equipment, not software.",
       "onet": [
         "Work Activities 4.A.3.b.4",
         "Work Activities 4.A.3.b.5",

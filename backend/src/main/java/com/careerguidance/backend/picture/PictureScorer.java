@@ -21,9 +21,13 @@ import java.util.Set;
  * construction).
  *
  * <p><b>What the student brings</b> (programme, courses, skills and the facts read from their words) is a text match the caller makes,
- * put on 0 to 1. It only ranks within the work wanted (N-5): it is added with weight {@link #BRING_SHARE}, so it can reorder only careers
- * whose want scores are within that much of each other, and never puts a career well behind on the work wanted ahead of one well in
- * front. With no work entries the order is the text match's alone; with no text match, the work wanted's alone (N-1).
+ * put on 0 to 1. Since Decision 141 it counts beside the work wanted, not only between near-equals: the score is the want score at
+ * {@code 1 - BRING_WEIGHT} plus the text match at {@link #BRING_WEIGHT}, so a final-year computer science student with software skills
+ * is not ranked as a biologist because their interests list leans that way (Decision 102 N-5 superseded). With no work entries the order
+ * is the text match's alone; with no text match, the work wanted's alone (N-1).
+ *
+ * <p><b>One source, one voice per kind</b> (Decision 141): the entries the profile's interests list gives a kind are summed and then
+ * capped at one strong entry's weight, so a long list of one theme cannot outvote the programme and every other source.
  *
  * <p><b>Ties</b> (N-6) go to the career whose picture is closer to the student's in shape (the cosine of the two), then to the larger
  * values kind by kind in the kinds' order. The import refuses two identical pictures, so this order is total and no tie is ever broken
@@ -31,8 +35,11 @@ import java.util.Set;
  */
 public final class PictureScorer {
 
-    /** How much what the student brings can count beside the work they want: it decides only between near-equals (N-5). */
-    public static final double BRING_SHARE = 0.05;
+    /**
+     * The share of a career's score that what the student brings takes when they have said what work they want (Decision 141; it was
+     * 0.05 under Decision 102 N-5, a tie-breaker only). The rest is the work wanted.
+     */
+    public static final double BRING_WEIGHT = 0.35;
 
     private PictureScorer() {
     }
@@ -78,13 +85,26 @@ public final class PictureScorer {
     /** The student's weights, from their work entries. */
     public static Weights weights(List<StudentPicture.Entry> work, WorkKinds kinds) {
         double[] w = new double[kinds.size()];
+        double[] fromInterests = new double[kinds.size()];
         double wanted = 0;
         for (StudentPicture.Entry e : work) {
             int i = e.type() == StudentPicture.Type.WORK ? kinds.indexOf(e.kind()) : -1;
-            if (i >= 0) {
+            if (i < 0) {
+                continue;
+            }
+            if (e.source() == StudentPicture.Source.INTERESTS) {
+                fromInterests[i] += e.weight();
+            } else {
                 w[i] += e.weight();
                 wanted += Math.max(e.weight(), 0);
             }
+        }
+        // Decision 141: the interests list speaks once per kind, at most one strong entry's worth either way
+        double cap = StudentPicture.Source.INTERESTS.weight();
+        for (int i = 0; i < w.length; i++) {
+            double capped = Math.max(-cap, Math.min(cap, fromInterests[i]));
+            w[i] += capped;
+            wanted += Math.max(capped, 0);
         }
         return new Weights(w, wanted);
     }
@@ -127,7 +147,7 @@ public final class PictureScorer {
             double want = want(weights, career.getValue());
             Double raw = bring.get(career.getKey());
             double b = raw == null || high <= low ? 0 : (raw - low) / (high - low);
-            double score = anyWant ? want + BRING_SHARE * b : b;
+            double score = anyWant ? (1 - BRING_WEIGHT) * want + BRING_WEIGHT * b : b;
             scored.add(new Scored(career.getKey(), want, b, score));
         }
         scored.sort(order(weights.net(), pictures));

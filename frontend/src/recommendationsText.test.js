@@ -22,11 +22,11 @@ describe('the words the Recommendations screen adds (FR-04 Not output)', () => {
     expect(text.heading(5)).toBe('Top five careers in rank order')
     // Figure 4.12's subtitle ("Ranked from your skills, interests and course history. Route preferences add notes, never reorder.")
     // stopped being true with Decision 94: a recorded deviation from the figure (Decision 57), not a change made toward it.
-    // Decision 102 (R-4, N-5): the list is scored from the work the student wants, with what they bring deciding between close ones.
+    // Decision 141: the list is scored from the work the student wants and from what they bring, which counts beside it.
     expect(text.SUBTITLE).toBe(
-      'Ranked from the work you said you want (your interest check, your profile, what you kept and the careers you marked), with ' +
-        'what you already bring deciding between close ones. Careers you set aside are left out. The ways in you would take and the limits ' +
-        'you kept add notes.',
+      'Ranked from the work you said you want (your interest check, your profile, what you kept and the careers you marked) and from ' +
+        'what you already bring (your programme, courses and skills), which counts beside it. Careers you set aside are left out. The ways ' +
+        'in you would take and the limits you kept add notes.',
     )
   })
 

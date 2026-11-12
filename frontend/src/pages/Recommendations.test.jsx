@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
@@ -22,6 +22,7 @@ import {
   PRACTISE_AN_INTERVIEW,
   REVIEW_MY_CV,
   DIFFERENT_HEADING,
+  DIRECTIONS_HEADING,
   INTERESTED,
   NOT_FOR_ME,
   SET_ASIDE_HEADING,
@@ -79,6 +80,8 @@ function open(routes, { path = '/careers', strict = false } = {}) {
     'GET /api/profile': reply(200, { declaredSkills: [], interests: [], courseHistory: { programme: null, courses: [] }, personalConstraints: [] }),
     // a student who has kept no note about what they enjoy (Decision 73), unless a test says otherwise
     'POST /api/recommendations/aspiration': reply(409, { status: 409, detail: NO_NOTE }),
+    // Decision 142: a student about whom nothing is known yet has no directions beyond the catalogue, unless a test says otherwise
+    'POST /api/recommendations/directions': reply(409, { status: 409, detail: INSUFFICIENT }),
     ...routes,
   })
   const tree = (
@@ -98,7 +101,12 @@ function LocationState() {
 }
 
 // The two rankings are POSTs because the first stores its result; neither changes anything the student keeps.
-const READS = ['POST /api/recommendations', 'POST /api/recommendations/aspiration', 'POST /api/recommendations/interests']
+const READS = [
+  'POST /api/recommendations',
+  'POST /api/recommendations/aspiration',
+  'POST /api/recommendations/interests',
+  'POST /api/recommendations/directions',
+]
 // The careers' own headings: the third list's heading (Decision 83) is a heading of its own, with or without careers under it.
 const careerHeadings = () => screen.getAllByRole('heading', { level: 2 }).filter((h) => h.textContent !== LIST_HEADING)
 const ranked = (results = FIVE) => ({ 'POST /api/recommendations': reply(200, { results }) })
@@ -845,5 +853,42 @@ describe('Recommendations, version 2 (Decision 94)', () => {
     expect(within(screen.getByRole('list', { name: DIFFERENT_HEADING })).getByText('Chef')).toBeInTheDocument()
     expect(screen.getByRole('list', { name: SET_ASIDE_HEADING })).toHaveTextContent('Surgeon')
     expect(document.body.textContent).not.toMatch(/score|percent|%|\bfit\b|match|suits you best|ideal/i)
+  })
+})
+
+// Decision 142: directions beyond the catalogue, written by the model, shown under the list with the server's own notice.
+describe('"Directions beyond our catalogue" (Decision 142)', () => {
+  const DIRECTION = {
+    title: 'Conservation technologist',
+    why: 'You build software and you care about wildlife; this joins the two.',
+    howPeopleEnter: 'People usually come from computing with projects on ecological data.',
+    nearest: [{ careerId: 'C001', title: 'Software Engineer' }],
+  }
+  const NOTICE = 'Written by the language model from everything you have told the platform.'
+
+  it('shows each direction with its reasons, how people enter, the nearest catalogue careers and the notice', async () => {
+    open({ ...ranked(), 'POST /api/recommendations/directions': reply(200, { directions: [DIRECTION], notice: NOTICE }) })
+
+    expect(await screen.findByRole('heading', { level: 2, name: DIRECTIONS_HEADING })).toBeInTheDocument()
+    const list = screen.getByRole('list', { name: DIRECTIONS_HEADING })
+    expect(within(list).getByRole('heading', { level: 3, name: 'Conservation technologist' })).toBeInTheDocument()
+    expect(within(list).getByText(DIRECTION.why)).toBeInTheDocument()
+    expect(within(list).getByText(DIRECTION.howPeopleEnter)).toBeInTheDocument()
+    expect(within(list).getByText('Software Engineer')).toBeInTheDocument()
+    expect(within(list).getByRole('link', { name: ASK_IN_CHAT })).toBeInTheDocument()
+    expect(screen.getByText(NOTICE)).toBeInTheDocument()
+    expect(api.count('POST /api/recommendations/directions')).toBe(1)
+  })
+
+  it('shows no section when nothing is known about the student yet, and Try again when the writing failed', async () => {
+    open(ranked())
+    await screen.findByRole('heading', { level: 1, name: 'Top five careers in rank order' })
+    await waitFor(() => expect(api.count('POST /api/recommendations/directions')).toBe(1))
+    expect(screen.queryByRole('heading', { level: 2, name: DIRECTIONS_HEADING })).not.toBeInTheDocument()
+    cleanup()
+
+    open({ ...ranked(), 'POST /api/recommendations/directions': reply(503, { status: 503, detail: UNAVAILABLE }) })
+    expect(await screen.findByRole('heading', { level: 2, name: DIRECTIONS_HEADING })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Try again/ })).toBeInTheDocument()
   })
 })

@@ -3,6 +3,11 @@ import { useState } from 'react'
 import {
   CARD_ACTIVITIES,
   CARD_COMPARISON,
+  CARD_DIRECTIONS,
+  CARD_DRAFT_COPIED,
+  CARD_DRAFT_COPY,
+  CARD_DRAFT_EDIT,
+  CARD_NEAREST,
   CARD_FIELDS,
   CARD_KNOWLEDGE,
   CARD_TOOLS,
@@ -32,6 +37,7 @@ import { Link } from 'react-router'
 import { Button, LabelChip } from './controls.jsx'
 import { EntrySummary } from './EntrySummary.jsx'
 import { KIND_OPTIONS, STATUS_BUTTON, STATUS_LABELS } from '../recordText.js'
+import { reasonsLine } from '../recommendationsText.js'
 
 // Cards under an answer (item A3): data the server built from its own records, drawn in the contract's tokens (design-system.md §8.2,
 // item 4: the measure's full width, a grouped surface, no edge or shadow) and
@@ -151,8 +157,9 @@ function CareerBody({ career }) {
 
 const cardFrame = 'flex flex-col gap-4 rounded-card bg-grouped p-4 text-body'
 
-function RecommendationsCard({ items }) {
+function RecommendationsCard({ items, directions, directionsNotice }) {
   const careers = Array.isArray(items) ? items : []
+  const beyond = Array.isArray(directions) ? directions : []
   return (
     <section aria-label={CARD_RECOMMENDED} className={cardFrame}>
       <h3 className={heading}>{CARD_RECOMMENDED}</h3>
@@ -167,6 +174,10 @@ function RecommendationsCard({ items }) {
                 <span className="flex min-w-0 grow flex-col">
                   <span className="font-semibold">{career.title}</span>
                   <span className="text-subhead text-text-secondary">{career.industry}</span>
+                  {/* Decision 142: the kinds of work it shares with what the student wants; labels, never a number */}
+                  {list(career.reasons).length > 0 && (
+                    <span className="text-subhead text-text-secondary">{reasonsLine(list(career.reasons))}</span>
+                  )}
                 </span>
               </summary>
               <div className="flex flex-col gap-4 px-4 pb-4 pt-2">
@@ -179,6 +190,74 @@ function RecommendationsCard({ items }) {
           </li>
         ))}
       </ol>
+      {/* Decision 142: directions beyond the catalogue, the model's general knowledge, labelled by the notice the server sends */}
+      {beyond.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h4 className={heading}>{CARD_DIRECTIONS}</h4>
+          <ul className="flex flex-col gap-2">
+            {beyond.map((direction) => (
+              <li key={direction.title} className="flex flex-col gap-1 rounded-control bg-page px-4 py-3">
+                <span className="font-semibold">{direction.title}</span>
+                <span>{direction.why}</span>
+                {list((direction.nearest ?? []).map((n) => n?.title)).length > 0 && (
+                  <span className="text-subhead text-text-secondary">
+                    {CARD_NEAREST}: {list((direction.nearest ?? []).map((n) => n?.title)).join(', ')}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {directionsNotice && <p className="text-subhead text-text-secondary">{directionsNotice}</p>}
+        </div>
+      )}
+    </section>
+  )
+}
+
+/**
+ * Decision 143(d): a draft the assistant wrote from the student's record, in a box the student edits, then copies. The edit stays on
+ * the screen only (the message keeps the draft as it was written); nothing is sent by the platform.
+ */
+function DraftCard({ card }) {
+  const [text, setText] = useState(typeof card.text === 'string' ? card.text : '')
+  const [copied, setCopied] = useState(false)
+  const id = `draft-${card.title ?? card.kind}`
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      const box = document.getElementById(id)
+      box?.focus()
+      box?.select()
+    }
+  }
+
+  const rows = Math.min(24, Math.max(6, text.split('\n').length + 1))
+  return (
+    <section aria-label={card.title ?? card.label} className={cardFrame}>
+      <div className="flex flex-col">
+        <h3 className={heading}>{card.label}</h3>
+        {card.title && <p className="text-headline font-semibold">{card.title}</p>}
+      </div>
+      <label htmlFor={id} className="text-subhead text-text-secondary">
+        {CARD_DRAFT_EDIT}
+      </label>
+      <textarea
+        id={id}
+        value={text}
+        rows={rows}
+        onChange={(event) => setText(event.target.value)}
+        className="w-full rounded-control border border-separator bg-page px-4 py-3 text-body text-text focus:outline-2 focus:outline-action"
+      />
+      <div className="flex flex-wrap items-center gap-3">
+        <Button kind="secondary-on-grouped" onClick={copy}>
+          {copied ? CARD_DRAFT_COPIED : CARD_DRAFT_COPY}
+        </Button>
+      </div>
+      {card.notice && <p className="text-subhead text-text-secondary">{card.notice}</p>}
     </section>
   )
 }
@@ -317,7 +396,9 @@ export function Cards({ cards = [], onConfirm }) {
   return cards.map((card, index) => {
     switch (card?.type) {
       case 'RECOMMENDATIONS':
-        return <RecommendationsCard key={index} items={card.items} />
+        return <RecommendationsCard key={index} items={card.items} directions={card.directions} directionsNotice={card.directionsNotice} />
+      case 'DRAFT':
+        return <DraftCard key={index} card={card} />
       case 'CAREER_FACTS':
         return <FactsCard key={index} card={card} />
       case 'COMPARISON':

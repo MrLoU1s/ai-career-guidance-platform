@@ -5,11 +5,11 @@
 // percentage or a fit: a test holds that, since FR-04 forbids showing one. Decision 94 option 6 allows the explanation's two headings.
 
 export const SUBTITLE =
-  'Ranked from the work you said you want (your interest check, your profile, what you kept and the careers you marked), with what ' +
-  'you already bring deciding between close ones. Careers you set aside are left out. The ways in you would take and the limits you kept add notes.'
+  'Ranked from the work you said you want (your interest check, your profile, what you kept and the careers you marked) and from what ' +
+  'you already bring (your programme, courses and skills), which counts beside it. Careers you set aside are left out. The ways in you would take and the limits you kept add notes.'
 
 // T-15 (Sprint 8C.4, layer 6): what the screen says at its head; the subtitle above stays whole behind "How this works"
-export const SUBTITLE_SHORT = 'Ranked from the work you said you want, with what you already bring deciding between close ones.'
+export const SUBTITLE_SHORT = 'Ranked from the work you said you want and what you already bring.'
 
 /** "Top five careers in rank order" as drawn; a different number, if fewer careers are active, is written as a numeral. */
 export function heading(count) {
@@ -73,3 +73,14 @@ export const EXPLAIN_SOURCE =
 export const MORE_LISTS = 'More careers'
 export const MORE_LINKED = 'Linked to your interests'
 export const MORE_CLOSE = 'Close to what you wrote'
+
+// Decision 142: the kinds of work a career shares with what the student wants, on the card; and the directions beyond the catalogue.
+export const reasonsLine = (kinds) => `Shares with the work you want: ${kinds.join(' and ')}.`
+export const DIRECTIONS_HEADING = 'Directions beyond our catalogue'
+export const DIRECTIONS_SUBTITLE =
+  'Careers and fields our catalogue does not list, suggested from your programme, skills and what you said you enjoy.'
+export const DIRECTIONS_LOADING = 'Thinking about directions our catalogue does not list…'
+export const DIRECTIONS_ENTER = 'How people enter'
+export const DIRECTIONS_NEAREST = 'Closest in our catalogue'
+export const directionQuestion = (title) =>
+  `I was suggested ${title} as a direction beyond the catalogue. What would it take to get into it from where I am?`

@@ -24,6 +24,8 @@ public record Card(String type, Map<String, Object> data) {
     public static final String LAST_CV_REVIEW = "LAST_CV_REVIEW";
     /** A change to the profile the assistant offers; nothing is saved until the student presses the button (item A1e). */
     public static final String CONFIRM = "CONFIRM";
+    /** A draft the student edits and copies (Decision 143(d)): a cover letter, an application email or a follow-up email. */
+    public static final String DRAFT = "DRAFT";
 
     /** The form stored in {@code messages.meta}: the type, then the card's fields. */
     Map<String, Object> toMap() {

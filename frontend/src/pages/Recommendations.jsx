@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, ChevronUp, Heart, ListChecks, UserRoundPen } from 'lucide-react'
 import { Link } from 'react-router'
 
-import { explainCareer, markCareer, recommend, recommendCloseToNote, recommendLinkedToInterests } from '../api.js'
+import { explainCareer, markCareer, recommend, recommendCloseToNote, recommendDirections, recommendLinkedToInterests } from '../api.js'
 import { CLOSE_HEADING, CLOSE_LOADING, CLOSE_NONE, CLOSE_SUBTITLE } from '../aspiration.js'
 import { INTERESTS, WORK_I_WANT } from '../routes.js'
 import { ErrorMessage, Notice, TextLink, noteClass } from '../components/ui.jsx'
@@ -53,8 +53,15 @@ import {
   SUBTITLE_SHORT,
   TAKE_HEADING,
   WHY_HEADING,
+  DIRECTIONS_ENTER,
+  DIRECTIONS_HEADING,
+  DIRECTIONS_LOADING,
+  DIRECTIONS_NEAREST,
+  DIRECTIONS_SUBTITLE,
   chatQuestion,
+  directionQuestion,
   heading,
+  reasonsLine,
   setAsideNow,
 } from '../recommendationsText.js'
 import { TRY_AGAIN } from '../chat/copy.js'
@@ -92,6 +99,21 @@ export function Recommendations() {
   const [close, setClose] = useState({ state: 'idle', results: [], error: null })
   // Decision 83: careers linked to the student's interest check result. 'none' is a student who has not taken the check.
   const [linked, setLinked] = useState({ state: 'idle', results: [], takenAt: null, ordered: false, error: null })
+  // Decision 142: directions beyond the catalogue, written by the model once the main list is shown. 'none' is nothing known yet.
+  const [directions, setDirections] = useState({ state: 'idle', items: [], notice: null, error: null })
+
+  function loadDirections() {
+    setDirections({ state: 'loading', items: [], notice: null, error: null })
+    return recommendDirections()
+      .then((body) => setDirections({ state: 'ready', items: body.directions ?? [], notice: body.notice ?? null, error: null }))
+      .catch((failure) =>
+        setDirections(
+          failure?.status === 409
+            ? { state: 'none', items: [], notice: null, error: null }
+            : { state: 'failed', items: [], notice: null, error: describe(failure) },
+        ),
+      )
+  }
 
   // One request for one visit. React's development mode runs an effect twice on mount, which would rank and store
   // twice; the ref keeps the first request, and its answer reaches the same screen. An answer that arrives after the
@@ -149,6 +171,7 @@ export function Recommendations() {
         setSetAside(body.setAside ?? [])
         loadLinked()
         loadClose()
+        loadDirections()
       })
       .catch((failure) =>
         setView({
@@ -346,6 +369,57 @@ export function Recommendations() {
               onToggle={toggle} explainable marking={view.marking} mark={marks[different.careerId] ?? null} onMark={mark}
               saving={saving} />
           </ol>
+        </section>
+      )}
+
+      {/* Decision 142: directions beyond the catalogue, the model's general knowledge beside the platform's checked list, labelled. */}
+      {view.state === 'ready' && directions.state !== 'none' && directions.state !== 'idle' && (
+        <section aria-labelledby="directions-heading" className="flex flex-col gap-4">
+          <div className="flex max-w-content flex-col gap-2">
+            <h2 id="directions-heading" className="text-title-2">
+              {DIRECTIONS_HEADING}
+            </h2>
+            <p className="text-text-secondary">{DIRECTIONS_SUBTITLE}</p>
+          </div>
+          {directions.state === 'loading' && (
+            <p role="status" className="flex items-center gap-2 text-text-secondary">
+              <Spinner />
+              {DIRECTIONS_LOADING}
+            </p>
+          )}
+          {directions.state === 'failed' && (
+            <LoadFailed what="These directions" onRetry={loadDirections}>
+              {directions.error}
+            </LoadFailed>
+          )}
+          {directions.state === 'ready' && (
+            <>
+              <ol aria-label={DIRECTIONS_HEADING} className="flex flex-col gap-4">
+                {directions.items.map((direction) => (
+                  <li key={direction.title} className="flex flex-col gap-3 rounded-card bg-grouped px-4 py-4">
+                    <h3 className="text-headline">{direction.title}</h3>
+                    <p>{direction.why}</p>
+                    {direction.howPeopleEnter && (
+                      <div className="flex flex-col gap-1">
+                        <p className="text-subhead font-semibold text-text-secondary">{DIRECTIONS_ENTER}</p>
+                        <p>{direction.howPeopleEnter}</p>
+                      </div>
+                    )}
+                    {direction.nearest?.length > 0 && (
+                      <div className="flex flex-col gap-2">
+                        <p className="text-subhead font-semibold text-text-secondary">{DIRECTIONS_NEAREST}</p>
+                        <SkillChips skills={direction.nearest.map((career) => career.title)} label={DIRECTIONS_NEAREST} />
+                      </div>
+                    )}
+                    <TextLink to="/assistant" state={{ draft: directionQuestion(direction.title) }}>
+                      {ASK_IN_CHAT}
+                    </TextLink>
+                  </li>
+                ))}
+              </ol>
+              {directions.notice && <p className="text-subhead text-text-secondary">{directions.notice}</p>}
+            </>
+          )}
         </section>
       )}
 
@@ -600,6 +674,8 @@ function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onT
 
       {/* Decision 83(g)(5): the reason a career is on the interest list, built by rule; visible whether the card is open or not. */}
       {career.reason && <p className="px-4 pb-3 text-text-secondary">{career.reason}</p>}
+      {/* Decision 142: the kinds of work the career shares with what the student wants, by the scorer's rule; labels, never numbers. */}
+      {!career.reason && career.reasons?.length > 0 && <p className="px-4 pb-3 text-text-secondary">{reasonsLine(career.reasons)}</p>}
 
       {isOpen && (
         <div id={detailsId} role="region" aria-labelledby={toggleId} className="flex flex-col gap-4 px-4 pb-4">

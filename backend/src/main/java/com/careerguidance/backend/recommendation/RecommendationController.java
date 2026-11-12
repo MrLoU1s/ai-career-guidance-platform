@@ -26,10 +26,25 @@ public class RecommendationController {
 
     private final RecommendationService recommendations;
     private final CareerExplanations explanations;
+    private final CareerDirections directions;
 
-    public RecommendationController(RecommendationService recommendations, CareerExplanations explanations) {
+    public RecommendationController(RecommendationService recommendations, CareerExplanations explanations,
+            CareerDirections directions) {
         this.recommendations = recommendations;
         this.explanations = explanations;
+        this.directions = directions;
+    }
+
+    /**
+     * Decision 142: "Directions beyond the catalogue" for the caller, written by the model from everything they confirmed and the
+     * platform's own list, labelled as the model's general knowledge. Kept for the data it was written from, so a second visit costs
+     * nothing. {@code 409} when nothing is known about the student yet, {@code 503} when no usable text could be written. The list the
+     * directions are written beside is the caller's latest stored one, read here so no client can send another student's.
+     */
+    @PostMapping("/directions")
+    public CareerDirections.Directions directions(@AuthenticationPrincipal Jwt token) {
+        long userId = Long.valueOf(token.getSubject());
+        return directions.directions(userId, recommendations.lastListedTitles(userId));
     }
 
     /** What a card's mark is set to: {@code interested}, {@code not-for-me}, or null to clear it. */

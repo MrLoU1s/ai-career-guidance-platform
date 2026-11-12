@@ -26,7 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Item 6B.8's rules that must always hold (Decision 102, R-9), on the scorer alone and on the real career pictures: an entry against a
  * kind of work never lifts a career; every active career can be reached by some picture; the same picture gives the same order; what
- * the student brings only decides between near-equals (N-5); no tie is broken by an identifier (N-6); the reasons name only kinds the
+ * the student brings counts beside the work wanted (Decision 141); no tie is broken by an identifier (N-6); the reasons name only kinds the
  * student wants.
  */
 class PictureScorerTest {
@@ -156,25 +156,42 @@ class PictureScorerTest {
     }
 
     @Test
-    void whatTheStudentBringsDecidesOnlyBetweenNearEqualsAndAloneWhenNothingIsWanted() {
+    void whatTheStudentBringsCountsBesideTheWorkWantedAndAloneWhenNothingIsWanted() {
         double[] w = new double[KINDS.size()];
         int caring = KINDS.indexOf("caring");
         w[caring] = 1;
         double[] far = new double[KINDS.size()];
         double[] near = new double[KINDS.size()];
-        double[] tied = new double[KINDS.size()];
+        double[] distant = new double[KINDS.size()];
         far[caring] = 0.95;
         near[caring] = 0.80;
-        tied[caring] = 0.94;
-        Map<String, double[]> pictures = new LinkedHashMap<>(Map.of("FAR", far, "NEAR", near, "TIED", tied));
-        // everything the student brings points at NEAR and TIED, nothing at FAR
-        Map<String, Double> bring = Map.of("FAR", 0.0, "NEAR", 1.0, "TIED", 1.0);
+        distant[caring] = 0.40;
+        Map<String, double[]> pictures = new LinkedHashMap<>(Map.of("FAR", far, "NEAR", near, "DISTANT", distant));
+        // everything the student brings points at NEAR and DISTANT, nothing at FAR
+        Map<String, Double> bring = Map.of("FAR", 0.0, "NEAR", 1.0, "DISTANT", 1.0);
         List<String> order = ids(PictureScorer.rank(PictureScorer.Weights.of(w), pictures, bring, Set.of()));
-        // TIED passes FAR (0.01 behind on the work wanted); NEAR, 0.15 behind, never does
-        assertThat(order).containsExactly("TIED", "FAR", "NEAR");
+        // Decision 141: NEAR (0.15 behind on the work wanted, but everything the student brings) passes FAR; DISTANT, 0.55 behind,
+        // does not: what the student brings weighs 0.35 of the score, the work wanted 0.65
+        assertThat(order).containsExactly("NEAR", "FAR", "DISTANT");
         // with nothing wanted, the text match is the order
         assertThat(ids(PictureScorer.rank(PictureScorer.Weights.of(new double[KINDS.size()]), pictures, bring, Set.of())).subList(2, 3))
                 .containsExactly("FAR");
+    }
+
+    @Test
+    void theInterestsListSpeaksOncePerKindWhateverItsLength() {
+        // seven interest entries about nature against one programme entry about computers (Decision 141)
+        List<Entry> entries = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            entries.add(new Entry(0, Type.WORK, "nature", Direction.FOR, Strength.STRONG, null, "wildlife", Source.INTERESTS, null,
+                    "interests-" + i, null));
+        }
+        entries.add(new Entry(0, Type.WORK, "computers", Direction.FOR, Strength.STRONG, null, "computer science", Source.PROGRAMME,
+                null, "programme", null));
+        PictureScorer.Weights w = PictureScorer.weights(entries, KINDS);
+        assertThat(w.net()[KINDS.indexOf("nature")]).isEqualTo(1.0);
+        assertThat(w.net()[KINDS.indexOf("computers")]).isEqualTo(Source.PROGRAMME.weight());
+        assertThat(w.wanted()).isEqualTo(1.0 + Source.PROGRAMME.weight());
     }
 
     @Test

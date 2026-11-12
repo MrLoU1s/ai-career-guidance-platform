@@ -198,7 +198,7 @@ class InterestFacetsIntegrationTest {
         model.reply = LABEL_SECOND;
         labels.label(amaraId);
 
-        assertThat(student.blockFor(amaraId)).contains("Interest check leans towards: investigating")
+        assertThat(student.blockFor(amaraId)).contains("The work they want most, from the interest check and what they kept: ")
                 .contains("Prefers working out why systems fail to organising people");
 
         String list = mvc.perform(post("/api/recommendations/interests").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))

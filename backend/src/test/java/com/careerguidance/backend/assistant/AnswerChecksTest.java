@@ -48,11 +48,13 @@ class AnswerChecksTest {
     }
 
     @Test
-    void aSentenceThatScoresTheStudentOrGivesAFitLabelIsRemoved() {
+    void aSentenceThatScoresTheStudentWithANumberIsRemovedAndReasoningInWordsStays() {
+        // Decision 143: words about what suits the student stay; a number for it goes
         AnswerChecks.Checked checked = check("Nursing needs patience [1]. You are a strong fit for nursing. It is a 90% match for you.");
 
-        assertThat(checked.text()).isEqualTo("Nursing needs patience [1].");
-        assertThat(checked.removed()).containsEntry("fit_labels", 2);
+        assertThat(checked.text()).isEqualTo("Nursing needs patience [1]. You are a strong fit for nursing.");
+        assertThat(checked.removed()).containsEntry("fit_labels", 1);
+        assertThat(check("Your fit score is 8 out of 10 for teaching.").removed()).containsEntry("fit_labels", 1);
     }
 
     @Test
@@ -101,7 +103,7 @@ class AnswerChecksTest {
 
     @Test
     void aListItemWhoseOnlySentenceGoesLeavesNoBulletAndTheOthersKeepTheirs() {
-        AnswerChecks.Checked checked = check("Options:\n- You are a perfect match for law.\n- Read the Advocates Act [1].");
+        AnswerChecks.Checked checked = check("Options:\n- You are a 95% match for law.\n- Read the Advocates Act [1].");
 
         assertThat(checked.text()).isEqualTo("Options:\n- Read the Advocates Act [1].");
     }

@@ -91,10 +91,22 @@ public class AssistantToolbox {
     static final String GET_RECORD = "get_record";
     static final String PROPOSE_RECORD_ENTRY = "propose_record_entry";
     static final String PROPOSE_PROJECT_STATUS = "propose_project_status";
+    /** Decision 143(d): a cover letter, an application email or a follow-up email drafted from the record, shown as an editable card. */
+    static final String DRAFT_DOCUMENT = "draft_document";
+
+    /** The kinds of document {@code draft_document} writes, each with the label the card shows. */
+    static final Map<String, String> DRAFT_KINDS = Map.of("cover_letter", "Cover letter", "application_email", "Application email",
+            "follow_up_email", "Follow-up email");
+
+    /** Shown under every draft (Decision 143(d)): it was drafted from the student's own record and must be checked before it is sent. */
+    static final String DRAFT_NOTICE = "Drafted from your record and what you told the assistant. Read every line, change what is not "
+            + "right, and add what only you know before you send it. The platform sends nothing for you.";
+
+    static final int DRAFT_MAX_CHARS = 4000;
 
     /** The tools whose only effect is a button or a card under the answer: text written beside them is the answer itself. */
     static final java.util.Set<String> ADDS_A_CARD = java.util.Set.of(OPEN, REMEMBER, PROPOSE_PROFILE_CHANGE, PROPOSE_FACETS,
-            PROPOSE_RECORD_ENTRY, PROPOSE_PROJECT_STATUS);
+            PROPOSE_RECORD_ENTRY, PROPOSE_PROJECT_STATUS, DRAFT_DOCUMENT);
 
     /** The most facets one {@code propose_facets} offers. */
     static final int FACETS_OFFERED = 4;
@@ -193,6 +205,24 @@ public class AssistantToolbox {
     private RecordEntries record;
 
     /** The student's record (FR-13 rule 15), which {@code get_record} reads and the two record tools offer changes to as cards. */
+    private com.careerguidance.backend.picture.StudentPicture picture;
+    private com.careerguidance.backend.picture.CareerPictures careerPictures;
+    private com.careerguidance.backend.recommendation.CareerDirections directions;
+
+    /** The student's picture (Decision 141(b)): the interest tool says it in its own kinds of work. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setPicture(com.careerguidance.backend.picture.StudentPicture picture,
+            com.careerguidance.backend.picture.CareerPictures careerPictures) {
+        this.picture = picture;
+        this.careerPictures = careerPictures;
+    }
+
+    /** The directions beyond the catalogue (Decision 142), which the recommendations tool shows when they are written. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setDirections(com.careerguidance.backend.recommendation.CareerDirections directions) {
+        this.directions = directions;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setRecord(RecordEntries record) {
         this.record = record;
@@ -240,8 +270,11 @@ public class AssistantToolbox {
                 List.of("query")));
         tools.add(function(GET_PROFILE, "Read the student's own profile: programme, courses, skills, interests, route preferences "
                 + "and the note about what they enjoy.", Map.of(), List.of()));
-        tools.add(function(GET_RECOMMENDATIONS, "Rank careers for the student from their profile (the platform's own ranking) and "
-                + "show them the list. Returns the careers in order, with no score.", Map.of(), List.of()));
+        tools.add(function(GET_RECOMMENDATIONS, "Rank careers for the student from everything they confirmed (the platform's own "
+                + "ranking) and show them the list. Returns the careers in order with the kinds of work each shares with what the "
+                + "student wants, what would improve the list, a different direction, the careers they set aside, and directions beyond "
+                + "the platform's catalogue written from the same data. No score. Read it as an adviser reads a test result.",
+                Map.of(), List.of()));
         tools.add(function(GET_CAREER, "Read one career's profile from the platform's careers dataset: what the work is, skills, "
                 + "entry routes and related fields of study, as numbered passages to cite. Also shows the student its facts. Call it "
                 + "once for each career when comparing two.",
@@ -314,6 +347,15 @@ public class AssistantToolbox {
                 Map.of("entry", Map.of("type", "integer", "description", "The project's number from get_record."),
                         "status", enumerated("The new status.", List.of("suggested", "started", "built"))),
                 List.of("entry", "status")));
+        tools.add(function(DRAFT_DOCUMENT, "Show the student a draft they can edit and copy: a cover letter, an application email or a "
+                + "follow-up email after an interview or an application. Write it from their record (get_record), their profile and what "
+                + "they told you in this conversation, in their voice, with no fact, figure or result they did not give; leave a short "
+                + "placeholder in square brackets where only they know the detail (a name, a date). Use it when they ask for one, or "
+                + "when it is the natural next step after a job description has been discussed. Nothing is sent by the platform.",
+                Map.of("kind", enumerated("What the draft is.", List.copyOf(new java.util.TreeSet<>(DRAFT_KINDS.keySet()))),
+                        "title", string("A short title for the draft, such as the role and the employer."),
+                        "text", string("The whole draft, plain text, with blank lines between paragraphs.")),
+                List.of("kind", "title", "text")));
         tools.add(function(RAISE_CONCERN, "Show the student the platform's support message, with where to get help, when they say "
                 + "something suggesting they may be in danger or thinking of harming themselves or someone else. Not for ordinary "
                 + "stress about careers.",
@@ -410,6 +452,7 @@ public class AssistantToolbox {
                 listener.status(TurnListener.Step.READING_PROFILE);
                 yield readRecord(session);
             }
+            case DRAFT_DOCUMENT -> draftDocument(session, arguments);
             case PROPOSE_RECORD_ENTRY -> proposeRecordEntry(session, arguments);
             case PROPOSE_PROJECT_STATUS -> proposeProjectStatus(session, arguments);
             default -> "There is no tool called " + InputScreen.neutralise(call.name()) + ".";
@@ -553,8 +596,13 @@ public class AssistantToolbox {
             RecommendationView view = recommendations.recommend(session.userId);
             List<Map<String, Object>> items = new ArrayList<>();
             List<String> ids = new ArrayList<>();
-            StringBuilder text = new StringBuilder("The platform's ranking of careers from the student's profile, best first, is "
-                    + "shown to them as a list. Never call the order a score or a fit.\n");
+            List<String> titles = new ArrayList<>();
+            // Decision 143(c): the tool shows its working, so the model can weigh the list instead of relaying it
+            StringBuilder text = new StringBuilder("The platform's ranking of its own catalogue for this student, best first, is "
+                    + "shown to them as a list. It is built by rule from the kinds of work they said they want (their interest check, "
+                    + "kept lines and notes) and what they bring (programme, courses, skills). It is a starting point, not a verdict: "
+                    + "weigh it against everything the student has said, say plainly where it over-reads or under-reads them, and add "
+                    + "directions of your own where they fit better. Never call the order a score.\n");
             for (RecommendationView.Result result : view.results()) {
                 Map<String, Object> item = new LinkedHashMap<>();
                 item.put("rank", result.rank());
@@ -565,23 +613,118 @@ public class AssistantToolbox {
                 item.put("requiredSkills", result.requiredSkills());
                 item.put("entryRoutes", result.entryRoutes());
                 item.put("routeNotes", result.routeNotes());
+                item.put("reasons", result.reasons());
                 items.add(item);
                 ids.add(result.careerId());
+                titles.add(result.title());
                 text.append("\n").append(result.rank()).append(". ").append(result.title()).append(" (").append(result.careerId())
                         .append("), ").append(result.industry());
+                if (!result.reasons().isEmpty()) {
+                    text.append(". Shares with the work they want: ").append(String.join("; ", result.reasons()));
+                }
+                if (!result.routeNotes().isEmpty()) {
+                    text.append(". Note: ").append(String.join(" ", result.routeNotes()));
+                }
             }
-            if (session.cards.stream().noneMatch(card -> Card.RECOMMENDATIONS.equals(card.type()))) {
-                session.cards.add(new Card(Card.RECOMMENDATIONS, Map.of("items", items)));
+            if (view.improve() != null) {
+                text.append("\n\nWhat would improve the list: ").append(view.improve());
+            }
+            if (view.different() != null) {
+                text.append("\n\nA different direction, from an area of work the list does not reach: ").append(view.different().title())
+                        .append(" (").append(view.different().careerId()).append("), ").append(view.different().industry());
+            }
+            if (!view.setAside().isEmpty()) {
+                text.append("\n\nCareers the student set aside as Not for me (do not suggest them unless asked): ")
+                        .append(String.join("; ", view.setAside().stream().map(RecommendationView.SetAside::title).toList()));
+            }
+            Map<String, Object> card = new LinkedHashMap<>();
+            card.put("items", items);
+            text.append(directionsText(session, titles, card));
+            if (session.cards.stream().noneMatch(c -> Card.RECOMMENDATIONS.equals(c.type()))) {
+                session.cards.add(new Card(Card.RECOMMENDATIONS, card));
             }
             session.state = session.state.withListed(ids);
             session.uses.add(new Grounding.ToolUse(GET_RECOMMENDATIONS, datasetVersion(), ids));
-            return text.append("\n\nFor any of them, get_career reads what the work involves and how to enter it.").toString();
+            return text.append("\n\nFor any catalogue career, get_career reads what the work involves and how to enter it.").toString();
         } catch (ProfileInsufficientException e) {
             addAction(session, NextStep.open(NextStep.PROFILE, "Open my profile", null));
             return "Careers cannot be ranked yet: " + ProfileInsufficientException.MESSAGE + " A button to the profile is shown.";
         } catch (UnavailableNowException e) {
             return "The careers ranking cannot be produced right now. Say so and suggest trying again later.";
         }
+    }
+
+    /**
+     * Decision 142: the directions beyond the catalogue, written beside the list (within this turn's place in the guard) or read as
+     * kept; told to the model and put on the card. A failure to write them leaves the list to stand alone.
+     */
+    private String directionsText(Session session, List<String> titles, Map<String, Object> card) {
+        if (directions == null) {
+            return "";
+        }
+        com.careerguidance.backend.recommendation.CareerDirections.Directions written;
+        try {
+            written = directions.directionsWithinTurn(session.userId, titles);
+        } catch (RuntimeException e) {
+            log.info("Directions beyond the catalogue not written for the tool: {}", e.getClass().getSimpleName());
+            return "";
+        }
+        if (written.directions().isEmpty()) {
+            return "";
+        }
+        List<Map<String, Object>> list = new ArrayList<>();
+        StringBuilder text = new StringBuilder("\n\nDirections beyond the catalogue, written by the model from the same data and shown "
+                + "to the student under the list (the model's general knowledge, not the platform's checked data: say so when you "
+                + "build on one):");
+        for (var d : written.directions()) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("title", d.title());
+            item.put("why", d.why());
+            item.put("howPeopleEnter", d.howPeopleEnter());
+            item.put("nearest", d.nearest().stream().map(n -> Map.of("careerId", n.careerId(), "title", n.title())).toList());
+            list.add(item);
+            text.append("\n- ").append(d.title()).append(": ").append(d.why());
+            if (!d.howPeopleEnter().isBlank()) {
+                text.append(" How people enter: ").append(d.howPeopleEnter());
+            }
+            if (!d.nearest().isEmpty()) {
+                text.append(" Nearest in the catalogue: ")
+                        .append(String.join(", ", d.nearest().stream().map(n -> n.title() + " (" + n.careerId() + ")").toList()));
+            }
+        }
+        card.put("directions", list);
+        card.put("directionsNotice", written.notice());
+        return text.toString();
+    }
+
+    /**
+     * Decision 143(d): a draft the model wrote from the record, shown as a card the student edits and copies. Nothing is stored
+     * beyond the message, nothing is sent, and the draft is the model's text, so the card says so and the student checks it.
+     */
+    private String draftDocument(Session session, JsonNode arguments) {
+        String kind = text(arguments, "kind");
+        String title = text(arguments, "title");
+        String body = arguments.path("text").isString() ? arguments.path("text").asString() : null;
+        if (kind == null || !DRAFT_KINDS.containsKey(kind)) {
+            return "kind must be one of " + String.join(", ", new java.util.TreeSet<>(DRAFT_KINDS.keySet())) + ".";
+        }
+        if (body == null || body.strip().isEmpty()) {
+            return "text must hold the whole draft.";
+        }
+        String clean = InputScreen.neutralise(body).replace("\r\n", "\n").strip();
+        if (clean.length() > DRAFT_MAX_CHARS) {
+            clean = clean.substring(0, DRAFT_MAX_CHARS).strip();
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("kind", kind);
+        data.put("label", DRAFT_KINDS.get(kind));
+        data.put("title", title == null || title.isBlank() ? DRAFT_KINDS.get(kind) : oneLine(title));
+        data.put("text", clean);
+        data.put("notice", DRAFT_NOTICE);
+        session.cards.add(new Card(Card.DRAFT, data));
+        return "The draft is shown to the student as a card they can edit and copy, with a notice to check it before sending. In your "
+                + "answer say, in one or two sentences, what you drew on and what they should check or add; do not repeat the draft."
+                + STILL_ANSWER;
     }
 
     private String career(Session session, String named) {
@@ -669,13 +812,31 @@ public class AssistantToolbox {
         List<InterestType> leaning = found.get().leaning();
         String which = found.get().miniIp() ? "an earlier version, the O*NET Mini Interest Profiler" : "the platform's own adaptive check";
         String taken = found.get().takenAt().atZone(ZoneOffset.UTC).toLocalDate().format(READ_ON);
-        if (leaning.isEmpty()) {
-            return "The student's interest check (" + which + ", taken " + taken + ") leaned towards no kind of work more than another.";
+        // Decision 141(b): the picture's own kinds of work, which the check and everything else the student said or kept feed
+        List<String> wanted = List.of();
+        List<String> avoided = List.of();
+        if (picture != null && careerPictures != null) {
+            var pic = picture.current(session.userId);
+            wanted = com.careerguidance.backend.picture.PictureSummary.wanted(pic, careerPictures.kinds(), 5);
+            avoided = com.careerguidance.backend.picture.PictureSummary.avoided(pic, careerPictures.kinds(), 3);
         }
-        StringBuilder text = new StringBuilder("The student's interest check (" + which + ", taken " + taken
-                + ") leans towards, strongest first:");
-        for (InterestType type : leaning) {
-            text.append("\n- ").append(type.label());
+        StringBuilder text = new StringBuilder("The student took the interest check (" + which + ") on " + taken + ".");
+        if (wanted.isEmpty() && avoided.isEmpty() && leaning.isEmpty()) {
+            text.append(" Together with everything else they told the platform, it points at no kind of work yet.");
+        }
+        if (!wanted.isEmpty()) {
+            text.append("\nThe work they want most, from the check and everything else they told the platform, strongest first:");
+            wanted.forEach(label -> text.append("\n- ").append(label));
+        }
+        if (!avoided.isEmpty()) {
+            text.append("\nThe work they would rather avoid:");
+            avoided.forEach(label -> text.append("\n- ").append(label));
+        }
+        if (wanted.isEmpty() && !leaning.isEmpty()) {
+            text.append("\nIt leans towards, strongest first:");
+            for (InterestType type : leaning) {
+                text.append("\n- ").append(type.label());
+            }
         }
         List<String> kept = facets.forPrompt(session.userId);
         if (!kept.isEmpty()) {

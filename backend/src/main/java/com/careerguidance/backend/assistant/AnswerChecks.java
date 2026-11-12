@@ -19,7 +19,8 @@ import com.careerguidance.backend.conversation.AnswerUnavailableException;
  * <li>a marker must name a source shown in this conversation: {@code [n]} a passage, {@code [Wn]} a web page; any other is removed,
  *     and the answer is never failed over its markers (Decision 66(d));</li>
  * <li>a web address that is not one of the conversation's sources is removed, since the sources are listed under the answer;</li>
- * <li>a sentence that scores the student or gives a fit label is removed (FR-04's non-outputs hold in chat);</li>
+ * <li>a sentence that scores the student with a number (a percentage match, a score, a rating out of ten) is removed; reasoning in
+ *     words about what suits them stays (Decision 143, superseding the word patterns of Decision 92);</li>
  * <li>a sentence that states a figure specific to Kenya (pay, a fee, cluster points, a cut-off, a grade) with no marker is
  *     removed (v2 plan 4: no unsourced Kenya-specific fact);</li>
  * <li>in an answer to a question about pay, demand or chances, a sentence that predicts demand or chances, or gives pay, with no
@@ -57,8 +58,6 @@ public final class AnswerChecks {
 
     private static final Pattern FIT = Pattern.compile("(?i)\\b\\d{1,3}(?:\\.\\d+)?\\s?%\\s*(?:match|fit|suit|compatib)"
             + "|\\b(?:match|fit|suitability|compatibility)\\s+(?:score|rating|percentage|level)\\b"
-            + "|\\byou(?:'re| are)\\s+(?:an?\\s+)?(?:good|great|strong|perfect|excellent|ideal|natural|poor|weak|bad)\\s+(?:fit|match)\\b"
-            + "|\\b(?:good|great|strong|perfect|excellent|ideal|poor|weak|best)\\s+(?:fit|match)\\s+for\\s+you\\b"
             + "|\\byou\\s+(?:score|scored|rate|rated)\\s+\\d"
             + "|\\b\\d{1,3}\\s?(?:/|out of)\\s?(?:10|100)\\b.{0,40}\\b(?:fit|match|suit)");
 

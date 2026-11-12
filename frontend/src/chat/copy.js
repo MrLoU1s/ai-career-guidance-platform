@@ -138,3 +138,10 @@ export const LEFT_OFF_HEADING = 'Continue where you left off'
 export const LEFT_OFF_COACHING = 'Your last CV coaching'
 export const LEFT_OFF_PRACTICE = 'Your last practice'
 export const LEFT_OFF_INTERESTED = 'Careers you marked Interested'
+
+// Decision 142 and 143(d): the recommendations card's reasons and directions, and the draft card.
+export const CARD_DIRECTIONS = 'Directions beyond our catalogue'
+export const CARD_NEAREST = 'Closest in our catalogue'
+export const CARD_DRAFT_COPY = 'Copy'
+export const CARD_DRAFT_COPIED = 'Copied'
+export const CARD_DRAFT_EDIT = 'Edit the draft here, then copy it.'

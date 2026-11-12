@@ -42,8 +42,9 @@ import com.careerguidance.backend.recommendation.RecommenderClient.Ranked;
  *
  * <p><b>Three methods</b> ({@code app.recommender.method}). The picture method, the default since Sprint 6B (Decision 102, R-4 and R-7),
  * scores every active career from the student's picture and each career's, in the same kinds of work ({@link PictureScorer}): the
- * work they want, with what they bring (programme, courses, skills and the facts read from their words, matched as text) deciding only
- * between near-equals; it lists from whatever is known and says what would make the list better (N-1). The sealed method (Decision 56)
+ * work they want, with what they bring (programme, courses, skills and the facts read from their words, matched as text) counting
+ * beside it at {@link PictureScorer#BRING_WEIGHT} (Decision 141); it lists from whatever is known and says what would make the list
+ * better (N-1). The sealed method (Decision 56)
  * ranks the profile's text alone, as sealed. The fused method (Decision 94) merges three signals by reciprocal rank fusion ({@link FusedRanking}): the text match of everything the
  * student confirmed ({@link StudentQuery}), the interest check's correlation, and closeness to the careers they marked "Interested";
  * then the rules from memory take out what the student refused, Decision 78's cap keeps the list varied, and the "something different"
@@ -214,12 +215,27 @@ public class RecommendationService {
 
     private RecommendationView.Result resultOf(int rank, Career career, List<String> ticked, List<RouteNotes.Said> constraints,
             boolean interested) {
+        return resultOf(rank, career, ticked, constraints, interested, List.of());
+    }
+
+    /** As above, with the kinds of work the career shares with what the student wants (Decision 142), under the picture method. */
+    private RecommendationView.Result resultOf(int rank, Career career, List<String> ticked, List<RouteNotes.Said> constraints,
+            boolean interested, List<String> reasons) {
         Map<String, Boolean> flags = Map.of("route_internship", career.routeInternship(), "route_exam", career.routeExam());
         List<String> notes = new ArrayList<>(routeNotes.notesFor(ticked, flags, career.entryRoutes()));
         notes.addAll(routeNotes.constraintNotes(constraints, ranking.v2().constraintNotes(), career.entryRoutes()));
         return new RecommendationView.Result(rank, career.careerId(), career.title(), career.industry(), career.description(),
                 skillsOf(career.requiredSkills()), career.entryRoutes(), List.copyOf(notes), interested ? "interested" : null,
-                skillsOf(career.knowledge()), skillsOf(career.tools()), skillsOf(career.activities()));
+                skillsOf(career.knowledge()), skillsOf(career.tools()), skillsOf(career.activities()), reasons);
+    }
+
+    /** The kinds of work a career shares with what the student wants, as labels (Decision 142): at most two, by the scorer's rule. */
+    private List<String> reasonsFor(Known known, String careerId) {
+        double[] career = careerPictures.all().get(careerId);
+        if (career == null || !known.wants()) {
+            return List.of();
+        }
+        return PictureScorer.matching(known.weights(), career, careerPictures.kinds(), 2).stream().map(WorkKinds.Kind::label).toList();
     }
 
     /**
@@ -389,7 +405,7 @@ public class RecommendationService {
             if (!known.wants()) {
                 throw e;
             }
-            // What the student wants still orders the list; what they bring only decides between near-equals.
+            // What the student wants still orders the list without the text match's share (Decision 141).
             return Map.of();
         }
     }
@@ -447,11 +463,13 @@ public class RecommendationService {
         List<RecommendationView.Result> results = new ArrayList<>();
         for (int i = 0; i < chosen.size(); i++) {
             Career career = careers.get(chosen.get(i).careerId());
-            results.add(resultOf(i + 1, career, ticked, constraints, interested.contains(career.careerId())));
+            results.add(resultOf(i + 1, career, ticked, constraints, interested.contains(career.careerId()),
+                    reasonsFor(known, career.careerId())));
         }
         Career other = differentId == null ? null : different.get(differentId);
         RecommendationView.Result otherResult = other == null ? null
-                : resultOf(results.size() + 1, other, ticked, constraints, interested.contains(other.careerId()));
+                : resultOf(results.size() + 1, other, ticked, constraints, interested.contains(other.careerId()),
+                        reasonsFor(known, other.careerId()));
         List<RecommendationView.SetAside> setAside = known.marks().notForMe().stream()
                 .map(id -> new RecommendationView.SetAside(id, known.titles().get(id))).toList();
         return new RecommendationView(List.copyOf(results), otherResult, setAside, memory.enabled(userId), improve(known));
@@ -459,9 +477,18 @@ public class RecommendationService {
 
     /** What is stored with a picture list: the method, the scorer's one constant, and the picture's version (N-9). */
     private String pictureConfig(String pictureVersion) {
-        return "{\"method\":\"picture-v3\",\"kinds\":" + careerPictures.kinds().size() + ",\"bring_share\":"
-                + PictureScorer.BRING_SHARE + ",\"top_n\":" + ranking.rules().topN() + ",\"max_per_unit_group\":"
+        return "{\"method\":\"picture-v3\",\"kinds\":" + careerPictures.kinds().size() + ",\"bring_weight\":"
+                + PictureScorer.BRING_WEIGHT + ",\"top_n\":" + ranking.rules().topN() + ",\"max_per_unit_group\":"
                 + ranking.rules().maxPerUnitGroup() + ",\"picture_version\":\"" + pictureVersion + "\"}";
+    }
+
+    /** The titles of the caller's latest stored list, best first; empty when they have none (Decision 142 writes beside it). */
+    public List<String> lastListedTitles(long userId) {
+        return jdbc.queryForList("SELECT c.title FROM recommendation_items i"
+                + " JOIN recommendations r ON r.recommendation_id = i.recommendation_id"
+                + " JOIN career_records c ON c.career_id = i.career_id"
+                + " WHERE r.user_id = ? AND r.recommendation_id = (SELECT max(r2.recommendation_id) FROM recommendations r2"
+                + " WHERE r2.user_id = ?) ORDER BY i.rank", String.class, userId, userId);
     }
 
     private String versionOfData() {

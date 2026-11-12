@@ -26,8 +26,8 @@ import com.careerguidance.backend.memory.MemoryStore;
  */
 public class InterestFacets {
 
-    /** The most facets a student keeps; the table holds positions 1 to 8 (V24: the adaptive check's say-back offers up to 8). */
-    public static final int MAX = 8;
+    /** The most facets a student keeps; the table holds positions 1 to 16 (V33, Decision 141(d); the say-back offers up to 8). */
+    public static final int MAX = 16;
 
     /** The longest a facet may be, in characters. */
     public static final int MAX_CONTENT = 160;

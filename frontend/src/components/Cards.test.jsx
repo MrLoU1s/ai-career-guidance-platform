@@ -111,3 +111,38 @@ describe('a decision keep card names the careers it rules out or settles on (Dec
     expect(onConfirm).toHaveBeenCalledWith(expect.objectContaining({ rulesOut: [{ careerId: 'C002', title: 'Accountant' }] }))
   })
 })
+
+// Decision 142 and 143(d): the recommendations card's reasons and directions, and the draft card the student edits and copies.
+describe('the recommendations card with directions, and the draft card', () => {
+  it('shows the kinds of work a career shares with what the student wants, and the directions beyond the catalogue with the notice', () => {
+    show([
+      {
+        type: 'RECOMMENDATIONS',
+        items: [{ ...career('C001', 'Software Engineer'), rank: 1, reasons: ['Working with computers and software'] }],
+        directions: [{ title: 'Conservation technologist', why: 'You build software and care about wildlife.', nearest: [{ careerId: 'C001', title: 'Software Engineer' }] }],
+        directionsNotice: 'Written by the language model.',
+      },
+    ])
+
+    const card = screen.getByRole('region', { name: 'Your recommended careers' })
+    expect(within(card).getByText('Shares with the work you want: Working with computers and software.')).toBeInTheDocument()
+    expect(within(card).getByText('Conservation technologist')).toBeInTheDocument()
+    expect(within(card).getByText('You build software and care about wildlife.')).toBeInTheDocument()
+    expect(within(card).getByText('Closest in our catalogue: Software Engineer')).toBeInTheDocument()
+    expect(within(card).getByText('Written by the language model.')).toBeInTheDocument()
+  })
+
+  it('draws a draft in a box the student can edit, with Copy and the notice, and never sends anything', async () => {
+    const user = userEvent.setup()
+    show([{ type: 'DRAFT', kind: 'cover_letter', label: 'Cover letter', title: 'Graduate developer at Acme', text: 'Dear hiring manager,\n\nI am writing to apply.', notice: 'Drafted from your record. Check it before you send it.' }])
+
+    const card = screen.getByRole('region', { name: 'Graduate developer at Acme' })
+    const box = within(card).getByRole('textbox', { name: 'Edit the draft here, then copy it.' })
+    expect(box).toHaveValue('Dear hiring manager,\n\nI am writing to apply.')
+    await user.type(box, ' Thank you.')
+    expect(box).toHaveValue('Dear hiring manager,\n\nI am writing to apply. Thank you.')
+    expect(within(card).getByRole('button', { name: 'Copy' })).toBeInTheDocument()
+    expect(within(card).getByText('Drafted from your record. Check it before you send it.')).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: /send/i })).not.toBeInTheDocument()
+  })
+})

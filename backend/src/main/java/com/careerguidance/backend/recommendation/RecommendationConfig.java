@@ -106,6 +106,15 @@ class RecommendationConfig {
                 properties.method() == RecommenderProperties.Method.PICTURE_V3 ? picture : null, careerPictures);
     }
 
+    /** Decision 142: the directions beyond the catalogue, written by the model and kept per state of the student's data. */
+    @Bean
+    CareerDirections careerDirections(StudentProfileRepository profiles, MemoryStore memory, InterestFacets facets, StudentPicture picture,
+            CareerPictures careerPictures, RecommendationModel model, GenerationGuard guard, JdbcTemplate jdbc, Clock clock,
+            RecommenderProperties properties) {
+        return new CareerDirections(profiles, memory, facets,
+                properties.method() == RecommenderProperties.Method.PICTURE_V3 ? picture : null, careerPictures, model, guard, jdbc, clock);
+    }
+
     /** Read once at startup; a preference with no matching flag, or a template without its slots, stops the backend. */
     @Bean
     RouteNotes routeNotes(KnowledgeBaseProperties datasets, JsonMapper json) {

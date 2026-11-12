@@ -136,7 +136,8 @@ class WhereToStartIntegrationTest {
         model.behaviour = messages -> ChatModel.Round.answer("Reading documents closely is a real strength. What do you enjoy about it?");
         ask(id, "reading a lot of documents").andExpect(status().isOk());
         assertThat(model.lastSystem()).contains("This is a guided exploration")
-                .contains("Interest check leans towards: investigating: studying and working out answers to problems (Investigative)");
+                // Decision 141(b): the block says the picture's own kinds of work, which a saved Mini-IP result feeds as weak evidence
+                .contains("The work they want most, from the interest check and what they kept: ");
 
         model.behaviour = StubChatModel.script(
                 ChatModel.Round.calls(StubChatModel.call("c-facets", "propose_facets", "{\"facets\": [\"Enjoys careful, detailed reading\"]}"),

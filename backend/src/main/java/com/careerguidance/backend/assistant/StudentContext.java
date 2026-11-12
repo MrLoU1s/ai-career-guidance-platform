@@ -11,6 +11,9 @@ import com.careerguidance.backend.interest.InterestFacets;
 import com.careerguidance.backend.interest.InterestChecks;
 import com.careerguidance.backend.interest.InterestScoring;
 import com.careerguidance.backend.interest.InterestType;
+import com.careerguidance.backend.picture.CareerPictures;
+import com.careerguidance.backend.picture.PictureSummary;
+import com.careerguidance.backend.picture.StudentPicture;
 import com.careerguidance.backend.profile.CourseHistory;
 import com.careerguidance.backend.profile.ProfileService;
 import com.careerguidance.backend.profile.ProfileView;
@@ -102,9 +105,30 @@ public class StudentContext {
             cvCareer = (String) review.get(0).get("title");
             cvNotShown = (String) review.get(0).get("not_shown");
         }
-        List<String> leaning = interestResults.summary(userId).map(result -> result.leaning().stream().map(InterestType::label).toList())
-                .orElse(List.of());
-        return compose(profiles.view(userId), recommended, cvCareer, cvNotShown, leaning, facets.forPrompt(userId), settings.maxTokens());
+        // Decision 141(b): the picture's own kinds of work, wanted and avoided; the retired six-type leaning only when there is no picture
+        List<String> wanted = List.of();
+        List<String> avoided = List.of();
+        if (picture != null && careerPictures != null) {
+            var pic = picture.current(userId);
+            wanted = PictureSummary.wanted(pic, careerPictures.kinds(), 5);
+            avoided = PictureSummary.avoided(pic, careerPictures.kinds(), 3);
+        }
+        if (wanted.isEmpty() && avoided.isEmpty()) {
+            wanted = interestResults.summary(userId).map(result -> result.leaning().stream().map(InterestType::label).toList())
+                    .orElse(List.of());
+        }
+        return compose(profiles.view(userId), recommended, cvCareer, cvNotShown, wanted, avoided, facets.forPrompt(userId),
+                settings.maxTokens());
+    }
+
+    private StudentPicture picture;
+    private CareerPictures careerPictures;
+
+    /** The student's picture (Decision 141(b)), when the picture method runs. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setPicture(StudentPicture picture, CareerPictures careerPictures) {
+        this.picture = picture;
+        this.careerPictures = careerPictures;
     }
 
     /** The kinds of work an interest result leans towards, strongest first, as words; none for a flat result. No number is given. */
@@ -124,12 +148,19 @@ public class StudentContext {
      */
     static String compose(ProfileView profile, List<String> recommended, String cvCareer, String cvNotShown, List<String> leaning,
             List<String> keptFacets, int maxTokens) {
+        return compose(profile, recommended, cvCareer, cvNotShown, leaning, List.of(), keptFacets, maxTokens);
+    }
+
+    /** As above, with the kinds of work the student would rather avoid (Decision 141(b)). */
+    static String compose(ProfileView profile, List<String> recommended, String cvCareer, String cvNotShown, List<String> wanted,
+            List<String> avoided, List<String> keptFacets, int maxTokens) {
         List<String> parts = new ArrayList<>();
         CourseHistory history = profile.courseHistory();
         add(parts, maxTokens, "Programme: ", history == null ? List.of() : single(history.programme()));
         add(parts, maxTokens, "Skills: ", clean(profile.declaredSkills()));
         add(parts, maxTokens, "Interests: ", clean(profile.interests()));
-        add(parts, maxTokens, "Interest check leans towards: ", leaning);
+        add(parts, maxTokens, "The work they want most, from the interest check and what they kept: ", wanted);
+        add(parts, maxTokens, "Would rather avoid: ", avoided);
         List<String> kept = new ArrayList<>();
         for (String facet : keptFacets) {
             String text = InterestFacets.clean(facet).replaceAll("[.;\\s]+$", "");

@@ -59,6 +59,9 @@ public class StudentPicture {
     /** The longest an entry's words or a fact may be. */
     public static final int MAX_WORDS = 160;
 
+    /** How many of the profile's interests one statement to the reader holds (Decision 141). */
+    static final int INTERESTS_PER_STATEMENT = 3;
+
     /** What an entry is. */
     public enum Type {
         WORK("work"), FACT("fact"), RULES_OUT("rules-out"), RULES_IN("rules-in"), CONSTRAINT("constraint");
@@ -80,7 +83,7 @@ public class StudentPicture {
 
     /** Where an entry came from; {@code YOU} for one the student changed on the Profile screen. */
     public enum Source {
-        PROGRAMME("programme", 0.25), INTERESTS("interests", 1.0), NOTE("note", 1.0), FACET("facet", 1.0), MEMORY("memory", 1.0),
+        PROGRAMME("programme", 0.5), INTERESTS("interests", 1.0), NOTE("note", 1.0), FACET("facet", 1.0), MEMORY("memory", 1.0),
         MARK("mark", 0.5), CHECK("check", 0.25), YOU("you", 1.0);
 
         private final String stored;
@@ -96,8 +99,9 @@ public class StudentPicture {
         }
 
         /**
-         * How much an entry from here counts (Decision 103): the programme and a saved Mini-IP result weakly (R-3, Decision 102(f)), a
-         * career marked Interested by half, since a mark says the student likes the career and not which part of its work.
+         * How much an entry from here counts (Decision 103): a saved Mini-IP result weakly (R-3, Decision 102(f)), a career marked
+         * Interested by half, since a mark says the student likes the career and not which part of its work, and the programme by half
+         * (Decision 141: it was a quarter, which let an interests list outvote three years of study).
          */
         public double weight() {
             return weight;
@@ -193,10 +197,16 @@ public class StudentPicture {
         if (profile != null) {
             String programme = profile.getCourseHistory().programme();
             if (programme != null && !programme.isBlank()) {
-                out.add(text(Source.PROGRAMME, "programme", programme.strip(), null, null));
+                // "programme-v2" (Decision 141): a new reference, so every programme already read mildly is read again, firmly
+                out.add(text(Source.PROGRAMME, "programme-v2", programme.strip(), null, null));
             }
-            if (!profile.getInterests().isEmpty()) {
-                out.add(text(Source.INTERESTS, "interests", String.join("; ", profile.getInterests()), null, null));
+            // Decision 141: the interests are read a few at a time, so a long list's minority themes are named too (the reader names
+            // at most four kinds for one statement); the scorer then lets the list speak once per kind
+            List<String> interests = profile.getInterests();
+            for (int i = 0; i < interests.size(); i += INTERESTS_PER_STATEMENT) {
+                int group = i / INTERESTS_PER_STATEMENT + 1;
+                out.add(text(Source.INTERESTS, "interests-" + group,
+                        String.join("; ", interests.subList(i, Math.min(i + INTERESTS_PER_STATEMENT, interests.size()))), null, null));
             }
             if (profile.getAspiration() != null && !profile.getAspiration().isBlank()) {
                 out.add(text(Source.NOTE, "note", profile.getAspiration().strip(), null, null));
