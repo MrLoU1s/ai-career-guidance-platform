@@ -164,7 +164,7 @@ class AdaptiveCheckIntegrationTest {
         asked.put("id", id);
         if (id.equals("Q00")) {
             asked.put("choice", 1);
-        } else if (id.startsWith("S")) {
+        } else if (id.matches("S\\d+")) {
             asked.put("question", question.get("text"));
             List<String> texts = (List<String>) question.get("choices");
             List<List<String>> kinds = (List<List<String>>) question.get("kinds");
@@ -175,9 +175,13 @@ class AdaptiveCheckIntegrationTest {
             asked.put("choices", choices);
             asked.put("choice", 0);
         } else {
+            // a strand question (Decision 146: its id starts "S-") is answered "Not sure" here; the kinds' activities by their main kind
             String main = BANK_KINDS.get(id);
             asked.put("answer", List.of("nature", "outdoors", "science").contains(main) ? "enjoy"
                     : List.of("persuading", "records", "business").contains(main) ? "avoid" : "unsure");
+            if (Boolean.TRUE.equals(question.get("outside"))) {
+                asked.put("outside", true);
+            }
         }
         return asked;
     }
@@ -206,7 +210,7 @@ class AdaptiveCheckIntegrationTest {
 
     /** Takes the check to its say-back; the questions asked are left in {@code asked}. */
     private Map<String, Object> walk(String token, List<Map<String, Object>> asked) throws Exception {
-        for (int guard = 0; guard < 20; guard++) {
+        for (int guard = 0; guard < 30; guard++) {
             String body = next(token, asked, false).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
             Map<String, Object> step = JsonPath.read(body, "$");
             if (!"question".equals(step.get("next"))) {
@@ -229,7 +233,9 @@ class AdaptiveCheckIntegrationTest {
         List<Map<String, Object>> asked = new ArrayList<>();
         Map<String, Object> sayBack = walk(amara, asked);
 
-        assertThat(asked.size()).isBetween(8, 16);
+        assertThat(asked.size()).isBetween(8, 22);
+        // Decision 146: the one question from outside the student's area came framed, once
+        assertThat(asked.stream().filter(a -> Boolean.TRUE.equals(a.get("outside"))).count()).isEqualTo(1);
         assertThat(asked).extracting(a -> a.get("id")).contains("S1");
         // the scenario was written from the closest careers alone: nothing of the student's
         String scenarioPrompt = model.prompts.stream().filter(m -> m.get(0).content().startsWith("You write one question")).findFirst()
@@ -238,7 +244,7 @@ class AdaptiveCheckIntegrationTest {
         assertThat(sayBack.get("next")).isEqualTo("sayback");
         List<Map<String, Object>> lines = (List<Map<String, Object>>) sayBack.get("lines");
         assertThat(lines).isNotEmpty().allSatisfy(l -> assertThat(l.keySet()).containsExactlyInAnyOrder("kind", "text", "label",
-                "direction", "strength", "from"));
+                "direction", "strength", "from", "strand"));
         assertThat(lines).anySatisfy(l -> assertThat(l).containsEntry("kind", "nature").containsEntry("direction", "for"));
         assertThat((List<String>) sayBack.get("leaning")).isNotEmpty();
         // the questions wrote nothing

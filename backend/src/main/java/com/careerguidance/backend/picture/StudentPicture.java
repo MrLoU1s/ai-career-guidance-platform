@@ -62,9 +62,13 @@ public class StudentPicture {
     /** How many of the profile's interests one statement to the reader holds (Decision 141). */
     static final int INTERESTS_PER_STATEMENT = 3;
 
-    /** What an entry is. */
+    /**
+     * What an entry is. A {@code STRAND} entry (Decision 146) is a work entry about a strand within a field rather than a kind of
+     * work: its {@code kind} holds the strand's identifier ({@link FieldStrands}), and it is read only by the scorer's strand term, which
+     * reorders careers within that field.
+     */
     public enum Type {
-        WORK("work"), FACT("fact"), RULES_OUT("rules-out"), RULES_IN("rules-in"), CONSTRAINT("constraint");
+        WORK("work"), FACT("fact"), RULES_OUT("rules-out"), RULES_IN("rules-in"), CONSTRAINT("constraint"), STRAND("strand");
 
         private final String stored;
 
@@ -116,9 +120,9 @@ public class StudentPicture {
     public record Entry(long id, Type type, String kind, Direction direction, Strength strength, String value, String words,
             Source source, Source origin, String sourceRef, Instant createdAt) {
 
-        /** How much a work entry counts, signed: positive for work wanted, negative for work to avoid (Decision 103). */
+        /** How much a work or strand entry counts, signed: positive for work wanted, negative for work to avoid (Decision 103). */
         public double weight() {
-            if (type != Type.WORK) {
+            if (type != Type.WORK && type != Type.STRAND) {
                 return 0;
             }
             double w = (strength == Strength.STRONG ? 1.0 : 0.5) * source.weight();
@@ -138,6 +142,11 @@ public class StudentPicture {
 
         public List<Entry> work() {
             return entries.stream().filter(e -> e.type() == Type.WORK).toList();
+        }
+
+        /** The strand entries (Decision 146): what the student wants or would rather avoid within a field. */
+        public List<Entry> strands() {
+            return entries.stream().filter(e -> e.type() == Type.STRAND).toList();
         }
 
         public List<Entry> of(Type type) {
@@ -176,6 +185,11 @@ public class StudentPicture {
 
     public WorkKinds kinds() {
         return careers.kinds();
+    }
+
+    /** The fields and strands (Decision 146). */
+    public FieldStrands strands() {
+        return careers.strands();
     }
 
     // ---- the sources ---------------------------------------------------------------------------------------------------------------
@@ -220,6 +234,14 @@ public class StudentPicture {
                 List<Entry> entries = List.of(work(facet.kind(), facet.label().direction(), facet.label().strength(),
                         MemoryStore.clean(facet.content(), MAX_WORDS), Source.FACET, Long.toString(facet.id())));
                 out.add(new Current(Source.FACET, Long.toString(facet.id()), digest("facet-kind\n" + facet.kind() + "\n"
+                        + facet.label().direction().stored() + facet.label().strength().stored() + "\n" + facet.content()), null,
+                        entries));
+            } else if (facet.label() != null && facet.strand() != null && strands().find(facet.strand()).isPresent()) {
+                // Decision 146: a line kept from the second layer names its strand within a field; written by rule, like a kind
+                List<Entry> entries = List.of(new Entry(0, Type.STRAND, facet.strand(), facet.label().direction(),
+                        facet.label().strength(), null, MemoryStore.clean(facet.content(), MAX_WORDS), Source.FACET, null,
+                        Long.toString(facet.id()), null));
+                out.add(new Current(Source.FACET, Long.toString(facet.id()), digest("facet-strand\n" + facet.strand() + "\n"
                         + facet.label().direction().stored() + facet.label().strength().stored() + "\n" + facet.content()), null,
                         entries));
             } else if (facet.label() != null) {
@@ -435,8 +457,8 @@ public class StudentPicture {
      */
     public boolean change(long userId, long entryId, Direction direction, Strength strength) {
         return jdbc.update("UPDATE student_picture SET direction = ?, strength = ?, origin = CASE WHEN source = 'you' THEN origin "
-                + "ELSE source END, source = 'you', source_digest = NULL WHERE user_id = ? AND entry_id = ? AND entry_type = 'work'",
-                direction.stored(), strength.stored(), userId, entryId) > 0;
+                + "ELSE source END, source = 'you', source_digest = NULL WHERE user_id = ? AND entry_id = ? "
+                + "AND entry_type IN ('work', 'strand')", direction.stored(), strength.stored(), userId, entryId) > 0;
     }
 
     /** What came of the student adding a kind of work (Sprint 8E.3). */
@@ -477,8 +499,8 @@ public class StudentPicture {
 
     /** The student removed an entry. It does not come back unless the words it came from change. False if it is not theirs. */
     public boolean remove(long userId, long entryId) {
-        return jdbc.update("DELETE FROM student_picture WHERE user_id = ? AND entry_id = ? AND entry_type IN ('work', 'fact')", userId,
-                entryId) > 0;
+        return jdbc.update("DELETE FROM student_picture WHERE user_id = ? AND entry_id = ? AND entry_type IN ('work', 'strand', 'fact')",
+                userId, entryId) > 0;
     }
 
     private void insert(long userId, List<Entry> entries, Source source, String ref, String sourceDigest) {

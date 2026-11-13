@@ -66,19 +66,34 @@ public class AdaptiveCheck {
      * scenario's words and tagged choices. {@code ownWords}: the student's own words, if any; {@code read}: what the server read them as.
      */
     public record Asked(String id, String answer, Integer choice, String question, List<AskedChoice> choices, String ownWords,
-            List<ReadView> read) {
+            List<ReadView> read, Boolean outside) {
+
+        public Asked(String id, String answer, Integer choice, String question, List<AskedChoice> choices, String ownWords,
+                List<ReadView> read) {
+            this(id, answer, choice, question, choices, ownWords, read, null);
+        }
     }
 
     /**
-     * A question as the screen shows it. {@code type} is {@code activity} (the three answers) or {@code choice} (the opener or a
-     * scenario); {@code kinds} are a scenario's choices' tags, which the client sends back with the answer (empty otherwise).
+     * A question as the screen shows it. {@code type} is {@code activity} (the three answers; a strand question too) or {@code choice}
+     * (the opener or a scenario); {@code kinds} are a scenario's choices' tags, which the client sends back with the answer (empty
+     * otherwise); {@code frame} a sentence shown over the question (Decision 146: the first strand question's and the outside
+     * question's), null for none; {@code outside} true for the one question from outside the student's area, sent back with the answer.
      */
-    public record Question(String id, String type, int number, int of, String text, List<String> choices, List<List<String>> kinds) {
+    public record Question(String id, String type, int number, int of, String text, List<String> choices, List<List<String>> kinds,
+            String frame, boolean outside) {
+
+        public Question(String id, String type, int number, int of, String text, List<String> choices, List<List<String>> kinds) {
+            this(id, type, number, of, text, choices, kinds, null, false);
+        }
     }
 
-    /** A line of the say-back: its kind of work, the words it is kept in, the kind's label, for or against, strong or mild, and the
-     * numbers of the answers it came from. */
-    public record LineView(String kind, String text, String label, String direction, String strength, List<Integer> from) {
+    /**
+     * A line of the say-back: its kind of work (or null for a line about a strand), the words it is kept in, the label a flip rewrites
+     * them from, for or against, strong or mild, the numbers of the answers it came from, and the strand it is about (Decision 146;
+     * null for a line about a kind).
+     */
+    public record LineView(String kind, String text, String label, String direction, String strength, List<Integer> from, String strand) {
     }
 
     /**
@@ -89,8 +104,12 @@ public class AdaptiveCheck {
             String message) {
     }
 
-    /** A line the student kept: its kind and direction (which they may have flipped), or their own edited words. */
-    public record KeptLine(String kind, String direction, String text, boolean edited) {
+    /** A line the student kept: its kind or strand and direction (which they may have flipped), or their own edited words. */
+    public record KeptLine(String kind, String strand, String direction, String text, boolean edited) {
+
+        public KeptLine(String kind, String direction, String text, boolean edited) {
+            this(kind, null, direction, text, edited);
+        }
     }
 
     /** The check as saved: the result and the lines kept. */
@@ -151,11 +170,13 @@ public class AdaptiveCheck {
         if (finish && !answers.isEmpty()) {
             return sayBack(answers, fresh);
         }
-        PictureScorer.Weights base = PictureScorer.weights(picture.current(userId).work(), kinds);
+        StudentPicture.Picture current = picture.current(userId);
+        CheckEngine.Start start = new CheckEngine.Start(PictureScorer.weights(current.work(), kinds),
+                PictureScorer.strandWeights(current.strands(), careers.strands()));
         Map<String, double[]> pictures = careers.all();
-        Map<String, String> group = majorGroups();
+        CheckEngine.Careers all = new CheckEngine.Careers(pictures, majorGroups(), careers.fields());
         Set<String> aside = setAside.apply(userId);
-        CheckEngine.Next next = engine.next(base, answers, pictures, group, aside, true);
+        CheckEngine.Next next = engine.next(start, answers, all, aside, true);
         if (next.what() == CheckEngine.Next.What.SCENARIO) {
             ScenarioWriter.Scenario scenario = scenario(userId, next.lead(), pictures, sent);
             if (scenario != null) {
@@ -163,8 +184,9 @@ public class AdaptiveCheck {
                 return question(new Question(SCENARIO + (count + 1), "choice", answers.size() + 1, engine.settings().maxQuestions(),
                         scenario.text(), scenario.choices(), scenario.kinds()), fresh);
             }
-            next = engine.next(base, answers, pictures, group, aside, false);
+            next = engine.next(start, answers, all, aside, false);
         }
+        List<String> answerTexts = engine.bank().answers().stream().map(QuestionBank.Choice::text).toList();
         return switch (next.what()) {
             case OPENER -> {
                 QuestionBank.Opener op = engine.bank().opener();
@@ -172,7 +194,10 @@ public class AdaptiveCheck {
                         op.choices().stream().map(QuestionBank.Choice::text).toList(), List.of()), fresh);
             }
             case ASK -> question(new Question(next.activity().id(), "activity", answers.size() + 1, engine.settings().maxQuestions(),
-                    next.activity().text(), engine.bank().answers().stream().map(QuestionBank.Choice::text).toList(), List.of()), fresh);
+                    next.activity().text(), answerTexts, List.of(), next.frame(), next.outside()), fresh);
+            // Decision 146: a strand question is answered like an activity; the first carries the sentence naming the field
+            case ASK_STRAND -> question(new Question(next.strand().id(), "activity", answers.size() + 1, engine.settings().maxQuestions(),
+                    next.strand().text(), answerTexts, List.of(), next.frame(), false), fresh);
             default -> sayBack(answers, fresh);
         };
     }
@@ -186,7 +211,13 @@ public class AdaptiveCheck {
         for (Line line : engine.sayBack(answers)) {
             WorkKinds.Kind kind = kinds.find(line.kind()).orElseThrow();
             lines.add(new LineView(kind.id(), CheckEngine.lineText(kind, line.direction()), kind.label(), line.direction().stored(),
-                    line.strength().stored(), line.from()));
+                    line.strength().stored(), line.from(), null));
+        }
+        // Decision 146: the strand lines after the kinds' lines, each labelled with its field so a flip rewrites it the same way
+        for (CheckEngine.StrandLine line : engine.strandLines(answers)) {
+            lines.add(new LineView(null, CheckEngine.strandLineText(careers.strands(), line.strand(), line.direction()),
+                    careers.strands().labelWithField(line.strand()), line.direction().stored(), line.strength().stored(), line.from(),
+                    line.strand()));
         }
         List<String> leaning = engine.leaning(answers).stream().map(InterestType::label).toList();
         log.info("Interest check: {} answered, {} line(s) said back", answers.size(), lines.size());
@@ -258,6 +289,9 @@ public class AdaptiveCheck {
         if (engine.bank().opener().id().equals(one.id())) {
             return engine.bank().opener().text();
         }
+        if (StrandBank.isStrandId(one.id())) {
+            return engine.strandBank().question(one.id()).map(q -> "Would you enjoy this? " + q.text()).orElse("");
+        }
         return engine.bank().activity(one.id()).map(a -> "Would you enjoy this? " + a.text()).orElse("");
     }
 
@@ -301,7 +335,12 @@ public class AdaptiveCheck {
                 Integer choice = choice(one, op.choices().size(), unsure, words);
                 out.add(new Answered(Type.OPENER, op.id(), null, choice, op.choices().stream().map(QuestionBank.Choice::kinds).toList(),
                         List.of(), read));
-            } else if (one.id().startsWith(SCENARIO)) {
+            } else if (StrandBank.isStrandId(one.id())) {
+                // Decision 146: a strand question, the bank's own by its identifier
+                StrandBank.Question strand = engine.strandBank().question(one.id())
+                        .orElseThrow(() -> new IllegalArgumentException("A question is not one this check asks."));
+                out.add(Answered.strand(strand.id(), tapped(one, words), strand.strands(), read));
+            } else if (one.id().matches("S\\d+")) {
                 if (!one.id().equals(SCENARIO + (++scenarios)) || scenarios > engine.settings().maxScenarios()) {
                     throw new IllegalArgumentException("A question is not one this check asks.");
                 }
@@ -311,17 +350,25 @@ public class AdaptiveCheck {
             } else {
                 QuestionBank.Activity activity = engine.bank().activity(one.id())
                         .orElseThrow(() -> new IllegalArgumentException("A question is not one this check asks."));
-                String answer = one.answer();
-                if (answer != null && !List.of("enjoy", "unsure", "avoid").contains(answer)) {
-                    throw new IllegalArgumentException("Answer each question with one of its answers or in your own words.");
-                }
-                if (answer == null && words == null) {
-                    throw new IllegalArgumentException("Answer each question with one of its answers or in your own words.");
-                }
-                out.add(new Answered(Type.ACTIVITY, activity.id(), answer, null, List.of(), activity.kinds(), read));
+                // the one question from outside the student's area is sent back marked (Decision 146); the mark only tells the engine
+                // that it has been asked, and changes nothing but the sender's own check
+                out.add(new Answered(Type.ACTIVITY, activity.id(), tapped(one, words), null, List.of(), activity.kinds(), List.of(), read,
+                        Boolean.TRUE.equals(one.outside())));
             }
         }
         return out;
+    }
+
+    /** An activity's or a strand question's tapped answer, checked: enjoy, unsure or avoid, or none when answered in words alone. */
+    private static String tapped(Asked one, String words) {
+        String answer = one.answer();
+        if (answer != null && !List.of("enjoy", "unsure", "avoid").contains(answer)) {
+            throw new IllegalArgumentException("Answer each question with one of its answers or in your own words.");
+        }
+        if (answer == null && words == null) {
+            throw new IllegalArgumentException("Answer each question with one of its answers or in your own words.");
+        }
+        return answer;
     }
 
     private static Integer choice(Asked one, int size, boolean unsure, String words) {
@@ -391,9 +438,10 @@ public class AdaptiveCheck {
         }
         List<Answered> answers = valid(sent, Map.of(), true);
         List<Line> offered = engine.sayBack(answers);
+        List<CheckEngine.StrandLine> offeredStrands = engine.strandLines(answers);
         List<InterestType> leaning = engine.leaning(answers);
-        List<InterestFacets.Kept> lines = keptLines(offered, kept == null ? List.of() : kept);
-        if (offered.isEmpty() && leaning.isEmpty()) {
+        List<InterestFacets.Kept> lines = keptLines(offered, offeredStrands, kept == null ? List.of() : kept);
+        if (offered.isEmpty() && offeredStrands.isEmpty() && leaning.isEmpty()) {
             return Optional.empty();
         }
         return Optional.of(tx.execute(status -> {
@@ -401,19 +449,22 @@ public class AdaptiveCheck {
             List<String> now = facets.replaceKept(userId, lines);
             List<MemoryStore.KeptInterest> items = new ArrayList<>();
             for (InterestFacets.Kept line : lines) {
-                items.add(new MemoryStore.KeptInterest(line.text(), line.kind() == null));
+                items.add(new MemoryStore.KeptInterest(line.text(), line.kind() == null && line.strand() == null));
             }
             memory.keepInterests(userId, items, MemoryStore.INTEREST_CHECK, true);
             return new Saved(check, now);
         }));
     }
 
-    private List<InterestFacets.Kept> keptLines(List<Line> offered, List<KeptLine> kept) {
-        if (kept.size() > engine.settings().maxLines()) {
-            throw new IllegalArgumentException("A say-back offers at most " + engine.settings().maxLines() + " lines.");
+    private List<InterestFacets.Kept> keptLines(List<Line> offered, List<CheckEngine.StrandLine> offeredStrands, List<KeptLine> kept) {
+        int most = engine.settings().maxLines() + CheckEngine.STRAND_LINES;
+        if (kept.size() > most) {
+            throw new IllegalArgumentException("A say-back offers at most " + most + " lines.");
         }
         Map<String, Line> byKind = new HashMap<>();
         offered.forEach(l -> byKind.put(l.kind(), l));
+        Map<String, CheckEngine.StrandLine> byStrand = new HashMap<>();
+        offeredStrands.forEach(l -> byStrand.put(l.strand(), l));
         List<InterestFacets.Kept> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (KeptLine k : kept) {
@@ -429,8 +480,18 @@ public class AdaptiveCheck {
                 out.add(new InterestFacets.Kept(text, null, null));
                 continue;
             }
-            Line line = byKind.get(k.kind());
             Direction direction = Direction.of(k.direction());
+            if (k.strand() != null) {
+                // Decision 146: a strand line kept as offered or flipped, in the words the rule makes for it
+                CheckEngine.StrandLine line = byStrand.get(k.strand());
+                if (line == null || direction == null || !seen.add("strand:" + k.strand())) {
+                    throw new IllegalArgumentException("A line is not one the say-back offered.");
+                }
+                out.add(InterestFacets.Kept.ofStrand(CheckEngine.strandLineText(careers.strands(), line.strand(), direction),
+                        new Label(direction, line.strength()), line.strand()));
+                continue;
+            }
+            Line line = byKind.get(k.kind());
             if (line == null || direction == null || !seen.add(k.kind())) {
                 throw new IllegalArgumentException("A line is not one the say-back offered.");
             }

@@ -8,13 +8,13 @@ export const CHECK_HEADING = 'Interest check'
 // Decision 102, R-5 (Sprint 6C): the adaptive check's introduction, in three paragraphs, Opus 5.5's wording under Decision 90(m). It
 // replaces Decision 95(g)'s, which introduced the Mini-IP's 30 activities. "Interest check." is the screen's heading above.
 export const INTRO_PARAGRAPHS = [
-  "You'll get up to 16 short questions about kinds of work. Most describe one activity: say whether you'd enjoy it, or tap Not sure. A few ask you to choose between kinds of work. You can always answer in your own words instead. It takes about five minutes. There are no right or wrong answers, and you don't need training or experience: think only about whether you would enjoy it.",
+  "You'll get up to 22 short questions about kinds of work. Most describe one activity: say whether you'd enjoy it, or tap Not sure. A few ask you to choose between kinds of work. Once your answers point into one field, such as computing or health, a few ask which part of that field suits you, and one comes from outside your area so nothing is assumed. You can always answer in your own words instead. It takes about six minutes. There are no right or wrong answers, and you don't need training or experience: think only about whether you would enjoy it.",
   'The questions start from what you have already told the platform, and each one is chosen to tell apart the careers your answers point to, so two students rarely get the same questions. They were written for this platform for students in Kenya. They are not a test of ability, they are not a published or tested instrument, and they decide nothing for you. Near the end the language model may write one or two questions that compare the closest careers.',
   'For those questions the language model is sent only the closest careers, never your answers. If you answer in your own words, your words are sent to it, without your name, to be read as kinds of work, and are not kept. At the end you see what your answers say, line by line. If you finish, we keep the date, the kinds of interest your answers leaned towards and only the lines you choose to keep, not your answer to any question, so we can list careers for you. You can see or delete them on your Profile screen, and they are erased if you delete your account.',
 ]
 // T-15 (Sprint 8C.4, layer 6): what the introduction says at a glance. The three paragraphs above stay whole behind "How this works".
 export const INTRO_SUMMARY =
-  'Up to 16 short questions about kinds of work, about five minutes. There are no right or wrong answers, and at the end you choose what is kept.'
+  'Up to 22 short questions about kinds of work, about six minutes. There are no right or wrong answers, and at the end you choose what is kept.'
 export const START = 'Start'
 export const NOT_NOW = 'Not now'
 

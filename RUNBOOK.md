@@ -300,27 +300,44 @@ Under an answer built from documents a student can press "Helpful" or "Not helpf
 A topic that keeps coming back as `NOT_COVERED`, or with many `UNHELPFUL` votes, is where to add documents next. Since Decision 92 a
 third kind, `WEB`, counts each web page an answer cited, by its address (`source_url`, with no query string); see "Web search" below.
 
-## The interest check (Decisions 95 and 102)
+## The interest check (Decisions 95, 102 and 146)
 
 Since Sprint 6C the check is the platform's own adaptive check (Decision 102, R-5; the Mini-IP is retired, R-6). `POST
 /api/interests/next` takes the questions answered so far and gives the next one or the say-back; nothing is stored until the student
 presses Finish (`PUT /api/interests`), and then only `interest_checks` (V24: the date, the question bank's version and up to two
-letters of what the answers leaned towards) and the kept lines in `interest_facets` (at most eight, each with its `kind` of work when
-it is kept as offered), with a copy in `student_facts` as kept `INTEREST` items (evidence `interest-check`) when memory is on. A kept
+letters of what the answers leaned towards) and the kept lines in `interest_facets` (at most sixteen, each with its `kind` of work, or
+since Decision 146 its `strand`, when it is kept as offered), with a copy in `student_facts` as kept `INTEREST` items (evidence `interest-check`) when memory is on. A kept
 line with a kind goes into the student's picture at once, by rule; an edited one is labelled and read as before.
 
 The questions come from `datasets/interest-check/question-bank.json` (102 activities and the opener, each tagged with the kinds of work
 of `work-kinds.json`), written for this platform and gated by the documentation repository's `tools/question_bank.py --check` (step 14
 of `grow_gate.py`); the backend reads it at start-up and refuses one whose tags name a kind that is not listed, so a change needs
 `docker compose up -d backend`. Which question comes next is `CheckEngine`'s rule, with the settings in `app.interest.check`
-(`application.yml`; no environment variable): at least 8 and at most 16 questions, the activity whose kinds best tell apart the 8
-leading careers and 3 outside them, stopping once the five leading careers have not changed for 3 answers, then up to 2 scenarios the
-model writes for the closest careers (sent only those careers, never an answer). An answer in the student's own words is read into
+(`application.yml`; no environment variable): at least 8 and at most 22 questions, the activity whose kinds best tell apart the 8
+leading careers, stopping once the five leading careers have not changed for 3 answers, then the second layer and the one outside
+question below, then up to 2 scenarios the model writes for the closest careers (sent only those careers, never an answer). An answer in the student's own words is read into
 kinds of work by the model, without their name, after the input screen has passed it. Both are counted under the `interest` use in
 `llm_usage` (`app.llm.models.interest`); a check with no typed answer makes at most two scenario calls, plus one more try each when a
 reply cannot be used. To see what it costs:
 
     docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance       -c "SELECT day, count(*), sum(tokens_in) AS read, sum(tokens_cached) AS cached, sum(tokens_out) AS written FROM llm_usage WHERE use = 'interest' GROUP BY 1 ORDER BY 1 DESC"
+
+**The second layer, strands within a field (Decision 146; V34).** The thirty kinds of work cannot narrow within computing or within
+health, so once the first layer closes (from 8 questions when the five leading careers are stable for 3 answers, at 12 at the latest)
+and the 8 leading careers sit in at most 2 fields (`datasets/field-strands.json`: nine fields by KeSCO code prefix, five to ten strands
+each, every career tagged with one to three), 3 to 6 questions from those fields' part of `datasets/interest-check/strand-bank.json`
+follow, chosen by the same spread rule over the lead, the first under a sentence naming the field; then one framed question from
+outside the student's area ("One from outside your area, so we are not assuming"; the client sends it back marked `outside`); then the
+scenarios. Never more than 22 questions. The settings are `app.interest.check` (`max-kind-questions`, `max-fields`, `strand-min`,
+`strand-max`; `outside-weight` is gone). A strand answer adds to the student's strand weights, which the scorer's strand term reads
+(`PictureScorer.STRAND_WEIGHT`, 0.15, centred within the field so a field as a whole never rises or falls). The say-back offers up to
+three strand lines beside the eight about kinds ("Would enjoy: AI and data, within computing"); a kept one is `interest_facets.strand`
+and becomes a `strand` entry of `student_picture`, shown in "The work I want" with its field and changeable there. Both files are
+read at start-up and a bank whose tags name no strand, or a career tagged with none, stops the backend; the documentation repository's
+`tools/field_strands.py --check` (step 15 of `grow_gate.py`, and `validate_kb.py`) is what makes them fit to read, and its `--write-*`
+commands are the one-off model generation that wrote them (never run at check time). To see the strand entries students hold:
+
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance       -c "SELECT kind AS strand, direction, count(*) FROM student_picture WHERE entry_type = 'strand' GROUP BY 1, 2 ORDER BY 3 DESC"
 
 If the model is unavailable the check carries on with the bank's questions and no scenario; only an answer in the student's own words
 waits for it (the screen offers Try again). A result saved from the Mini-IP before Sprint 6C stays in `interest_results`, counts weakly

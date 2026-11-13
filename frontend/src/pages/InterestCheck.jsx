@@ -60,7 +60,9 @@ import {
 // The interest check (Decision 102, R-5; screen /interests), the platform's own adaptive check in place of the Mini-IP (R-6). The
 // server chooses every question from what the student has told the platform and the answers so far: the opener (work with people,
 // things, ideas or data), then activities from the platform's question bank, each answered "I'd enjoy it", "Not sure" or "I'd rather
-// not", and near the end up to two scenarios the model writes. Any question can be answered in the student's own words instead. At
+// not", then, when the leading careers sit in one field or two, three to six questions about that field's strands under a sentence
+// naming the field, one framed question from outside the student's area, and near the end up to two scenarios the model writes
+// (Decision 146). Any question can be answered in the student's own words instead. At
 // the end the say-back offers lines, each a kind of work the answers were for or against, with the answers it came from; the student
 // keeps, flips, edits or drops each. Nothing is kept until the student presses Finish, and then only the lines they kept and what the
 // answers leaned towards, so leaving before the end saves nothing and everything is held in this screen's memory alone.
@@ -102,7 +104,8 @@ export function InterestCheck() {
   const [pending, setPending] = useState(null)
   const [picked, setPicked] = useState(null)
   const [ownWords, setOwnWords] = useState('')
-  // The say-back's lines: {kind, text, label, direction, strength, from, status: 'open' | 'kept' | 'dropped', edited}.
+  // The say-back's lines: {kind, strand, text, label, direction, strength, from, status: 'open' | 'kept' | 'dropped', edited}; a line
+  // about a strand within a field (Decision 146) has a strand and no kind, and its label already names the field.
   const [lines, setLines] = useState(null)
   const [leaning, setLeaning] = useState([])
   const [editing, setEditing] = useState(null)
@@ -217,6 +220,10 @@ export function InterestCheck() {
       if (picked !== null) {
         entry.answer = picked
       }
+      // the one question from outside the student's area goes back marked, so the server knows it has been asked (Decision 146)
+      if (pending.outside) {
+        entry.outside = true
+      }
     } else {
       if (picked === 'unsure') {
         entry.answer = 'unsure'
@@ -319,7 +326,13 @@ export function InterestCheck() {
       // server has labelled afterwards (Decision 102(a))
       const kept = (lines ?? [])
         .filter((line) => line.status === 'kept')
-        .map((line) => (line.edited ? { text: line.text, edited: true } : { kind: line.kind, direction: line.direction, edited: false }))
+        .map((line) =>
+          line.edited
+            ? { text: line.text, edited: true }
+            : line.strand
+              ? { strand: line.strand, direction: line.direction, edited: false }
+              : { kind: line.kind, direction: line.direction, edited: false },
+        )
       const saved = await saveInterestResult({ asked: history.map((h) => h.entry), lines: kept })
       if (saved?.saved === false) {
         setPhase('flat')
@@ -404,6 +417,7 @@ export function InterestCheck() {
           </div>
           <fieldset className="flex flex-col gap-2" disabled={waiting} aria-describedby={toAnswer.field('choice', 'clear-hint')['aria-describedby']}>
             <legend ref={heading} tabIndex={-1} className="mb-4 rounded-card text-title-2">
+              {pending.frame && <span className="mb-2 block text-body font-normal text-text-secondary">{pending.frame}</span>}
               {pending.type === 'activity' && <span className="block text-body font-normal text-text-secondary">{ACTIVITY_LEAD}</span>}
               {pending.text}
             </legend>
@@ -468,7 +482,7 @@ export function InterestCheck() {
           {lines !== null && (
             <ul className="flex flex-col gap-4">
               {lines.map((line, position) => (
-                <li key={line.kind} className="flex flex-col gap-3 rounded-card bg-grouped p-4">
+                <li key={line.kind ?? line.strand} className="flex flex-col gap-3 rounded-card bg-grouped p-4">
                   {editing === position ? (
                     <>
                       <label className="flex flex-col gap-2">

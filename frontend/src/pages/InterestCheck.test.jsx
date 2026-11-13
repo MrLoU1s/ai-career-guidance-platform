@@ -114,7 +114,7 @@ describe('the interest check screen: the questions (Decision 102, R-5)', () => {
     for (const paragraph of INTRO_PARAGRAPHS) {
       expect(await screen.findByText(paragraph)).toBeInTheDocument()
     }
-    expect(INTRO_PARAGRAPHS[0]).toContain('up to 16 short questions')
+    expect(INTRO_PARAGRAPHS[0]).toContain('up to 22 short questions')
     expect(INTRO_PARAGRAPHS[1]).toContain('they are not a published or tested instrument, and they decide nothing for you')
     expect(INTRO_PARAGRAPHS[2]).toContain('the language model is sent only the closest careers, never your answers')
     expect(INTRO_PARAGRAPHS[2]).toContain('only the lines you choose to keep, not your answer to any question')
@@ -271,6 +271,61 @@ describe('the interest check screen: the say-back and Finish (item 6C.4)', () =>
     ])
     expect(sent.asked.map((a) => a.id)).toEqual(['Q00', 'A060', 'S1'])
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/careers'))
+  })
+
+  it('shows a framed question with its sentence, sends the outside mark back, and keeps a strand line by its strand (Decision 146)', async () => {
+    const framed = {
+      id: 'S-computing-05',
+      type: 'activity',
+      number: 3,
+      of: 22,
+      text: 'Test a website for weak spots before attackers find them',
+      choices: ANSWERS,
+      kinds: [],
+      frame: 'Your answers point towards computing. A few questions about which part of it suits you.',
+      outside: false,
+    }
+    const outside = { ...framed, id: 'A002', number: 4, text: 'Spend the day checking water points in villages', frame: 'One from outside your area, so we are not assuming.', outside: true }
+    const strandLine = { kind: null, strand: 'computing.security', text: 'Would enjoy: Security, within computing', label: 'Security, within computing', direction: 'for', strength: 'mild', from: [3] }
+    const steps = [QUESTIONS[0], QUESTIONS[1], framed, outside]
+    open({
+      'POST /api/interests/next': (init) => {
+        const sent = JSON.parse(init.body)
+        if (sent.asked.length >= steps.length) {
+          return reply(200, { next: 'sayback', lines: [...LINES, strandLine], leaning: LEANING, read: {} })
+        }
+        return reply(200, { next: 'question', question: steps[sent.asked.length], read: {} })
+      },
+      'PUT /api/interests': SAVED,
+    })
+    await press('Start')
+    await screen.findByText(QUESTIONS[0].text)
+    await choose('Fixing or growing things')
+    await press('Next')
+    await screen.findByText(QUESTIONS[1].text)
+    await choose("I'd enjoy it")
+    await press('Next')
+    // the strand question comes under the sentence that names the field
+    await screen.findByText(framed.text)
+    expect(screen.getByText(framed.frame)).toBeInTheDocument()
+    await choose("I'd enjoy it")
+    await press('Next')
+    await screen.findByText(outside.text)
+    expect(screen.getByText(outside.frame)).toBeInTheDocument()
+    await choose('Not sure')
+    await press('Next')
+    await screen.findByText(SAYBACK_LEAD)
+    // the outside question went back marked, the strand question like any activity
+    const asked = sentTo(4).asked
+    expect(asked[2]).toEqual({ id: 'S-computing-05', answer: 'enjoy' })
+    expect(asked[3]).toEqual({ id: 'A002', answer: 'unsure', outside: true })
+    // the strand line is kept by its strand, and a flip rewrites it from its label
+    const line = (start) => screen.getAllByRole('listitem').find((item) => item.textContent.startsWith(start))
+    await userEvent.click(within(line('Would enjoy: Security, within computing')).getByRole('radio', { name: 'Flip' }))
+    expect(line('Would rather avoid: Security, within computing')).toBeTruthy()
+    await press('Save and finish')
+    await waitFor(() => expect(api.count('PUT /api/interests')).toBe(1))
+    expect(api.bodyOf('PUT /api/interests').lines).toEqual([{ strand: 'computing.security', direction: 'against', edited: false }])
   })
 
   it('a dropped line is not sent, and answers that gave nothing to keep say so and save nothing', async () => {

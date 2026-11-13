@@ -58,7 +58,7 @@ public class CareerDirections {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     /** Raised with the prompt's meaning, so a kept text written by an older prompt is written again. */
-    static final String PROMPT_VERSION = "1";
+    static final String PROMPT_VERSION = "2";
 
     static final int MIN_DIRECTIONS = 3;
     static final int MAX_DIRECTIONS = 5;
@@ -311,6 +311,9 @@ public class CareerDirections {
         if (pic != null && careerPictures != null) {
             line(text, "The kinds of work they want most", PictureSummary.wanted(pic, careerPictures.kinds(), 6));
             line(text, "The kinds of work they would rather avoid", PictureSummary.avoided(pic, careerPictures.kinds(), 4));
+            // Decision 146: the strands within their field, which the interest check's second layer narrowed to
+            line(text, "Within their field, the strands of work they want most", PictureSummary.wantedStrands(pic, careerPictures.strands(), 4));
+            line(text, "Within their field, the strands they would rather avoid", PictureSummary.avoidedStrands(pic, careerPictures.strands(), 3));
         }
         return text.append("[/student]").toString();
     }

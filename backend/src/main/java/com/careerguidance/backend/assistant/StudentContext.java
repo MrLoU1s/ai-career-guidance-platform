@@ -108,16 +108,19 @@ public class StudentContext {
         // Decision 141(b): the picture's own kinds of work, wanted and avoided; the retired six-type leaning only when there is no picture
         List<String> wanted = List.of();
         List<String> avoided = List.of();
+        List<String> strands = List.of();
         if (picture != null && careerPictures != null) {
             var pic = picture.current(userId);
             wanted = PictureSummary.wanted(pic, careerPictures.kinds(), 5);
             avoided = PictureSummary.avoided(pic, careerPictures.kinds(), 3);
+            // Decision 146: the strands within their field, after the kinds
+            strands = PictureSummary.wantedStrands(pic, careerPictures.strands(), 3);
         }
         if (wanted.isEmpty() && avoided.isEmpty()) {
             wanted = interestResults.summary(userId).map(result -> result.leaning().stream().map(InterestType::label).toList())
                     .orElse(List.of());
         }
-        return compose(profiles.view(userId), recommended, cvCareer, cvNotShown, wanted, avoided, facets.forPrompt(userId),
+        return compose(profiles.view(userId), recommended, cvCareer, cvNotShown, wanted, avoided, strands, facets.forPrompt(userId),
                 settings.maxTokens());
     }
 
@@ -154,6 +157,12 @@ public class StudentContext {
     /** As above, with the kinds of work the student would rather avoid (Decision 141(b)). */
     static String compose(ProfileView profile, List<String> recommended, String cvCareer, String cvNotShown, List<String> wanted,
             List<String> avoided, List<String> keptFacets, int maxTokens) {
+        return compose(profile, recommended, cvCareer, cvNotShown, wanted, avoided, List.of(), keptFacets, maxTokens);
+    }
+
+    /** As above, with the strands within their field the student wants (Decision 146). */
+    static String compose(ProfileView profile, List<String> recommended, String cvCareer, String cvNotShown, List<String> wanted,
+            List<String> avoided, List<String> strands, List<String> keptFacets, int maxTokens) {
         List<String> parts = new ArrayList<>();
         CourseHistory history = profile.courseHistory();
         add(parts, maxTokens, "Programme: ", history == null ? List.of() : single(history.programme()));
@@ -161,6 +170,7 @@ public class StudentContext {
         add(parts, maxTokens, "Interests: ", clean(profile.interests()));
         add(parts, maxTokens, "The work they want most, from the interest check and what they kept: ", wanted);
         add(parts, maxTokens, "Would rather avoid: ", avoided);
+        add(parts, maxTokens, "Within their field, the strands they want: ", strands);
         List<String> kept = new ArrayList<>();
         for (String facet : keptFacets) {
             String text = InterestFacets.clean(facet).replaceAll("[.;\\s]+$", "");

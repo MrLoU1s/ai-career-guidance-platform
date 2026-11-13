@@ -815,10 +815,15 @@ public class AssistantToolbox {
         // Decision 141(b): the picture's own kinds of work, which the check and everything else the student said or kept feed
         List<String> wanted = List.of();
         List<String> avoided = List.of();
+        List<String> strandsWanted = List.of();
+        List<String> strandsAvoided = List.of();
         if (picture != null && careerPictures != null) {
             var pic = picture.current(session.userId);
             wanted = com.careerguidance.backend.picture.PictureSummary.wanted(pic, careerPictures.kinds(), 5);
             avoided = com.careerguidance.backend.picture.PictureSummary.avoided(pic, careerPictures.kinds(), 3);
+            // Decision 146: the strands within their field, from the check's second layer and the lines they kept from it
+            strandsWanted = com.careerguidance.backend.picture.PictureSummary.wantedStrands(pic, careerPictures.strands(), 4);
+            strandsAvoided = com.careerguidance.backend.picture.PictureSummary.avoidedStrands(pic, careerPictures.strands(), 3);
         }
         StringBuilder text = new StringBuilder("The student took the interest check (" + which + ") on " + taken + ".");
         if (wanted.isEmpty() && avoided.isEmpty() && leaning.isEmpty()) {
@@ -831,6 +836,14 @@ public class AssistantToolbox {
         if (!avoided.isEmpty()) {
             text.append("\nThe work they would rather avoid:");
             avoided.forEach(label -> text.append("\n- ").append(label));
+        }
+        if (!strandsWanted.isEmpty()) {
+            text.append("\nWithin their field, the strands of work they want most (the check's second layer narrows within a field):");
+            strandsWanted.forEach(label -> text.append("\n- ").append(label));
+        }
+        if (!strandsAvoided.isEmpty()) {
+            text.append("\nWithin their field, the strands they would rather avoid:");
+            strandsAvoided.forEach(label -> text.append("\n- ").append(label));
         }
         if (wanted.isEmpty() && !leaning.isEmpty()) {
             text.append("\nIt leans towards, strongest first:");

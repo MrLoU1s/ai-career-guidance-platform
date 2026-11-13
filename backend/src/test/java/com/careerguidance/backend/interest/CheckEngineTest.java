@@ -15,23 +15,29 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import com.careerguidance.backend.interest.CheckEngine.Answered;
+import com.careerguidance.backend.interest.CheckEngine.Careers;
 import com.careerguidance.backend.interest.CheckEngine.Line;
 import com.careerguidance.backend.interest.CheckEngine.Next;
 import com.careerguidance.backend.interest.CheckEngine.Read;
+import com.careerguidance.backend.interest.CheckEngine.Start;
+import com.careerguidance.backend.interest.CheckEngine.StrandLine;
 import com.careerguidance.backend.interest.CheckEngine.Type;
 import com.careerguidance.backend.interest.InterestFacets.Direction;
 import com.careerguidance.backend.interest.InterestFacets.Strength;
 import com.careerguidance.backend.knowledge.Csv;
+import com.careerguidance.backend.picture.FieldStrands;
 import com.careerguidance.backend.picture.PictureScorer;
 import com.careerguidance.backend.picture.WorkKinds;
 
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The adaptive check's rules (Decision 102, R-5; item 6C.7) on the real question bank and the real career pictures, with no model and
- * no database: the same answers give the same questions; two students who start from different pictures are asked different questions;
- * answers can bring careers from outside the lead to the front; the say-back signs a line only from enough evidence, and a "Not sure" or
- * a choice not taken is no evidence; the six kinds of interest summarise what the answers leaned towards.
+ * The adaptive check's rules (Decision 102, R-5; item 6C.7; Decision 146) on the real question banks, the real career pictures and the
+ * real strands, with no model and no database: the same answers give the same questions; two students who start from different pictures
+ * are asked different questions; answers can bring careers from outside the lead to the front; the second layer runs over the lead's
+ * field's strands and reorders within it, and is skipped when the lead spans too many fields; the one outside question comes once, late
+ * and framed; the say-back signs a line only from enough evidence, and a "Not sure" or a choice not taken is no evidence; the six kinds of
+ * interest summarise what the answers leaned towards.
  */
 class CheckEngineTest {
 
@@ -39,10 +45,14 @@ class CheckEngineTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final WorkKinds KINDS = WorkKinds.load(DATASETS, JSON);
     private static final QuestionBank BANK = QuestionBank.load(DATASETS, JSON, KINDS);
-    private static final CheckEngine ENGINE = new CheckEngine(KINDS, BANK, new InterestProperties(null).check().engine());
+    private static final FieldStrands STRANDS = FieldStrands.load(DATASETS, JSON);
+    private static final StrandBank STRAND_BANK = StrandBank.load(DATASETS, JSON, STRANDS);
+    private static final CheckEngine ENGINE = new CheckEngine(KINDS, BANK, STRANDS, STRAND_BANK,
+            new InterestProperties(null).check().engine());
 
     private static final Map<String, double[]> PICTURES = new LinkedHashMap<>();
     private static final Map<String, String> GROUPS = new HashMap<>();
+    private static final Map<String, String> FIELDS = new HashMap<>();
 
     static {
         try {
@@ -51,21 +61,23 @@ class CheckEngineTest {
             }
             for (Map<String, String> row : Csv.read(Files.readString(DATASETS.resolve("careers.csv")))) {
                 GROUPS.put(row.get("career_id"), row.get("kesco_code").substring(0, 1));
+                FIELDS.put(row.get("career_id"), STRANDS.fieldOfCode(row.get("kesco_code")));
             }
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
     }
 
-    private static final PictureScorer.Weights NOTHING = PictureScorer.Weights.of(new double[KINDS.size()]);
+    private static final Careers CAREERS = new Careers(PICTURES, GROUPS, FIELDS);
+    private static final Start NOTHING = new Start(PictureScorer.Weights.of(new double[KINDS.size()]));
 
     /** A picture that wants these kinds strongly. */
-    private static PictureScorer.Weights wants(String... kinds) {
+    private static Start wants(String... kinds) {
         double[] w = new double[KINDS.size()];
         for (String k : kinds) {
             w[KINDS.indexOf(k)] = 1;
         }
-        return PictureScorer.Weights.of(w);
+        return new Start(PictureScorer.Weights.of(w));
     }
 
     private static Answered opener(int choice) {
@@ -77,30 +89,56 @@ class CheckEngineTest {
         return new Answered(Type.ACTIVITY, id, answer, null, List.of(), BANK.activity(id).orElseThrow().kinds(), List.of());
     }
 
-    /** Answers the check to its end as a student who enjoys exactly the activities a career has most of, and avoids those it has least. */
-    private static List<Answered> runAs(PictureScorer.Weights start, String career) {
+    private static Answered strand(String id, String answer) {
+        return Answered.strand(id, answer, STRAND_BANK.question(id).orElseThrow().strands(), List.of());
+    }
+
+    private static Careers careers(Map<String, String> fields) {
+        return new Careers(PICTURES, GROUPS, fields);
+    }
+
+    /** Every step of a check answered as a student who enjoys what a career has most of and avoids what it has least, with its frames. */
+    private record Walk(List<Answered> answers, List<Next> steps) {
+    }
+
+    private static Walk runAs(Start start, String career, Careers careers) {
         List<Answered> answers = new ArrayList<>();
+        List<Next> steps = new ArrayList<>();
         double[] picture = PICTURES.get(career);
-        for (int guard = 0; guard < 30; guard++) {
-            Next next = ENGINE.next(start, answers, PICTURES, GROUPS, Set.of(), false);
-            if (next.what() == Next.What.STOP) {
-                return answers;
-            }
-            if (next.what() == Next.What.OPENER) {
-                int best = 0;
-                for (int i = 1; i < 4; i++) {
-                    if (ENGINE.closeness(BANK.opener().choices().get(i).kinds(), picture)
-                            > ENGINE.closeness(BANK.opener().choices().get(best).kinds(), picture)) {
-                        best = i;
-                    }
+        for (int guard = 0; guard < 40; guard++) {
+            Next next = ENGINE.next(start, answers, careers, Set.of(), false);
+            steps.add(next);
+            switch (next.what()) {
+                case STOP -> {
+                    return new Walk(answers, steps);
                 }
-                answers.add(opener(best));
-            } else {
-                double c = ENGINE.closeness(next.activity().kinds(), picture);
-                answers.add(activity(next.activity().id(), c >= 0.62 ? "enjoy" : c <= 0.38 ? "avoid" : "unsure"));
+                case OPENER -> {
+                    int best = 0;
+                    for (int i = 1; i < 4; i++) {
+                        if (ENGINE.closeness(BANK.opener().choices().get(i).kinds(), picture)
+                                > ENGINE.closeness(BANK.opener().choices().get(best).kinds(), picture)) {
+                            best = i;
+                        }
+                    }
+                    answers.add(opener(best));
+                }
+                case ASK -> {
+                    double c = ENGINE.closeness(next.activity().kinds(), picture);
+                    answers.add(new Answered(Type.ACTIVITY, next.activity().id(), c >= 0.62 ? "enjoy" : c <= 0.38 ? "avoid" : "unsure",
+                            null, List.of(), next.activity().kinds(), List.of(), List.of(), next.outside()));
+                }
+                case ASK_STRAND -> {
+                    double c = ENGINE.strandCloseness(next.strand().strands(), career);
+                    answers.add(strand(next.strand().id(), c >= 0.5 ? "enjoy" : "avoid"));
+                }
+                default -> throw new AssertionError(next.what());
             }
         }
         throw new AssertionError("the check never stopped");
+    }
+
+    private static List<Answered> runAs(Start start, String career) {
+        return runAs(start, career, CAREERS).answers();
     }
 
     private static List<String> ids(List<Answered> answers) {
@@ -109,17 +147,18 @@ class CheckEngineTest {
 
     @Test
     void theOpenerComesFirstAndTheSameAnswersAlwaysGiveTheSameNextQuestion() {
-        assertThat(ENGINE.next(NOTHING, List.of(), PICTURES, GROUPS, Set.of(), true).what()).isEqualTo(Next.What.OPENER);
+        assertThat(ENGINE.next(NOTHING, List.of(), CAREERS, Set.of(), true).what()).isEqualTo(Next.What.OPENER);
 
         List<Answered> answers = List.of(opener(1), activity("A060", "enjoy"), activity("A005", "avoid"));
-        Next first = ENGINE.next(NOTHING, answers, PICTURES, GROUPS, Set.of(), true);
+        Next first = ENGINE.next(NOTHING, answers, CAREERS, Set.of(), true);
         for (int i = 0; i < 5; i++) {
             // the careers in another order make no difference either
             Map<String, double[]> shuffled = new LinkedHashMap<>();
             List<String> keys = new ArrayList<>(PICTURES.keySet());
             java.util.Collections.shuffle(keys, new java.util.Random(i));
             keys.forEach(k -> shuffled.put(k, PICTURES.get(k)));
-            assertThat(ENGINE.next(NOTHING, answers, shuffled, GROUPS, Set.of(), true).activity().id()).isEqualTo(first.activity().id());
+            assertThat(ENGINE.next(NOTHING, answers, new Careers(shuffled, GROUPS, FIELDS), Set.of(), true).activity().id())
+                    .isEqualTo(first.activity().id());
         }
         // and a whole check answered the same way twice asks the same questions in the same order
         assertThat(ids(runAs(NOTHING, "C001"))).isEqualTo(ids(runAs(NOTHING, "C001")));
@@ -128,8 +167,8 @@ class CheckEngineTest {
     @Test
     void twoStudentsWhoStartFromDifferentPicturesAreAskedDifferentQuestions() {
         List<Answered> same = List.of(opener(2));
-        Next forCoding = ENGINE.next(wants("computers", "engineering"), same, PICTURES, GROUPS, Set.of(), false);
-        Next forCaring = ENGINE.next(wants("caring", "supporting", "community"), same, PICTURES, GROUPS, Set.of(), false);
+        Next forCoding = ENGINE.next(wants("computers", "engineering"), same, CAREERS, Set.of(), false);
+        Next forCaring = ENGINE.next(wants("caring", "supporting", "community"), same, CAREERS, Set.of(), false);
 
         assertThat(forCoding.what()).isEqualTo(Next.What.ASK);
         assertThat(forCaring.activity().id()).isNotEqualTo(forCoding.activity().id());
@@ -141,14 +180,17 @@ class CheckEngineTest {
             List<Answered> answers = runAs(NOTHING, career);
             assertThat(new LinkedHashSet<>(ids(answers))).hasSameSizeAs(answers);
             assertThat(answers.size()).isBetween(ENGINE.settings().minQuestions(), ENGINE.settings().maxQuestions());
+            // at most one question from outside the student's area, and the kinds' layer within its cap
+            assertThat(answers.stream().filter(Answered::outside).count()).isLessThanOrEqualTo(1);
+            assertThat(answers.stream().filter(a -> a.type() == Type.OPENER || (a.type() == Type.ACTIVITY && !a.outside())).count())
+                    .isLessThanOrEqualTo(ENGINE.settings().maxKindQuestions());
         }
     }
 
     @Test
     void answersCanBringACareerFromOutsideTheLeadToTheFront() {
-        PictureScorer.Weights coding = wants("computers", "engineering");
-        List<String> lead = PictureScorer.rank(coding, PICTURES, Map.of(), Set.of()).stream().limit(8).map(PictureScorer.Scored::careerId)
-                .toList();
+        Start coding = wants("computers", "engineering");
+        List<String> lead = ENGINE.top(coding, List.of(), 0, CAREERS, Set.of());
         // a student whose profile says software, but who enjoys every activity about plants, animals and the land
         List<Answered> answers = new ArrayList<>();
         answers.add(opener(1));
@@ -157,7 +199,7 @@ class CheckEngineTest {
                 answers.add(activity(a.id(), "enjoy"));
             }
         }
-        List<String> top = ENGINE.top(coding, answers, answers.size(), PICTURES, Set.of());
+        List<String> top = ENGINE.top(coding, answers, answers.size(), CAREERS, Set.of());
         assertThat(top).isNotEmpty().allSatisfy(c -> assertThat(lead).doesNotContain(c));
         // and the lines it says back are what was answered, not what the picture held
         assertThat(ENGINE.sayBack(answers)).extracting(Line::kind).contains("nature", "outdoors").doesNotContain("computers");
@@ -165,11 +207,120 @@ class CheckEngineTest {
 
     @Test
     void aSetAsideCareerIsNeverInTheLeadTheQuestionsAreChosenFor() {
-        PictureScorer.Weights coding = wants("computers");
-        String first = ENGINE.top(coding, List.of(), 0, PICTURES, Set.of()).get(0);
-        assertThat(ENGINE.top(coding, List.of(), 0, PICTURES, Set.of(first))).doesNotContain(first);
-        assertThat(ENGINE.candidates(coding, PICTURES, GROUPS, Set.of(first)).lead()).doesNotContain(first);
+        Start coding = wants("computers");
+        String first = ENGINE.top(coding, List.of(), 0, CAREERS, Set.of()).get(0);
+        assertThat(ENGINE.top(coding, List.of(), 0, CAREERS, Set.of(first))).doesNotContain(first);
+        assertThat(ENGINE.candidates(coding, List.of(), CAREERS, Set.of(first)).lead()).doesNotContain(first);
     }
+
+    // ---- the second layer (Decision 146) ------------------------------------------------------------------------------------------
+
+    @Test
+    void whenTheLeadSitsInOneFieldTheStrandLayerFollowsTheKindsThenOneFramedOutsideQuestion() {
+        // a student of software whose answers keep pointing at software: the lead is computing throughout
+        Walk walk = runAs(wants("computers", "data"), "C001", CAREERS);
+        List<Answered> answers = walk.answers();
+        List<Integer> strandAt = new ArrayList<>();
+        List<Integer> kindAt = new ArrayList<>();
+        List<Integer> outsideAt = new ArrayList<>();
+        for (int i = 0; i < answers.size(); i++) {
+            Answered a = answers.get(i);
+            if (a.type() == Type.STRAND) {
+                strandAt.add(i);
+            } else if (a.outside()) {
+                outsideAt.add(i);
+            } else {
+                kindAt.add(i);
+            }
+        }
+        assertThat(strandAt).hasSizeBetween(ENGINE.settings().strandMin(), ENGINE.settings().strandMax());
+        assertThat(outsideAt).hasSize(1);
+        // every kinds question before every strand question, and the outside question after them all
+        assertThat(kindAt.get(kindAt.size() - 1)).isLessThan(strandAt.get(0));
+        assertThat(outsideAt.get(0)).isGreaterThan(strandAt.get(strandAt.size() - 1));
+        // the strand questions are the computing bank's, the first framed by the field, the outside one framed as such
+        assertThat(answers.stream().filter(a -> a.type() == Type.STRAND).map(Answered::id)).allMatch(id -> id.startsWith("S-computing-"));
+        List<Next> strandSteps = walk.steps().stream().filter(s -> s.what() == Next.What.ASK_STRAND).toList();
+        assertThat(strandSteps.get(0).frame()).contains("computing").contains("which part");
+        assertThat(strandSteps.subList(1, strandSteps.size())).allSatisfy(s -> assertThat(s.frame()).isNull());
+        Next outside = walk.steps().stream().filter(Next::outside).findFirst().orElseThrow();
+        assertThat(outside.frame()).isEqualTo(CheckEngine.OUTSIDE_FRAME);
+        // the outside question is one the lead is far from and the careers of other major groups are close to
+        List<String> lead = ENGINE.candidates(wants("computers", "data"), List.of(), CAREERS, Set.of()).lead();
+        double near = lead.stream().mapToDouble(c -> ENGINE.closeness(outside.activity().kinds(), PICTURES.get(c))).average().orElse(0);
+        assertThat(near).isLessThan(0.5);
+    }
+
+    @Test
+    void strandAnswersReorderTheLeadWithinItsFieldAndNoStrandQuestionIsAskedTwice() {
+        Start coding = wants("computers", "data");
+        List<String> before = ENGINE.rank(coding, List.of(), CAREERS, Set.of()).stream().map(PictureScorer.Scored::careerId).toList();
+        // "I'd enjoy it" to every security question of the computing bank, "I'd rather not" to every software one
+        List<Answered> answers = new ArrayList<>();
+        for (StrandBank.Question q : STRAND_BANK.questions()) {
+            if (q.strands().get(0).equals("computing.security")) {
+                answers.add(strand(q.id(), "enjoy"));
+            } else if (q.strands().get(0).equals("computing.software")) {
+                answers.add(strand(q.id(), "avoid"));
+            }
+        }
+        List<String> after = ENGINE.rank(coding, answers, CAREERS, Set.of()).stream().map(PictureScorer.Scored::careerId).toList();
+        // a security career rises past a software one in the same field
+        assertThat(after.indexOf("C064")).isLessThan(after.indexOf("C001"));
+        assertThat(after.indexOf("C064") - after.indexOf("C001")).isLessThan(before.indexOf("C064") - before.indexOf("C001"));
+        // careers outside computing (by code, and carrying none of its strands) keep their order among themselves: the strands never
+        // lift or sink a field
+        java.util.function.Predicate<String> outside = c -> !"computing".equals(FIELDS.get(c))
+                && STRANDS.strandsOf(c).stream().noneMatch(t -> t.startsWith("computing."));
+        List<String> othersBefore = before.stream().filter(outside).toList();
+        List<String> othersAfter = after.stream().filter(outside).toList();
+        assertThat(othersAfter).isEqualTo(othersBefore);
+        // and a strand question answered is not asked again
+        Set<String> asked = new LinkedHashSet<>(ids(answers));
+        Next next = ENGINE.next(coding, answers, CAREERS, Set.of(), false);
+        if (next.what() == Next.What.ASK_STRAND) {
+            assertThat(asked).doesNotContain(next.strand().id());
+        }
+    }
+
+    @Test
+    void aLeadSpreadOverManyFieldsSkipsTheStrandLayerAndStillGetsTheOneOutsideQuestion() {
+        // every career its own field: no two leading careers share one, so the lead sits in eight fields and no strand question fits
+        Map<String, String> scattered = new HashMap<>();
+        PICTURES.keySet().forEach(c -> scattered.put(c, "field-" + c));
+        Walk walk = runAs(wants("computers", "data"), "C001", careers(scattered));
+        assertThat(walk.answers()).noneMatch(a -> a.type() == Type.STRAND);
+        assertThat(walk.answers().stream().filter(Answered::outside).count()).isEqualTo(1);
+        assertThat(walk.steps().stream().filter(Next::outside).findFirst().orElseThrow().frame()).isEqualTo(CheckEngine.OUTSIDE_FRAME);
+    }
+
+    @Test
+    void aStrandLineNeedsAFullAnswersWorthAndIsKeptInWordsThatNameItsField() {
+        String security = STRAND_BANK.questions().stream().filter(q -> q.strands().get(0).equals("computing.security")).map(StrandBank.Question::id)
+                .findFirst().orElseThrow();
+        String second = STRAND_BANK.questions().stream().filter(q -> q.strands().get(0).equals("computing.security")).map(StrandBank.Question::id)
+                .skip(1).findFirst().orElseThrow();
+        List<StrandLine> one = ENGINE.strandLines(List.of(strand(security, "enjoy")));
+        assertThat(one).filteredOn(l -> l.strand().equals("computing.security")).singleElement().satisfies(l -> {
+            assertThat(l.direction()).isEqualTo(Direction.FOR);
+            assertThat(l.strength()).isEqualTo(Strength.MILD);
+            assertThat(l.from()).containsExactly(1);
+        });
+        assertThat(ENGINE.strandLines(List.of(strand(security, "enjoy"), strand(second, "enjoy"))))
+                .filteredOn(l -> l.strand().equals("computing.security")).singleElement()
+                .satisfies(l -> assertThat(l.strength()).isEqualTo(Strength.STRONG));
+        assertThat(ENGINE.strandLines(List.of(strand(security, "avoid")))).filteredOn(l -> l.strand().equals("computing.security"))
+                .singleElement().satisfies(l -> assertThat(l.direction()).isEqualTo(Direction.AGAINST));
+        assertThat(ENGINE.strandLines(List.of(strand(security, "unsure")))).isEmpty();
+        // a strand answer says nothing about the kinds, and a kinds answer nothing about the strands
+        assertThat(ENGINE.sayBack(List.of(strand(security, "enjoy")))).isEmpty();
+        assertThat(ENGINE.strandLines(List.of(activity("A060", "enjoy")))).isEmpty();
+        assertThat(CheckEngine.strandLineText(STRANDS, "computing.security", Direction.FOR)).isEqualTo("Would enjoy: Security, within computing");
+        assertThat(CheckEngine.strandLineText(STRANDS, "computing.ai-data", Direction.AGAINST))
+                .isEqualTo("Would rather avoid: AI and data, within computing");
+    }
+
+    // ---- the say-back ----------------------------------------------------------------------------------------------------------
 
     @Test
     void aLineNeedsAFullAnswersWorthOfEvidenceAndNotSureOrAChoiceNotTakenIsNone() {
@@ -234,7 +385,7 @@ class CheckEngineTest {
 
     @Test
     void aScenarioThatTheLeadingCareersWouldAllAnswerAlikeSeparatesNothing() {
-        List<String> lead = ENGINE.top(wants("caring"), List.of(), 0, PICTURES, Set.of()).subList(0, 4);
+        List<String> lead = ENGINE.top(wants("caring"), List.of(), 0, CAREERS, Set.of()).subList(0, 4);
         assertThat(ENGINE.choicesReached(List.of(List.of("caring"), List.of("caring", "supporting")), lead, PICTURES)).isLessThanOrEqualTo(2);
         assertThat(ENGINE.choicesReached(List.of(List.of("caring"), List.of("caring")), lead, PICTURES)).isEqualTo(1);
     }

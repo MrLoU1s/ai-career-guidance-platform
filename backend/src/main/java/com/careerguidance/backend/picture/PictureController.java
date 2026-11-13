@@ -79,8 +79,11 @@ public class PictureController {
             events.publishEvent(new PictureReader.Changed(userId));
         }
         WorkKinds kinds = picture.kinds();
-        List<WorkView> wanted = now.work().stream().filter(e -> e.direction() == Direction.FOR).map(e -> view(e, kinds)).toList();
-        List<WorkView> avoided = now.work().stream().filter(e -> e.direction() == Direction.AGAINST).map(e -> view(e, kinds)).toList();
+        // Decision 146: the strand entries sit in the same two lists as the kinds, each labelled with its field
+        List<Entry> work = new java.util.ArrayList<>(now.work());
+        work.addAll(now.strands());
+        List<WorkView> wanted = work.stream().filter(e -> e.direction() == Direction.FOR).map(e -> view(e, kinds)).toList();
+        List<WorkView> avoided = work.stream().filter(e -> e.direction() == Direction.AGAINST).map(e -> view(e, kinds)).toList();
         List<FactView> brings = now.of(Type.FACT).stream().map(e -> new FactView(e.id(), e.value(), e.source().stored())).toList();
         List<AvailableKind> available = picture.notYetHad(now).stream().map(k -> new AvailableKind(k.id(), k.label(), k.sentence())).toList();
         return new PictureView(wanted, avoided, brings, !now.unread().isEmpty(), available);
@@ -129,8 +132,9 @@ public class PictureController {
         return picture.remove(ownerOf(token), id) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
 
-    private static WorkView view(Entry e, WorkKinds kinds) {
-        String label = kinds.find(e.kind()).map(WorkKinds.Kind::label).orElse(e.kind());
+    private WorkView view(Entry e, WorkKinds kinds) {
+        String label = e.type() == Type.STRAND ? picture.strands().labelWithField(e.kind())
+                : kinds.find(e.kind()).map(WorkKinds.Kind::label).orElse(e.kind());
         return new WorkView(e.id(), e.kind(), label, e.strength().stored(), e.source().stored(),
                 e.origin() == null ? null : e.origin().stored(), e.words());
     }

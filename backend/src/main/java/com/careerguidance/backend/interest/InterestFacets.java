@@ -126,10 +126,14 @@ public class InterestFacets {
      * A stored facet; {@code label} is null until it is labelled. {@code kind} is the kind of work a line kept from the adaptive
      * check's say-back is about (V24), set by the check's code; null for any other line, which the model reads.
      */
-    public record Facet(long id, int position, String content, String source, Instant createdAt, Label label, String kind) {
+    public record Facet(long id, int position, String content, String source, Instant createdAt, Label label, String kind, String strand) {
 
         public Facet(long id, int position, String content, String source, Instant createdAt, Label label) {
-            this(id, position, content, source, createdAt, label, null);
+            this(id, position, content, source, createdAt, label, null, null);
+        }
+
+        public Facet(long id, int position, String content, String source, Instant createdAt, Label label, String kind) {
+            this(id, position, content, source, createdAt, label, kind, null);
         }
 
         public boolean isFor() {
@@ -145,10 +149,20 @@ public class InterestFacets {
      * A facet to keep: its words, its label when the model or the check's code gave one (null otherwise), and the kind of work it is
      * about when the adaptive check's code made it (null otherwise; a kind always comes with a label).
      */
-    public record Kept(String text, Label label, String kind) {
+    public record Kept(String text, Label label, String kind, String strand) {
 
         public Kept(String text, Label label) {
-            this(text, label, null);
+            this(text, label, null, null);
+        }
+
+        /** A line about a kind of work. */
+        public Kept(String text, Label label, String kind) {
+            this(text, label, kind, null);
+        }
+
+        /** A line about a strand within a field (Decision 146; V34): {@code strand} is a strand's identifier, {@code kind} null. */
+        public static Kept ofStrand(String text, Label label, String strand) {
+            return new Kept(text, label, null, strand);
         }
     }
 
@@ -167,10 +181,11 @@ public class InterestFacets {
 
     /** The student's facets in the order they were kept. */
     public List<Facet> list(long userId) {
-        return jdbc.query("SELECT facet_id, position, content, source, created_at, direction, strength, kind FROM interest_facets "
+        return jdbc.query("SELECT facet_id, position, content, source, created_at, direction, strength, kind, strand FROM interest_facets "
                 + "WHERE user_id = ? ORDER BY position", (rs, i) -> new Facet(rs.getLong("facet_id"), rs.getInt("position"),
                         rs.getString("content"), rs.getString("source"), rs.getTimestamp("created_at").toInstant(),
-                        Label.of(rs.getString("direction"), rs.getString("strength")), rs.getString("kind")), userId);
+                        Label.of(rs.getString("direction"), rs.getString("strength")), rs.getString("kind"), rs.getString("strand")),
+                userId);
     }
 
     /** The texts of the student's facets, in order, whatever their label (for a repeat check, or a prompt that labels nothing). */
@@ -272,10 +287,10 @@ public class InterestFacets {
         Timestamp now = Timestamp.from(clock.instant());
         for (int i = 0; i < kept.size(); i++) {
             Label label = kept.get(i).label();
-            jdbc.update("INSERT INTO interest_facets (user_id, position, content, source, created_at, direction, strength, kind) "
-                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", userId, from + i, kept.get(i).text(), source.stored(), now,
+            jdbc.update("INSERT INTO interest_facets (user_id, position, content, source, created_at, direction, strength, kind, strand) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", userId, from + i, kept.get(i).text(), source.stored(), now,
                     label == null ? null : label.direction().stored(), label == null ? null : label.strength().stored(),
-                    label == null ? null : kept.get(i).kind());
+                    label == null ? null : kept.get(i).kind(), label == null ? null : kept.get(i).strand());
         }
     }
 
@@ -287,7 +302,7 @@ public class InterestFacets {
         for (Kept one : kept == null ? List.<Kept>of() : kept) {
             String text = one == null ? "" : clean(one.text());
             if (out.size() < Math.max(room, 0) && !text.isEmpty() && seen.add(text.toLowerCase(Locale.ROOT))) {
-                out.add(new Kept(text, one.label(), one.kind()));
+                out.add(new Kept(text, one.label(), one.kind(), one.strand()));
             }
         }
         return out;

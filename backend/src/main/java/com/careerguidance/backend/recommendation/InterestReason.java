@@ -56,10 +56,19 @@ final class InterestReason {
      * would rather avoid is never one (the scorer names only kinds they want).
      */
     static String ofKinds(List<com.careerguidance.backend.picture.WorkKinds.Kind> kinds) {
-        if (kinds.isEmpty()) {
+        return ofKinds(kinds, List.of());
+    }
+
+    /**
+     * As above, with the strands the career carries that the student wants named first (Decision 146), each with its field: "it
+     * involves AI and data, within computing, and computers and software, which you said you want".
+     */
+    static String ofKinds(List<com.careerguidance.backend.picture.WorkKinds.Kind> kinds, List<String> strandLabels) {
+        if (kinds.isEmpty() && strandLabels.isEmpty()) {
             return "Why it is listed: it is among the careers closest to the kinds of work you said you want.";
         }
-        List<String> named = kinds.stream().map(k -> lowerFirst(k.label())).toList();
+        List<String> named = new ArrayList<>(strandLabels.stream().map(InterestReason::lowerFirst).toList());
+        kinds.forEach(k -> named.add(lowerFirst(k.label())));
         String joined = named.size() == 1 ? named.get(0) : String.join(", ", named.subList(0, named.size() - 1)) + " and "
                 + named.get(named.size() - 1);
         return "Why it is listed: it involves " + joined + ", which you said you want.";

@@ -16,6 +16,7 @@ import com.careerguidance.backend.conversation.GenerationGuard;
 import com.careerguidance.backend.knowledge.KnowledgeBaseProperties;
 import com.careerguidance.backend.memory.MemoryStore;
 import com.careerguidance.backend.picture.CareerPictures;
+import com.careerguidance.backend.picture.FieldStrands;
 import com.careerguidance.backend.picture.StudentPicture;
 import com.careerguidance.backend.picture.WorkKinds;
 import com.careerguidance.backend.recommendation.InterestQuestionModel;
@@ -70,9 +71,15 @@ class InterestConfig {
         return QuestionBank.load(datasets.datasetsDir(), json, kinds);
     }
 
+    /** Decision 146: the second layer's question bank, checked against the strands at start-up. */
     @Bean
-    CheckEngine checkEngine(WorkKinds kinds, QuestionBank bank, InterestProperties properties) {
-        return new CheckEngine(kinds, bank, properties.check().engine());
+    StrandBank strandBank(KnowledgeBaseProperties datasets, JsonMapper json, FieldStrands strands) {
+        return StrandBank.load(datasets.datasetsDir(), json, strands);
+    }
+
+    @Bean
+    CheckEngine checkEngine(WorkKinds kinds, QuestionBank bank, FieldStrands strands, StrandBank strandBank, InterestProperties properties) {
+        return new CheckEngine(kinds, bank, strands, strandBank, properties.check().engine());
     }
 
     @Bean

@@ -208,6 +208,107 @@ class PictureScorerTest {
         assertThat(ids(PictureScorer.rank(PictureScorer.Weights.of(w), pictures, Map.of(), Set.of("A")))).containsExactly("B");
     }
 
+    // ---- the strands (Decision 146) ---------------------------------------------------------------------------------------------
+
+    private static final FieldStrands STRANDS = FieldStrands.load(DATASETS, JsonMapper.builder().build());
+
+    /** The field each real career's KeSCO code places it in. */
+    private static Map<String, String> realFields() throws Exception {
+        Map<String, String> fields = new HashMap<>();
+        for (Map<String, String> row : Csv.read(java.nio.file.Files.readString(DATASETS.resolve("careers.csv")))) {
+            fields.put(row.get("career_id"), STRANDS.fieldOfCode(row.get("kesco_code")));
+        }
+        return fields;
+    }
+
+    private static Entry strand(String strand, Direction direction, Strength strength) {
+        return new Entry(0, Type.STRAND, strand, direction, strength, null, "words", Source.FACET, null, "1", null);
+    }
+
+    @Test
+    void aStrandEntryReordersCareersWithinItsFieldAndLeavesEveryFieldStanding() throws Exception {
+        Map<String, double[]> pictures = realPictures();
+        Map<String, String> fields = realFields();
+        PictureScorer.Weights wanted = PictureScorer.weights(List.of(work("computers", Direction.FOR, Strength.STRONG),
+                work("data", Direction.FOR, Strength.STRONG)), KINDS);
+        List<String> before = ids(PictureScorer.rank(wanted, pictures, Map.of(), Set.of()));
+        PictureScorer.StrandWeights strands = PictureScorer.strandWeights(List.of(strand("computing.security", Direction.FOR, Strength.STRONG)),
+                STRANDS);
+        Map<String, Double> terms = PictureScorer.strandTerms(strands, STRANDS, fields, pictures.keySet());
+        List<String> after = ids(PictureScorer.rank(wanted, pictures, Map.of(), Set.of(), terms));
+        // a security career rises past a software one in the same field
+        assertThat(after.indexOf("C064")).isLessThan(after.indexOf("C001"));
+        assertThat(after.indexOf("C064") - after.indexOf("C001")).isLessThan(before.indexOf("C064") - before.indexOf("C001"));
+        // the term is centred within the field: the field's members sum to nothing, and no career outside it has one
+        double sum = 0;
+        for (Map.Entry<String, Double> t : terms.entrySet()) {
+            sum += t.getValue();
+            boolean inComputing = "computing".equals(fields.get(t.getKey()))
+                    || STRANDS.strandsOf(t.getKey()).stream().anyMatch(x -> x.startsWith("computing."));
+            assertThat(inComputing).as(t.getKey() + " is in computing").isTrue();
+        }
+        assertThat(sum).isCloseTo(0, org.assertj.core.data.Offset.offset(1e-9));
+        // so the careers outside computing keep their order among themselves
+        List<String> othersBefore = before.stream().filter(c -> !terms.containsKey(c)).toList();
+        List<String> othersAfter = after.stream().filter(c -> !terms.containsKey(c)).toList();
+        assertThat(othersAfter).isEqualTo(othersBefore);
+        // and the same entries give the same order whatever the careers' order
+        Map<String, double[]> shuffled = new LinkedHashMap<>();
+        List<String> keys = new ArrayList<>(pictures.keySet());
+        java.util.Collections.shuffle(keys, new Random(146));
+        keys.forEach(k -> shuffled.put(k, pictures.get(k)));
+        assertThat(ids(PictureScorer.rank(wanted, shuffled, Map.of(), Set.of(), terms))).isEqualTo(after);
+    }
+
+    @Test
+    void aStrandAvoidedNeverLiftsACareerCarryingItAboveOneInItsFieldThatDoesNot() throws Exception {
+        Map<String, double[]> pictures = realPictures();
+        Map<String, String> fields = realFields();
+        Random random = new Random(146);
+        List<String> ids = STRANDS.strandIds();
+        PictureScorer.Weights wanted = PictureScorer.weights(List.of(work("computers", Direction.FOR, Strength.MILD),
+                work("caring", Direction.FOR, Strength.MILD), work("data", Direction.FOR, Strength.MILD)), KINDS);
+        for (int trial = 0; trial < 40; trial++) {
+            List<Entry> before = new ArrayList<>();
+            for (int i = 0; i < random.nextInt(3); i++) {
+                before.add(strand(ids.get(random.nextInt(ids.size())), random.nextBoolean() ? Direction.FOR : Direction.AGAINST,
+                        random.nextBoolean() ? Strength.STRONG : Strength.MILD));
+            }
+            String avoided = ids.get(random.nextInt(ids.size()));
+            List<Entry> after = new ArrayList<>(before);
+            after.add(strand(avoided, Direction.AGAINST, random.nextBoolean() ? Strength.STRONG : Strength.MILD));
+            List<String> was = ids(PictureScorer.rank(wanted, pictures, Map.of(), Set.of(),
+                    PictureScorer.strandTerms(PictureScorer.strandWeights(before, STRANDS), STRANDS, fields, pictures.keySet())));
+            List<String> now = ids(PictureScorer.rank(wanted, pictures, Map.of(), Set.of(),
+                    PictureScorer.strandTerms(PictureScorer.strandWeights(after, STRANDS), STRANDS, fields, pictures.keySet())));
+            String field = STRANDS.fieldOfStrand(avoided).orElseThrow().id();
+            for (String a : pictures.keySet()) {
+                if (!STRANDS.strandsOf(a).contains(avoided)) {
+                    continue;
+                }
+                for (String b : pictures.keySet()) {
+                    boolean sameField = field.equals(fields.get(b)) || STRANDS.strandsOf(b).stream().anyMatch(x -> x.startsWith(field + "."));
+                    if (!sameField || STRANDS.strandsOf(b).contains(avoided)) {
+                        continue;
+                    }
+                    if (was.indexOf(a) > was.indexOf(b)) {
+                        assertThat(now.indexOf(a)).as(a + " stays below " + b + " when " + avoided + " is avoided").isGreaterThan(now.indexOf(b));
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void theReasonsNameOnlyStrandsTheStudentWants() {
+        PictureScorer.StrandWeights weights = PictureScorer.strandWeights(List.of(strand("computing.security", Direction.FOR, Strength.STRONG),
+                strand("computing.networks-cloud", Direction.AGAINST, Strength.STRONG)), STRANDS);
+        // C064, Information Security Analyst, carries security and networks-cloud
+        assertThat(PictureScorer.matchingStrands(weights, "C064", STRANDS, 2)).extracting(FieldStrands.Strand::id).containsExactly("computing.security");
+        assertThat(PictureScorer.matchingStrands(weights, "C001", STRANDS, 2)).isEmpty();
+        assertThat(STRANDS.labelWithField("computing.security")).isEqualTo("Security, within computing");
+    }
+
     private static List<Integer> sortedBy(int n, java.util.function.IntToDoubleFunction key) {
         List<Integer> order = new ArrayList<>();
         for (int i = 0; i < n; i++) {

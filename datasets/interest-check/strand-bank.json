@@ -1,0 +1,1726 @@
+{
+  "_about": [
+    "The interest check's second layer's question bank (Decision 146): for each field of field-strands.json, questions about real work, each drawn from a KeSCO-2022 unit group's task list (interest-check/unit-group-tasks.json) and tagged with one to three strands, the first the one it mainly tests. The check asks them only once the leading careers sit in at most two fields, and reads only the tags; no model is called at check time.",
+    "Written once offline by the platform's hosted model through the documentation repository's tools/field_strands.py --write-bank, reviewed by Muiyuro, and checked by its --check (step 15 of grow_gate.py, also run by validate_kb.py): 4 to 14 words, plain, no digit, no address, no career's title, no wording the content bans refuse; every strand the main strand of at least two questions. Not a published or validated instrument, and nothing here claims it is."
+  ],
+  "version": "1.0.0",
+  "questions": [
+    {
+      "id": "S-computing-01",
+      "text": "Write a small program that tracks school fees payments for a school",
+      "strands": [
+        "computing.software"
+      ],
+      "unit_group": "2512"
+    },
+    {
+      "id": "S-computing-02",
+      "text": "Fix errors in an existing app so it stops crashing",
+      "strands": [
+        "computing.software"
+      ],
+      "unit_group": "2514"
+    },
+    {
+      "id": "S-computing-03",
+      "text": "Train a model to recognise ripe tomatoes from photos",
+      "strands": [
+        "computing.ai-data"
+      ],
+      "unit_group": "2542"
+    },
+    {
+      "id": "S-computing-04",
+      "text": "Design database tables to store patient records at a county hospital",
+      "strands": [
+        "computing.ai-data"
+      ],
+      "unit_group": "2521"
+    },
+    {
+      "id": "S-computing-05",
+      "text": "Test a website for weak spots before attackers find them",
+      "strands": [
+        "computing.security"
+      ],
+      "unit_group": "2532"
+    },
+    {
+      "id": "S-computing-06",
+      "text": "Set up firewalls to keep confidential files safe during transfer",
+      "strands": [
+        "computing.security"
+      ],
+      "unit_group": "2531"
+    },
+    {
+      "id": "S-computing-07",
+      "text": "Configure routers so a matatu sacco office stays online",
+      "strands": [
+        "computing.networks-cloud"
+      ],
+      "unit_group": "2523"
+    },
+    {
+      "id": "S-computing-08",
+      "text": "Move a small organisation's files onto cloud servers",
+      "strands": [
+        "computing.networks-cloud"
+      ],
+      "unit_group": "2543"
+    },
+    {
+      "id": "S-computing-09",
+      "text": "Build a sensor that alerts a farmer when soil is too dry",
+      "strands": [
+        "computing.hardware-iot"
+      ],
+      "unit_group": "2541"
+    },
+    {
+      "id": "S-computing-10",
+      "text": "Program a small robot to follow a marked path",
+      "strands": [
+        "computing.hardware-iot"
+      ],
+      "unit_group": "2542"
+    },
+    {
+      "id": "S-computing-11",
+      "text": "Sketch screens for a phone app so it feels easy to use",
+      "strands": [
+        "computing.product-design"
+      ],
+      "unit_group": "2513"
+    },
+    {
+      "id": "S-computing-12",
+      "text": "Redesign a cluttered website menu to make it clearer",
+      "strands": [
+        "computing.product-design"
+      ],
+      "unit_group": "2513"
+    },
+    {
+      "id": "S-computing-13",
+      "text": "Answer a teacher's questions about why her laptop is slow",
+      "strands": [
+        "computing.systems-support"
+      ],
+      "unit_group": "3512"
+    },
+    {
+      "id": "S-computing-14",
+      "text": "Install and configure software on new office computers",
+      "strands": [
+        "computing.systems-support"
+      ],
+      "unit_group": "3512"
+    },
+    {
+      "id": "S-computing-15",
+      "text": "Monitor network traffic to spot unusual activity at a tea factory",
+      "strands": [
+        "computing.networks-cloud",
+        "computing.security"
+      ],
+      "unit_group": "2523"
+    },
+    {
+      "id": "S-computing-16",
+      "text": "Write test plans to check software meets user requirements",
+      "strands": [
+        "computing.software",
+        "computing.systems-support"
+      ],
+      "unit_group": "2515"
+    },
+    {
+      "id": "S-health-01",
+      "text": "Examine a sick patient and ask about symptoms to find the cause",
+      "strands": [
+        "health.direct-patient-care"
+      ],
+      "unit_group": "2211"
+    },
+    {
+      "id": "S-health-02",
+      "text": "Prescribe and monitor treatment for a patient with a long-term illness",
+      "strands": [
+        "health.direct-patient-care"
+      ],
+      "unit_group": "2211"
+    },
+    {
+      "id": "S-health-03",
+      "text": "Perform a specialized operation to remove a tumour",
+      "strands": [
+        "health.medical-and-surgical-specialties"
+      ],
+      "unit_group": "2212"
+    },
+    {
+      "id": "S-health-04",
+      "text": "Manage a woman with a difficult labour and refer her for specialist care",
+      "strands": [
+        "health.mother-and-child-health"
+      ],
+      "unit_group": "2223"
+    },
+    {
+      "id": "S-health-05",
+      "text": "Monitor a newborn baby's health and refer any complications",
+      "strands": [
+        "health.mother-and-child-health"
+      ],
+      "unit_group": "2223"
+    },
+    {
+      "id": "S-health-06",
+      "text": "Counsel a patient with depression and help them plan their recovery",
+      "strands": [
+        "health.mental-health-care"
+      ],
+      "unit_group": "2222"
+    },
+    {
+      "id": "S-health-07",
+      "text": "Prepare and dispense medicines according to a prescription",
+      "strands": [
+        "health.medicines-and-laboratory-science"
+      ],
+      "unit_group": "2260"
+    },
+    {
+      "id": "S-health-08",
+      "text": "Test blood samples to check for abnormal components",
+      "strands": [
+        "health.medicines-and-laboratory-science"
+      ],
+      "unit_group": "3212"
+    },
+    {
+      "id": "S-health-09",
+      "text": "Operate an X-ray machine to produce images of a patient's chest",
+      "strands": [
+        "health.diagnostic-imaging"
+      ],
+      "unit_group": "3211"
+    },
+    {
+      "id": "S-health-10",
+      "text": "Position a patient for a scan and adjust the imaging equipment",
+      "strands": [
+        "health.diagnostic-imaging"
+      ],
+      "unit_group": "3211"
+    },
+    {
+      "id": "S-health-11",
+      "text": "Clean a patient's teeth and apply fluoride to prevent decay",
+      "strands": [
+        "health.dental-and-oral-care"
+      ],
+      "unit_group": "2250"
+    },
+    {
+      "id": "S-health-12",
+      "text": "Take impressions of a patient's teeth to make dentures",
+      "strands": [
+        "health.dental-and-oral-care"
+      ],
+      "unit_group": "2250"
+    },
+    {
+      "id": "S-health-13",
+      "text": "Examine a cow and treat it for a common disease",
+      "strands": [
+        "health.animal-health"
+      ],
+      "unit_group": "2240"
+    },
+    {
+      "id": "S-health-14",
+      "text": "Vaccinate chickens against a contagious disease",
+      "strands": [
+        "health.animal-health"
+      ],
+      "unit_group": "2240"
+    },
+    {
+      "id": "S-health-15",
+      "text": "Help a patient with a knee injury do exercises to regain movement",
+      "strands": [
+        "health.rehabilitation-and-therapy"
+      ],
+      "unit_group": "2291"
+    },
+    {
+      "id": "S-health-16",
+      "text": "Teach a patient eye exercises to coordinate eye movement",
+      "strands": [
+        "health.rehabilitation-and-therapy"
+      ],
+      "unit_group": "2294"
+    },
+    {
+      "id": "S-health-17",
+      "text": "Visit homes to teach families about hygiene and disease prevention",
+      "strands": [
+        "health.public-health-and-safety"
+      ],
+      "unit_group": "3253"
+    },
+    {
+      "id": "S-health-18",
+      "text": "Inspect a food processing plant to ensure it meets safety standards",
+      "strands": [
+        "health.public-health-and-safety"
+      ],
+      "unit_group": "3257"
+    },
+    {
+      "id": "S-health-19",
+      "text": "Advise a family on a healthy diet for a child with malnutrition",
+      "strands": [
+        "health.direct-patient-care",
+        "health.mother-and-child-health"
+      ],
+      "unit_group": "2292"
+    },
+    {
+      "id": "S-health-20",
+      "text": "Assist a doctor during a complex surgical procedure",
+      "strands": [
+        "health.medical-and-surgical-specialties",
+        "health.direct-patient-care"
+      ],
+      "unit_group": "2231"
+    },
+    {
+      "id": "S-health-21",
+      "text": "Provide counselling to a mother before and after childbirth",
+      "strands": [
+        "health.mother-and-child-health",
+        "health.mental-health-care"
+      ],
+      "unit_group": "2223"
+    },
+    {
+      "id": "S-health-22",
+      "text": "Record patient medical information and exchange it with other health workers",
+      "strands": [
+        "health.direct-patient-care",
+        "health.public-health-and-safety"
+      ],
+      "unit_group": "3252"
+    },
+    {
+      "id": "S-health-23",
+      "text": "Run a clinic session for patients living with depression or anxiety",
+      "strands": [
+        "health.mental-health-care"
+      ],
+      "unit_group": "2212"
+    },
+    {
+      "id": "S-science-01",
+      "text": "Build a computer model that predicts how a maize disease will spread",
+      "strands": [
+        "science.mathematics-and-statistics"
+      ],
+      "unit_group": "2120"
+    },
+    {
+      "id": "S-science-02",
+      "text": "Work out the chance a matatu sacco will face many claims in a year",
+      "strands": [
+        "science.mathematics-and-statistics"
+      ],
+      "unit_group": "2120"
+    },
+    {
+      "id": "S-science-03",
+      "text": "Test how different metals conduct heat in a laboratory",
+      "strands": [
+        "science.physical-sciences"
+      ],
+      "unit_group": "2111"
+    },
+    {
+      "id": "S-science-04",
+      "text": "Study how laser light behaves when passed through different materials",
+      "strands": [
+        "science.physical-sciences"
+      ],
+      "unit_group": "2111"
+    },
+    {
+      "id": "S-science-05",
+      "text": "Grow bacteria from a water sample to see what is living in it",
+      "strands": [
+        "science.laboratory-life-sciences"
+      ],
+      "unit_group": "2130"
+    },
+    {
+      "id": "S-science-06",
+      "text": "Examine cells under a microscope to find signs of disease",
+      "strands": [
+        "science.laboratory-life-sciences"
+      ],
+      "unit_group": "2130"
+    },
+    {
+      "id": "S-science-07",
+      "text": "Plot rainfall readings from many stations to forecast the coming season",
+      "strands": [
+        "science.weather-and-water"
+      ],
+      "unit_group": "2114"
+    },
+    {
+      "id": "S-science-08",
+      "text": "Measure how fast a river is flowing after heavy rains",
+      "strands": [
+        "science.weather-and-water"
+      ],
+      "unit_group": "2113"
+    },
+    {
+      "id": "S-science-09",
+      "text": "Test new maize varieties on a trial plot to see which yields best",
+      "strands": [
+        "science.plants-and-farming"
+      ],
+      "unit_group": "2141"
+    },
+    {
+      "id": "S-science-10",
+      "text": "Advise a tea factory on keeping its soil and water use sustainable",
+      "strands": [
+        "science.plants-and-farming",
+        "science.ecology-and-conservation"
+      ],
+      "unit_group": "2141"
+    },
+    {
+      "id": "S-science-11",
+      "text": "Track the movement of elephants through a wildlife corridor",
+      "strands": [
+        "science.animals-and-wildlife"
+      ],
+      "unit_group": "2130"
+    },
+    {
+      "id": "S-science-12",
+      "text": "Study how fish breed in a lake to help manage the fishery",
+      "strands": [
+        "science.animals-and-wildlife"
+      ],
+      "unit_group": "2130"
+    },
+    {
+      "id": "S-science-13",
+      "text": "Survey a forest patch to record which plant species grow there",
+      "strands": [
+        "science.ecology-and-conservation"
+      ],
+      "unit_group": "2142"
+    },
+    {
+      "id": "S-science-14",
+      "text": "Assess how a new road will affect the wildlife around it",
+      "strands": [
+        "science.ecology-and-conservation"
+      ],
+      "unit_group": "2142"
+    },
+    {
+      "id": "S-science-15",
+      "text": "Test soil from a dumpsite for harmful chemicals",
+      "strands": [
+        "science.environmental-health-and-pollution"
+      ],
+      "unit_group": "2115"
+    },
+    {
+      "id": "S-science-16",
+      "text": "Sample air near a factory to check pollution levels",
+      "strands": [
+        "science.environmental-health-and-pollution"
+      ],
+      "unit_group": "2115"
+    },
+    {
+      "id": "S-science-17",
+      "text": "Design a system to treat wastewater from a county hospital",
+      "strands": [
+        "science.environmental-engineering-and-solutions"
+      ],
+      "unit_group": "2142"
+    },
+    {
+      "id": "S-science-18",
+      "text": "Plan how to clean up a contaminated site so it is safe again",
+      "strands": [
+        "science.environmental-engineering-and-solutions"
+      ],
+      "unit_group": "2112"
+    },
+    {
+      "id": "S-science-19",
+      "text": "Examine rock samples to work out what minerals they contain",
+      "strands": [
+        "science.earth-and-underground"
+      ],
+      "unit_group": "2112"
+    },
+    {
+      "id": "S-science-20",
+      "text": "Check the ground under a proposed bridge for safe building",
+      "strands": [
+        "science.earth-and-underground"
+      ],
+      "unit_group": "2112"
+    },
+    {
+      "id": "S-science-21",
+      "text": "Model how groundwater moves beneath a dry county",
+      "strands": [
+        "science.weather-and-water",
+        "science.earth-and-underground"
+      ],
+      "unit_group": "2113"
+    },
+    {
+      "id": "S-science-22",
+      "text": "Analyse survey data to find which health risks affect a community most",
+      "strands": [
+        "science.mathematics-and-statistics",
+        "science.environmental-health-and-pollution"
+      ],
+      "unit_group": "2120"
+    },
+    {
+      "id": "S-engineering-01",
+      "text": "Check a bridge design so it holds heavy trucks safely",
+      "strands": [
+        "engineering.buildings-and-structures"
+      ],
+      "unit_group": "2151"
+    },
+    {
+      "id": "S-engineering-02",
+      "text": "Test soil samples to decide how deep a foundation should go",
+      "strands": [
+        "engineering.buildings-and-structures",
+        "engineering.hands-on-technical-support"
+      ],
+      "unit_group": "2151"
+    },
+    {
+      "id": "S-engineering-03",
+      "text": "Design a drainage channel so a neighbourhood stops flooding each rainy season",
+      "strands": [
+        "engineering.water-roads-and-public-works"
+      ],
+      "unit_group": "2151"
+    },
+    {
+      "id": "S-engineering-04",
+      "text": "Plan a murram road linking a tea factory to the main highway",
+      "strands": [
+        "engineering.water-roads-and-public-works"
+      ],
+      "unit_group": "2151"
+    },
+    {
+      "id": "S-engineering-05",
+      "text": "Design a machine that sorts and packs maize flour on a factory line",
+      "strands": [
+        "engineering.machines-and-manufacturing"
+      ],
+      "unit_group": "2152"
+    },
+    {
+      "id": "S-engineering-06",
+      "text": "Strip and rebuild a matatu engine to find why it overheats",
+      "strands": [
+        "engineering.machines-and-manufacturing",
+        "engineering.hands-on-technical-support"
+      ],
+      "unit_group": "2152"
+    },
+    {
+      "id": "S-engineering-07",
+      "text": "Work out how much power a county hospital needs and design its supply",
+      "strands": [
+        "engineering.power-and-electrical-systems"
+      ],
+      "unit_group": "2161"
+    },
+    {
+      "id": "S-engineering-08",
+      "text": "Wire a new classroom block so every socket and light is safe",
+      "strands": [
+        "engineering.power-and-electrical-systems",
+        "engineering.hands-on-technical-support"
+      ],
+      "unit_group": "2161"
+    },
+    {
+      "id": "S-engineering-09",
+      "text": "Build a circuit board that switches a pump on when a tank runs low",
+      "strands": [
+        "engineering.electronics-signals-and-automation"
+      ],
+      "unit_group": "2162"
+    },
+    {
+      "id": "S-engineering-10",
+      "text": "Set up a radio transmitter so a local station reaches nearby villages",
+      "strands": [
+        "engineering.electronics-signals-and-automation"
+      ],
+      "unit_group": "2163"
+    },
+    {
+      "id": "S-engineering-11",
+      "text": "Measure a plot's boundaries with a total station and record the points",
+      "strands": [
+        "engineering.land-maps-and-urban-planning"
+      ],
+      "unit_group": "2172"
+    },
+    {
+      "id": "S-engineering-12",
+      "text": "Draw a map showing how a growing town should zone its open spaces",
+      "strands": [
+        "engineering.land-maps-and-urban-planning"
+      ],
+      "unit_group": "2171"
+    },
+    {
+      "id": "S-engineering-13",
+      "text": "Sketch a house plan that fits a narrow plot and keeps rooms cool",
+      "strands": [
+        "engineering.buildings-and-structures"
+      ],
+      "unit_group": "2171"
+    },
+    {
+      "id": "S-engineering-14",
+      "text": "Inspect a boat's engine room and log the readings during a lake crossing",
+      "strands": [
+        "engineering.ships-aircraft-and-aviation"
+      ],
+      "unit_group": "3151"
+    },
+    {
+      "id": "S-engineering-15",
+      "text": "Guide an aircraft through landing and taxiing at a busy airport",
+      "strands": [
+        "engineering.ships-aircraft-and-aviation"
+      ],
+      "unit_group": "3154"
+    },
+    {
+      "id": "S-engineering-16",
+      "text": "Plan how to extract gravel from a quarry without weakening nearby slopes",
+      "strands": [
+        "engineering.mines-and-materials"
+      ],
+      "unit_group": "2154"
+    },
+    {
+      "id": "S-engineering-17",
+      "text": "Test a metal alloy to see whether it suits making farm tools",
+      "strands": [
+        "engineering.mines-and-materials"
+      ],
+      "unit_group": "2154"
+    },
+    {
+      "id": "S-engineering-18",
+      "text": "Run a pilot test of a process making cooking oil from local seeds",
+      "strands": [
+        "engineering.mines-and-materials"
+      ],
+      "unit_group": "2153"
+    },
+    {
+      "id": "S-engineering-19",
+      "text": "Design a prosthetic hand that fits a patient at a county hospital",
+      "strands": [
+        "engineering.health-and-science-engineering"
+      ],
+      "unit_group": "2156"
+    },
+    {
+      "id": "S-engineering-20",
+      "text": "Build a device that monitors a patient's heartbeat during surgery",
+      "strands": [
+        "engineering.health-and-science-engineering",
+        "engineering.electronics-signals-and-automation"
+      ],
+      "unit_group": "2156"
+    },
+    {
+      "id": "S-engineering-21",
+      "text": "Turn an engineer's sketch into a detailed drawing for a workshop",
+      "strands": [
+        "engineering.hands-on-technical-support"
+      ],
+      "unit_group": "3118"
+    },
+    {
+      "id": "S-engineering-22",
+      "text": "Test concrete cubes in a lab to confirm they meet the strength specified",
+      "strands": [
+        "engineering.hands-on-technical-support"
+      ],
+      "unit_group": "3112"
+    },
+    {
+      "id": "S-business-01",
+      "text": "Check a shop's receipts against its bank deposits for missing entries",
+      "strands": [
+        "business.money-records-and-checks"
+      ],
+      "unit_group": "3313"
+    },
+    {
+      "id": "S-business-02",
+      "text": "Prepare a school's yearly financial statements for its board",
+      "strands": [
+        "business.money-records-and-checks",
+        "business.leading-and-advising"
+      ],
+      "unit_group": "2411"
+    },
+    {
+      "id": "S-business-03",
+      "text": "Trace suspicious payments in a company's books to find fraud",
+      "strands": [
+        "business.money-records-and-checks"
+      ],
+      "unit_group": "2411"
+    },
+    {
+      "id": "S-business-04",
+      "text": "Interview a boda rider about his business before approving a loan",
+      "strands": [
+        "business.investing-and-lending"
+      ],
+      "unit_group": "3312"
+    },
+    {
+      "id": "S-business-05",
+      "text": "Study market trends and recommend which shares a sacco should buy",
+      "strands": [
+        "business.investing-and-lending"
+      ],
+      "unit_group": "2413"
+    },
+    {
+      "id": "S-business-06",
+      "text": "Explain to a farmer which insurance cover fits his dairy cows",
+      "strands": [
+        "business.investing-and-lending",
+        "business.property-and-insurance"
+      ],
+      "unit_group": "2412"
+    },
+    {
+      "id": "S-business-07",
+      "text": "Plan a campaign to launch a new soap in Nakuru shops",
+      "strands": [
+        "business.selling-and-marketing"
+      ],
+      "unit_group": "2431"
+    },
+    {
+      "id": "S-business-08",
+      "text": "Ask shoppers in a market what they think of a new product",
+      "strands": [
+        "business.selling-and-marketing"
+      ],
+      "unit_group": "2431"
+    },
+    {
+      "id": "S-business-09",
+      "text": "Set discount prices and promotion offers for a supermarket's festive sale",
+      "strands": [
+        "business.selling-and-marketing",
+        "business.running-operations"
+      ],
+      "unit_group": "1221"
+    },
+    {
+      "id": "S-business-10",
+      "text": "Sit with a new hire to plan the skills she needs to grow",
+      "strands": [
+        "business.people-and-training"
+      ],
+      "unit_group": "2424"
+    },
+    {
+      "id": "S-business-11",
+      "text": "Design a short course to teach matatu sacco staff customer care",
+      "strands": [
+        "business.people-and-training"
+      ],
+      "unit_group": "2424"
+    },
+    {
+      "id": "S-business-12",
+      "text": "Recruit and interview candidates for a hotel's front desk team",
+      "strands": [
+        "business.people-and-training",
+        "business.guest-and-travel-services"
+      ],
+      "unit_group": "2423"
+    },
+    {
+      "id": "S-business-13",
+      "text": "Compare quotations from three suppliers of school uniforms",
+      "strands": [
+        "business.buying-and-supplies"
+      ],
+      "unit_group": "3323"
+    },
+    {
+      "id": "S-business-14",
+      "text": "Negotiate delivery dates and prices with a tea factory's packaging supplier",
+      "strands": [
+        "business.buying-and-supplies"
+      ],
+      "unit_group": "3323"
+    },
+    {
+      "id": "S-business-15",
+      "text": "Plan the daily schedule for a factory's production line",
+      "strands": [
+        "business.running-operations"
+      ],
+      "unit_group": "1321"
+    },
+    {
+      "id": "S-business-16",
+      "text": "Track stock levels in a warehouse and reorder before items run out",
+      "strands": [
+        "business.running-operations",
+        "business.buying-and-supplies"
+      ],
+      "unit_group": "1324"
+    },
+    {
+      "id": "S-business-17",
+      "text": "Draw up a budget and work plan for a county hospital's new wing",
+      "strands": [
+        "business.leading-and-advising"
+      ],
+      "unit_group": "1342"
+    },
+    {
+      "id": "S-business-18",
+      "text": "Review how a company's departments are organised and suggest fixes",
+      "strands": [
+        "business.leading-and-advising"
+      ],
+      "unit_group": "2421"
+    },
+    {
+      "id": "S-business-19",
+      "text": "Plan a wedding reception at a lodge, from menu to seating",
+      "strands": [
+        "business.guest-and-travel-services"
+      ],
+      "unit_group": "3332"
+    },
+    {
+      "id": "S-business-20",
+      "text": "Welcome guests at a beach hotel and arrange their room service",
+      "strands": [
+        "business.guest-and-travel-services"
+      ],
+      "unit_group": "1411"
+    },
+    {
+      "id": "S-business-21",
+      "text": "Inspect a house and estimate what it would sell for",
+      "strands": [
+        "business.property-and-insurance"
+      ],
+      "unit_group": "3315"
+    },
+    {
+      "id": "S-business-22",
+      "text": "Assess a burnt shop to decide what the insurer owes",
+      "strands": [
+        "business.property-and-insurance"
+      ],
+      "unit_group": "3315"
+    },
+    {
+      "id": "S-business-23",
+      "text": "Write a press release about a company's community project",
+      "strands": [
+        "business.public-image-and-events"
+      ],
+      "unit_group": "2432"
+    },
+    {
+      "id": "S-business-24",
+      "text": "Organise a charity gala to raise the organisation's public profile",
+      "strands": [
+        "business.public-image-and-events"
+      ],
+      "unit_group": "2432"
+    },
+    {
+      "id": "S-society-01",
+      "text": "Interview a client and witnesses to gather facts for a court case",
+      "strands": [
+        "society.legal-advice-and-court-work"
+      ],
+      "unit_group": "2611"
+    },
+    {
+      "id": "S-society-02",
+      "text": "Draft a contract for a small business renting out tents",
+      "strands": [
+        "society.legal-advice-and-court-work"
+      ],
+      "unit_group": "2611"
+    },
+    {
+      "id": "S-society-03",
+      "text": "Negotiate a settlement between two neighbours feuding over a boundary",
+      "strands": [
+        "society.legal-advice-and-court-work"
+      ],
+      "unit_group": "2611"
+    },
+    {
+      "id": "S-society-04",
+      "text": "Argue a client's case before a magistrate in a county court",
+      "strands": [
+        "society.legal-advice-and-court-work"
+      ],
+      "unit_group": "2611"
+    },
+    {
+      "id": "S-society-05",
+      "text": "Draft a new county by-law on street trading",
+      "strands": [
+        "society.policy-and-public-life"
+      ],
+      "unit_group": "2611"
+    },
+    {
+      "id": "S-society-06",
+      "text": "Interview ward officials about how a local development plan was made",
+      "strands": [
+        "society.policy-and-public-life"
+      ],
+      "unit_group": "2633"
+    },
+    {
+      "id": "S-society-07",
+      "text": "Write a paper explaining why a county assembly passed a contested bill",
+      "strands": [
+        "society.policy-and-public-life",
+        "society.researching-society-and-the-past"
+      ],
+      "unit_group": "2633"
+    },
+    {
+      "id": "S-society-08",
+      "text": "Compare past and present theories of how public institutions behave",
+      "strands": [
+        "society.policy-and-public-life"
+      ],
+      "unit_group": "2633"
+    },
+    {
+      "id": "S-society-09",
+      "text": "Forecast next year's revenue and spending for a county government",
+      "strands": [
+        "society.economic-analysis"
+      ],
+      "unit_group": "2631"
+    },
+    {
+      "id": "S-society-10",
+      "text": "Study why youth unemployment rises in a coastal town",
+      "strands": [
+        "society.economic-analysis"
+      ],
+      "unit_group": "2631"
+    },
+    {
+      "id": "S-society-11",
+      "text": "Test an economic theory using statistics from household surveys",
+      "strands": [
+        "society.economic-analysis"
+      ],
+      "unit_group": "2631"
+    },
+    {
+      "id": "S-society-12",
+      "text": "Assess how a new tax policy affected small traders",
+      "strands": [
+        "society.economic-analysis",
+        "society.policy-and-public-life"
+      ],
+      "unit_group": "2631"
+    },
+    {
+      "id": "S-society-13",
+      "text": "Sit with a grieving student and listen as they talk",
+      "strands": [
+        "society.mental-health-and-counselling"
+      ],
+      "unit_group": "2635"
+    },
+    {
+      "id": "S-society-14",
+      "text": "Run a group session helping teenagers manage anger",
+      "strands": [
+        "society.mental-health-and-counselling"
+      ],
+      "unit_group": "2635"
+    },
+    {
+      "id": "S-society-15",
+      "text": "Interview a family to understand a child's struggles at home",
+      "strands": [
+        "society.mental-health-and-counselling",
+        "society.community-and-family-support"
+      ],
+      "unit_group": "2635"
+    },
+    {
+      "id": "S-society-16",
+      "text": "Design a test to measure pupils' learning abilities",
+      "strands": [
+        "society.psychology-in-schools-and-workplaces"
+      ],
+      "unit_group": "2634"
+    },
+    {
+      "id": "S-society-17",
+      "text": "Survey staff at a matatu sacco about what motivates them",
+      "strands": [
+        "society.psychology-in-schools-and-workplaces"
+      ],
+      "unit_group": "2634"
+    },
+    {
+      "id": "S-society-18",
+      "text": "Advise a school on how to support a struggling learner",
+      "strands": [
+        "society.psychology-in-schools-and-workplaces"
+      ],
+      "unit_group": "2634"
+    },
+    {
+      "id": "S-society-19",
+      "text": "Help an elderly person apply for a disability support card",
+      "strands": [
+        "society.community-and-family-support"
+      ],
+      "unit_group": "3412"
+    },
+    {
+      "id": "S-society-20",
+      "text": "Investigate a report of a child being neglected at home",
+      "strands": [
+        "society.community-and-family-support"
+      ],
+      "unit_group": "2635"
+    },
+    {
+      "id": "S-society-21",
+      "text": "Help a family find shelter after their house burns down",
+      "strands": [
+        "society.community-and-family-support"
+      ],
+      "unit_group": "3412"
+    },
+    {
+      "id": "S-society-22",
+      "text": "Lead a Sunday service and deliver a sermon on forgiveness",
+      "strands": [
+        "society.faith-leadership"
+      ],
+      "unit_group": "2636"
+    },
+    {
+      "id": "S-society-23",
+      "text": "Counsel a member struggling with a family dispute",
+      "strands": [
+        "society.faith-leadership"
+      ],
+      "unit_group": "2636"
+    },
+    {
+      "id": "S-society-24",
+      "text": "Organise a youth camp for a church or mosque",
+      "strands": [
+        "society.faith-leadership"
+      ],
+      "unit_group": "2636"
+    },
+    {
+      "id": "S-society-25",
+      "text": "Catalogue old photographs and maps in a county archive",
+      "strands": [
+        "society.records-libraries-and-museums"
+      ],
+      "unit_group": "2621"
+    },
+    {
+      "id": "S-society-26",
+      "text": "Arrange an exhibition of artefacts at a local museum",
+      "strands": [
+        "society.records-libraries-and-museums"
+      ],
+      "unit_group": "2621"
+    },
+    {
+      "id": "S-society-27",
+      "text": "Help a student find a book through the library catalogue",
+      "strands": [
+        "society.records-libraries-and-museums"
+      ],
+      "unit_group": "2622"
+    },
+    {
+      "id": "S-society-28",
+      "text": "Decide which new books a school library should buy",
+      "strands": [
+        "society.records-libraries-and-museums"
+      ],
+      "unit_group": "2622"
+    },
+    {
+      "id": "S-society-29",
+      "text": "Trace how a market town grew using old land records",
+      "strands": [
+        "society.researching-society-and-the-past"
+      ],
+      "unit_group": "2633"
+    },
+    {
+      "id": "S-society-30",
+      "text": "Study the social patterns of a pastoralist community",
+      "strands": [
+        "society.researching-society-and-the-past"
+      ],
+      "unit_group": "2632"
+    },
+    {
+      "id": "S-society-31",
+      "text": "Dig up and study old pottery from a settlement site",
+      "strands": [
+        "society.researching-society-and-the-past"
+      ],
+      "unit_group": "2632"
+    },
+    {
+      "id": "S-society-32",
+      "text": "Plan a water project with a village committee",
+      "strands": [
+        "society.development-and-humanitarian-work"
+      ],
+      "unit_group": "2635"
+    },
+    {
+      "id": "S-society-33",
+      "text": "Coordinate relief supplies after a flood displaces families",
+      "strands": [
+        "society.development-and-humanitarian-work"
+      ],
+      "unit_group": "3412"
+    },
+    {
+      "id": "S-society-34",
+      "text": "Evaluate whether a community feeding programme is working",
+      "strands": [
+        "society.development-and-humanitarian-work"
+      ],
+      "unit_group": "3412"
+    },
+    {
+      "id": "S-creative-01",
+      "text": "Write a short story about a matatu conductor's day",
+      "strands": [
+        "creative.writing-and-publishing"
+      ],
+      "unit_group": "2641"
+    },
+    {
+      "id": "S-creative-02",
+      "text": "Edit a friend's novel chapter until the prose flows",
+      "strands": [
+        "creative.writing-and-publishing"
+      ],
+      "unit_group": "2641"
+    },
+    {
+      "id": "S-creative-03",
+      "text": "Draft a clear user guide for a new phone app",
+      "strands": [
+        "creative.writing-and-publishing",
+        "creative.design-and-spaces"
+      ],
+      "unit_group": "2641"
+    },
+    {
+      "id": "S-creative-04",
+      "text": "Interview a county official about a road project",
+      "strands": [
+        "creative.news-and-current-affairs"
+      ],
+      "unit_group": "2642"
+    },
+    {
+      "id": "S-creative-05",
+      "text": "Verify a rumour before it goes to print",
+      "strands": [
+        "creative.news-and-current-affairs"
+      ],
+      "unit_group": "2642"
+    },
+    {
+      "id": "S-creative-06",
+      "text": "Review a stage play for a weekend newspaper",
+      "strands": [
+        "creative.news-and-current-affairs",
+        "creative.music-dance-and-stage"
+      ],
+      "unit_group": "2642"
+    },
+    {
+      "id": "S-creative-07",
+      "text": "Interpret a speaker's Kiswahili talk into English live",
+      "strands": [
+        "creative.language-and-interpreting"
+      ],
+      "unit_group": "2643"
+    },
+    {
+      "id": "S-creative-08",
+      "text": "Translate a legal contract from English into Kiswahili",
+      "strands": [
+        "creative.language-and-interpreting"
+      ],
+      "unit_group": "2643"
+    },
+    {
+      "id": "S-creative-09",
+      "text": "Compile a dictionary of local slang terms",
+      "strands": [
+        "creative.language-and-interpreting",
+        "creative.writing-and-publishing"
+      ],
+      "unit_group": "2643"
+    },
+    {
+      "id": "S-creative-10",
+      "text": "Paint a mural of market life on a wall",
+      "strands": [
+        "creative.visual-arts-and-craft"
+      ],
+      "unit_group": "2651"
+    },
+    {
+      "id": "S-creative-11",
+      "text": "Carve a wooden sculpture of a herder and cattle",
+      "strands": [
+        "creative.visual-arts-and-craft"
+      ],
+      "unit_group": "2651"
+    },
+    {
+      "id": "S-creative-12",
+      "text": "Restore a faded painting found in an old church",
+      "strands": [
+        "creative.visual-arts-and-craft"
+      ],
+      "unit_group": "2651"
+    },
+    {
+      "id": "S-creative-13",
+      "text": "Compose a song for a school choir competition",
+      "strands": [
+        "creative.music-dance-and-stage"
+      ],
+      "unit_group": "2652"
+    },
+    {
+      "id": "S-creative-14",
+      "text": "Arrange a popular tune for a brass band",
+      "strands": [
+        "creative.music-dance-and-stage"
+      ],
+      "unit_group": "2652"
+    },
+    {
+      "id": "S-creative-15",
+      "text": "Choreograph a dance telling a folk tale",
+      "strands": [
+        "creative.music-dance-and-stage"
+      ],
+      "unit_group": "2653"
+    },
+    {
+      "id": "S-creative-16",
+      "text": "Direct actors through a tense scene for television",
+      "strands": [
+        "creative.film-tv-and-radio-production"
+      ],
+      "unit_group": "2654"
+    },
+    {
+      "id": "S-creative-17",
+      "text": "Plan the shooting schedule for a short film",
+      "strands": [
+        "creative.film-tv-and-radio-production"
+      ],
+      "unit_group": "2654"
+    },
+    {
+      "id": "S-creative-18",
+      "text": "Read the evening news bulletin on radio",
+      "strands": [
+        "creative.film-tv-and-radio-production",
+        "creative.news-and-current-affairs"
+      ],
+      "unit_group": "2656"
+    },
+    {
+      "id": "S-creative-19",
+      "text": "Coach a school football team before a match",
+      "strands": [
+        "creative.sport-and-fitness"
+      ],
+      "unit_group": "3422"
+    },
+    {
+      "id": "S-creative-20",
+      "text": "Referee a county athletics race and keep score",
+      "strands": [
+        "creative.sport-and-fitness"
+      ],
+      "unit_group": "3422"
+    },
+    {
+      "id": "S-creative-21",
+      "text": "Lead an aerobics session at a community hall",
+      "strands": [
+        "creative.sport-and-fitness"
+      ],
+      "unit_group": "3423"
+    },
+    {
+      "id": "S-creative-22",
+      "text": "Photograph a wedding couple at a garden venue",
+      "strands": [
+        "creative.photography-and-visual-storytelling"
+      ],
+      "unit_group": "3431"
+    },
+    {
+      "id": "S-creative-23",
+      "text": "Shoot product photos for a small soap business",
+      "strands": [
+        "creative.photography-and-visual-storytelling"
+      ],
+      "unit_group": "3431"
+    },
+    {
+      "id": "S-creative-24",
+      "text": "Design a logo for a local boda boda sacco",
+      "strands": [
+        "creative.design-and-spaces"
+      ],
+      "unit_group": "3432"
+    },
+    {
+      "id": "S-creative-25",
+      "text": "Plan the layout of a new hotel lobby",
+      "strands": [
+        "creative.design-and-spaces"
+      ],
+      "unit_group": "3432"
+    },
+    {
+      "id": "S-creative-26",
+      "text": "Design a menu and cook a special dish for guests",
+      "strands": [
+        "creative.food-and-culinary-craft"
+      ],
+      "unit_group": "3434"
+    },
+    {
+      "id": "S-creative-27",
+      "text": "Create a decorative fruit display for a buffet",
+      "strands": [
+        "creative.food-and-culinary-craft"
+      ],
+      "unit_group": "3434"
+    },
+    {
+      "id": "S-education-01",
+      "text": "Lead toddlers in a singing game that builds their confidence",
+      "strands": [
+        "education.early-childhood"
+      ],
+      "unit_group": "2342"
+    },
+    {
+      "id": "S-education-02",
+      "text": "Watch a child's play closely to spot a developmental problem early",
+      "strands": [
+        "education.early-childhood",
+        "education.special-needs"
+      ],
+      "unit_group": "2342"
+    },
+    {
+      "id": "S-education-03",
+      "text": "Teach a child to dress and feed themselves properly",
+      "strands": [
+        "education.early-childhood"
+      ],
+      "unit_group": "2342"
+    },
+    {
+      "id": "S-education-04",
+      "text": "Hear a class of young learners read aloud for the first time",
+      "strands": [
+        "education.primary-teaching"
+      ],
+      "unit_group": "2341"
+    },
+    {
+      "id": "S-education-05",
+      "text": "Guide pupils through a creative art and music afternoon",
+      "strands": [
+        "education.primary-teaching"
+      ],
+      "unit_group": "2341"
+    },
+    {
+      "id": "S-education-06",
+      "text": "Discuss a pupil's progress with a parent after class",
+      "strands": [
+        "education.primary-teaching"
+      ],
+      "unit_group": "2341"
+    },
+    {
+      "id": "S-education-07",
+      "text": "Explain a difficult biology topic until a form four class understands",
+      "strands": [
+        "education.secondary-teaching"
+      ],
+      "unit_group": "2330"
+    },
+    {
+      "id": "S-education-08",
+      "text": "Organise a school trip to a museum for older students",
+      "strands": [
+        "education.secondary-teaching"
+      ],
+      "unit_group": "2330"
+    },
+    {
+      "id": "S-education-09",
+      "text": "Mark mock exam papers and write reports on each student",
+      "strands": [
+        "education.secondary-teaching"
+      ],
+      "unit_group": "2330"
+    },
+    {
+      "id": "S-education-10",
+      "text": "Adapt a maths lesson so a learner with low vision can follow",
+      "strands": [
+        "education.special-needs"
+      ],
+      "unit_group": "2352"
+    },
+    {
+      "id": "S-education-11",
+      "text": "Use sign language to teach a deaf learner a new subject",
+      "strands": [
+        "education.special-needs"
+      ],
+      "unit_group": "2352"
+    },
+    {
+      "id": "S-education-12",
+      "text": "Assess a new learner to understand their abilities and limits",
+      "strands": [
+        "education.special-needs"
+      ],
+      "unit_group": "2352"
+    },
+    {
+      "id": "S-education-13",
+      "text": "Show apprentices how to use a welding machine safely",
+      "strands": [
+        "education.vocational-training"
+      ],
+      "unit_group": "2320"
+    },
+    {
+      "id": "S-education-14",
+      "text": "Watch a trainee wire a circuit and suggest improvements",
+      "strands": [
+        "education.vocational-training"
+      ],
+      "unit_group": "2320"
+    },
+    {
+      "id": "S-education-15",
+      "text": "Ask a local garage what skills its mechanics need and plan a course",
+      "strands": [
+        "education.vocational-training"
+      ],
+      "unit_group": "2320"
+    },
+    {
+      "id": "S-education-16",
+      "text": "Train a group of hotel staff on a new booking system",
+      "strands": [
+        "education.adult-training"
+      ],
+      "unit_group": "2320"
+    },
+    {
+      "id": "S-education-17",
+      "text": "Run a workshop helping office workers improve their skills",
+      "strands": [
+        "education.adult-training"
+      ],
+      "unit_group": "2320"
+    },
+    {
+      "id": "S-education-18",
+      "text": "Show a market trader how to use a spreadsheet for stock",
+      "strands": [
+        "education.digital-skills-training"
+      ],
+      "unit_group": "2356"
+    },
+    {
+      "id": "S-education-19",
+      "text": "Write a simple handbook teaching people to use email",
+      "strands": [
+        "education.digital-skills-training"
+      ],
+      "unit_group": "2356"
+    },
+    {
+      "id": "S-education-20",
+      "text": "Design a term's scheme of work for other teachers to follow",
+      "strands": [
+        "education.curriculum-design"
+      ],
+      "unit_group": "2330"
+    },
+    {
+      "id": "S-education-21",
+      "text": "Sit in a teacher's class and give feedback on their technique",
+      "strands": [
+        "education.teacher-development"
+      ],
+      "unit_group": "2320"
+    },
+    {
+      "id": "S-education-22",
+      "text": "Record a video lesson for students studying from home",
+      "strands": [
+        "education.online-learning"
+      ],
+      "unit_group": "2356"
+    },
+    {
+      "id": "S-education-23",
+      "text": "Write lesson plans and tests for a new topic that other teachers will use",
+      "strands": [
+        "education.curriculum-design"
+      ],
+      "unit_group": "2330"
+    },
+    {
+      "id": "S-education-24",
+      "text": "Mentor a newly qualified teacher through their first term in a school",
+      "strands": [
+        "education.teacher-development"
+      ],
+      "unit_group": "2320"
+    },
+    {
+      "id": "S-education-25",
+      "text": "Run a live online class for learners scattered across different counties",
+      "strands": [
+        "education.online-learning"
+      ],
+      "unit_group": "2356"
+    },
+    {
+      "id": "S-services-01",
+      "text": "Walk a group of schoolchildren through a museum and explain the exhibits",
+      "strands": [
+        "services.visitor-guiding"
+      ],
+      "unit_group": "5113"
+    },
+    {
+      "id": "S-services-02",
+      "text": "Greet arriving tour groups and hand out visitor badges",
+      "strands": [
+        "services.visitor-guiding",
+        "services.visitor-safety"
+      ],
+      "unit_group": "5113"
+    },
+    {
+      "id": "S-services-03",
+      "text": "Lead a boat full of tourists along the coast and point out landmarks",
+      "strands": [
+        "services.visitor-guiding"
+      ],
+      "unit_group": "5113"
+    },
+    {
+      "id": "S-services-04",
+      "text": "Choose a route through the park to track a herd of elephants",
+      "strands": [
+        "services.wildlife-safari-guiding"
+      ],
+      "unit_group": "5113"
+    },
+    {
+      "id": "S-services-05",
+      "text": "Take guests on a dawn game drive and spot animals along the way",
+      "strands": [
+        "services.wildlife-safari-guiding"
+      ],
+      "unit_group": "5113"
+    },
+    {
+      "id": "S-services-06",
+      "text": "Plan the daily route and food stops for a week-long trek",
+      "strands": [
+        "services.trip-planning"
+      ],
+      "unit_group": "5113"
+    },
+    {
+      "id": "S-services-07",
+      "text": "Sort out a change of accommodation when a tour itinerary falls apart",
+      "strands": [
+        "services.trip-planning",
+        "services.visitor-guiding"
+      ],
+      "unit_group": "5113"
+    },
+    {
+      "id": "S-services-08",
+      "text": "Patrol a protected reserve at night looking for poachers' tracks",
+      "strands": [
+        "services.conservation-enforcement"
+      ],
+      "unit_group": "5412"
+    },
+    {
+      "id": "S-services-09",
+      "text": "Gather information on illegal wildlife trade from local informants",
+      "strands": [
+        "services.conservation-enforcement"
+      ],
+      "unit_group": "5412"
+    },
+    {
+      "id": "S-services-10",
+      "text": "Walk a beat through a busy market and watch for suspicious behaviour",
+      "strands": [
+        "services.community-policing"
+      ],
+      "unit_group": "5412"
+    },
+    {
+      "id": "S-services-11",
+      "text": "Direct traffic at an accident scene and take witness statements",
+      "strands": [
+        "services.community-policing"
+      ],
+      "unit_group": "5412"
+    },
+    {
+      "id": "S-services-12",
+      "text": "Search new arrivals for prohibited items before they enter the cells",
+      "strands": [
+        "services.custodial-care"
+      ],
+      "unit_group": "5413"
+    },
+    {
+      "id": "S-services-13",
+      "text": "Inspect cell locks and windows on a night security round",
+      "strands": [
+        "services.custodial-care"
+      ],
+      "unit_group": "5413"
+    },
+    {
+      "id": "S-services-14",
+      "text": "Supervise prisoners during meals and recreation to keep order",
+      "strands": [
+        "services.custodial-care"
+      ],
+      "unit_group": "5413"
+    },
+    {
+      "id": "S-services-15",
+      "text": "Manage crowds at a music festival and check for safety hazards",
+      "strands": [
+        "services.visitor-safety"
+      ],
+      "unit_group": "5415"
+    },
+    {
+      "id": "S-services-16",
+      "text": "Watch over swimmers at a hotel pool and be ready to rescue",
+      "strands": [
+        "services.visitor-safety"
+      ],
+      "unit_group": "5415"
+    },
+    {
+      "id": "S-services-17",
+      "text": "Help travellers book safari lodges and plan routes online",
+      "strands": [
+        "services.digital-tourism"
+      ],
+      "unit_group": "5113"
+    },
+    {
+      "id": "S-services-18",
+      "text": "Answer online questions from tourists about places to visit",
+      "strands": [
+        "services.digital-tourism",
+        "services.visitor-guiding"
+      ],
+      "unit_group": "5113"
+    }
+  ]
+}

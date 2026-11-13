@@ -229,13 +229,19 @@ public class RecommendationService {
                 skillsOf(career.knowledge()), skillsOf(career.tools()), skillsOf(career.activities()), reasons);
     }
 
-    /** The kinds of work a career shares with what the student wants, as labels (Decision 142): at most two, by the scorer's rule. */
+    /**
+     * What a career shares with what the student wants, as labels (Decision 142): at most two, by the scorer's rule. A strand the career
+     * carries and the student wants comes first (Decision 146: "AI and data, within computing"), then the kinds of work.
+     */
     private List<String> reasonsFor(Known known, String careerId) {
         double[] career = careerPictures.all().get(careerId);
-        if (career == null || !known.wants()) {
+        if (career == null || (!known.wants() && !known.strands().any())) {
             return List.of();
         }
-        return PictureScorer.matching(known.weights(), career, careerPictures.kinds(), 2).stream().map(WorkKinds.Kind::label).toList();
+        List<String> reasons = new ArrayList<>(PictureScorer.matchingStrands(known.strands(), careerId, careerPictures.strands(), 1)
+                .stream().map(s -> careerPictures.strands().labelWithField(s.id())).toList());
+        PictureScorer.matching(known.weights(), career, careerPictures.kinds(), 2 - reasons.size()).forEach(k -> reasons.add(k.label()));
+        return List.copyOf(reasons);
     }
 
     /**
@@ -332,11 +338,16 @@ public class RecommendationService {
 
     /** What the scorer read for one student: their picture, its weights, what they bring as text, and the careers set aside. */
     private record Known(StudentProfile profile, List<String> skills, StudentPicture.Picture picture, PictureScorer.Weights weights, String bring,
-            Marks marks, Map<String, String> titles) {
+            Marks marks, Map<String, String> titles, PictureScorer.StrandWeights strands) {
 
         boolean wants() {
             return weights.any();
         }
+    }
+
+    /** Each career's strand term (Decision 146): the student's strand entries reorder the careers within their field, nothing else. */
+    private Map<String, Double> strandTerms(Known known) {
+        return PictureScorer.strandTerms(known.strands(), careerPictures.strands(), careerPictures.fields(), careerPictures.all().keySet());
     }
 
     private Known known(long userId) {
@@ -350,7 +361,7 @@ public class RecommendationService {
         Marks marks = marks(memory.usable(userId), titles, pic);
         List<String> skills = profiles.skillsOf(userId);
         return new Known(profile, skills, pic, PictureScorer.weights(pic.work(), careerPictures.kinds()), bringText(profile, skills, pic),
-                marks, titles);
+                marks, titles, PictureScorer.strandWeights(pic.strands(), careerPictures.strands()));
     }
 
     /**
@@ -438,7 +449,8 @@ public class RecommendationService {
             subMajor.put(rs.getString("career_id"), rs.getString("kesco_code").substring(0, 2));
         });
         Set<String> refused = known.marks().refused();
-        List<PictureScorer.Scored> order = PictureScorer.rank(known.weights(), careerPictures.all(), bring(known), refused);
+        List<PictureScorer.Scored> order = PictureScorer.rank(known.weights(), careerPictures.all(), bring(known), refused,
+                strandTerms(known));
         if (order.isEmpty()) {
             throw new UnavailableNowException("no career has a picture");
         }
@@ -477,7 +489,8 @@ public class RecommendationService {
 
     /** What is stored with a picture list: the method, the scorer's one constant, and the picture's version (N-9). */
     private String pictureConfig(String pictureVersion) {
-        return "{\"method\":\"picture-v3\",\"kinds\":" + careerPictures.kinds().size() + ",\"bring_weight\":"
+        return "{\"method\":\"picture-v3\",\"kinds\":" + careerPictures.kinds().size() + ",\"strand_weight\":"
+                + PictureScorer.STRAND_WEIGHT + ",\"bring_weight\":"
                 + PictureScorer.BRING_WEIGHT + ",\"top_n\":" + ranking.rules().topN() + ",\"max_per_unit_group\":"
                 + ranking.rules().maxPerUnitGroup() + ",\"picture_version\":\"" + pictureVersion + "\"}";
     }
@@ -515,7 +528,8 @@ public class RecommendationService {
                     unitGroup.put(rs.getString("career_id"), rs.getString("kesco_code").substring(0, 4));
                 });
         Map<String, double[]> pictures = careerPictures.all();
-        List<PictureScorer.Scored> order = PictureScorer.rank(known.weights(), pictures, Map.of(), known.marks().refused());
+        List<PictureScorer.Scored> order = PictureScorer.rank(known.weights(), pictures, Map.of(), known.marks().refused(),
+                strandTerms(known));
         List<Ranked> pool = order.stream().map(s -> new Ranked(s.careerId(), s.score())).toList();
         List<Ranked> chosen = ranking.rules().maxPerUnitGroup() <= 0
                 ? pool.subList(0, Math.min(ranking.rules().topN(), pool.size()))
@@ -533,7 +547,9 @@ public class RecommendationService {
             results.add(new InterestListView.Result(results.size() + 1, career.careerId(), career.title(), career.industry(),
                     career.description(), skillsOf(career.requiredSkills()), career.entryRoutes(),
                     routeNotes.notesFor(ticked, flags, career.entryRoutes()),
-                    InterestReason.ofKinds(PictureScorer.matching(known.weights(), pictures.get(career.careerId()), kinds, 2))));
+                    InterestReason.ofKinds(PictureScorer.matching(known.weights(), pictures.get(career.careerId()), kinds, 2),
+                            PictureScorer.matchingStrands(known.strands(), career.careerId(), careerPictures.strands(), 1).stream()
+                                    .map(s -> careerPictures.strands().labelWithField(s.id())).toList())));
         }
         // the subtitle says the list took in what the student kept only when a kept line is in the picture, not the check's totals
         boolean fromKeptLines = known.picture().work().stream().anyMatch(e -> e.source() == StudentPicture.Source.FACET);

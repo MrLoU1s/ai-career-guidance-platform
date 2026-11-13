@@ -1,0 +1,1459 @@
+{
+  "_about": [
+    "The interest check's second layer (Decision 146): the catalogue grouped into the platform's own fields, each a set of KeSCO-2022 code prefixes, and for each field five to ten strands a student can lean towards within it, emerging strands included even where no catalogue career exists yet.",
+    "Written once by the platform's hosted model from the catalogue's own titles and descriptions through the documentation repository's tools/field_strands.py (--write-strands, --write-tags), reviewed by Muiyuro, and checked by its --check (step 15 of grow_gate.py, also run by validate_kb.py). Not from O*NET and not a published instrument. A regeneration is a new version.",
+    "careers: every active career tagged with one to three strand ids, the first the main one; a career that spans two fields carries strands of both. The check's second layer, the scorer's strand term, the say-back and the readers of the student's picture read only these tags."
+  ],
+  "version": "1.0.0",
+  "fields": [
+    {
+      "id": "computing",
+      "label": "Computing and ICT",
+      "short": "computing",
+      "kesco_prefixes": [
+        "25",
+        "35"
+      ],
+      "strands": [
+        {
+          "id": "computing.software",
+          "label": "Software and apps",
+          "sentence": "Writing, testing and improving the programs, websites and apps people use every day."
+        },
+        {
+          "id": "computing.ai-data",
+          "label": "AI and data",
+          "sentence": "Building systems that learn from data, understand language or images, and keep information reliable."
+        },
+        {
+          "id": "computing.security",
+          "label": "Security",
+          "sentence": "Protecting systems and information from attacks, testing for weaknesses and investigating breaches."
+        },
+        {
+          "id": "computing.networks-cloud",
+          "label": "Networks and cloud",
+          "sentence": "Setting up and running the connections and remote servers that keep an organisation online."
+        },
+        {
+          "id": "computing.hardware-iot",
+          "label": "Hardware and IoT",
+          "sentence": "Physical devices, robots and sensors, and the software that makes them talk to each other."
+        },
+        {
+          "id": "computing.product-design",
+          "label": "Product and design",
+          "sentence": "Shaping how software looks and works so that it is easy and pleasant to use."
+        },
+        {
+          "id": "computing.systems-support",
+          "label": "Systems and support",
+          "sentence": "Keeping computers, servers and their users running by fixing problems and maintaining systems."
+        }
+      ]
+    },
+    {
+      "id": "health",
+      "label": "Health",
+      "short": "health",
+      "kesco_prefixes": [
+        "22",
+        "32"
+      ],
+      "strands": [
+        {
+          "id": "health.direct-patient-care",
+          "label": "General patient care",
+          "sentence": "Looking after sick or injured people day to day: examining, treating and following their recovery."
+        },
+        {
+          "id": "health.medical-and-surgical-specialties",
+          "label": "Specialist medicine and surgery",
+          "sentence": "Going deep into one kind of illness or part of the body, to diagnose, operate on or manage it."
+        },
+        {
+          "id": "health.mother-and-child-health",
+          "label": "Mother and child health",
+          "sentence": "Supporting pregnancy, birth and the health of babies and children as they grow."
+        },
+        {
+          "id": "health.mental-health-care",
+          "label": "Mental health care",
+          "sentence": "Helping people with emotional, behavioural and mental health problems to live well."
+        },
+        {
+          "id": "health.medicines-and-laboratory-science",
+          "label": "Medicines and laboratory science",
+          "sentence": "Working with drugs and body samples to test, prepare and advise on treatments."
+        },
+        {
+          "id": "health.diagnostic-imaging",
+          "label": "Diagnostic imaging",
+          "sentence": "Using machines and images to see inside the body and help find what is wrong."
+        },
+        {
+          "id": "health.dental-and-oral-care",
+          "label": "Dental and oral care",
+          "sentence": "Caring for teeth, gums, mouths and jaws, from cleaning and straightening to surgery and dentures."
+        },
+        {
+          "id": "health.animal-health",
+          "label": "Animal health",
+          "sentence": "Preventing and treating sickness and injury in animals, and advising the people who keep them."
+        },
+        {
+          "id": "health.rehabilitation-and-therapy",
+          "label": "Rehabilitation and therapy",
+          "sentence": "Helping people recover movement, sight, speech or daily skills after illness, injury or disability."
+        },
+        {
+          "id": "health.public-health-and-safety",
+          "label": "Public health and safety",
+          "sentence": "Protecting whole communities: tracking disease, teaching prevention, making workplaces and surroundings safer."
+        }
+      ]
+    },
+    {
+      "id": "science",
+      "label": "Science, environment and agriculture",
+      "short": "science",
+      "kesco_prefixes": [
+        "211",
+        "212",
+        "213",
+        "214"
+      ],
+      "strands": [
+        {
+          "id": "science.mathematics-and-statistics",
+          "label": "Mathematics, statistics and risk",
+          "sentence": "Numbers and models that answer questions and predict risk in health, farming, business, insurance and research."
+        },
+        {
+          "id": "science.physical-sciences",
+          "label": "Physical sciences",
+          "sentence": "Matter, energy, chemicals and the stars, studied through experiments and research."
+        },
+        {
+          "id": "science.laboratory-life-sciences",
+          "label": "Laboratory life sciences",
+          "sentence": "Cells, microbes, genes and the chemistry of life, studied in laboratories for health, food and industry."
+        },
+        {
+          "id": "science.weather-and-water",
+          "label": "Weather and water",
+          "sentence": "The atmosphere, rainfall and rivers: forecasting weather and managing the water people depend on."
+        },
+        {
+          "id": "science.plants-and-farming",
+          "label": "Plants and farming",
+          "sentence": "Improving crops, soils and farm animals so that food is grown well and land is used wisely."
+        },
+        {
+          "id": "science.animals-and-wildlife",
+          "label": "Animals and wildlife",
+          "sentence": "Animals, insects and sea life, their behaviour and health, and how their habitats are protected."
+        },
+        {
+          "id": "science.ecology-and-conservation",
+          "label": "Ecology and conservation",
+          "sentence": "How living things share their surroundings, and ways to protect land, forests and natural resources."
+        },
+        {
+          "id": "science.environmental-health-and-pollution",
+          "label": "Environmental health and pollution",
+          "sentence": "Testing air, water and soil, tracking down pollution and checking that places are safe for people and nature."
+        },
+        {
+          "id": "science.environmental-engineering-and-solutions",
+          "label": "Environmental engineering",
+          "sentence": "Designing and running the systems that treat waste, clean up damage and prevent harm to the environment."
+        },
+        {
+          "id": "science.earth-and-underground",
+          "label": "Earth and underground",
+          "sentence": "Rocks, minerals and the ground beneath us, for finding resources and for safe building and water use."
+        }
+      ]
+    },
+    {
+      "id": "engineering",
+      "label": "Engineering and the built environment",
+      "short": "engineering",
+      "kesco_prefixes": [
+        "215",
+        "216",
+        "217",
+        "311",
+        "315"
+      ],
+      "strands": [
+        {
+          "id": "engineering.buildings-and-structures",
+          "label": "Buildings and structures",
+          "sentence": "Designing and checking buildings, bridges and other structures so they stand safely and last."
+        },
+        {
+          "id": "engineering.water-roads-and-public-works",
+          "label": "Water, roads and public works",
+          "sentence": "Planning and building the roads, water supply, drainage and public facilities communities use daily."
+        },
+        {
+          "id": "engineering.machines-and-manufacturing",
+          "label": "Machines and manufacturing",
+          "sentence": "Designing, running and fixing machines and factory lines that turn materials into products."
+        },
+        {
+          "id": "engineering.power-and-electrical-systems",
+          "label": "Power and electrical systems",
+          "sentence": "Electrical equipment, power generation and the wiring that keeps places running."
+        },
+        {
+          "id": "engineering.electronics-signals-and-automation",
+          "label": "Electronics and automation",
+          "sentence": "Building and testing electronic devices, broadcast and sound equipment, and systems that control themselves."
+        },
+        {
+          "id": "engineering.land-maps-and-urban-planning",
+          "label": "Land, maps and planning",
+          "sentence": "Measuring land, drawing maps and planning how towns and open spaces grow."
+        },
+        {
+          "id": "engineering.ships-aircraft-and-aviation",
+          "label": "Ships, aircraft and aviation",
+          "sentence": "Designing, crewing, guiding or maintaining the vessels and aircraft that move people and goods."
+        },
+        {
+          "id": "engineering.mines-and-materials",
+          "label": "Chemicals, mines and materials",
+          "sentence": "Running safe chemical processes and extracting minerals, oil and metals, turning raw materials into useful products."
+        },
+        {
+          "id": "engineering.hands-on-technical-support",
+          "label": "Hands-on technical work",
+          "sentence": "Installing, testing, repairing and drawing the technical work that engineers and scientists design."
+        },
+        {
+          "id": "engineering.health-and-science-engineering",
+          "label": "Health and science engineering",
+          "sentence": "Engineering and biology applied to medical devices, health systems and scientific research."
+        }
+      ]
+    },
+    {
+      "id": "business",
+      "label": "Business, finance and management",
+      "short": "business",
+      "kesco_prefixes": [
+        "12",
+        "13",
+        "14",
+        "24",
+        "33",
+        "42"
+      ],
+      "strands": [
+        {
+          "id": "business.money-records-and-checks",
+          "label": "Accounts and audit",
+          "sentence": "Keeping the books, preparing accounts, checking them for errors and making sure money dealings follow the rules."
+        },
+        {
+          "id": "business.investing-and-lending",
+          "label": "Investing and lending",
+          "sentence": "Helping people or firms decide where to invest, whom to lend to and what risk is fair."
+        },
+        {
+          "id": "business.selling-and-marketing",
+          "label": "Selling and marketing",
+          "sentence": "Finding customers, studying what they want, and planning how to promote and sell to them."
+        },
+        {
+          "id": "business.people-and-training",
+          "label": "People and training",
+          "sentence": "Recruiting staff, looking after their welfare and relations, and planning the training they need."
+        },
+        {
+          "id": "business.buying-and-supplies",
+          "label": "Buying and supplies",
+          "sentence": "Sourcing goods and services, negotiating with suppliers and making sure what is needed arrives on time."
+        },
+        {
+          "id": "business.running-operations",
+          "label": "Running operations",
+          "sentence": "Planning and overseeing the day-to-day work of making things, moving goods or running a farm, project or service."
+        },
+        {
+          "id": "business.leading-and-advising",
+          "label": "Leading and advising",
+          "sentence": "Guiding a team or organisation, setting budgets and plans, and helping solve problems so work runs better."
+        },
+        {
+          "id": "business.guest-and-travel-services",
+          "label": "Guests and travel",
+          "sentence": "Looking after guests, diners and travellers: arranging their stays, meals, trips and events."
+        },
+        {
+          "id": "business.property-and-insurance",
+          "label": "Property and insurance",
+          "sentence": "Valuing, selling or managing land and buildings, and assessing risks so people and property can be insured."
+        },
+        {
+          "id": "business.public-image-and-events",
+          "label": "Public image and events",
+          "sentence": "Shaping how an organisation is seen, and organising its gatherings, campaigns and messages."
+        }
+      ]
+    },
+    {
+      "id": "society",
+      "label": "Law, social sciences and helping",
+      "short": "law and society",
+      "kesco_prefixes": [
+        "261",
+        "262",
+        "263",
+        "341"
+      ],
+      "strands": [
+        {
+          "id": "society.legal-advice-and-court-work",
+          "label": "Law and court work",
+          "sentence": "Advising people and organisations on their rights and speaking for them in court."
+        },
+        {
+          "id": "society.policy-and-public-life",
+          "label": "Policy and public life",
+          "sentence": "How government and politics work, and shaping the decisions that affect communities."
+        },
+        {
+          "id": "society.economic-analysis",
+          "label": "Economic analysis",
+          "sentence": "How money, work and markets behave, and advice on economic problems and plans."
+        },
+        {
+          "id": "society.mental-health-and-counselling",
+          "label": "Counselling",
+          "sentence": "Listening to people in distress and helping them cope with emotions, habits, family and daily life."
+        },
+        {
+          "id": "society.psychology-in-schools-and-workplaces",
+          "label": "Psychology in schools and workplaces",
+          "sentence": "Using an understanding of behaviour to help learners succeed and to improve how organisations treat people."
+        },
+        {
+          "id": "society.community-and-family-support",
+          "label": "Community and family support",
+          "sentence": "Helping families, children and neighbourhoods get services and solve everyday social problems."
+        },
+        {
+          "id": "society.faith-leadership",
+          "label": "Faith leadership",
+          "sentence": "Leading worship, teaching a faith and giving members spiritual and moral guidance."
+        },
+        {
+          "id": "society.records-libraries-and-museums",
+          "label": "Records, libraries and museums",
+          "sentence": "Collecting, organising and protecting books, documents and objects so people can find and learn from them."
+        },
+        {
+          "id": "society.researching-society-and-the-past",
+          "label": "Researching society and the past",
+          "sentence": "Studying people, places and events, and explaining what is found in reports and writing."
+        },
+        {
+          "id": "society.development-and-humanitarian-work",
+          "label": "Development and humanitarian work",
+          "sentence": "Planning and running programmes with NGOs and agencies that bring water, health, learning or relief to communities."
+        }
+      ]
+    },
+    {
+      "id": "creative",
+      "label": "Creative, media and culture",
+      "short": "the creative field",
+      "kesco_prefixes": [
+        "264",
+        "265",
+        "342",
+        "343"
+      ],
+      "strands": [
+        {
+          "id": "creative.writing-and-publishing",
+          "label": "Writing and publishing",
+          "sentence": "Writing stories, poems, scripts and books, and shaping other people's writing until it is ready to publish."
+        },
+        {
+          "id": "creative.news-and-current-affairs",
+          "label": "News and journalism",
+          "sentence": "Finding out what is happening, checking it is true, and telling the public in print, on air or online."
+        },
+        {
+          "id": "creative.film-tv-and-radio-production",
+          "label": "Film, TV and radio",
+          "sentence": "Directing, editing and presenting screen and sound work, from the first idea to the finished broadcast."
+        },
+        {
+          "id": "creative.visual-arts-and-craft",
+          "label": "Visual arts",
+          "sentence": "Making original paintings, sculptures and other artworks, and building a portfolio to show and sell them."
+        },
+        {
+          "id": "creative.design-and-spaces",
+          "label": "Design and spaces",
+          "sentence": "Creating graphics, logos, packaging and interior layouts that help products, places and events work well."
+        },
+        {
+          "id": "creative.music-dance-and-stage",
+          "label": "Music, dance and stage",
+          "sentence": "Composing, performing and choreographing music and movement for audiences and live shows."
+        },
+        {
+          "id": "creative.sport-and-fitness",
+          "label": "Sport and fitness",
+          "sentence": "Coaching athletes, leading fitness sessions and running sporting events so people perform and stay active."
+        },
+        {
+          "id": "creative.photography-and-visual-storytelling",
+          "label": "Photography",
+          "sentence": "Capturing people, places and products with a camera, and telling stories through images for clients and media."
+        },
+        {
+          "id": "creative.food-and-culinary-craft",
+          "label": "Food and cooking",
+          "sentence": "Designing menus and preparing dishes in restaurants, hotels and other places where people eat."
+        },
+        {
+          "id": "creative.language-and-interpreting",
+          "label": "Languages and interpreting",
+          "sentence": "Moving meaning between languages, spoken or written, so people and organisations understand one another."
+        }
+      ]
+    },
+    {
+      "id": "education",
+      "label": "Teaching and training",
+      "short": "teaching",
+      "kesco_prefixes": [
+        "23"
+      ],
+      "strands": [
+        {
+          "id": "education.early-childhood",
+          "label": "Early childhood teaching",
+          "sentence": "Guiding young children through play and simple lessons that build their minds and social skills."
+        },
+        {
+          "id": "education.primary-teaching",
+          "label": "Primary school teaching",
+          "sentence": "Teaching children in their first school years across many subjects, building the basics."
+        },
+        {
+          "id": "education.secondary-teaching",
+          "label": "Secondary school teaching",
+          "sentence": "Teaching one or more subjects to older students and preparing them for exams and life beyond school."
+        },
+        {
+          "id": "education.special-needs",
+          "label": "Special needs teaching",
+          "sentence": "Teaching learners with disabilities or learning difficulties, adapting lessons so each person can grow."
+        },
+        {
+          "id": "education.vocational-training",
+          "label": "Vocational and technical training",
+          "sentence": "Teaching practical job skills to trainees and apprentices in trades and technical areas."
+        },
+        {
+          "id": "education.adult-training",
+          "label": "Adult and workplace training",
+          "sentence": "Training adults and workers in organisations, so they gain new skills for their jobs."
+        },
+        {
+          "id": "education.digital-skills-training",
+          "label": "Digital skills training",
+          "sentence": "Teaching people outside formal school to use computers, software and online tools with confidence."
+        },
+        {
+          "id": "education.curriculum-design",
+          "label": "Curriculum and learning design",
+          "sentence": "Planning what gets taught and how: writing lessons, materials and assessments for other teachers to use."
+        },
+        {
+          "id": "education.teacher-development",
+          "label": "Teacher coaching",
+          "sentence": "Helping other teachers improve through mentoring, observation and training sessions."
+        },
+        {
+          "id": "education.online-learning",
+          "label": "Online and distance teaching",
+          "sentence": "Teaching through digital platforms, designing lessons and supporting students who study remotely."
+        }
+      ]
+    },
+    {
+      "id": "services",
+      "label": "Tourism, safety and protective services",
+      "short": "tourism and protective services",
+      "kesco_prefixes": [
+        "511",
+        "541"
+      ],
+      "strands": [
+        {
+          "id": "services.visitor-guiding",
+          "label": "Guiding visitors",
+          "sentence": "Walking people through places of interest, explaining what they see and keeping them safe."
+        },
+        {
+          "id": "services.wildlife-safari-guiding",
+          "label": "Safari and wildlife guiding",
+          "sentence": "Leading trips to see wild animals and natural areas, choosing routes and keeping guests safe."
+        },
+        {
+          "id": "services.trip-planning",
+          "label": "Planning and leading journeys",
+          "sentence": "Organising long trips and expeditions: routes, logistics and the group's daily movement."
+        },
+        {
+          "id": "services.conservation-enforcement",
+          "label": "Wildlife protection",
+          "sentence": "Patrolling protected areas, stopping poaching and gathering information to protect animals and habitats."
+        },
+        {
+          "id": "services.community-policing",
+          "label": "Policing",
+          "sentence": "Keeping law and order in public places, protecting people and property, and arresting lawbreakers."
+        },
+        {
+          "id": "services.custodial-care",
+          "label": "Prisons and custody",
+          "sentence": "Watching over people held in custody, keeping order and supporting safe, fair daily routines."
+        },
+        {
+          "id": "services.visitor-safety",
+          "label": "Event and site safety",
+          "sentence": "Managing crowds, checking risks and responding to accidents at tourist sites and events."
+        },
+        {
+          "id": "services.digital-tourism",
+          "label": "Online travel services",
+          "sentence": "Helping travellers plan and book trips online and guiding them from a distance."
+        }
+      ]
+    }
+  ],
+  "careers": {
+    "C001": [
+      "computing.software",
+      "computing.product-design"
+    ],
+    "C002": [
+      "business.money-records-and-checks"
+    ],
+    "C003": [
+      "health.direct-patient-care",
+      "health.mother-and-child-health"
+    ],
+    "C004": [
+      "engineering.buildings-and-structures",
+      "engineering.water-roads-and-public-works"
+    ],
+    "C005": [
+      "health.medicines-and-laboratory-science",
+      "health.direct-patient-care"
+    ],
+    "C006": [
+      "computing.systems-support",
+      "computing.product-design",
+      "computing.software"
+    ],
+    "C007": [
+      "computing.networks-cloud",
+      "computing.security"
+    ],
+    "C008": [
+      "business.investing-and-lending",
+      "business.property-and-insurance"
+    ],
+    "C009": [
+      "business.public-image-and-events",
+      "business.selling-and-marketing"
+    ],
+    "C010": [
+      "society.legal-advice-and-court-work"
+    ],
+    "C011": [
+      "society.policy-and-public-life",
+      "society.researching-society-and-the-past"
+    ],
+    "C012": [
+      "society.researching-society-and-the-past",
+      "society.community-and-family-support"
+    ],
+    "C013": [
+      "engineering.power-and-electrical-systems",
+      "engineering.electronics-signals-and-automation"
+    ],
+    "C014": [
+      "science.mathematics-and-statistics",
+      "business.investing-and-lending"
+    ],
+    "C015": [
+      "business.buying-and-supplies"
+    ],
+    "C016": [
+      "business.public-image-and-events",
+      "business.guest-and-travel-services"
+    ],
+    "C017": [
+      "science.mathematics-and-statistics"
+    ],
+    "C018": [
+      "health.direct-patient-care",
+      "health.medical-and-surgical-specialties"
+    ],
+    "C019": [
+      "science.weather-and-water",
+      "science.physical-sciences"
+    ],
+    "C020": [
+      "science.physical-sciences",
+      "science.environmental-health-and-pollution"
+    ],
+    "C021": [
+      "engineering.machines-and-manufacturing",
+      "engineering.hands-on-technical-support"
+    ],
+    "C022": [
+      "engineering.mines-and-materials",
+      "engineering.machines-and-manufacturing"
+    ],
+    "C023": [
+      "computing.networks-cloud",
+      "engineering.electronics-signals-and-automation"
+    ],
+    "C024": [
+      "health.animal-health",
+      "health.medicines-and-laboratory-science"
+    ],
+    "C025": [
+      "health.direct-patient-care",
+      "health.public-health-and-safety",
+      "creative.sport-and-fitness"
+    ],
+    "C026": [
+      "business.leading-and-advising",
+      "business.running-operations"
+    ],
+    "C027": [
+      "computing.software",
+      "computing.systems-support"
+    ],
+    "C028": [
+      "computing.ai-data",
+      "computing.systems-support",
+      "computing.security"
+    ],
+    "C029": [
+      "society.records-libraries-and-museums",
+      "society.researching-society-and-the-past"
+    ],
+    "C030": [
+      "society.records-libraries-and-museums"
+    ],
+    "C031": [
+      "creative.visual-arts-and-craft"
+    ],
+    "C032": [
+      "health.direct-patient-care",
+      "health.medical-and-surgical-specialties"
+    ],
+    "C033": [
+      "health.public-health-and-safety",
+      "science.environmental-health-and-pollution"
+    ],
+    "C034": [
+      "education.secondary-teaching",
+      "education.curriculum-design"
+    ],
+    "C035": [
+      "education.primary-teaching"
+    ],
+    "C036": [
+      "education.special-needs"
+    ],
+    "C037": [
+      "society.economic-analysis",
+      "science.mathematics-and-statistics"
+    ],
+    "C038": [
+      "creative.writing-and-publishing"
+    ],
+    "C039": [
+      "science.physical-sciences"
+    ],
+    "C040": [
+      "science.physical-sciences",
+      "science.mathematics-and-statistics"
+    ],
+    "C041": [
+      "science.mathematics-and-statistics"
+    ],
+    "C042": [
+      "science.mathematics-and-statistics",
+      "business.leading-and-advising"
+    ],
+    "C043": [
+      "science.mathematics-and-statistics"
+    ],
+    "C044": [
+      "science.mathematics-and-statistics",
+      "health.medicines-and-laboratory-science"
+    ],
+    "C045": [
+      "science.laboratory-life-sciences",
+      "science.animals-and-wildlife",
+      "science.plants-and-farming"
+    ],
+    "C046": [
+      "science.animals-and-wildlife",
+      "science.plants-and-farming"
+    ],
+    "C047": [
+      "science.ecology-and-conservation",
+      "science.plants-and-farming"
+    ],
+    "C048": [
+      "science.ecology-and-conservation",
+      "science.environmental-health-and-pollution"
+    ],
+    "C049": [
+      "science.environmental-engineering-and-solutions",
+      "engineering.water-roads-and-public-works"
+    ],
+    "C050": [
+      "engineering.machines-and-manufacturing",
+      "science.plants-and-farming",
+      "engineering.power-and-electrical-systems"
+    ],
+    "C051": [
+      "engineering.machines-and-manufacturing",
+      "engineering.electronics-signals-and-automation"
+    ],
+    "C052": [
+      "engineering.buildings-and-structures",
+      "creative.design-and-spaces"
+    ],
+    "C053": [
+      "engineering.land-maps-and-urban-planning",
+      "creative.design-and-spaces",
+      "engineering.buildings-and-structures"
+    ],
+    "C054": [
+      "health.dental-and-oral-care"
+    ],
+    "C055": [
+      "health.dental-and-oral-care",
+      "health.medical-and-surgical-specialties"
+    ],
+    "C056": [
+      "health.dental-and-oral-care"
+    ],
+    "C057": [
+      "health.dental-and-oral-care",
+      "health.rehabilitation-and-therapy"
+    ],
+    "C058": [
+      "education.early-childhood"
+    ],
+    "C059": [
+      "business.money-records-and-checks",
+      "society.legal-advice-and-court-work"
+    ],
+    "C060": [
+      "business.money-records-and-checks",
+      "business.running-operations"
+    ],
+    "C061": [
+      "business.investing-and-lending",
+      "business.money-records-and-checks",
+      "science.mathematics-and-statistics"
+    ],
+    "C062": [
+      "business.people-and-training",
+      "business.leading-and-advising"
+    ],
+    "C063": [
+      "computing.software",
+      "computing.systems-support"
+    ],
+    "C064": [
+      "computing.security",
+      "computing.networks-cloud"
+    ],
+    "C065": [
+      "society.researching-society-and-the-past",
+      "science.earth-and-underground"
+    ],
+    "C066": [
+      "society.researching-society-and-the-past",
+      "society.records-libraries-and-museums"
+    ],
+    "C067": [
+      "society.mental-health-and-counselling",
+      "society.community-and-family-support",
+      "health.rehabilitation-and-therapy"
+    ],
+    "C068": [
+      "computing.software",
+      "computing.ai-data",
+      "science.mathematics-and-statistics"
+    ],
+    "C069": [
+      "computing.software",
+      "computing.product-design"
+    ],
+    "C070": [
+      "computing.software",
+      "computing.product-design"
+    ],
+    "C071": [
+      "computing.product-design",
+      "computing.software"
+    ],
+    "C072": [
+      "computing.software",
+      "computing.systems-support"
+    ],
+    "C073": [
+      "computing.ai-data",
+      "computing.systems-support"
+    ],
+    "C074": [
+      "computing.systems-support",
+      "computing.networks-cloud"
+    ],
+    "C075": [
+      "computing.networks-cloud",
+      "computing.hardware-iot",
+      "computing.systems-support"
+    ],
+    "C076": [
+      "computing.security",
+      "society.legal-advice-and-court-work"
+    ],
+    "C077": [
+      "computing.security",
+      "computing.networks-cloud"
+    ],
+    "C078": [
+      "computing.security",
+      "computing.networks-cloud"
+    ],
+    "C079": [
+      "computing.security",
+      "society.legal-advice-and-court-work"
+    ],
+    "C080": [
+      "computing.networks-cloud",
+      "computing.hardware-iot",
+      "computing.security"
+    ],
+    "C081": [
+      "computing.hardware-iot",
+      "computing.software"
+    ],
+    "C082": [
+      "computing.ai-data",
+      "computing.software"
+    ],
+    "C083": [
+      "computing.ai-data",
+      "computing.software"
+    ],
+    "C084": [
+      "computing.ai-data",
+      "computing.systems-support"
+    ],
+    "C085": [
+      "computing.hardware-iot",
+      "computing.software",
+      "engineering.electronics-signals-and-automation"
+    ],
+    "C086": [
+      "computing.ai-data",
+      "computing.software"
+    ],
+    "C087": [
+      "computing.ai-data",
+      "computing.software"
+    ],
+    "C088": [
+      "computing.networks-cloud",
+      "computing.software"
+    ],
+    "C089": [
+      "computing.security",
+      "computing.networks-cloud"
+    ],
+    "C090": [
+      "computing.networks-cloud",
+      "computing.systems-support"
+    ],
+    "C091": [
+      "computing.networks-cloud",
+      "computing.systems-support"
+    ],
+    "C092": [
+      "computing.software",
+      "computing.networks-cloud"
+    ],
+    "C093": [
+      "computing.networks-cloud",
+      "computing.systems-support"
+    ],
+    "C094": [
+      "computing.software",
+      "computing.security"
+    ],
+    "C095": [
+      "education.digital-skills-training",
+      "education.adult-training"
+    ],
+    "C096": [
+      "business.leading-and-advising",
+      "computing.systems-support"
+    ],
+    "C097": [
+      "computing.systems-support",
+      "computing.networks-cloud"
+    ],
+    "C098": [
+      "computing.networks-cloud",
+      "computing.systems-support"
+    ],
+    "C099": [
+      "computing.systems-support",
+      "computing.networks-cloud"
+    ],
+    "C100": [
+      "engineering.electronics-signals-and-automation",
+      "computing.hardware-iot"
+    ],
+    "C101": [
+      "engineering.electronics-signals-and-automation",
+      "engineering.machines-and-manufacturing"
+    ],
+    "C102": [
+      "engineering.electronics-signals-and-automation",
+      "creative.film-tv-and-radio-production"
+    ],
+    "C103": [
+      "engineering.electronics-signals-and-automation",
+      "creative.film-tv-and-radio-production",
+      "creative.music-dance-and-stage"
+    ],
+    "C104": [
+      "engineering.health-and-science-engineering",
+      "health.medicines-and-laboratory-science"
+    ],
+    "C105": [
+      "computing.ai-data",
+      "science.laboratory-life-sciences",
+      "engineering.health-and-science-engineering"
+    ],
+    "C106": [
+      "science.earth-and-underground",
+      "science.physical-sciences"
+    ],
+    "C107": [
+      "science.weather-and-water",
+      "science.earth-and-underground"
+    ],
+    "C108": [
+      "science.animals-and-wildlife",
+      "science.ecology-and-conservation"
+    ],
+    "C109": [
+      "science.plants-and-farming",
+      "science.ecology-and-conservation"
+    ],
+    "C110": [
+      "science.animals-and-wildlife",
+      "science.ecology-and-conservation"
+    ],
+    "C111": [
+      "science.animals-and-wildlife",
+      "science.plants-and-farming",
+      "health.public-health-and-safety"
+    ],
+    "C112": [
+      "science.laboratory-life-sciences",
+      "health.medicines-and-laboratory-science"
+    ],
+    "C113": [
+      "health.medicines-and-laboratory-science",
+      "science.laboratory-life-sciences"
+    ],
+    "C114": [
+      "science.laboratory-life-sciences",
+      "health.medicines-and-laboratory-science"
+    ],
+    "C115": [
+      "science.plants-and-farming",
+      "science.ecology-and-conservation"
+    ],
+    "C116": [
+      "science.earth-and-underground",
+      "science.plants-and-farming",
+      "science.environmental-health-and-pollution"
+    ],
+    "C117": [
+      "science.environmental-health-and-pollution",
+      "science.ecology-and-conservation"
+    ],
+    "C118": [
+      "science.ecology-and-conservation",
+      "science.animals-and-wildlife"
+    ],
+    "C119": [
+      "engineering.buildings-and-structures"
+    ],
+    "C120": [
+      "engineering.water-roads-and-public-works",
+      "engineering.land-maps-and-urban-planning"
+    ],
+    "C121": [
+      "engineering.machines-and-manufacturing",
+      "engineering.hands-on-technical-support"
+    ],
+    "C122": [
+      "engineering.ships-aircraft-and-aviation",
+      "engineering.machines-and-manufacturing"
+    ],
+    "C123": [
+      "engineering.mines-and-materials",
+      "science.earth-and-underground"
+    ],
+    "C124": [
+      "engineering.machines-and-manufacturing",
+      "business.running-operations"
+    ],
+    "C125": [
+      "engineering.machines-and-manufacturing",
+      "business.running-operations"
+    ],
+    "C126": [
+      "engineering.power-and-electrical-systems"
+    ],
+    "C127": [
+      "engineering.land-maps-and-urban-planning",
+      "society.policy-and-public-life"
+    ],
+    "C128": [
+      "engineering.land-maps-and-urban-planning",
+      "engineering.buildings-and-structures"
+    ],
+    "C129": [
+      "engineering.land-maps-and-urban-planning",
+      "science.mathematics-and-statistics"
+    ],
+    "C130": [
+      "health.mother-and-child-health",
+      "health.medical-and-surgical-specialties"
+    ],
+    "C131": [
+      "health.mental-health-care",
+      "health.medical-and-surgical-specialties"
+    ],
+    "C132": [
+      "health.diagnostic-imaging",
+      "health.medical-and-surgical-specialties"
+    ],
+    "C133": [
+      "health.medical-and-surgical-specialties",
+      "health.direct-patient-care"
+    ],
+    "C134": [
+      "health.public-health-and-safety",
+      "science.mathematics-and-statistics"
+    ],
+    "C135": [
+      "health.mother-and-child-health",
+      "health.direct-patient-care"
+    ],
+    "C136": [
+      "health.direct-patient-care",
+      "health.medical-and-surgical-specialties"
+    ],
+    "C137": [
+      "health.dental-and-oral-care",
+      "engineering.hands-on-technical-support"
+    ],
+    "C138": [
+      "health.rehabilitation-and-therapy"
+    ],
+    "C139": [
+      "health.rehabilitation-and-therapy",
+      "society.community-and-family-support"
+    ],
+    "C140": [
+      "health.direct-patient-care",
+      "health.diagnostic-imaging"
+    ],
+    "C141": [
+      "health.diagnostic-imaging"
+    ],
+    "C142": [
+      "health.medicines-and-laboratory-science",
+      "science.laboratory-life-sciences"
+    ],
+    "C143": [
+      "health.animal-health"
+    ],
+    "C144": [
+      "health.public-health-and-safety",
+      "society.records-libraries-and-museums"
+    ],
+    "C145": [
+      "health.public-health-and-safety",
+      "society.community-and-family-support"
+    ],
+    "C146": [
+      "health.public-health-and-safety",
+      "science.environmental-health-and-pollution"
+    ],
+    "C147": [
+      "business.running-operations",
+      "business.leading-and-advising",
+      "health.public-health-and-safety"
+    ],
+    "C148": [
+      "society.mental-health-and-counselling"
+    ],
+    "C149": [
+      "society.psychology-in-schools-and-workplaces",
+      "business.people-and-training"
+    ],
+    "C150": [
+      "society.psychology-in-schools-and-workplaces",
+      "education.special-needs"
+    ],
+    "C151": [
+      "society.mental-health-and-counselling"
+    ],
+    "C152": [
+      "society.community-and-family-support"
+    ],
+    "C153": [
+      "society.faith-leadership"
+    ],
+    "C154": [
+      "society.faith-leadership"
+    ],
+    "C155": [
+      "society.records-libraries-and-museums"
+    ],
+    "C156": [
+      "creative.writing-and-publishing"
+    ],
+    "C157": [
+      "creative.writing-and-publishing"
+    ],
+    "C158": [
+      "creative.news-and-current-affairs"
+    ],
+    "C159": [
+      "creative.news-and-current-affairs",
+      "creative.film-tv-and-radio-production"
+    ],
+    "C160": [
+      "creative.film-tv-and-radio-production"
+    ],
+    "C161": [
+      "creative.language-and-interpreting"
+    ],
+    "C162": [
+      "creative.language-and-interpreting",
+      "creative.writing-and-publishing"
+    ],
+    "C163": [
+      "creative.visual-arts-and-craft"
+    ],
+    "C164": [
+      "creative.visual-arts-and-craft",
+      "creative.design-and-spaces"
+    ],
+    "C165": [
+      "creative.music-dance-and-stage"
+    ],
+    "C166": [
+      "creative.music-dance-and-stage"
+    ],
+    "C167": [
+      "creative.film-tv-and-radio-production",
+      "creative.music-dance-and-stage"
+    ],
+    "C168": [
+      "creative.film-tv-and-radio-production"
+    ],
+    "C169": [
+      "creative.film-tv-and-radio-production",
+      "business.running-operations"
+    ],
+    "C170": [
+      "education.vocational-training",
+      "education.curriculum-design"
+    ],
+    "C171": [
+      "business.people-and-training",
+      "education.adult-training"
+    ],
+    "C172": [
+      "business.money-records-and-checks",
+      "business.leading-and-advising"
+    ],
+    "C173": [
+      "business.people-and-training",
+      "business.leading-and-advising"
+    ],
+    "C174": [
+      "business.selling-and-marketing",
+      "business.leading-and-advising"
+    ],
+    "C175": [
+      "business.selling-and-marketing",
+      "business.leading-and-advising"
+    ],
+    "C176": [
+      "business.public-image-and-events",
+      "business.leading-and-advising"
+    ],
+    "C177": [
+      "business.selling-and-marketing",
+      "business.public-image-and-events"
+    ],
+    "C178": [
+      "engineering.buildings-and-structures",
+      "business.running-operations"
+    ],
+    "C179": [
+      "science.plants-and-farming",
+      "business.running-operations"
+    ],
+    "C180": [
+      "science.ecology-and-conservation",
+      "business.running-operations"
+    ],
+    "C181": [
+      "business.running-operations",
+      "science.ecology-and-conservation",
+      "business.leading-and-advising"
+    ],
+    "C182": [
+      "business.running-operations",
+      "science.animals-and-wildlife"
+    ],
+    "C183": [
+      "business.running-operations",
+      "engineering.machines-and-manufacturing"
+    ],
+    "C184": [
+      "business.running-operations",
+      "business.buying-and-supplies"
+    ],
+    "C185": [
+      "business.guest-and-travel-services",
+      "business.running-operations"
+    ],
+    "C186": [
+      "business.guest-and-travel-services",
+      "business.running-operations"
+    ],
+    "C187": [
+      "business.property-and-insurance",
+      "business.selling-and-marketing"
+    ],
+    "C188": [
+      "business.guest-and-travel-services",
+      "business.running-operations"
+    ],
+    "C189": [
+      "business.money-records-and-checks"
+    ],
+    "C190": [
+      "business.selling-and-marketing",
+      "business.public-image-and-events"
+    ],
+    "C191": [
+      "business.selling-and-marketing"
+    ],
+    "C192": [
+      "business.selling-and-marketing",
+      "science.mathematics-and-statistics"
+    ],
+    "C193": [
+      "business.investing-and-lending"
+    ],
+    "C194": [
+      "business.investing-and-lending",
+      "business.money-records-and-checks"
+    ],
+    "C195": [
+      "business.money-records-and-checks"
+    ],
+    "C196": [
+      "business.property-and-insurance"
+    ],
+    "C197": [
+      "business.property-and-insurance"
+    ],
+    "C198": [
+      "business.property-and-insurance",
+      "business.selling-and-marketing"
+    ],
+    "C199": [
+      "business.guest-and-travel-services",
+      "services.trip-planning"
+    ],
+    "C200": [
+      "business.running-operations",
+      "business.leading-and-advising"
+    ],
+    "C201": [
+      "business.money-records-and-checks",
+      "society.policy-and-public-life"
+    ],
+    "C202": [
+      "services.community-policing",
+      "society.legal-advice-and-court-work"
+    ],
+    "C203": [
+      "engineering.water-roads-and-public-works",
+      "engineering.buildings-and-structures"
+    ],
+    "C204": [
+      "engineering.electronics-signals-and-automation",
+      "engineering.hands-on-technical-support"
+    ],
+    "C205": [
+      "engineering.machines-and-manufacturing",
+      "engineering.hands-on-technical-support"
+    ],
+    "C206": [
+      "engineering.ships-aircraft-and-aviation",
+      "engineering.electronics-signals-and-automation"
+    ],
+    "C207": [
+      "engineering.mines-and-materials",
+      "engineering.hands-on-technical-support"
+    ],
+    "C208": [
+      "engineering.buildings-and-structures",
+      "creative.design-and-spaces"
+    ],
+    "C209": [
+      "engineering.health-and-science-engineering",
+      "science.physical-sciences",
+      "services.community-policing"
+    ],
+    "C210": [
+      "engineering.electronics-signals-and-automation",
+      "engineering.machines-and-manufacturing"
+    ],
+    "C211": [
+      "engineering.ships-aircraft-and-aviation",
+      "engineering.machines-and-manufacturing"
+    ],
+    "C212": [
+      "engineering.ships-aircraft-and-aviation"
+    ],
+    "C213": [
+      "engineering.ships-aircraft-and-aviation"
+    ],
+    "C214": [
+      "engineering.ships-aircraft-and-aviation",
+      "engineering.electronics-signals-and-automation"
+    ],
+    "C215": [
+      "creative.sport-and-fitness"
+    ],
+    "C216": [
+      "creative.sport-and-fitness"
+    ],
+    "C217": [
+      "creative.photography-and-visual-storytelling"
+    ],
+    "C218": [
+      "creative.design-and-spaces",
+      "engineering.buildings-and-structures"
+    ],
+    "C219": [
+      "creative.food-and-culinary-craft"
+    ],
+    "C220": [
+      "services.visitor-guiding",
+      "services.trip-planning"
+    ],
+    "C221": [
+      "services.wildlife-safari-guiding",
+      "services.visitor-guiding",
+      "services.visitor-safety"
+    ],
+    "C222": [
+      "services.trip-planning",
+      "services.visitor-guiding"
+    ],
+    "C223": [
+      "services.conservation-enforcement",
+      "science.animals-and-wildlife"
+    ],
+    "C224": [
+      "services.community-policing"
+    ],
+    "C225": [
+      "services.custodial-care"
+    ],
+    "C230": [
+      "health.medical-and-surgical-specialties"
+    ],
+    "C232": [
+      "business.investing-and-lending",
+      "science.mathematics-and-statistics"
+    ],
+    "C233": [
+      "services.trip-planning",
+      "services.digital-tourism",
+      "business.guest-and-travel-services"
+    ],
+    "C234": [
+      "science.environmental-health-and-pollution",
+      "health.public-health-and-safety"
+    ],
+    "C235": [
+      "science.environmental-health-and-pollution",
+      "science.weather-and-water"
+    ],
+    "C236": [
+      "engineering.water-roads-and-public-works",
+      "science.environmental-engineering-and-solutions"
+    ],
+    "C237": [
+      "society.community-and-family-support",
+      "society.development-and-humanitarian-work"
+    ],
+    "C238": [
+      "society.mental-health-and-counselling",
+      "health.mental-health-care"
+    ],
+    "C239": [
+      "creative.writing-and-publishing",
+      "creative.film-tv-and-radio-production"
+    ],
+    "C240": [
+      "business.public-image-and-events",
+      "business.running-operations"
+    ]
+  }
+}

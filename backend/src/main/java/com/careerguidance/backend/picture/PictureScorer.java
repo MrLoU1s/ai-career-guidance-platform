@@ -122,6 +122,124 @@ public final class PictureScorer {
         return total / weights.divisor();
     }
 
+    // ---- the strands (Decision 146) ---------------------------------------------------------------------------------------------
+
+    /**
+     * How much the strand term moves a career's score (Decision 146). The kinds decide which field a student leans towards; the
+     * strands only reorder the careers within that field, so the term is centred within each field (below) and small beside the want
+     * score: enough to lift a career carrying a wanted strand past one in the same field that does not, not enough to lift a field.
+     */
+    public static final double STRAND_WEIGHT = 0.15;
+
+    /**
+     * The student's strand weights: for each strand the sum of their strand entries' signed weights, and the sum of the weights of the
+     * entries for strands they want, which no entry against can change (as {@link Weights} for the kinds).
+     */
+    public record StrandWeights(Map<String, Double> net, double wanted) {
+
+        public static final StrandWeights NONE = new StrandWeights(Map.of(), 0);
+
+        public StrandWeights {
+            net = Map.copyOf(net);
+        }
+
+        public boolean any() {
+            return net.values().stream().anyMatch(w -> w != 0);
+        }
+
+        /** The net weight of a strand, 0 for one the student has no entry for. */
+        public double of(String strandId) {
+            return net.getOrDefault(strandId, 0.0);
+        }
+
+        /** These weights with one more piece of evidence added (the check's answers, each as a mild entry). */
+        public StrandWeights plus(String strandId, double weight) {
+            Map<String, Double> copy = new java.util.HashMap<>(net);
+            copy.merge(strandId, weight, Double::sum);
+            return new StrandWeights(copy, wanted + Math.max(weight, 0));
+        }
+    }
+
+    /** The student's strand weights, from their strand entries. */
+    public static StrandWeights strandWeights(List<StudentPicture.Entry> entries, FieldStrands strands) {
+        Map<String, Double> net = new java.util.HashMap<>();
+        double wanted = 0;
+        for (StudentPicture.Entry e : entries) {
+            if (e.type() == StudentPicture.Type.STRAND && strands.find(e.kind()).isPresent()) {
+                net.merge(e.kind(), e.weight(), Double::sum);
+                wanted += Math.max(e.weight(), 0);
+            }
+        }
+        return new StrandWeights(net, wanted);
+    }
+
+    /**
+     * Each career's strand term, by identifier, for the careers given (Decision 146). A strand belongs to a field, and its term applies
+     * only to the careers in that field: those a KeSCO code places there ({@code fieldOf}) and those carrying any of its strands. Within
+     * the field a career's raw term is the sum, over the field's strands it carries, of the student's net weight, divided by the weight
+     * of the strands they want in that field (so at most 1); the field's mean is then taken off every member, so the field as a whole
+     * neither rises nor falls: careers carrying a wanted strand rise above those in the same field that do not, and a strand the student
+     * would rather avoid pushes the careers carrying it below the rest of their field, never above (its divisor is untouched, as the
+     * kinds' is). A career outside every field the student has a strand entry for has a term of 0.
+     */
+    public static Map<String, Double> strandTerms(StrandWeights weights, FieldStrands strands, Map<String, String> fieldOf,
+            Collection<String> careers) {
+        Map<String, Double> terms = new java.util.HashMap<>();
+        if (!weights.any()) {
+            return terms;
+        }
+        for (FieldStrands.Field field : strands.fields()) {
+            double divisor = 0;
+            boolean any = false;
+            for (FieldStrands.Strand s : field.strands()) {
+                double w = weights.of(s.id());
+                any |= w != 0;
+                divisor += Math.max(w, 0);
+            }
+            if (!any) {
+                continue;
+            }
+            double d = divisor > 0 ? divisor : 1;
+            Map<String, Double> raw = new java.util.LinkedHashMap<>();
+            for (String career : careers) {
+                List<String> tags = strands.strandsOf(career);
+                boolean member = field.id().equals(fieldOf.get(career))
+                        || tags.stream().anyMatch(t -> strands.fieldOfStrand(t).map(f -> f.id().equals(field.id())).orElse(false));
+                if (!member) {
+                    continue;
+                }
+                double sum = 0;
+                for (String t : tags) {
+                    if (field.strands().stream().anyMatch(s -> s.id().equals(t))) {
+                        sum += weights.of(t);
+                    }
+                }
+                raw.put(career, sum / d);
+            }
+            if (raw.isEmpty()) {
+                continue;
+            }
+            double mean = raw.values().stream().mapToDouble(Double::doubleValue).average().orElse(0);
+            raw.forEach((career, value) -> terms.merge(career, value - mean, Double::sum));
+        }
+        return terms;
+    }
+
+    /**
+     * The strands a career carries that the student wants, strongest first, at most {@code n}: the reasons a list names beside the
+     * kinds (Decision 146). A strand they would rather avoid is never one.
+     */
+    public static List<FieldStrands.Strand> matchingStrands(StrandWeights weights, String careerId, FieldStrands strands, int n) {
+        List<FieldStrands.Strand> named = new ArrayList<>();
+        for (String t : strands.strandsOf(careerId)) {
+            if (weights.of(t) > 0) {
+                strands.find(t).ifPresent(named::add);
+            }
+        }
+        named.sort(Comparator.comparingDouble((FieldStrands.Strand s) -> -weights.of(s.id())).thenComparing(FieldStrands.Strand::id));
+        return named.subList(0, Math.min(n, named.size()));
+    }
+
     /**
      * Every career in {@code pictures} not in {@code without}, best first.
      *
@@ -129,6 +247,15 @@ public final class PictureScorer {
      */
     public static List<Scored> rank(Weights weights, Map<String, double[]> pictures, Map<String, Double> bring,
             Collection<String> without) {
+        return rank(weights, pictures, bring, without, Map.of());
+    }
+
+    /**
+     * As above, with each career's strand term ({@link #strandTerms}) added at {@link #STRAND_WEIGHT}: the kinds and what the student
+     * brings place the career among all careers, the strands place it within its field.
+     */
+    public static List<Scored> rank(Weights weights, Map<String, double[]> pictures, Map<String, Double> bring,
+            Collection<String> without, Map<String, Double> strandTerm) {
         Set<String> out = Set.copyOf(without);
         double low = Double.POSITIVE_INFINITY;
         double high = Double.NEGATIVE_INFINITY;
@@ -147,7 +274,8 @@ public final class PictureScorer {
             double want = want(weights, career.getValue());
             Double raw = bring.get(career.getKey());
             double b = raw == null || high <= low ? 0 : (raw - low) / (high - low);
-            double score = anyWant ? (1 - BRING_WEIGHT) * want + BRING_WEIGHT * b : b;
+            double score = (anyWant ? (1 - BRING_WEIGHT) * want + BRING_WEIGHT * b : b)
+                    + STRAND_WEIGHT * strandTerm.getOrDefault(career.getKey(), 0.0);
             scored.add(new Scored(career.getKey(), want, b, score));
         }
         scored.sort(order(weights.net(), pictures));

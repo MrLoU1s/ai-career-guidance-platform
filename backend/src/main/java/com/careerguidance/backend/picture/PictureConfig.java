@@ -35,9 +35,15 @@ class PictureConfig {
         return WorkKinds.load(datasets.datasetsDir(), json);
     }
 
+    /** Decision 146: the fields and their strands, read with the kinds; a file out of step with itself stops the backend here. */
     @Bean
-    CareerPictures careerPictures(JdbcTemplate jdbc, WorkKinds kinds) {
-        return new CareerPictures(jdbc, kinds);
+    FieldStrands fieldStrands(KnowledgeBaseProperties datasets, JsonMapper json) {
+        return FieldStrands.load(datasets.datasetsDir(), json);
+    }
+
+    @Bean
+    CareerPictures careerPictures(JdbcTemplate jdbc, WorkKinds kinds, FieldStrands strands) {
+        return new CareerPictures(jdbc, kinds, strands);
     }
 
     @Bean
