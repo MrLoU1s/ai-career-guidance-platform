@@ -176,7 +176,7 @@ class AdaptiveCheckIntegrationTest {
             asked.put("choice", 0);
         } else {
             // a strand question (Decision 146: its id starts "S-") is answered "Not sure" here; the kinds' activities by their main kind
-            String main = BANK_KINDS.get(id);
+            String main = BANK_KINDS.getOrDefault(id, "");
             asked.put("answer", List.of("nature", "outdoors", "science").contains(main) ? "enjoy"
                     : List.of("persuading", "records", "business").contains(main) ? "avoid" : "unsure");
             if (Boolean.TRUE.equals(question.get("outside"))) {

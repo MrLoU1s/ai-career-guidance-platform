@@ -200,8 +200,9 @@ class PersonalDataSchemaTest {
     @Test
     void theInterestTablesHoldExactlyWhatDecisions95And102Name() {
         // Decision 102(a), V22: a direction and a strength, both set by the model, both null until then
+        // Decision 146 (V34): a line kept from the check's second layer names its strand within a field
         assertThat(columnsOf("interest_facets")).containsExactly("facet_id", "user_id", "position", "content", "source", "created_at",
-                "direction", "strength", "kind");
+                "direction", "strength", "kind", "strand");
         // Decision 102, R-5 (V24): the adaptive check keeps when, the bank's version and the summary's letters, never an answer
         assertThat(columnsOf("interest_checks")).containsExactly("user_id", "bank_version", "leaning", "taken_at");
         assertThat(jdbc.queryForObject("SELECT confrelid::regclass::text FROM pg_constraint WHERE contype = 'f' "

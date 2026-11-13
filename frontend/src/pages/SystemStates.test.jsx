@@ -213,7 +213,7 @@ describe('an empty place ends in the button its words name (T-15)', () => {
 describe('the long introductions sit behind "How this works", closed, and are not cut (T-15, W-07)', () => {
   it.each([
     ['/cv', { 'GET /api/careers': reply(200, []), 'GET /api/job-descriptions': reply(200, []), 'GET /api/cv-coaching': reply(200, []) }, 'You will see what the job asks for'],
-    ['/careers/interests', {}, "You'll get up to 16 short questions"],
+    ['/careers/interests', {}, "You'll get up to 22 short questions"],
   ])('%s', async (path, routes, words) => {
     open(path, routes)
     const summary = await screen.findByText('How this works')
