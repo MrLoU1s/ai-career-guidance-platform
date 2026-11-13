@@ -106,8 +106,8 @@ export function History({ source, heading = true, headingId, onNavigate, now, co
             label={item.menu.label}
             disabled={source.disabled}
             items={item.menu.items}
-            // in the sidebar the menu shows while the pointer or the focus is on the row, and always where there is no pointer to hover
-            className={compact ? 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100' : ''}
+            // in the sidebar the menu shows while the pointer or the focus is on the row, and always where there is no pointer to hover (visibility, not opacity: text is never faded, contrast.test.js)
+            className={compact ? 'invisible group-focus-within:visible group-hover:visible [@media(hover:none)]:visible' : ''}
           />
         )}
       </li>
