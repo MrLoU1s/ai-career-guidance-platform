@@ -97,6 +97,9 @@
   --text-bar-title--line-height: 1.25;
   --spacing-bar: min(3.0625rem, 56px);
   --spacing-bar-icon: min(1.5rem, 26px);
+  /* the sidebar collapsed to a rail of icons (Decision 145): one 44 px control and the bar's 8 px at each side; its open width is
+     the student's own, 240 to 400 px, set on the element from sidebar.js */
+  --spacing-rail: 3.75rem;
 
   /* 400, 600 and 700 only: no light or thin weight (§3.2). */
   --font-weight-*: initial;

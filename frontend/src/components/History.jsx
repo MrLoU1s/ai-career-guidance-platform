@@ -6,9 +6,13 @@ import { HISTORY_MATCHES } from '../chat/copy.js'
 import { groupConversations } from '../chat/historyGroups.js'
 import { Button, fieldClass } from './controls.jsx'
 import { fold } from './fold.js'
+import { IconLink } from './controls.jsx'
 import { OverflowMenu } from './OverflowMenu.jsx'
 import { EmptyAction, EmptyState, LoadFailed, Loading, SkeletonRows } from './states.jsx'
 import { TextLink } from './ui.jsx'
+
+/** In the sidebar the search appears once there are more rows than this: a glance finds one among six (Decision 145). */
+export const SEARCH_FROM = 6
 
 const started = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -40,10 +44,15 @@ export function labelOf(conversation) {
  *  - `empty`: `{ words, action: { to, label, onClick } }`; with no `to` the action is a button that only moves focus on the screen
  *  - `disabled`: the row menus wait (an answer is being written)
  *
+ * In the sidebar (`compact`, Decision 145) a row is one line, cut with an ellipsis and whole in its tooltip, its quiet line read only by a
+ * screen reader and its menu shown while the pointer is over it; "New conversation" is a plus beside the heading; and the search appears
+ * once there are more rows than a glance takes in.
+ *
  * @param onNavigate called when a link is pressed (the drawer closes)
  * @param heading false inside the drawer, whose own title says it
+ * @param compact the sidebar's one-line rows
  */
-export function History({ source, heading = true, headingId, onNavigate, now }) {
+export function History({ source, heading = true, headingId, onNavigate, now, compact = false }) {
   const [query, setQuery] = useState('')
   const searchId = useId()
   const listId = useId()
@@ -51,6 +60,13 @@ export function History({ source, heading = true, headingId, onNavigate, now }) 
   const words = fold(query.trim())
   const searching = words.length > 0
   const { items, state } = source
+  const showSearch = !compact || items.length > SEARCH_FROM
+  // the sidebar's rows sit flush with the navigation's own (px-4 inside the bar's px-2), the drawer's inside its padding
+  const inset = compact ? 'px-4' : ''
+  const newConversation = () => {
+    onNavigate?.()
+    setTimeout(() => document.getElementById('question')?.focus(), 0)
+  }
 
   const groups = useMemo(() => groupConversations(items, now), [items, now])
   const matches = useMemo(
@@ -64,52 +80,69 @@ export function History({ source, heading = true, headingId, onNavigate, now }) 
   const row = (item) => {
     const active = pathname === item.to
     return (
-      <li key={item.key} className="flex items-center gap-1">
+      <li key={item.key} className="group flex items-center gap-1">
         <Link
           to={item.to}
           // named by its title; the quiet line is its description, so a screen reader hears both and a test finds the row by its title
           aria-label={item.title}
           aria-describedby={item.quiet ? `${listId}-${item.key}` : undefined}
           aria-current={active ? 'page' : undefined}
+          title={compact ? item.title : undefined}
           onClick={onNavigate}
           className={
-            'flex min-h-11 min-w-0 grow flex-col justify-center rounded-control px-3 py-2 transition-colors duration-(--duration-fast) ' +
-            `ease-standard active:bg-fill active:duration-0 ${active ? 'bg-fill' : ''}`
+            'flex min-h-11 min-w-0 grow flex-col justify-center rounded-control py-2 transition-colors duration-(--duration-fast) ' +
+            `ease-standard active:bg-fill active:duration-0 ${active ? 'bg-fill' : ''} ${compact ? 'px-4' : 'px-3'}`
           }
         >
-          <span className={`wrap-anywhere ${active ? 'font-semibold' : ''}`}>{item.title}</span>
+          <span className={`${compact ? 'truncate' : 'wrap-anywhere'} ${active ? 'font-semibold' : ''}`}>{item.title}</span>
           {item.quiet && (
-            <span id={`${listId}-${item.key}`} className="wrap-anywhere text-footnote text-text-secondary">
+            <span id={`${listId}-${item.key}`} className={compact ? 'sr-only' : 'wrap-anywhere text-footnote text-text-secondary'}>
               {item.quiet}
             </span>
           )}
         </Link>
-        {item.menu && <OverflowMenu label={item.menu.label} disabled={source.disabled} items={item.menu.items} />}
+        {item.menu && (
+          <OverflowMenu
+            label={item.menu.label}
+            disabled={source.disabled}
+            items={item.menu.items}
+            // in the sidebar the menu shows while the pointer or the focus is on the row, and always where there is no pointer to hover
+            className={compact ? 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100' : ''}
+          />
+        )}
       </li>
     )
   }
 
   return (
-    <div className="flex flex-col gap-4 p-4">
-      {source.newAction && (
+    <div className={compact ? 'flex flex-col gap-3 py-2' : 'flex flex-col gap-4 p-4'}>
+      {source.newAction && !compact && (
         <Link
           to={source.newAction.to}
-          onClick={() => {
-            onNavigate?.()
-            setTimeout(() => document.getElementById('question')?.focus(), 0)
-          }}
+          onClick={newConversation}
           className="flex min-h-11 items-center gap-3 rounded-control bg-grouped px-3 py-2 font-semibold transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0"
         >
           <MessageSquarePlus aria-hidden="true" strokeWidth={1.75} className="size-[1.25em] shrink-0" />
           {source.newAction.label}
         </Link>
       )}
-      {heading && (
+      {heading && !compact && (
         <h2 id={headingId} tabIndex={-1} className="text-headline">
           {source.title}
         </h2>
       )}
-      <div className="relative flex items-center">
+      {heading && compact && (
+        <div className="flex min-h-11 items-center justify-between gap-1 pl-4">
+          <h2 id={headingId} tabIndex={-1} className="min-w-0 truncate text-subhead font-semibold text-text-secondary">
+            {source.title}
+          </h2>
+          {source.newAction && (
+            <IconLink to={source.newAction.to} label={source.newAction.label} icon={MessageSquarePlus} onClick={newConversation} />
+          )}
+        </div>
+      )}
+      {showSearch && (
+        <div className={`relative flex items-center ${compact ? 'mx-2' : ''}`}>
         <Search aria-hidden="true" strokeWidth={1.75} className="pointer-events-none absolute left-3 size-[1.25em] text-text-secondary" />
         <input
           id={searchId}
@@ -122,7 +155,8 @@ export function History({ source, heading = true, headingId, onNavigate, now }) 
           onChange={(event) => setQuery(event.target.value)}
           className={`${fieldClass} pl-12`}
         />
-      </div>
+        </div>
+      )}
       {state === 'loading' && (
         <Loading what={source.loadingWhat}>
           <SkeletonRows rows={4} />
@@ -163,19 +197,23 @@ export function History({ source, heading = true, headingId, onNavigate, now }) 
         </EmptyState>
       )}
       {searching && items.length > 0 && matches.length === 0 && (
-        <p role="status" className="text-text-secondary">
+        <p role="status" className={`text-text-secondary ${inset}`}>
           {source.noMatch(query.trim())}
         </p>
       )}
-      {searching && matches.length > 0 && <Group heading={source.matchesHeading ?? HISTORY_MATCHES}>{matches.map(row)}</Group>}
+      {searching && matches.length > 0 && (
+        <Group heading={source.matchesHeading ?? HISTORY_MATCHES} inset={inset}>
+          {matches.map(row)}
+        </Group>
+      )}
       {!searching &&
         groups.map((group) => (
-          <Group key={group.key} heading={group.label}>
+          <Group key={group.key} heading={group.label} inset={inset}>
             {group.items.map(row)}
           </Group>
         ))}
       {source.footer && (
-        <div>
+        <div className={inset}>
           <TextLink to={source.footer.to} onClick={onNavigate}>
             {source.footer.label}
           </TextLink>
@@ -186,11 +224,11 @@ export function History({ source, heading = true, headingId, onNavigate, now }) 
 }
 
 /** A titled group of rows (design-system.md §3.2: `footnote`, 600, in the secondary text colour). */
-function Group({ heading, children }) {
+function Group({ heading, children, inset = '' }) {
   const headingId = useId()
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-1">
-      <h3 id={headingId} className="text-footnote font-semibold text-text-secondary">
+      <h3 id={headingId} className={`text-footnote font-semibold text-text-secondary ${inset}`}>
         {heading}
       </h3>
       <ul className="flex flex-col">{children}</ul>

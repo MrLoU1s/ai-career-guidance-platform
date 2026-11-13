@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Settings as SettingsIcon } from 'lucide-react'
+import { PanelLeftClose, PanelLeftOpen, Settings as SettingsIcon } from 'lucide-react'
 import { Link, Outlet, useLocation } from 'react-router'
 
 import { useAttention } from '../attention.js'
 import { ADDRESS_NONE, loadIdentity, useIdentity } from '../identity.js'
 import { platformAnswered } from '../platformStatus.js'
 import { useScrollRestoration } from '../scroll.js'
+import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_STEP, clampWidth, useSidebar } from '../sidebar.js'
 import { BackgroundWork } from './BackgroundWork.jsx'
 import { ConsentGate } from './ConsentGate.jsx'
 import { HISTORY_BUTTON } from '../chat/keyboardOrder.js'
 import { Drawer } from './Drawer.jsx'
 import { History } from './History.jsx'
-import { IconLink } from './controls.jsx'
+import { IconButton, IconLink } from './controls.jsx'
 import { ErrorBoundary } from './ErrorBoundary.jsx'
 import { LogoMark, Wordmark } from './LogoMark.jsx'
 import { PageHeader } from './PageHeader.jsx'
@@ -74,6 +75,8 @@ function useTabName() {
  * The student's shell (T-01, T-02, T-04, T-17; design-system.md §5 and §19). One navigation of five areas, drawn as a bar at the foot of
  * a phone and as a sidebar from 1024 px; a top bar of 44 px that carries the back arrow of a sub-screen and the screen's name, or, for
  * the assistant, the conversation's own controls; and the screen. The brand line is not in a phone's header, and Sign out is in Profile.
+ * From 1024 px the sidebar can be collapsed to a rail of icons and its edge dragged between 240 and 400 px (Decision 145); both are
+ * kept on the device (`sidebar.js`). While it is collapsed the tab's history opens as the drawer, as on a phone.
  * The screen's page title is set from the route, focus moves to its heading when it opens, and an address nothing answers shows "Page
  * not found" with a way home.
  */
@@ -89,6 +92,9 @@ export function StudentLayout() {
   const [historySource, setHistory] = useState(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const wide = useWide()
+  const { collapsed, width, set: setSidebar } = useSidebar()
+  // the history is drawn in the sidebar only while the sidebar is open; collapsed, it is the drawer
+  const sideHistory = wide && !collapsed
   const nav = useRef(null)
   const first = useRef(true)
   const tabName = useTabName()
@@ -171,7 +177,34 @@ export function StudentLayout() {
   const barHasContent = claims > 0 || !page.pinned
   const history = historySource !== null && historySource.area === page.area ? historySource : null
   const historyButton =
-    root && history ? { id: HISTORY_BUTTON, label: history.openLabel, onOpen: () => setHistoryOpen(true) } : null
+    root && history ? { id: HISTORY_BUTTON, label: history.openLabel, onOpen: () => setHistoryOpen(true), always: collapsed } : null
+
+  // The sidebar's edge (Decision 145): dragged with the pointer, moved with the arrow keys, Home and End, and put back by a double-click.
+  const startResize = (event) => {
+    if (event.button !== 0) {
+      return
+    }
+    event.preventDefault()
+    const startX = event.clientX
+    const startWidth = width
+    const move = (moved) => setSidebar({ width: clampWidth(startWidth + moved.clientX - startX) }, false)
+    const stop = (ended) => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+      window.removeEventListener('pointercancel', stop)
+      setSidebar({ width: clampWidth(startWidth + ended.clientX - startX) })
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+    window.addEventListener('pointercancel', stop)
+  }
+  const resizeByKey = (event) => {
+    const next = { ArrowRight: width + SIDEBAR_STEP, ArrowLeft: width - SIDEBAR_STEP, Home: SIDEBAR_MIN, End: SIDEBAR_MAX }[event.key]
+    if (next !== undefined) {
+      event.preventDefault()
+      setSidebar({ width: clampWidth(next) })
+    }
+  }
   const backTo = page.back === 'history' ? page.backTo : page.back
   // the student's own area: the You screens, but not Settings, which has its own gear
   const inYou = page.area === PROFILE && page.path !== SETTINGS && !page.path.startsWith(`${SETTINGS}/`)
@@ -189,7 +222,7 @@ export function StudentLayout() {
         >
           Skip to content
         </a>
-        {historyOpen && history && !wide && (
+        {historyOpen && history && !sideHistory && (
           <Drawer title={history.title} headingId={HISTORY_DRAWER_HEADING} onClose={() => setHistoryOpen(false)}>
             <History source={history} heading={false} onNavigate={() => setHistoryOpen(false)} />
           </Drawer>
@@ -198,19 +231,34 @@ export function StudentLayout() {
           <nav
             ref={nav}
             aria-label="Main"
+            data-collapsed={collapsed ? 'true' : undefined}
+            style={{ '--sidebar-width': collapsed ? 'var(--spacing-rail)' : `${width}px` }}
             className={
               'fixed inset-x-0 bottom-0 z-40 border-t border-separator bg-page pb-[env(safe-area-inset-bottom)] lg:inset-x-auto lg:bottom-auto ' +
-              'lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-60 lg:shrink-0 lg:flex-col lg:gap-4 lg:border-t-0 lg:border-r ' +
+              'lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-(--sidebar-width) lg:shrink-0 lg:flex-col lg:gap-4 lg:border-t-0 lg:border-r ' +
               'lg:px-2 lg:py-6 lg:pb-6'
             }
           >
-            <Link
-              to={ASSISTANT}
-              className="hidden min-h-11 items-center rounded-control px-4 py-2 text-headline wrap-anywhere transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0 lg:flex"
-            >
-              <LogoMark size={28} className="mr-3" />
-              <Wordmark size={20} />
-            </Link>
+            {/* the mark and the name, and the control that collapses the sidebar to a rail of icons or opens it again (Decision 145) */}
+            <div className={`hidden lg:flex lg:items-center ${collapsed ? 'lg:flex-col lg:gap-2' : 'lg:gap-1'}`}>
+              <Link
+                to={ASSISTANT}
+                title={collapsed ? SITE_NAME : undefined}
+                className={
+                  'flex min-h-11 min-w-0 items-center rounded-control py-2 text-headline wrap-anywhere transition-colors duration-(--duration-fast) ' +
+                  `ease-standard active:bg-fill active:duration-0 ${collapsed ? 'justify-center px-2' : 'grow px-4'}`
+                }
+              >
+                <LogoMark size={28} className={collapsed ? '' : 'mr-3'} />
+                {!collapsed && <Wordmark size={20} />}
+              </Link>
+              <IconButton
+                label={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
+                icon={collapsed ? PanelLeftOpen : PanelLeftClose}
+                aria-expanded={!collapsed}
+                onClick={() => setSidebar({ collapsed: !collapsed })}
+              />
+            </div>
             <ul className="flex lg:flex-col lg:gap-1">
               {TABS.map((tab) => {
                 const exact = location.pathname === tab.path
@@ -221,10 +269,11 @@ export function StudentLayout() {
                     <Link
                       to={tab.path}
                       aria-current={exact ? 'page' : current ? 'true' : undefined}
+                      title={collapsed ? tab.label : undefined}
                       className={
                         'flex min-h-bar flex-col items-center justify-center gap-1 rounded-control px-1 py-1 text-bar ' +
                         'transition-colors duration-(--duration-fast) ease-standard active:bg-fill active:duration-0 ' +
-                        'lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-4 lg:py-2 lg:text-body ' +
+                        `lg:min-h-11 lg:flex-row lg:gap-3 lg:py-2 lg:text-body ${collapsed ? 'lg:justify-center lg:px-2' : 'lg:justify-start lg:px-4'} ` +
                         (current ? 'tab-current font-semibold text-text lg:bg-grouped' : 'font-semibold text-text-secondary lg:text-text')
                       }
                     >
@@ -238,31 +287,33 @@ export function StudentLayout() {
                           className={`size-bar-icon shrink-0 lg:size-[1.25em] ${current ? 'tab-glow text-action' : ''}`}
                         />
                       )}
-                      <span className="tab-label min-w-0 max-w-full truncate">{tab.avatar ? tabName : tab.label}</span>
+                      <span className={`tab-label min-w-0 max-w-full truncate ${collapsed ? 'lg:sr-only' : ''}`}>{tab.avatar ? tabName : tab.label}</span>
                     </Link>
                   </li>
                 )
               })}
             </ul>
             {/* the history of the tab the student is in, beneath the navigation from 1024 px (Sprint 8E.2); below that it is the drawer */}
-            {wide && history && (
+            {sideHistory && history && (
               <div aria-label={history.title} role="region" className="hidden min-h-0 grow flex-col overflow-y-auto lg:flex">
-                <History source={history} />
+                <History source={history} compact />
               </div>
             )}
             {/* the student, with Settings beside, at the sidebar's foot from 1024 px (Sprint 8E.1; design-system.md §24). A phone reaches the
                 student by the last tab and Settings from the You screen's bar. */}
-            <div className="hidden items-center gap-1 lg:mt-auto lg:flex lg:border-t lg:border-separator lg:pt-2">
+            <div className={`hidden items-center gap-1 lg:mt-auto lg:flex lg:border-t lg:border-separator lg:pt-2 ${collapsed ? 'lg:flex-col' : ''}`}>
               <Link
                 to={PROFILE}
                 aria-current={inYou ? (location.pathname === PROFILE ? 'page' : 'true') : undefined}
+                title={collapsed ? tabName : undefined}
                 className={
-                  'flex min-h-11 min-w-0 grow items-center gap-3 rounded-control px-3 py-2 text-text transition-colors ' +
-                  `duration-(--duration-fast) ease-standard active:bg-fill active:duration-0 ${inYou ? 'tab-current font-semibold' : ''}`
+                  'flex min-h-11 min-w-0 items-center gap-3 rounded-control py-2 text-text transition-colors ' +
+                  `duration-(--duration-fast) ease-standard active:bg-fill active:duration-0 ${inYou ? 'tab-current font-semibold' : ''} ` +
+                  (collapsed ? 'justify-center px-2' : 'grow px-3')
                 }
               >
                 <UserAvatar size="sm" ring={inYou} />
-                <span className="tab-label min-w-0 truncate">{tabName}</span>
+                <span className={`tab-label min-w-0 truncate ${collapsed ? 'lg:sr-only' : ''}`}>{tabName}</span>
               </Link>
               <IconLink
                 to={SETTINGS}
@@ -272,6 +323,23 @@ export function StudentLayout() {
                 className={location.pathname === SETTINGS ? 'text-action' : ''}
               />
             </div>
+            {/* the edge: dragged, or moved by the keyboard, between 240 and 400 px; a double-click puts it back (Decision 145) */}
+            {!collapsed && (
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize the sidebar"
+                aria-valuemin={SIDEBAR_MIN}
+                aria-valuemax={SIDEBAR_MAX}
+                aria-valuenow={width}
+                tabIndex={0}
+                title="Drag to resize; double-click to reset"
+                onPointerDown={startResize}
+                onDoubleClick={() => setSidebar({ width: SIDEBAR_DEFAULT })}
+                onKeyDown={resizeByKey}
+                className="absolute inset-y-0 -right-1 hidden w-2 cursor-col-resize hover:bg-separator focus-visible:bg-action focus-visible:outline-none lg:block"
+              />
+            )}
           </nav>
           <div className="flex min-w-0 grow flex-col">
             <header

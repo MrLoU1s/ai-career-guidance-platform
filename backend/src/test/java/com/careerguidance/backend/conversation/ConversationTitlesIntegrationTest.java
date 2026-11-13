@@ -114,7 +114,7 @@ class ConversationTitlesIntegrationTest {
 
         assertThat(model.scopes).containsExactly(new LlmCall.Scope(LlmUse.TITLE, amaraId));
         String sent = model.prompts.get(0).toString();
-        assertThat(sent).contains(QUESTION).contains("at most six words");
+        assertThat(sent).contains(QUESTION).contains("about four words, never more than six");
         // the student's name is never sent
         assertThat(sent).doesNotContain("Amara").doesNotContain("Wanjiku");
         assertThat(jdbc.queryForObject("SELECT auto_title FROM conversations WHERE conversation_id = ?", String.class, conversation))

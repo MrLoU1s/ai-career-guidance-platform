@@ -71,13 +71,14 @@ function Mark() {
  *  - pushed: every other screen. Back on the left, always 44 px in the same place; the title and one line of context.
  *  - live: a pushed bar that also shows the ring and count of a task under way.
  * `slotRef` is where a screen's actions land (HeaderActions) and where the assistant draws its own title and actions (ShellBar).
- * `history` is `{ label, onOpen }` when a tab's root has a history to open.
+ * `history` is `{ label, onOpen }` when a tab's root has a history to open; `always` when the button is to show on a wide screen too
+ * (the sidebar is collapsed, Decision 145), else it is the phone's.
  */
 export function PageHeader({ variant, title, subtitle, progress, back, settingsTo, history, showDefault, slotRef }) {
   const isRoot = variant === 'root'
   return (
     <div className="mx-auto flex min-h-13 w-full max-w-wide items-center gap-1 px-2 md:px-4">
-      {isRoot && history && <IconButton id={history.id} label={history.label} icon={Menu} aria-haspopup="dialog" onClick={history.onOpen} className="lg:hidden" />}
+      {isRoot && history && <IconButton id={history.id} label={history.label} icon={Menu} aria-haspopup="dialog" onClick={history.onOpen} className={history.always ? '' : 'lg:hidden'} />}
       {isRoot && !history && showDefault && <span aria-hidden="true" className="w-2 shrink-0" />}
       {showDefault && isRoot && (
         <p aria-hidden="true" className="min-w-0 grow truncate px-2 text-bar-title font-semibold lg:px-4">
