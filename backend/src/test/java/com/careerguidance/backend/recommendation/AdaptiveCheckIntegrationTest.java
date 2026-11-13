@@ -245,7 +245,12 @@ class AdaptiveCheckIntegrationTest {
         List<Map<String, Object>> lines = (List<Map<String, Object>>) sayBack.get("lines");
         assertThat(lines).isNotEmpty().allSatisfy(l -> assertThat(l.keySet()).containsExactlyInAnyOrder("kind", "text", "label",
                 "direction", "strength", "from", "strand"));
-        assertThat(lines).anySatisfy(l -> assertThat(l).containsEntry("kind", "nature").containsEntry("direction", "for"));
+        // the student enjoyed only the land, the outdoors and science (answer() above), so a line for one of them is said back; which
+        // one depends on the questions the engine chose, which Decision 146 changed (the spread over the lead alone, the kinds' cap)
+        assertThat(lines).anySatisfy(l -> {
+            assertThat((String) l.get("kind")).isIn("nature", "outdoors", "science");
+            assertThat(l).containsEntry("direction", "for");
+        });
         assertThat((List<String>) sayBack.get("leaning")).isNotEmpty();
         // the questions wrote nothing
         assertThat(writes()).isEqualTo(writes);
