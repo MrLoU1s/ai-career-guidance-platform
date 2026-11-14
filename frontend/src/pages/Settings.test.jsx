@@ -109,7 +109,8 @@ describe('Appearance', () => {
     await user.click(screen.getByRole('radio', { name: 'Dark' }))
     await user.click(screen.getByRole('radio', { name: /Cool/ }))
     await user.click(screen.getByRole('radio', { name: 'Plum' }))
-    await user.click(screen.getByRole('radio', { name: 'Largest' }))
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Text size in conversations' })).getByRole('radio', { name: 'Largest' }))
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Headings' })).getByRole('radio', { name: 'Large' }))
     await user.click(screen.getByRole('radio', { name: 'Compact' }))
     await user.click(screen.getByRole('radio', { name: 'Flat' }))
     expect(root).toHaveAttribute('data-mode', 'dark')
@@ -117,6 +118,7 @@ describe('Appearance', () => {
     expect(root).toHaveAttribute('data-palette', 'cool')
     expect(root).toHaveAttribute('data-accent', 'plum')
     expect(root).toHaveAttribute('data-text', 'largest')
+    expect(root).toHaveAttribute('data-headings', 'large')
     expect(root).toHaveAttribute('data-density', 'compact')
     expect(root).toHaveAttribute('data-chat', 'flat')
     expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY))).toMatchObject({ mode: 'dark', palette: 'cool', accent: 'plum', text: 'largest' })
@@ -128,6 +130,8 @@ describe('Appearance', () => {
     expect(root).toHaveAttribute('data-mode', 'auto')
     expect(root).toHaveAttribute('data-palette', 'warm')
     expect(root).toHaveAttribute('data-accent', 'auto')
+    expect(root).toHaveAttribute('data-headings', 'default')
+    expect(root).toHaveAttribute('data-fields', 'on')
     expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 
@@ -162,7 +166,7 @@ describe('Appearance', () => {
     expect(root).toHaveAttribute('data-mode', 'light')
   })
 
-  it('offers four looks and six accents, and draws a live preview of a message and an answer', async () => {
+  it('offers four looks and twelve accents, and draws a live preview of a message and an answer', async () => {
     open('/settings/appearance')
     const looks = await screen.findByRole('radiogroup', { name: 'Look' })
     expect(within(looks).getAllByRole('radio').map((radio) => radio.textContent)).toEqual([
@@ -171,7 +175,7 @@ describe('Appearance', () => {
       expect.stringContaining('Cool'),
       expect.stringContaining('High contrast'),
     ])
-    expect(within(screen.getByRole('radiogroup', { name: 'Accent' })).getAllByRole('radio')).toHaveLength(6)
+    expect(within(screen.getByRole('radiogroup', { name: 'Accent' })).getAllByRole('radio')).toHaveLength(12)
     expect(screen.getByRole('region', { name: 'Preview' })).toHaveClass('transcript')
   })
 })

@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { explainCareer, markCareer, recommend, recommendCloseToNote, recommendDirections, recommendLinkedToInterests } from '../api.js'
 import { CLOSE_HEADING, CLOSE_LOADING, CLOSE_NONE, CLOSE_SUBTITLE } from '../aspiration.js'
 import { INTERESTS, WORK_I_WANT } from '../routes.js'
-import { ErrorMessage, Notice, TextLink, noteClass } from '../components/ui.jsx'
+import { ErrorMessage, FieldDot, Notice, TextLink, noteClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import {
   CHECK_ENTRY_DESCRIPTION,
@@ -398,6 +398,8 @@ export function Recommendations() {
                 {directions.items.map((direction) => (
                   <li key={direction.title} className="flex flex-col gap-3 rounded-card bg-grouped px-4 py-4">
                     <h3 className="text-headline">{direction.title}</h3>
+                    {/* Decision 147: the strands its nearest careers carry that the student wants, by the list's own rule; computed on read */}
+                    {direction.reasons?.length > 0 && <p className="text-text-secondary">{reasonsLine(direction.reasons)}</p>}
                     <p>{direction.why}</p>
                     {direction.howPeopleEnter && (
                       <div className="flex flex-col gap-1">
@@ -654,9 +656,11 @@ function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onT
           {/* One line (Sprint 8E.3): the number, the career and its field, and the chevron fixed at the right edge however long the
               title or the field is. The skills and everything else the card holds are in its body, in one reading order. */}
           <span className="flex w-full items-center gap-3">
+            {/* the number sits on a tint of its field's hue while Colour by field is on (Decision 147); the number stays in the text colour */}
             <span
               aria-hidden="true"
-              className={`flex size-10 shrink-0 items-center justify-center rounded-full text-text ${isOpen ? 'bg-fill' : 'bg-page'}`}
+              data-field={career.field || undefined}
+              className={`flex size-10 shrink-0 items-center justify-center rounded-full text-text ${isOpen ? 'field-num-open bg-fill' : 'field-num bg-page'}`}
             >
               {position}
             </span>
@@ -664,6 +668,7 @@ function CareerCard({ career, position, prefix, level: Level = 'h2', isOpen, onT
               {career.title}
               <span className="text-body font-normal text-text-secondary">
                 {' · '}
+                <FieldDot field={career.field} />
                 {career.industry}
               </span>
             </span>

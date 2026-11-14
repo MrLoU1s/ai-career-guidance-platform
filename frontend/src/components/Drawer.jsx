@@ -39,7 +39,7 @@ export function Drawer({ title, headingId = null, onClose, initialFocus = null, 
           'duration-(--duration-standard) ease-standard starting:-translate-x-full'
         }
       >
-        <header className="flex min-h-11 items-center gap-2 border-b border-separator py-1 pr-2 pl-4">
+        <header className="glass flex min-h-11 items-center gap-2 border-b border-separator py-1 pr-2 pl-4">
           <h2 ref={heading} id={titleId} tabIndex={-1} className="grow text-headline font-semibold">
             {title}
           </h2>

@@ -13,8 +13,11 @@ import java.util.List;
  */
 public record InterestListView(Instant takenAt, boolean orderedByFacets, List<Result> results) {
 
-    /** One career: the same fields as a card of the first list ({@link RecommendationView.Result}), and {@code reason}. */
+    /**
+     * One career: the same fields as a card of the first list ({@link RecommendationView.Result}), {@code reason}, and {@code field},
+     * the identifier of the field the career's KeSCO code places it in (Decision 147), a label and never a score.
+     */
     public record Result(int rank, String careerId, String title, String industry, String description,
-            List<String> requiredSkills, String entryRoutes, List<String> routeNotes, String reason) {
+            List<String> requiredSkills, String entryRoutes, List<String> routeNotes, String reason, String field) {
     }
 }

@@ -43,7 +43,7 @@ export function Sheet({ title, onClose, initialFocus = null, returnFocus = null,
           'lg:max-h-[80dvh] lg:max-w-content lg:rounded-card lg:starting:translate-y-0 lg:starting:opacity-0'
         }
       >
-        <header className="flex items-center gap-2 border-b border-separator py-1 pr-2 pl-4">
+        <header className="glass flex items-center gap-2 border-b border-separator py-1 pr-2 pl-4">
           <h2 ref={heading} id={titleId} tabIndex={-1} className="grow text-headline font-semibold">
             {title}
           </h2>

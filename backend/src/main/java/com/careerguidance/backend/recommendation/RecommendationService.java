@@ -114,7 +114,13 @@ public class RecommendationService {
 
     /** What the card needs from a career record, plus the two flags the notes are checked against. */
     private record Career(String careerId, String title, String industry, String description, String requiredSkills,
-            String entryRoutes, boolean routeInternship, boolean routeExam, String knowledge, String tools, String activities) {
+            String entryRoutes, boolean routeInternship, boolean routeExam, String knowledge, String tools, String activities,
+            String kescoCode) {
+    }
+
+    /** The field a career's KeSCO code places it in (Decision 147), by rule; null for a code no field names. */
+    private String fieldOf(Career career) {
+        return careerPictures.strands().fieldOfCode(career.kescoCode());
     }
 
     /**
@@ -226,7 +232,7 @@ public class RecommendationService {
         notes.addAll(routeNotes.constraintNotes(constraints, ranking.v2().constraintNotes(), career.entryRoutes()));
         return new RecommendationView.Result(rank, career.careerId(), career.title(), career.industry(), career.description(),
                 skillsOf(career.requiredSkills()), career.entryRoutes(), List.copyOf(notes), interested ? "interested" : null,
-                skillsOf(career.knowledge()), skillsOf(career.tools()), skillsOf(career.activities()), reasons);
+                skillsOf(career.knowledge()), skillsOf(career.tools()), skillsOf(career.activities()), reasons, fieldOf(career));
     }
 
     /**
@@ -549,7 +555,8 @@ public class RecommendationService {
                     routeNotes.notesFor(ticked, flags, career.entryRoutes()),
                     InterestReason.ofKinds(PictureScorer.matching(known.weights(), pictures.get(career.careerId()), kinds, 2),
                             PictureScorer.matchingStrands(known.strands(), career.careerId(), careerPictures.strands(), 1).stream()
-                                    .map(s -> careerPictures.strands().labelWithField(s.id())).toList())));
+                                    .map(s -> careerPictures.strands().labelWithField(s.id())).toList()),
+                    fieldOf(career)));
         }
         // the subtitle says the list took in what the student kept only when a kept line is in the picture, not the check's totals
         boolean fromKeptLines = known.picture().work().stream().anyMatch(e -> e.source() == StudentPicture.Source.FACET);
@@ -662,7 +669,7 @@ public class RecommendationService {
             results.add(new InterestListView.Result(results.size() + 1, career.careerId(), career.title(), career.industry(),
                     career.description(), skillsOf(career.requiredSkills()), career.entryRoutes(),
                     routeNotes.notesFor(ticked, flags, career.entryRoutes()),
-                    InterestReason.of(scores, occupationInterests.of(career.careerId()), listed.facet())));
+                    InterestReason.of(scores, occupationInterests.of(career.careerId()), listed.facet()), fieldOf(career)));
         }
         return new InterestListView(result.takenAt(), !facets.isEmpty() || !against.isEmpty(), List.copyOf(results));
     }
@@ -707,7 +714,7 @@ public class RecommendationService {
             results.add(new RecommendationView.Result(i + 1, career.careerId(), career.title(), career.industry(),
                     career.description(), skillsOf(career.requiredSkills()), career.entryRoutes(),
                     routeNotes.notesFor(ticked, flags, career.entryRoutes()), null, skillsOf(career.knowledge()),
-                    skillsOf(career.tools()), skillsOf(career.activities())));
+                    skillsOf(career.tools()), skillsOf(career.activities()), List.of(), fieldOf(career)));
         }
         return new RecommendationView(List.copyOf(results));
     }
@@ -729,14 +736,14 @@ public class RecommendationService {
         }
         String placeholders = String.join(", ", ranked.stream().map(r -> "?").toList());
         jdbc.query("SELECT career_id, title, industry, description, required_skills, entry_routes, route_internship, "
-                + "route_exam, knowledge, tools, activities FROM career_records WHERE status = 'active' AND career_id IN ("
+                + "route_exam, knowledge, tools, activities, kesco_code FROM career_records WHERE status = 'active' AND career_id IN ("
                 + placeholders + ")",
                 rs -> {
                     careers.put(rs.getString("career_id"), new Career(rs.getString("career_id"),
                             rs.getString("title"), rs.getString("industry"), rs.getString("description"),
                             rs.getString("required_skills"), rs.getString("entry_routes"),
                             rs.getBoolean("route_internship"), rs.getBoolean("route_exam"), rs.getString("knowledge"),
-                            rs.getString("tools"), rs.getString("activities")));
+                            rs.getString("tools"), rs.getString("activities"), rs.getString("kesco_code")));
                 }, ranked.stream().map(Ranked::careerId).toArray());
         return careers;
     }

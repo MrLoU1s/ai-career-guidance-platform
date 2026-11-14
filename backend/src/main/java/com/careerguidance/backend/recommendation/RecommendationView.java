@@ -32,29 +32,14 @@ public record RecommendationView(List<Result> results, Result different, List<Se
      * {@code activities} are the career's distinctive knowledge areas, tools and technology and work activities from its O*NET
      * occupation (Decision 98, D2), each the dataset's list, empty when it has none. {@code reasons} (Decision 142) names the kinds of
      * work the career shares with what the student said they want, by the scorer's own rule, as labels and never numbers; empty under
-     * the sealed and fused methods and when the student has said nothing about the work they want.
+     * the sealed and fused methods and when the student has said nothing about the work they want. {@code field} (Decision 147) is the
+     * identifier of the field the career's KeSCO code places it in ({@code datasets/field-strands.json}: computing, health, science,
+     * engineering, business, society, creative, education or services), a label the screen draws as a dot before the industry and
+     * never a score; null for a code no field names.
      */
     public record Result(int rank, String careerId, String title, String industry, String description,
             List<String> requiredSkills, String entryRoutes, List<String> routeNotes, String mark, List<String> knowledge,
-            List<String> tools, List<String> activities, List<String> reasons) {
-
-        public Result(int rank, String careerId, String title, String industry, String description, List<String> requiredSkills,
-                String entryRoutes, List<String> routeNotes, String mark, List<String> knowledge, List<String> tools,
-                List<String> activities) {
-            this(rank, careerId, title, industry, description, requiredSkills, entryRoutes, routeNotes, mark, knowledge, tools,
-                    activities, List.of());
-        }
-
-        public Result(int rank, String careerId, String title, String industry, String description, List<String> requiredSkills,
-                String entryRoutes, List<String> routeNotes, String mark) {
-            this(rank, careerId, title, industry, description, requiredSkills, entryRoutes, routeNotes, mark, List.of(), List.of(),
-                    List.of(), List.of());
-        }
-
-        public Result(int rank, String careerId, String title, String industry, String description, List<String> requiredSkills,
-                String entryRoutes, List<String> routeNotes) {
-            this(rank, careerId, title, industry, description, requiredSkills, entryRoutes, routeNotes, null);
-        }
+            List<String> tools, List<String> activities, List<String> reasons, String field) {
     }
 
     /** A career the student marked "Not for me", by its title, so it can be brought back. */

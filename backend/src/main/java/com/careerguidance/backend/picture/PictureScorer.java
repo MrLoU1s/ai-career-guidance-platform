@@ -230,10 +230,22 @@ public final class PictureScorer {
      * kinds (Decision 146). A strand they would rather avoid is never one.
      */
     public static List<FieldStrands.Strand> matchingStrands(StrandWeights weights, String careerId, FieldStrands strands, int n) {
+        return matchingStrands(weights, List.of(careerId), strands, n);
+    }
+
+    /**
+     * The same rule over several careers at once (Decision 147: the reasons line of a direction beyond the catalogue, over its
+     * nearest careers): every strand any of them carries that the student wants, each once, strongest first, at most {@code n}.
+     */
+    public static List<FieldStrands.Strand> matchingStrands(StrandWeights weights, java.util.Collection<String> careerIds,
+            FieldStrands strands, int n) {
         List<FieldStrands.Strand> named = new ArrayList<>();
-        for (String t : strands.strandsOf(careerId)) {
-            if (weights.of(t) > 0) {
-                strands.find(t).ifPresent(named::add);
+        Set<String> seen = new java.util.HashSet<>();
+        for (String careerId : careerIds) {
+            for (String t : strands.strandsOf(careerId)) {
+                if (weights.of(t) > 0 && seen.add(t)) {
+                    strands.find(t).ifPresent(named::add);
+                }
             }
         }
         named.sort(Comparator.comparingDouble((FieldStrands.Strand s) -> -weights.of(s.id())).thenComparing(FieldStrands.Strand::id));

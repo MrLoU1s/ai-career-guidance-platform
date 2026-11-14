@@ -19,6 +19,10 @@ export const DEFAULTS = {
   fontUi: 'standard',
   fontResponse: 'standard',
   motion: 'auto',
+  // Decision 147 (design-system.md §30): the field's colour on a career, the glass on the bars, and the steps of the headings
+  fields: 'on',
+  glass: 'on',
+  headings: 'default',
 }
 
 /** The words each choice is shown with, in the order they are offered (the wording table, design-system.md §9). */
@@ -42,6 +46,13 @@ export const OPTIONS = {
     { value: 'plum', label: 'Plum' },
     { value: 'ochre', label: 'Ochre' },
     { value: 'lagoon', label: 'Lagoon' },
+    // the second row (Decision 147): six more, drawn under the first six
+    { value: 'indigo', label: 'Indigo' },
+    { value: 'rose', label: 'Rose' },
+    { value: 'moss', label: 'Moss' },
+    { value: 'mulberry', label: 'Mulberry' },
+    { value: 'slate', label: 'Slate' },
+    { value: 'ink', label: 'Ink' },
   ],
   density: [
     { value: 'comfortable', label: 'Comfortable' },
@@ -52,6 +63,13 @@ export const OPTIONS = {
     { value: 'flat', label: 'Flat' },
   ],
   text: [
+    { value: 'small', label: 'Small' },
+    { value: 'default', label: 'Default' },
+    { value: 'large', label: 'Large' },
+    { value: 'largest', label: 'Largest' },
+  ],
+  // the four heading styles' size (Decision 147): title 1 to 3 and headline, on every screen, written as `--heading-scale` 0.9, 1, 1.12 and 1.25
+  headings: [
     { value: 'small', label: 'Small' },
     { value: 'default', label: 'Default' },
     { value: 'large', label: 'Large' },
@@ -87,6 +105,9 @@ const ALLOWED = {
   fontUi: OPTIONS.font.map((option) => option.value),
   fontResponse: OPTIONS.font.map((option) => option.value),
   motion: OPTIONS.motion.map((option) => option.value),
+  fields: ['on', 'off'],
+  glass: ['on', 'off'],
+  headings: OPTIONS.headings.map((option) => option.value),
 }
 
 /** The attribute of the root each choice is written to. */
@@ -102,6 +123,9 @@ const ATTRIBUTE = {
   fontUi: 'data-font-ui',
   fontResponse: 'data-font-response',
   motion: 'data-motion',
+  fields: 'data-fields',
+  glass: 'data-glass',
+  headings: 'data-headings',
 }
 
 /** What is stored, kept to the values that exist: anything else (an old or hand-edited value) falls back to the default. */
@@ -131,11 +155,34 @@ const FACES = {
   clear: () => import('@fontsource-variable/atkinson-hyperlegible-next'),
 }
 
+const REDUCED_TRANSPARENCY = '(prefers-reduced-transparency: reduce)'
+
+/**
+ * Why glass is off whatever the student chose (Decision 147), or null when nothing forces it: 'contrast' (High contrast has no
+ * see-through surface), 'transparency' (the device asks for less) and 'unsupported' (the browser cannot blur). The three are never
+ * overridden by the setting.
+ */
+export function glassForcedOff(settings, win = window) {
+  if (settings.palette === 'contrast') {
+    return 'contrast'
+  }
+  if (win.matchMedia?.(REDUCED_TRANSPARENCY)?.matches) {
+    return 'transparency'
+  }
+  const supports = win.CSS?.supports
+  if (typeof supports === 'function' && !(supports.call(win.CSS, 'backdrop-filter', 'blur(1px)') || supports.call(win.CSS, '-webkit-backdrop-filter', 'blur(1px)'))) {
+    return 'unsupported'
+  }
+  return null
+}
+
 /** The attributes on the root for a set of choices; a default is written too, so the root always says what applies. */
 export function applyAppearance(settings, root = document.documentElement) {
   for (const key of Object.keys(ATTRIBUTE)) {
     root.setAttribute(ATTRIBUTE[key], settings[key])
   }
+  // glass is written as it applies, not as it was chosen: "on" only when chosen and not forced off, so the bar's layout follows what is drawn
+  root.setAttribute(ATTRIBUTE.glass, settings.glass === 'on' && glassForcedOff(settings) === null ? 'on' : 'off')
   // the light or dark that applies now, which the accents' rules read (the device's, while the mode is automatic)
   const dark = settings.mode === 'dark' || (settings.mode === 'auto' && Boolean(window.matchMedia?.('(prefers-color-scheme: dark)')?.matches))
   root.setAttribute('data-scheme', dark ? 'dark' : 'light')
@@ -202,6 +249,10 @@ export function startAppearance() {
     }
   })
   window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change', () => {
+    applyAppearance(current)
+  })
+  // a device that begins to ask for less transparency takes the glass off at once
+  window.matchMedia?.(REDUCED_TRANSPARENCY)?.addEventListener?.('change', () => {
     applyAppearance(current)
   })
 }

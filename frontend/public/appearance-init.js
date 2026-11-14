@@ -5,7 +5,7 @@
   var ALLOWED = {
     mode: ['auto', 'light', 'dark'],
     palette: ['warm', 'plain', 'cool', 'contrast'],
-    accent: ['auto', 'forest', 'ocean', 'clay', 'plum', 'ochre', 'lagoon'],
+    accent: ['auto', 'forest', 'ocean', 'clay', 'plum', 'ochre', 'lagoon', 'indigo', 'rose', 'moss', 'mulberry', 'slate', 'ink'],
     density: ['comfortable', 'compact'],
     chat: ['bubbles', 'flat'],
     avatar: ['on', 'off'],
@@ -14,6 +14,9 @@
     fontUi: ['standard', 'inter', 'nunito', 'lora', 'clear'],
     fontResponse: ['standard', 'inter', 'nunito', 'lora', 'clear'],
     motion: ['auto', 'reduced'],
+    fields: ['on', 'off'],
+    glass: ['on', 'off'],
+    headings: ['small', 'default', 'large', 'largest'],
   }
   var DEFAULTS = {
     mode: 'auto',
@@ -27,6 +30,9 @@
     fontUi: 'standard',
     fontResponse: 'standard',
     motion: 'auto',
+    fields: 'on',
+    glass: 'on',
+    headings: 'default',
   }
   var ATTRIBUTE = {
     mode: 'data-mode',
@@ -40,6 +46,9 @@
     fontUi: 'data-font-ui',
     fontResponse: 'data-font-response',
     motion: 'data-motion',
+    fields: 'data-fields',
+    glass: 'data-glass',
+    headings: 'data-headings',
   }
   var stored = {}
   try {
@@ -53,6 +62,15 @@
     chosen[key] = value
     document.documentElement.setAttribute(ATTRIBUTE[key], value)
   })
+  // glass is written as it applies, not as it was chosen (appearance.js glassForcedOff): off in High contrast, when the device asks for less
+  // transparency and when the browser cannot blur
+  var forced =
+    chosen.palette === 'contrast' ||
+    (!!window.matchMedia && window.matchMedia('(prefers-reduced-transparency: reduce)').matches) ||
+    (!!window.CSS &&
+      typeof window.CSS.supports === 'function' &&
+      !(window.CSS.supports('backdrop-filter', 'blur(1px)') || window.CSS.supports('-webkit-backdrop-filter', 'blur(1px)')))
+  document.documentElement.setAttribute('data-glass', chosen.glass === 'on' && !forced ? 'on' : 'off')
   // the light or dark that applies now, which the accents' rules read
   var dark =
     chosen.mode === 'dark' ||

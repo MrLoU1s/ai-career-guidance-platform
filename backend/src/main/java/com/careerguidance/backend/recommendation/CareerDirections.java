@@ -27,6 +27,8 @@ import com.careerguidance.backend.llm.LlmUse;
 import com.careerguidance.backend.memory.Memory;
 import com.careerguidance.backend.memory.MemoryStore;
 import com.careerguidance.backend.picture.CareerPictures;
+import com.careerguidance.backend.picture.FieldStrands;
+import com.careerguidance.backend.picture.PictureScorer;
 import com.careerguidance.backend.picture.PictureSummary;
 import com.careerguidance.backend.picture.StudentPicture;
 import com.careerguidance.backend.profile.CourseHistory;
@@ -115,8 +117,17 @@ public class CareerDirections {
     public record Nearest(String careerId, String title) {
     }
 
-    /** One direction as the screen shows it. */
-    public record Direction(String title, String why, String howPeopleEnter, List<Nearest> nearest) {
+    /**
+     * One direction as the screen shows it. {@code reasons} and {@code field} (Decision 147) are computed by rule when the directions
+     * are read and never stored, so directions kept before they existed gain them with no model call: {@code reasons} is at most two
+     * strand labels that the nearest catalogue careers carry and the student wants ({@link PictureScorer#matchingStrands}), and
+     * {@code field} the identifier of the field most of those careers share, null when none does. Labels and an identifier, never a score.
+     */
+    public record Direction(String title, String why, String howPeopleEnter, List<Nearest> nearest, List<String> reasons, String field) {
+
+        public Direction(String title, String why, String howPeopleEnter, List<Nearest> nearest) {
+            this(title, why, howPeopleEnter, nearest, List.of(), null);
+        }
     }
 
     /** The directions, the notice shown beside them, and when they were written. */
@@ -169,7 +180,7 @@ public class CareerDirections {
     public Optional<Directions> stored(long userId) {
         return jdbc.query("SELECT directions, created_at FROM recommendation_directions WHERE user_id = ?",
                 (rs, i) -> parseStored(rs.getString("directions"), rs.getTimestamp("created_at").toInstant()), userId)
-                .stream().findFirst();
+                .stream().findFirst().map(kept -> read(userId, kept));
     }
 
     private interface Runner {
@@ -193,14 +204,59 @@ public class CareerDirections {
         List<Directions> kept = jdbc.query("SELECT directions, created_at FROM recommendation_directions WHERE user_id = ? AND data_key = ?",
                 (rs, i) -> parseStored(rs.getString("directions"), rs.getTimestamp("created_at").toInstant()), userId, key);
         if (!kept.isEmpty()) {
-            return kept.get(0);
+            return read(userId, kept.get(0));
         }
         List<Direction> written = write(userId, prompt, catalogue, runner);
         Instant now = clock.instant();
         jdbc.update("INSERT INTO recommendation_directions (user_id, data_key, directions, created_at) VALUES (?, ?, ?, ?) "
                 + "ON CONFLICT (user_id) DO UPDATE SET data_key = EXCLUDED.data_key, directions = EXCLUDED.directions, "
                 + "created_at = EXCLUDED.created_at", userId, key, toJson(written), Timestamp.from(now));
-        return new Directions(written, NOTICE, now);
+        return read(userId, new Directions(written, NOTICE, now));
+    }
+
+    /**
+     * The directions as the caller reads them (Decision 147): each with its reasons and its field, computed now from the student's
+     * strands and the nearest careers' tags, so what was kept earlier gains them without the model.
+     */
+    private Directions read(long userId, Directions directions) {
+        if (careerPictures == null) {
+            return directions;
+        }
+        PictureScorer.StrandWeights wanted = picture == null ? PictureScorer.StrandWeights.NONE
+                : PictureScorer.strandWeights(picture.current(userId).strands(), careerPictures.strands());
+        Map<String, String> fields = careerPictures.fields();
+        return new Directions(directions.directions().stream().map(d -> withReadings(d, wanted, careerPictures.strands(), fields)).toList(),
+                directions.notice(), directions.writtenAt());
+    }
+
+    /** A direction with its reasons and its field; pure, so a test holds the rule without a database. */
+    static Direction withReadings(Direction d, PictureScorer.StrandWeights wanted, FieldStrands strands,
+            Map<String, String> fields) {
+        List<String> ids = d.nearest().stream().map(Nearest::careerId).toList();
+        List<String> reasons = PictureScorer.matchingStrands(wanted, ids, strands, 2).stream()
+                .map(s -> strands.labelWithField(s.id())).toList();
+        return new Direction(d.title(), d.why(), d.howPeopleEnter(), d.nearest(), reasons, commonField(ids, fields));
+    }
+
+    /**
+     * The field most of the nearest careers share (Decision 147), by the careers' codes; a tie goes to the field of the earliest
+     * nearest career that has one; null when none of them has a field. The model never names a field.
+     */
+    static String commonField(List<String> careerIds, Map<String, String> fields) {
+        Map<String, Integer> count = new LinkedHashMap<>();
+        for (String id : careerIds) {
+            String field = fields.get(id);
+            if (field != null) {
+                count.merge(field, 1, Integer::sum);
+            }
+        }
+        String best = null;
+        for (Map.Entry<String, Integer> e : count.entrySet()) {
+            if (best == null || e.getValue() > count.get(best)) {
+                best = e.getKey();
+            }
+        }
+        return best;
     }
 
     /** The directions, checked; asked once more if the first reply is refused. */

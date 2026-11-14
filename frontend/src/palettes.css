@@ -44,6 +44,15 @@
   --theme-separator: #ddd5c6;
   --theme-scrim: rgb(24 18 10 / 0.4);
   --theme-shadow: 0 0 0 0.5px rgb(24 18 10 / 0.14), 0 8px 24px rgb(24 18 10 / 0.12);
+  --theme-field-computing: #4a5fb0;
+  --theme-field-health: #a8344f;
+  --theme-field-science: #2b7178;
+  --theme-field-engineering: #80531a;
+  --theme-field-business: #6a4fa3;
+  --theme-field-society: #3d6f38;
+  --theme-field-creative: #a3437a;
+  --theme-field-education: #9a4a28;
+  --theme-field-services: #55606a;
 }
 
 /* @palette warm-dark */
@@ -72,6 +81,15 @@
     --theme-separator: #3a352d;
     --theme-scrim: rgb(0 0 0 / 0.6);
     --theme-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 8px 24px rgb(0 0 0 / 0.5);
+    --theme-field-computing: #9fb0ff;
+    --theme-field-health: #ff9bb6;
+    --theme-field-science: #86d2d8;
+    --theme-field-engineering: #e0b06b;
+    --theme-field-business: #c9b2f0;
+    --theme-field-society: #9dd096;
+    --theme-field-creative: #f2a0d0;
+    --theme-field-education: #f0a983;
+    --theme-field-services: #b8c2ca;
   }
 }
 
@@ -100,6 +118,15 @@
   --theme-separator: #3a352d;
   --theme-scrim: rgb(0 0 0 / 0.6);
   --theme-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 8px 24px rgb(0 0 0 / 0.5);
+  --theme-field-computing: #9fb0ff;
+  --theme-field-health: #ff9bb6;
+  --theme-field-science: #86d2d8;
+  --theme-field-engineering: #e0b06b;
+  --theme-field-business: #c9b2f0;
+  --theme-field-society: #9dd096;
+  --theme-field-creative: #f2a0d0;
+  --theme-field-education: #f0a983;
+  --theme-field-services: #b8c2ca;
 }
 
 /* @palette plain-light */
@@ -127,6 +154,15 @@
   --theme-separator: #d2d2d7;
   --theme-scrim: rgb(0 0 0 / 0.4);
   --theme-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 8px 24px rgb(0 0 0 / 0.12);
+  --theme-field-computing: #4a5fb0;
+  --theme-field-health: #a8344f;
+  --theme-field-science: #2b7178;
+  --theme-field-engineering: #80531a;
+  --theme-field-business: #6a4fa3;
+  --theme-field-society: #3d6f38;
+  --theme-field-creative: #a3437a;
+  --theme-field-education: #9a4a28;
+  --theme-field-services: #55606a;
 }
 
 /* @palette plain-dark */
@@ -155,6 +191,15 @@
     --theme-separator: #38383a;
     --theme-scrim: rgb(0 0 0 / 0.6);
     --theme-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 8px 24px rgb(0 0 0 / 0.5);
+    --theme-field-computing: #9fb0ff;
+    --theme-field-health: #ff9bb6;
+    --theme-field-science: #86d2d8;
+    --theme-field-engineering: #e0b06b;
+    --theme-field-business: #c9b2f0;
+    --theme-field-society: #9dd096;
+    --theme-field-creative: #f2a0d0;
+    --theme-field-education: #f0a983;
+    --theme-field-services: #b8c2ca;
   }
 }
 
@@ -183,6 +228,15 @@
   --theme-separator: #38383a;
   --theme-scrim: rgb(0 0 0 / 0.6);
   --theme-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 8px 24px rgb(0 0 0 / 0.5);
+  --theme-field-computing: #9fb0ff;
+  --theme-field-health: #ff9bb6;
+  --theme-field-science: #86d2d8;
+  --theme-field-engineering: #e0b06b;
+  --theme-field-business: #c9b2f0;
+  --theme-field-society: #9dd096;
+  --theme-field-creative: #f2a0d0;
+  --theme-field-education: #f0a983;
+  --theme-field-services: #b8c2ca;
 }
 
 /*
@@ -218,6 +272,15 @@
   --theme-scrim: rgb(10 18 28 / 0.4);
   --theme-shadow: 0 0 0 0.5px rgb(10 18 28 / 0.14), 0 8px 24px rgb(10 18 28 / 0.12);
   --theme-action-tint: #e4ebf6;
+  --theme-field-computing: #4a5fb0;
+  --theme-field-health: #a8344f;
+  --theme-field-science: #2b7178;
+  --theme-field-engineering: #80531a;
+  --theme-field-business: #6a4fa3;
+  --theme-field-society: #3d6f38;
+  --theme-field-creative: #a3437a;
+  --theme-field-education: #9a4a28;
+  --theme-field-services: #55606a;
 }
 
 /* @palette cool-dark */
@@ -244,6 +307,15 @@
   --theme-scrim: rgb(0 0 0 / 0.6);
   --theme-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 8px 24px rgb(0 0 0 / 0.5);
   --theme-action-tint: #192333;
+  --theme-field-computing: #9fb0ff;
+  --theme-field-health: #ff9bb6;
+  --theme-field-science: #86d2d8;
+  --theme-field-engineering: #e0b06b;
+  --theme-field-business: #c9b2f0;
+  --theme-field-society: #9dd096;
+  --theme-field-creative: #f2a0d0;
+  --theme-field-education: #f0a983;
+  --theme-field-services: #b8c2ca;
 }
 
 /* @palette contrast-light */
@@ -270,6 +342,15 @@
   --theme-scrim: rgb(0 0 0 / 0.55);
   --theme-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), 0 8px 24px rgb(0 0 0 / 0.2);
   --theme-action-tint: #e5eaf7;
+  --theme-field-computing: var(--theme-text-secondary);
+  --theme-field-health: var(--theme-text-secondary);
+  --theme-field-science: var(--theme-text-secondary);
+  --theme-field-engineering: var(--theme-text-secondary);
+  --theme-field-business: var(--theme-text-secondary);
+  --theme-field-society: var(--theme-text-secondary);
+  --theme-field-creative: var(--theme-text-secondary);
+  --theme-field-education: var(--theme-text-secondary);
+  --theme-field-services: var(--theme-text-secondary);
 }
 
 /* @palette contrast-dark */
@@ -296,6 +377,15 @@
   --theme-scrim: rgb(0 0 0 / 0.75);
   --theme-shadow: 0 0 0 1px rgb(255 255 255 / 0.5), 0 8px 24px rgb(0 0 0 / 0.6);
   --theme-action-tint: #0d1a33;
+  --theme-field-computing: var(--theme-text-secondary);
+  --theme-field-health: var(--theme-text-secondary);
+  --theme-field-science: var(--theme-text-secondary);
+  --theme-field-engineering: var(--theme-text-secondary);
+  --theme-field-business: var(--theme-text-secondary);
+  --theme-field-society: var(--theme-text-secondary);
+  --theme-field-creative: var(--theme-text-secondary);
+  --theme-field-education: var(--theme-text-secondary);
+  --theme-field-services: var(--theme-text-secondary);
 }
 
 /* @accent forest-light */
@@ -394,6 +484,107 @@
   --theme-action-tint: #13282b;
 }
 
+/*
+ * Six more accents (Decision 147; design-system.md §30): Indigo, Rose, Moss, Mulberry, Slate and Ink, in the same two rules each as the six above.
+ * The pressed value is the action colour about 25 % darker in light and 25 % of the way to white in dark; the tint is the action colour mixed into
+ * white at 12 % in light and into near-black at 18 % in dark, as the first six were made; the words on it are white in light and #0b1a14 in dark.
+ */
+/* @accent indigo-light */
+:root[data-accent='indigo'][data-scheme='light'] {
+  --theme-action: #3d4db0;
+  --theme-action-pressed: #2e3a84;
+  --theme-on-action: #ffffff;
+  --theme-action-tint: #e8eaf6;
+}
+
+/* @accent indigo-dark */
+:root[data-accent='indigo'][data-scheme='dark'] {
+  --theme-action: #a5aeff;
+  --theme-action-pressed: #bcc2ff;
+  --theme-on-action: #0b1a14;
+  --theme-action-tint: #212331;
+}
+
+/* @accent rose-light */
+:root[data-accent='rose'][data-scheme='light'] {
+  --theme-action: #b0245a;
+  --theme-action-pressed: #841b44;
+  --theme-on-action: #ffffff;
+  --theme-action-tint: #f6e5eb;
+}
+
+/* @accent rose-dark */
+:root[data-accent='rose'][data-scheme='dark'] {
+  --theme-action: #ff8db4;
+  --theme-action-pressed: #ffaac7;
+  --theme-on-action: #0b1a14;
+  --theme-action-tint: #311d24;
+}
+
+/* @accent moss-light */
+:root[data-accent='moss'][data-scheme='light'] {
+  --theme-action: #4e6a1c;
+  --theme-action-pressed: #3a5015;
+  --theme-on-action: #ffffff;
+  --theme-action-tint: #eaede4;
+}
+
+/* @accent moss-dark */
+:root[data-accent='moss'][data-scheme='dark'] {
+  --theme-action: #a7c868;
+  --theme-action-pressed: #bdd68e;
+  --theme-on-action: #0b1a14;
+  --theme-action-tint: #212716;
+}
+
+/* @accent mulberry-light */
+:root[data-accent='mulberry'][data-scheme='light'] {
+  --theme-action: #7a1f5c;
+  --theme-action-pressed: #5c1745;
+  --theme-on-action: #ffffff;
+  --theme-action-tint: #efe4eb;
+}
+
+/* @accent mulberry-dark */
+:root[data-accent='mulberry'][data-scheme='dark'] {
+  --theme-action: #e693cf;
+  --theme-action-pressed: #ecaedb;
+  --theme-on-action: #0b1a14;
+  --theme-action-tint: #2d1e29;
+}
+
+/* @accent slate-light */
+:root[data-accent='slate'][data-scheme='light'] {
+  --theme-action: #4b5d87;
+  --theme-action-pressed: #384665;
+  --theme-on-action: #ffffff;
+  --theme-action-tint: #e9ecf1;
+}
+
+/* @accent slate-dark */
+:root[data-accent='slate'][data-scheme='dark'] {
+  --theme-action: #a9bbe6;
+  --theme-action-pressed: #beccec;
+  --theme-on-action: #0b1a14;
+  --theme-action-tint: #22252d;
+}
+
+/* @accent ink-light */
+:root[data-accent='ink'][data-scheme='light'] {
+  --theme-action: #3b3f46;
+  --theme-action-pressed: #2c2f34;
+  --theme-on-action: #ffffff;
+  --theme-action-tint: #e7e8e9;
+}
+
+/* @accent ink-dark */
+:root[data-accent='ink'][data-scheme='dark'] {
+  --theme-action: #c9cdd3;
+  --theme-action-pressed: #d6dade;
+  --theme-on-action: #0b1a14;
+  --theme-action-tint: #272829;
+}
+
 
 /* Settings > Appearance draws each look and each accent in its own colours with these (the interface never names a colour outside this file). */
 .sw-warm-light-0 { background-color: #faf8f4; }
@@ -440,3 +631,15 @@
 .dot-ochre-dark { background-color: #e9b949; color: #0b1a14; }
 .dot-lagoon-light { background-color: #0e6674; color: #ffffff; }
 .dot-lagoon-dark { background-color: #5fc8d8; color: #0b1a14; }
+.dot-indigo-light { background-color: #3d4db0; color: #ffffff; }
+.dot-indigo-dark { background-color: #a5aeff; color: #0b1a14; }
+.dot-rose-light { background-color: #b0245a; color: #ffffff; }
+.dot-rose-dark { background-color: #ff8db4; color: #0b1a14; }
+.dot-moss-light { background-color: #4e6a1c; color: #ffffff; }
+.dot-moss-dark { background-color: #a7c868; color: #0b1a14; }
+.dot-mulberry-light { background-color: #7a1f5c; color: #ffffff; }
+.dot-mulberry-dark { background-color: #e693cf; color: #0b1a14; }
+.dot-slate-light { background-color: #4b5d87; color: #ffffff; }
+.dot-slate-dark { background-color: #a9bbe6; color: #0b1a14; }
+.dot-ink-light { background-color: #3b3f46; color: #ffffff; }
+.dot-ink-dark { background-color: #c9cdd3; color: #0b1a14; }

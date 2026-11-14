@@ -45,6 +45,15 @@ function offenders(list, pattern) {
 }
 
 describe('source rules', () => {
+  // Decision 147 (design-system.md §30) let the bars be glass on the functional layer, so the old ban on blur stands only where it still
+  // protects content: no Tailwind blur utility anywhere, and the one `backdrop-filter` is the `.glass` material of index.css (and the
+  // feature test of appearance.js), never a component's own.
+  it('blurs nothing but the glass of index.css: no blur utility, and no backdrop-filter outside index.css and appearance.js', () => {
+    expect(files.filter((file) => /\bbackdrop-blur/.test(file.text)).map((file) => file.name)).toEqual([])
+    const filters = files.filter((file) => /\bbackdrop-filter/.test(file.text)).map((file) => file.name)
+    expect(filters.sort()).toEqual(['appearance.js', 'index.css'])
+  })
+
   it('finds the source files', () => {
     expect(files.map((file) => file.name)).toContain('api.js')
   })
@@ -148,7 +157,6 @@ describe('source rules', () => {
     ['HTML from the model', /dangerouslySetInnerHTML/],
     ['transition-all', /\btransition-all\b/],
     ['a scale on hover', /hover:scale-/],
-    ['blur or a translucent bar', /\bbackdrop-blur|\bbackdrop-filter/],
     ['a gradient', /\bbg-(?:linear|radial|conic)-|\bbg-gradient-/],
     ['a sparkle icon', /\bSparkles?\b/],
     ['dots as the only sign of thinking', /\banimate-(?:pulse|bounce|ping)\b/],

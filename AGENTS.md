@@ -46,8 +46,9 @@ agent would otherwise infer. Read, in the documentation repository:
 3. **`Documentation/Decisions/design-system.md`** — before any frontend work.
    Four looks, Warm (the default: sand paper tones and one deep green for what can be pressed), Plain
    (neutral greys and `#0066CC`), Cool and High contrast, each in light and dark following the device unless the
-   student chooses in Settings, with six accents that change only what can be pressed (Decisions 128, 129 and 132;
-   §27 holds the redesign's values; the product is **TunzaCV**); red only for errors, clay for destruction; the system
+   student chooses in Settings, with twelve accents that change only what can be pressed (Decisions 128, 129, 132 and 147;
+   §27 holds the redesign's values and §30 the field hues, which are content colour and never say "press", the glass
+   material of the bars, the heading scale and the six newer accents; the product is **TunzaCV**); red only for errors, clay for destruction; the system
    font on Apple devices and Inter elsewhere, or the typeface the student chose; every value a token, the colours
    in `frontend/src/palettes.css` and the rest in `frontend/src/index.css`, and every pair of colours checked for
    contrast in each look. Tailwind's default palette stays removed.

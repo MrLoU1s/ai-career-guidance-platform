@@ -14,7 +14,10 @@ const palettes = readFileSync(join(SRC, 'palettes.css'), 'utf8')
 // The four looks (Warm and Plain, each in light and dark; design-system.md §24). palettes.css marks each set of values with an `@palette`
 // comment, and a look that has two rules (the device's setting and the student's choice) has the same values in both, which is checked too.
 const NAMES = ['warm-light', 'warm-dark', 'plain-light', 'plain-dark', 'cool-light', 'cool-dark', 'contrast-light', 'contrast-dark']
-const ACCENTS = ['forest', 'ocean', 'clay', 'plum', 'ochre', 'lagoon']
+const ACCENTS = ['forest', 'ocean', 'clay', 'plum', 'ochre', 'lagoon', 'indigo', 'rose', 'moss', 'mulberry', 'slate', 'ink']
+// the nine fields' hues (Decision 147; design-system.md §30) and the looks that draw them (High contrast draws every field in the secondary text)
+const FIELD_IDS = ['computing', 'health', 'science', 'engineering', 'business', 'society', 'creative', 'education', 'services']
+const FIELD_LOOKS = NAMES.filter((name) => !name.startsWith('contrast'))
 const MARK = '/* @palette '
 const VALUE = /--theme-([a-z-]+):\s*(#[0-9a-fA-F]{6})/g
 
@@ -44,6 +47,14 @@ function luminance(hex) {
 function contrast(foreground, background) {
   const [lighter, darker] = [luminance(foreground), luminance(background)].sort((a, b) => b - a)
   return (lighter + 0.05) / (darker + 0.05)
+}
+
+/** `share` of `foreground` over `background`, as an opaque colour: what a translucent fill looks like over what is behind it. */
+function mixed(foreground, background, share) {
+  const parse = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+  const a = parse(foreground)
+  const b = parse(background)
+  return `#${a.map((c, i) => Math.round(c * share + b[i] * (1 - share)).toString(16).padStart(2, '0')).join('')}`
 }
 
 describe.each(NAMES)('contrast of the %s look (design-system.md §2.1 and §24)', (name) => {
@@ -137,6 +148,57 @@ describe.each(ACCENTS.flatMap((accent) => ['light', 'dark'].map((mode) => [accen
   })
 })
 
+// The nine fields' hues are content colours (Decision 147): a dot and a tint beside a name, and text where a screen wants to colour one.
+// Each is checked as text on the page and on a card in every look but High contrast, where every field takes the secondary text colour.
+describe.each(FIELD_LOOKS)('the field hues in the %s look', (name) => {
+  const [look] = looks[name]
+  it.each(FIELD_IDS)('%s is at least 4.5:1 on the page and on a card, and the number stays legible on its tint', (field) => {
+    const hue = look[`field-${field}`]
+    expect(hue, `--theme-field-${field} in ${name}`).toBeDefined()
+    expect(contrast(hue, look.page), 'on the page').toBeGreaterThanOrEqual(4.5)
+    expect(contrast(hue, look.grouped), 'on a card').toBeGreaterThanOrEqual(4.5)
+    // the number's circle is the hue at 16 % (26 % open) over the page, and the number in it is the text colour
+    for (const share of [0.16, 0.26]) {
+      expect(contrast(look.text, mixed(hue, look.page, share)), `number on ${share}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+})
+
+describe('the field hues in High contrast', () => {
+  it('are the secondary text colour, which every look defines, so a field is never colour alone', () => {
+    const palette = palettes.split('/* @palette ').filter((part) => part.startsWith('contrast-'))
+    expect(palette).toHaveLength(2)
+    for (const part of palette) {
+      for (const field of FIELD_IDS) {
+        expect(part).toContain(`--theme-field-${field}: var(--theme-text-secondary);`)
+      }
+    }
+  })
+})
+
+// Glass (Decision 147): the bar's translucent fill is the page at 62 % over whatever is behind it (the page, a card, a pressed row, the wash of the
+// accent that gives the glass something to reflect), blurred. The words on it are checked over each of those, for every look but High contrast,
+// where glass is off; the dark pill of a notice is its own colour at 85 % and its words are checked the same way.
+describe.each(FIELD_LOOKS)('the glass of the %s look', (name) => {
+  const [look] = looks[name]
+  const mode = name.endsWith('dark') ? 'dark' : 'light'
+  const washes = ACCENTS.map((accent) => mixed(accentOf(`${accent}-${mode}`).action, look.page, 0.16))
+  const behind = { page: look.page, card: look.grouped, pressed: look.fill, ...Object.fromEntries(washes.map((wash, i) => [`the ${ACCENTS[i]} wash`, wash])) }
+
+  it.each(Object.keys(behind))("the bar's title and its line beneath are legible over the 62 percent fill on %s", (where) => {
+    const fill = mixed(look.page, behind[where], 0.62)
+    expect(contrast(look.text, fill), 'title').toBeGreaterThanOrEqual(4.5)
+    expect(contrast(look['text-secondary'], fill), 'the line beneath').toBeGreaterThanOrEqual(4.5)
+    expect(contrast(look.action, fill), 'an action in the bar').toBeGreaterThanOrEqual(4.5)
+  })
+
+  it.each(Object.keys(behind))('the notice after a deletion keeps its words legible over the 85 percent fill on %s', (where) => {
+    const fill = mixed(look.toast, behind[where], 0.85)
+    expect(contrast(look['on-toast'], fill), 'its words').toBeGreaterThanOrEqual(4.5)
+    expect(contrast(look['toast-action'], fill), 'Undo').toBeGreaterThanOrEqual(4.5)
+  })
+})
+
 describe('the Plain light look keeps red off the pressed grey (§2.3, rule 1)', () => {
   it('has red below 4.5:1 on fill, the reason for the rule, so that a token change which lifts it is noticed', () => {
     // source-rules.test.js refuses the pairing in the code
@@ -159,7 +221,8 @@ describe('the index (design-system.md §2.1 and §24)', () => {
   })
 
   it('gives the page its text colour on its background, and the focus ring the action colour', () => {
-    const body = css.match(/\bbody\s*\{([^}]*)\}/)
+    // the base layer's own rule, indented; the glass wash on `body` further down is a different rule
+    const body = css.match(/^ {2}body\s*\{([^}]*)\}/m)
     expect(body[1]).toMatch(/background-color:\s*var\(--color-page\)/)
     expect(body[1]).toMatch(/color:\s*var\(--color-text\)/)
     const focus = css.match(/:focus-visible\s*\{([^}]*)\}/)

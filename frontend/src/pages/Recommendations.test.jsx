@@ -29,6 +29,7 @@ import {
   SHOW_AGAIN,
   SUBTITLE,
   TAKE_HEADING,
+  reasonsLine,
   WHY_HEADING,
   chatQuestion,
   setAsideNow,
@@ -890,5 +891,55 @@ describe('"Directions beyond our catalogue" (Decision 142)', () => {
     open({ ...ranked(), 'POST /api/recommendations/directions': reply(503, { status: 503, detail: UNAVAILABLE }) })
     expect(await screen.findByRole('heading', { level: 2, name: DIRECTIONS_HEADING })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: /Try again/ })).toBeInTheDocument()
+  })
+})
+
+// Decision 147: the field on every career, and the reasons line under each direction beyond the catalogue.
+describe('the field dot and the reasons of a direction (Decision 147)', () => {
+  it('draws an 8 px dot of the field of a career before its industry, hidden from assistive technology, and tints the number', async () => {
+    open(ranked([career(1, 'Accountant', { field: 'business' }), career(2, 'Medical Practitioner', { field: 'health' }), career(3, 'Surveyor')]))
+    await screen.findByRole('heading', { level: 1, name: 'Top 3 careers in rank order' })
+
+    const first = card('Accountant')
+    const dot = first.querySelector('.field-dot')
+    expect(dot).not.toBeNull()
+    expect(dot).toHaveAttribute('data-field', 'business')
+    expect(dot).toHaveAttribute('aria-hidden', 'true')
+    // the name is always beside it: the dot is never the only carrier, and nothing is added to the card's accessible name
+    expect(first.textContent).toContain('Industry of Accountant')
+    expect(dot.nextSibling.textContent).toBe('Industry of Accountant')
+    expect(first.textContent).not.toMatch(/business/i)
+    // the number's circle names the same field, for its 16 percent tint
+    const number = first.querySelector('.field-num, .field-num-open')
+    expect(number).toHaveAttribute('data-field', 'business')
+    expect(number.textContent).toBe('1')
+    expect(card('Medical Practitioner').querySelector('.field-dot')).toHaveAttribute('data-field', 'health')
+    // a career with no field has no dot and no tint
+    expect(card('Surveyor').querySelector('.field-dot')).toBeNull()
+    expect(card('Surveyor').querySelector('.field-num, .field-num-open')).not.toHaveAttribute('data-field')
+  })
+
+  it('shows the reasons of a direction under its title with the line the list uses, and nothing when it has none', async () => {
+    const reasons = ['AI and data, within computing', 'Software and apps, within computing']
+    open({
+      ...ranked(),
+      'POST /api/recommendations/directions': reply(200, {
+        directions: [
+          { title: 'Conservation technologist', why: 'Why one.', howPeopleEnter: '', nearest: [{ careerId: 'C001', title: 'Software Engineer' }], reasons, field: 'computing' },
+          { title: 'Policy analyst', why: 'Why two.', howPeopleEnter: '', nearest: [], reasons: [], field: null },
+        ],
+        notice: 'Written by the language model.',
+      }),
+    })
+    const list = await screen.findByRole('list', { name: DIRECTIONS_HEADING })
+    const items = within(list).getAllByRole('listitem')
+    expect(within(items[0]).getByText(reasonsLine(reasons))).toBeInTheDocument()
+    expect(items[0].textContent).toContain('Shares with the work you want: AI and data, within computing and Software and apps, within computing.')
+    // under the title and before the why text
+    const heading = within(items[0]).getByRole('heading', { level: 3 })
+    expect(heading.compareDocumentPosition(within(items[0]).getByText(reasonsLine(reasons))) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(items[1]).queryByText(/Shares with the work you want/)).toBeNull()
+    // labels, never numbers (FR-04)
+    expect(items[0].textContent).not.toMatch(/\d|%|score/i)
   })
 })

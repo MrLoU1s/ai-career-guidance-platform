@@ -156,15 +156,22 @@ export function StudentLayout() {
     const bar = nav.current
     const root = document.documentElement
     const measure = () => {
-      const fixed = bar && getComputedStyle(bar).position === 'fixed'
-      root.style.setProperty('--shell-bottom', fixed ? `${bar.offsetHeight}px` : '0px')
+      const style = bar && getComputedStyle(bar)
+      const fixed = style && style.position === 'fixed'
+      // the floating pill (glass on, Decision 147) stands 12 px and the safe area off the bottom: what is pinned above it clears that too
+      const lift = fixed ? Number.parseFloat(style.bottom) || 0 : 0
+      root.style.setProperty('--shell-bottom', fixed ? `${bar.offsetHeight + lift}px` : '0px')
     }
     measure()
     const watch = typeof ResizeObserver === 'undefined' || !bar ? null : new ResizeObserver(measure)
     watch?.observe(bar)
+    // glass on or off changes the bar's shape without always changing its size
+    const flip = typeof MutationObserver === 'undefined' ? null : new MutationObserver(measure)
+    flip?.observe(root, { attributes: true, attributeFilter: ['data-glass'] })
     window.addEventListener('resize', measure)
     return () => {
       watch?.disconnect()
+      flip?.disconnect()
       window.removeEventListener('resize', measure)
       root.style.removeProperty('--shell-bottom')
     }
@@ -234,7 +241,7 @@ export function StudentLayout() {
             data-collapsed={collapsed ? 'true' : undefined}
             style={{ '--sidebar-width': collapsed ? 'var(--spacing-rail)' : `${width}px` }}
             className={
-              'fixed inset-x-0 bottom-0 z-40 border-t border-separator bg-page pb-[env(safe-area-inset-bottom)] lg:inset-x-auto lg:bottom-auto ' +
+              'glass glass-pill fixed inset-x-0 bottom-0 z-40 border-t border-separator bg-page pb-[env(safe-area-inset-bottom)] lg:inset-x-auto lg:bottom-auto ' +
               'lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-(--sidebar-width) lg:shrink-0 lg:flex-col lg:gap-4 lg:border-t-0 lg:border-r ' +
               'lg:px-2 lg:py-6 lg:pb-6'
             }
@@ -343,7 +350,7 @@ export function StudentLayout() {
           </nav>
           <div className="flex min-w-0 grow flex-col">
             <header
-              className={`sticky top-0 z-30 border-b border-separator bg-page pt-[env(safe-area-inset-top)] ${barHasContent ? '' : 'hidden'}`}
+              className={`glass sticky top-0 z-30 border-b border-separator bg-page pt-[env(safe-area-inset-top)] ${barHasContent ? '' : 'hidden'}`}
             >
               <PageHeader
                 variant={variant}

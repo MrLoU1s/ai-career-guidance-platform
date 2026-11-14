@@ -200,7 +200,7 @@ class InterestIntegrationTest {
         assertThat(results).hasSizeBetween(1, 5).allSatisfy(result -> {
             // exactly the first list's card fields and the reason, and no field a score could travel in
             assertThat(new TreeSet<>(result.keySet())).containsExactlyInAnyOrder("rank", "careerId", "title", "industry",
-                    "description", "requiredSkills", "entryRoutes", "routeNotes", "reason");
+                    "description", "requiredSkills", "entryRoutes", "routeNotes", "reason", "field");
             assertThat((String) result.get("reason")).startsWith("Why it is listed: your strongest interests are investigating: "
                     + "studying and working out answers to problems (Investigative) and organising information, records and "
                     + "procedures (Conventional). The O*NET database, from the United States, rates the closest occupation it describes (");

@@ -39,6 +39,16 @@
   --color-edge: var(--theme-edge);
   --color-separator: var(--theme-separator);
   --color-scrim: var(--theme-scrim);
+  /* the nine fields' content hues (Decision 147; §30): the colour of a field's dot and tint, never of what can be pressed */
+  --color-field-computing: var(--theme-field-computing);
+  --color-field-health: var(--theme-field-health);
+  --color-field-science: var(--theme-field-science);
+  --color-field-engineering: var(--theme-field-engineering);
+  --color-field-business: var(--theme-field-business);
+  --color-field-society: var(--theme-field-society);
+  --color-field-creative: var(--theme-field-creative);
+  --color-field-education: var(--theme-field-education);
+  --color-field-services: var(--theme-field-services);
   /* A document shown inside the interface stays a white sheet printed in black in every look: the CV's preview is what will be downloaded (§24) */
   --color-sheet: #ffffff;
   --color-print: #000000;
@@ -56,21 +66,23 @@
 }
 
 @theme {
-  /* Apple's text styles at iOS's sizes, in rem so text follows the browser's size setting (§3.2). A style with one weight carries it. */
+  /* Apple's text styles at iOS's sizes, in rem so text follows the browser's size setting (§3.2). A style with one weight carries it. The four
+     heading styles (title 1 to 3 and headline) are multiplied by the student's Headings step, `--heading-scale` (Decision 147; §30); body,
+     subhead, footnote, the bar's title and the tab labels are not. */
   --text-*: initial;
-  --text-title-1: 1.75rem;
-  --text-title-1--line-height: 2.125rem;
+  --text-title-1: calc(1.75rem * var(--heading-scale));
+  --text-title-1--line-height: calc(2.125rem * var(--heading-scale));
   --text-title-1--font-weight: 700;
   --text-title-1--letter-spacing: -0.01em;
-  --text-title-2: 1.375rem;
-  --text-title-2--line-height: 1.75rem;
+  --text-title-2: calc(1.375rem * var(--heading-scale));
+  --text-title-2--line-height: calc(1.75rem * var(--heading-scale));
   --text-title-2--font-weight: 700;
   --text-title-2--letter-spacing: -0.01em;
-  --text-title-3: 1.25rem;
-  --text-title-3--line-height: 1.5625rem;
+  --text-title-3: calc(1.25rem * var(--heading-scale));
+  --text-title-3--line-height: calc(1.5625rem * var(--heading-scale));
   --text-title-3--font-weight: 600;
-  --text-headline: 1.0625rem;
-  --text-headline--line-height: 1.375rem;
+  --text-headline: calc(1.0625rem * var(--heading-scale));
+  --text-headline--line-height: calc(1.375rem * var(--heading-scale));
   --text-headline--font-weight: 600;
   --text-body: 1.0625rem;
   --text-body--line-height: 1.375rem;
@@ -152,6 +164,8 @@
   --answer-measure: 34em;
   /* the conversation's text is scaled by this (Settings, §24); 1 is the contract's sizes */
   --transcript-scale: 1;
+  /* the headings' step in Settings (Decision 147; §30): 1 is the contract's sizes; it multiplies title 1 to 3 and headline on every screen */
+  --heading-scale: 1;
   --duration-fast: 120ms;
   --duration-standard: 240ms;
   /* The height the navigation takes at the foot of a phone, written by the student shell as it measures the bar (0 where the navigation
@@ -189,6 +203,9 @@
 :root[data-text='small'] { --transcript-scale: 0.9; }
 :root[data-text='large'] { --transcript-scale: 1.15; }
 :root[data-text='largest'] { --transcript-scale: 1.3; }
+:root[data-headings='small'] { --heading-scale: 0.9; }
+:root[data-headings='large'] { --heading-scale: 1.12; }
+:root[data-headings='largest'] { --heading-scale: 1.25; }
 
 /* The conversation's text sizes, scaled by `--transcript-scale` inside the thread only (the rest of the screen keeps the contract's sizes and
    the browser's own text size, which still applies on top). The utilities read these variables, so overriding them here scales every
@@ -212,12 +229,114 @@
   --text-body--line-height: calc(1.375rem * var(--transcript-scale));
   --text-reading: calc(1.0625rem * var(--transcript-scale));
   --text-reading--line-height: calc(1.625rem * var(--transcript-scale));
-  --text-headline: calc(1.0625rem * var(--transcript-scale));
-  --text-headline--line-height: calc(1.375rem * var(--transcript-scale));
+  /* inside the thread the headline takes both the Headings step and the Text step, so Largest with Largest is a headline of 1.25 x 1.3 */
+  --text-headline: calc(1.0625rem * var(--heading-scale) * var(--transcript-scale));
+  --text-headline--line-height: calc(1.375rem * var(--heading-scale) * var(--transcript-scale));
   --text-subhead: calc(0.9375rem * var(--transcript-scale));
   --text-subhead--line-height: calc(1.25rem * var(--transcript-scale));
   --text-footnote: calc(0.8125rem * var(--transcript-scale));
   --text-footnote--line-height: calc(1.125rem * var(--transcript-scale));
+}
+
+/*
+ * Colour by field (Decision 147; design-system.md §30). A career's field is a label the server sends (`field`, one of nine); it is drawn as an
+ * 8 px dot before the name, and as a tint of 16 % behind the number of a card. The hues are content colours: the accent still changes only what
+ * can be pressed. An element names its field with `data-field`; its hue is the field's while "Colour by field" is on and the look is not High
+ * contrast, and the secondary text colour in every other case (the setting off, High contrast), so the dot is never the only carrier: the
+ * field's name is always beside it, and the tint is only ever behind a number that is text in its own right.
+ */
+[data-field] {
+  --field-hue: var(--color-text-secondary);
+}
+:root[data-fields='on']:not([data-palette='contrast']) [data-field='computing'] { --field-hue: var(--theme-field-computing); }
+:root[data-fields='on']:not([data-palette='contrast']) [data-field='health'] { --field-hue: var(--theme-field-health); }
+:root[data-fields='on']:not([data-palette='contrast']) [data-field='science'] { --field-hue: var(--theme-field-science); }
+:root[data-fields='on']:not([data-palette='contrast']) [data-field='engineering'] { --field-hue: var(--theme-field-engineering); }
+:root[data-fields='on']:not([data-palette='contrast']) [data-field='business'] { --field-hue: var(--theme-field-business); }
+:root[data-fields='on']:not([data-palette='contrast']) [data-field='society'] { --field-hue: var(--theme-field-society); }
+:root[data-fields='on']:not([data-palette='contrast']) [data-field='creative'] { --field-hue: var(--theme-field-creative); }
+:root[data-fields='on']:not([data-palette='contrast']) [data-field='education'] { --field-hue: var(--theme-field-education); }
+:root[data-fields='on']:not([data-palette='contrast']) [data-field='services'] { --field-hue: var(--theme-field-services); }
+.field-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: var(--radius-full);
+  background-color: var(--field-hue);
+  vertical-align: 0.0625em;
+}
+:root[data-fields='on']:not([data-palette='contrast']) .field-num[data-field] {
+  background-color: color-mix(in srgb, var(--field-hue) 16%, var(--color-page));
+}
+:root[data-fields='on']:not([data-palette='contrast']) .field-num-open[data-field] {
+  background-color: color-mix(in srgb, var(--field-hue) 26%, var(--color-page));
+}
+
+/*
+ * Glass on the bars (Decision 147; design-system.md §30): a translucent page colour over a blur, a hairline of the text colour at 10 %, on the
+ * functional layer only: the bar, the tab bar and the sidebar, sheet and drawer headers, the pinned action and the notice after a deletion.
+ * Never on a card, a row, a bubble, a chip, a tile or a button inside content, and at most three such surfaces on a screen. `data-glass` is
+ * "on" only when the student chose it and nothing forces it off: appearance.js writes "off" in High contrast, when the device reduces
+ * transparency and when the browser cannot blur; the rules below also refuse the material in those three cases, so a stale attribute never
+ * leaves words on a see-through bar. The plain rule is the opaque one; the material is the exception that must be allowed.
+ * `--glass-fill` is the colour the material is made of (the page, or the dark pill's own) and `--glass-mix` how much of it there is.
+ */
+.glass {
+  background-color: var(--glass-fill, var(--color-page));
+}
+:root[data-glass='on'] .glass {
+  background-color: color-mix(in srgb, var(--glass-fill, var(--color-page)) var(--glass-mix, 62%), transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.3);
+  backdrop-filter: blur(22px) saturate(1.3);
+  border-color: color-mix(in srgb, var(--color-text) 10%, transparent);
+}
+:root[data-palette='contrast'][data-glass='on'] .glass {
+  background-color: var(--glass-fill, var(--color-page));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: var(--color-separator);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-glass='on'] .glass {
+    background-color: var(--glass-fill, var(--color-page));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--color-separator);
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root[data-glass='on'] .glass {
+    background-color: var(--glass-fill, var(--color-page));
+    border-color: var(--color-separator);
+  }
+}
+/* the dark pill of the notice is made of its own colour, more of it than a bar's, because light words need a dark ground (computed in contrast.test.js) */
+.glass-toast {
+  --glass-fill: var(--color-toast);
+  --glass-mix: 85%;
+}
+/* the tab bar becomes a pill that floats 12 px from the sides and the bottom (and the safe area), its ends round, below 1024 px; from there the
+   navigation is the sidebar and keeps its edge. The page scrolls beneath it, and `--shell-bottom` (StudentLayout) grows by its offset. */
+@media (width < 64rem) {
+  :root[data-glass='on'] .glass-pill {
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    left: 12px;
+    padding-bottom: 0;
+    border-width: 1px;
+    border-style: solid;
+    border-radius: var(--radius-full);
+    box-shadow: var(--shadow-float);
+  }
+}
+/* a soft wash of the action colour behind the top of every screen, so that the glass has something to reflect (two radial gradients, 16 % and 10 %) */
+:root[data-glass='on'] body {
+  background-image:
+    radial-gradient(90% 40% at 10% 0%, color-mix(in srgb, var(--color-action) 16%, transparent), transparent 70%),
+    radial-gradient(70% 36% at 100% 38%, color-mix(in srgb, var(--color-action) 10%, transparent), transparent 70%);
+  background-repeat: no-repeat;
+  background-size: 100% 100dvh;
 }
 
 /* A spinner turns; under reduced motion it stands still and its words carry the state (design-system.md §4.5). */

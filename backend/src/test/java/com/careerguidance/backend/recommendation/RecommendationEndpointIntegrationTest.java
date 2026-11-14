@@ -341,7 +341,7 @@ class RecommendationEndpointIntegrationTest {
         List<Map<String, Object>> results = JsonPath.read(body, "$.results");
         assertThat(results).hasSize(5).allSatisfy(result -> assertThat(new TreeSet<>(result.keySet()))
                 .containsExactlyInAnyOrder("rank", "careerId", "title", "industry", "description", "requiredSkills",
-                        "entryRoutes", "routeNotes", "mark", "knowledge", "tools", "activities", "reasons"));
+                        "entryRoutes", "routeNotes", "mark", "knowledge", "tools", "activities", "reasons", "field"));
         // Not the number, in any form, and not a word that would name one. (No career's own text holds these words
         // today; if the dataset ever does, this check should be narrowed, not the response widened.)
         assertThat(body).doesNotContain("987654").doesNotContain("0.98").doesNotContain("98.7")
@@ -351,7 +351,7 @@ class RecommendationEndpointIntegrationTest {
         // The view type itself has no such component to fill in by mistake.
         assertThat(Arrays.stream(RecommendationView.Result.class.getRecordComponents()).map(RecordComponent::getName))
                 .containsExactly("rank", "careerId", "title", "industry", "description", "requiredSkills",
-                        "entryRoutes", "routeNotes", "mark", "knowledge", "tools", "activities", "reasons");
+                        "entryRoutes", "routeNotes", "mark", "knowledge", "tools", "activities", "reasons", "field");
         assertThat(Arrays.stream(RecommendationView.class.getRecordComponents()).map(RecordComponent::getName))
                 .containsExactly("results", "different", "setAside", "marking", "improve");
         assertThat(Arrays.stream(RecommendationView.SetAside.class.getRecordComponents()).map(RecordComponent::getName))
@@ -381,7 +381,23 @@ class RecommendationEndpointIntegrationTest {
             assertThat(JsonPath.<List<String>>read(body, at + "requiredSkills"))
                     .containsExactly(row.get("required_skills").split("; "));
             assertThat(JsonPath.<List<String>>read(body, at + "routeNotes")).isEmpty();
+            // Decision 147: the field is the one the career's KeSCO code places it in, by the file's own prefixes
+            assertThat(JsonPath.<String>read(body, at + "field")).isEqualTo(fieldByPrefix(row.get("kesco_code")));
         }
+    }
+
+    /** The field a KeSCO code belongs to, read straight from the strand file's prefixes (independent of the service). */
+    private static String fieldByPrefix(String kescoCode) throws Exception {
+        tools.jackson.databind.JsonNode root = tools.jackson.databind.json.JsonMapper.builder().build()
+                .readTree(Files.readString(Path.of("../datasets/field-strands.json")));
+        for (tools.jackson.databind.JsonNode field : root.get("fields")) {
+            for (tools.jackson.databind.JsonNode prefix : field.get("kesco_prefixes")) {
+                if (kescoCode.startsWith(prefix.asString())) {
+                    return field.get("id").asString();
+                }
+            }
+        }
+        return null;
     }
 
     // ===== G-a test 4: stored rows match, with the version and the configuration ================================

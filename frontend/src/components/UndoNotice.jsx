@@ -189,7 +189,7 @@ export function UndoNotice({ undo }) {
             resume()
           }}
           className={
-            `${paused ? 'undo-paused ' : ''}pointer-events-auto flex min-h-14 max-w-content items-center gap-3 rounded-bubble bg-toast py-1 pr-1 pl-4 text-on-toast shadow-float ` +
+            `${paused ? 'undo-paused ' : ''}pointer-events-auto flex min-h-14 max-w-content items-center gap-3 glass glass-toast rounded-bubble bg-toast py-1 pr-1 pl-4 text-on-toast shadow-float ` +
             'transition-opacity duration-(--duration-fast) ease-standard starting:opacity-0'
           }
         >

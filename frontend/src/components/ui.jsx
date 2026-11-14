@@ -87,6 +87,21 @@ export const noteClass = 'rounded-card bg-grouped px-4 py-3 in-[.bg-grouped]:bg-
 /** An item inside a card: a hairline above it, never a box of its own (design-system.md §2.3, rule 6; T-12). */
 export const rowClass = 'flex flex-col gap-2 border-t border-separator pt-3'
 
+/** The nine fields a career can be in (Decision 147; datasets/field-strands.json): the identifiers the server sends as `field`. */
+export const FIELDS = ['computing', 'health', 'science', 'engineering', 'business', 'society', 'creative', 'education', 'services']
+
+/**
+ * An 8 px dot before a field's name (Decision 147; design-system.md §30): the field's content hue while "Colour by field" is on, the secondary
+ * text colour otherwise and in High contrast. It is a label's marker, never a score and never the only carrier of anything: it is hidden from
+ * assistive technology because the name always stands beside it. A career with no field has no dot.
+ */
+export function FieldDot({ field }) {
+  if (!field) {
+    return null
+  }
+  return <span aria-hidden="true" data-field={field} className="field-dot mr-1" />
+}
+
 /** A neutral notice, announced politely (for example "Your session has ended. Sign in again."). */
 export function Notice({ children }) {
   if (!children) {

@@ -106,7 +106,7 @@ export function MyCvs() {
       </section>
 
       {/* pinned above the tab bar (Sprint 8E.5): the one filled button of the screen is never below the fold */}
-      <div className="sticky bottom-(--shell-bottom) z-20 mt-auto -mx-4 border-t border-separator bg-page px-4 py-3 md:-mx-6 md:px-6">
+      <div className="glass sticky bottom-(--shell-bottom) z-20 mt-auto -mx-4 border-t border-separator bg-page px-4 py-3 md:-mx-6 md:px-6">
         <div className="mx-auto max-w-content">
           <PrimaryButton type="button" className="w-full" onClick={() => setMaking(true)}>
             <Plus aria-hidden="true" strokeWidth={2.2} className="size-[1.125em]" />
