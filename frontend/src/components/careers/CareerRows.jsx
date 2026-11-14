@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router'
 
@@ -20,6 +20,22 @@ export const tabIdOf = (key) => `careers-source-${key}`
  */
 export function SourceTabs({ sources, value, onChange }) {
   const strip = useRef(null)
+
+  // the selected tab is always in view, also when the page chose it (a detail opened directly): the strip scrolls sideways, the page not
+  useEffect(() => {
+    const box = strip.current
+    const tab = box?.querySelector(`#${tabIdOf(value)}`)
+    if (!box || !tab) {
+      return
+    }
+    const outer = box.getBoundingClientRect()
+    const inner = tab.getBoundingClientRect()
+    if (inner.left < outer.left) {
+      box.scrollLeft -= outer.left - inner.left
+    } else if (inner.right > outer.right) {
+      box.scrollLeft += inner.right - outer.right
+    }
+  }, [value, sources.length])
 
   function move(event, index) {
     const last = sources.length - 1
