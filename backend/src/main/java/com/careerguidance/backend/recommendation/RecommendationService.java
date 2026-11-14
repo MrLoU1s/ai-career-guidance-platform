@@ -493,6 +493,29 @@ public class RecommendationService {
         return new RecommendationView(List.copyOf(results), otherResult, setAside, memory.enabled(userId), improve(known));
     }
 
+    /**
+     * One active career as the card shows it, for the caller (Decision 148): its record, the route notes the caller's ticked ways in and
+     * kept limits add, their mark on it, and under the picture method the kinds of work it shares with what they want. Nothing is ranked
+     * or stored, and no model is called; a direct visit to a career's detail and a direction's nearest careers read it.
+     *
+     * @throws CareerNotListedException the career is not an active career
+     */
+    public RecommendationView.CareerDetail career(long userId, String careerId) {
+        Career career = activeCareers(List.of(new Ranked(careerId, 0))).get(careerId);
+        if (career == null) {
+            throw new CareerNotListedException();
+        }
+        StudentProfile profile = profiles.findByUserId(userId).orElse(null);
+        List<String> ticked = profile == null ? List.of() : profile.getPersonalConstraints();
+        boolean marking = memory.enabled(userId);
+        if (!byPicture()) {
+            return new RecommendationView.CareerDetail(resultOf(0, career, ticked, List.of(), false), marking);
+        }
+        Known known = known(userId);
+        return new RecommendationView.CareerDetail(resultOf(0, career, ticked, known.marks().constraints(),
+                known.marks().interested().contains(careerId), reasonsFor(known, careerId)), marking);
+    }
+
     /** What is stored with a picture list: the method, the scorer's one constant, and the picture's version (N-9). */
     private String pictureConfig(String pictureVersion) {
         return "{\"method\":\"picture-v3\",\"kinds\":" + careerPictures.kinds().size() + ",\"strand_weight\":"

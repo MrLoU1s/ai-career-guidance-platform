@@ -274,6 +274,61 @@
 }
 
 /*
+ * Careers in the Editorial style (Decision 148; design-system.md §31). The one signature is the number: a large Lora numeral in the career's
+ * field hue (the action colour when Colour by field is off, and in High contrast), on the page with no circle behind it. Every field hue is at
+ * least 4.82:1 on the page and the grouped surface (§30), and the numeral is 28 px semibold, large text. Lora is fetched by the page itself
+ * (`loadFace`), so a student who never opens Careers never downloads it; until it arrives the numeral falls back to the device's serif.
+ */
+.career-numeral {
+  font-family: var(--stack-lora);
+  font-size: 1.75rem;
+  line-height: 1;
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--color-action);
+}
+:root[data-fields='on']:not([data-palette='contrast']) .career-numeral[data-field] {
+  color: var(--field-hue);
+}
+/* the page's heading, and a career's title in its detail: Lora, at the heading scale's sizes (the class sets the face, the text style the size) */
+.editorial-heading {
+  font-family: var(--stack-lora);
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+/* a field's name under a career's title: small capitals of the interface's face, never capitals typed or set by hand */
+.label-caps {
+  font-size: var(--text-footnote);
+  line-height: var(--text-footnote--line-height);
+  font-weight: 600;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.04em;
+}
+/* chips in a career's body drawn as text: the items in a line, separated by " · " (a list still, for assistive technology) */
+.inline-list > li {
+  display: inline;
+}
+.inline-list > li + li::before {
+  content: ' · ';
+  color: var(--color-text-secondary);
+}
+/* the source tabs and the detail panel sit under the 52 px bar (and the safe area at the top of a phone) */
+.careers-strip {
+  position: sticky;
+  top: calc(3.25rem + env(safe-area-inset-top));
+  z-index: 20;
+}
+@media (width >= 64rem) {
+  .career-panel {
+    position: sticky;
+    top: calc(3.25rem + 1rem);
+    max-height: calc(100dvh - 3.25rem - 2rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/*
  * Glass on the bars (Decision 147; design-system.md §30): a translucent page colour over a blur, a hairline of the text colour at 10 %, on the
  * functional layer only: the bar, the tab bar and the sidebar, sheet and drawer headers, the pinned action and the notice after a deletion.
  * Never on a card, a row, a bubble, a chip, a tile or a button inside content, and at most three such surfaces on a screen. `data-glass` is

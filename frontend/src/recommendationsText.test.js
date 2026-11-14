@@ -18,10 +18,10 @@ describe('the words the Recommendations screen adds (FR-04 Not output)', () => {
     expect(value).not.toMatch(FORBIDDEN)
   })
 
-  it('writes the heading as Figure 4.12 draws it, and a subtitle that says what the list is ranked from (Decision 94)', () => {
-    expect(text.heading(5)).toBe('Top five careers in rank order')
-    // Figure 4.12's subtitle ("Ranked from your skills, interests and course history. Route preferences add notes, never reorder.")
-    // stopped being true with Decision 94: a recorded deviation from the figure (Decision 57), not a change made toward it.
+  it('writes one heading in every state, and a subtitle that says what the list is ranked from (Decisions 94 and 148)', () => {
+    // Decision 148: one list at a time sits under the heading, so it no longer counts the first; Figure 4.12's "Top five careers in
+    // rank order" is retired (Decision 57: a figure is not a build source).
+    expect(text.PAGE_HEADING).toBe('Careers for you')
     // Decision 141: the list is scored from the work the student wants and from what they bring, which counts beside it.
     expect(text.SUBTITLE).toBe(
       'Ranked from the work you said you want (your interest check, your profile, what you kept and the careers you marked) and from ' +
@@ -30,9 +30,11 @@ describe('the words the Recommendations screen adds (FR-04 Not output)', () => {
     )
   })
 
-  it('writes the heading with a numeral when fewer than five careers are active', () => {
-    expect(text.heading(3)).toBe('Top 3 careers in rank order')
-    expect(text.heading(1)).toBe('Top 1 career in rank order')
+  it('counts a tab in words, and the careers set aside', () => {
+    expect(text.sourceCount('For you', 6)).toBe('For you, 6 careers')
+    expect(text.sourceCount('By your note', 1)).toBe('By your note, 1 career')
+    expect(text.setAsideLine(1)).toBe('1 career set aside')
+    expect(text.setAsideLine(2)).toBe('2 careers set aside')
   })
 
   it('names the career in the question it offers, and sends nothing itself', () => {
@@ -41,13 +43,9 @@ describe('the words the Recommendations screen adds (FR-04 Not output)', () => {
     )
   })
 
-  it('labels the three links: the CV link as G-b words it, the other two as Figure 4.12 does', () => {
-    // Decision 57: a drawing is not a build source. The CV link was G-b's "Review my CV for this career"; the feature is CV
-    // coaching since Decision 98, so it reads "Coach my CV for this career" (a recorded deviation from the figure).
-    expect([text.PRACTISE_AN_INTERVIEW, text.REVIEW_MY_CV, text.ASK_IN_CHAT]).toEqual([
-      'Practise an interview',
-      'Coach my CV for this career',
-      'Ask in chat',
-    ])
+  it('labels the three actions short enough for a tile (Decision 148), with one line each for the panel', () => {
+    // Decision 57: a drawing is not a build source. The CV action is CV coaching since Decision 98, so it reads "Coach my CV".
+    expect([text.PRACTISE_AN_INTERVIEW, text.COACH_MY_CV, text.ASK_IN_CHAT]).toEqual(['Practise an interview', 'Coach my CV', 'Ask in chat'])
+    expect([text.PRACTISE_LINE, text.COACH_LINE, text.ASK_LINE].every((line) => line.length > 0)).toBe(true)
   })
 })

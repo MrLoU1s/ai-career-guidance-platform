@@ -7,7 +7,7 @@ import { App } from '../App.jsx'
 import { saveSession } from '../auth/session.js'
 import { reply, stubApi } from '../test/helpers.js'
 
-// Sprint 8E.3 (second-redesign-plan.md): Careers laid out as one-line cards, the labelled link to The work I want, and Back to where the
+// Sprint 8E.3 (second-redesign-plan.md), redrawn by Decision 148 (layout C): Careers as one-line rows that open a detail, the labelled link to The work I want, and Back to where the
 // student came from.
 
 const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
@@ -85,36 +85,47 @@ describe('Careers under its heading (Sprint 8E.3)', () => {
     expect(back).toHaveAttribute('href', '/you')
   })
 
-  it('draws a card as one line, and opens it into its sections with Interested and Not for me last', async () => {
+  it('opens a row into its detail with its sections in one order, the why, the actions, then Interested and Not for me last (Decision 148)', async () => {
     const user = userEvent.setup()
     open(['/careers'])
-    const card = await screen.findByRole('button', { name: /Actuary/ })
-    expect(card).toHaveTextContent('2Actuary · Industry of Actuary')
-    expect(card.querySelectorAll('li, ul').length).toBe(0)
-    await user.click(card)
-    const details = screen.getByRole('region', { name: /Actuary/ })
-    // the same sections in one reading order, then the student's own view
-    const order = [...details.children].map((part) => part.textContent)
+    const row = await screen.findByRole('link', { name: /^Actuary/ })
+    expect(row.querySelector('.career-numeral')).toHaveTextContent('2')
+    await user.click(row)
+    const sheet = await screen.findByRole('dialog', { name: 'Actuary' })
+    const body = sheet.querySelector('.overflow-y-auto > div')
+    const order = [...body.children].map((part) => part.textContent)
     const where = (text) => order.findIndex((part) => part.includes(text))
     expect(where('What a Actuary does.')).toBeLessThan(where('Required skills'))
-    expect(where('Required skills')).toBeLessThan(where('Kenyan routes'))
-    expect(where('Kenyan routes')).toBeLessThan(where('Why this might suit you'))
-    expect(where('Why this might suit you')).toBeLessThan(where('Interested'))
+    expect(where('Required skills')).toBeLessThan(where('How people usually enter'))
+    expect(where('How people usually enter')).toBeLessThan(where('Why this might suit you'))
+    expect(where('Why this might suit you')).toBeLessThan(where('Practise an interview'))
+    expect(where('Practise an interview')).toBeLessThan(where('Interested'))
     expect(where('Interested')).toBe(order.length - 1)
-    expect(within(details).getByRole('button', { name: 'Interested' })).toBeInTheDocument()
-    expect(within(details).getByRole('button', { name: 'Not for me' })).toBeInTheDocument()
+    expect(within(sheet).getByRole('button', { name: 'Not for me' })).toBeInTheDocument()
   })
 
-  it('keeps the different direction and the careers set aside as groups of their own, with Bring back on the set-aside row', async () => {
+  it('keeps the bar of Careers on a detail address: its title, and no Back, since the sheet closes itself', async () => {
+    open(['/careers/C2'])
+    await screen.findByRole('dialog', { name: 'Actuary' })
+    const bar = document.querySelector('header.sticky')
+    expect(within(bar).queryByRole('button', { name: /^Back/ })).toBeNull()
+    expect(within(bar).queryByRole('link', { name: /^Back/ })).toBeNull()
+    expect(document.title).toMatch(/^Careers/)
+  })
+
+  it('keeps the different direction as the last row of For you and the careers set aside behind one quiet line, with Bring back', async () => {
+    const user = userEvent.setup()
     open(['/careers'], {
       'POST /api/recommendations': reply(200, {
         results: [career(1, 'Accountant')],
-        different: career(1, 'Chef'),
+        different: career(3, 'Chef'),
         marking: true,
         setAside: [{ careerId: 'C9', title: 'Pilot' }],
       }),
     })
-    expect(await screen.findByRole('heading', { level: 2, name: 'A different direction' })).toBeInTheDocument()
+    const forYou = await screen.findByRole('list', { name: 'For you' })
+    expect(within(forYou).getAllByRole('listitem').at(-1)).toHaveTextContent('A different direction')
+    await user.click(screen.getByRole('button', { name: 'Show' }))
     const aside = screen.getByRole('list', { name: 'Careers you set aside' })
     const row = within(aside).getByText('Pilot').closest('li')
     expect(row).toHaveTextContent('You marked this Not for me')

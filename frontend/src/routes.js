@@ -37,6 +37,9 @@ export const CV_SECTIONS = [
 ]
 
 export const conversationPath = (conversationId) => `${ASSISTANT}/${conversationId}`
+/** A catalogue career's detail on Careers (Decision 148), and a direction's, by its place (from 1) in the student's current directions. */
+export const careerPath = (careerId) => `${CAREERS}/${encodeURIComponent(careerId)}`
+export const directionPath = (position) => `${CAREERS}/beyond/${position}`
 export const coachingRunPath = (coachingRunId) => `${CV}/${coachingRunId}`
 export const cvVersionPath = (versionId) => `${CV}/versions/${versionId}`
 export const interviewPath = (sessionId) => `${INTERVIEW}/${sessionId}`
@@ -58,9 +61,14 @@ export const SITE_NAME = 'TunzaCV'
 export const PAGES = [
   { path: `${ASSISTANT}/:conversationId?`, title: 'Assistant', area: ASSISTANT, pinned: true },
   { path: '/sources', title: 'Sources and credits', area: ASSISTANT, back: 'history', backTo: ASSISTANT },
-  { path: CAREERS, title: 'Careers', area: CAREERS },
+  { path: CAREERS, title: 'Careers', area: CAREERS, screen: CAREERS },
   // opened from the Careers tab or from a conversation: its arrow goes back to whichever it came from, and to Careers when opened directly
   { path: INTERESTS, title: 'Interest check', area: CAREERS, back: 'history', backTo: CAREERS },
+  // Decision 148: a career's detail and a direction's, at addresses of their own, over the list (a sheet) or beside it (a panel). They are
+  // the Careers screen still (`screen`): the bar stays the root's, and moving between them neither scrolls the list nor moves focus to its
+  // heading. After the interest check, so that `/careers/interests` is never read as a career.
+  { path: `${CAREERS}/beyond/:position`, title: 'Careers', area: CAREERS, root: true, screen: CAREERS },
+  { path: `${CAREERS}/:careerId`, title: 'Careers', area: CAREERS, root: true, screen: CAREERS },
   { path: CV, title: 'CV', area: CV },
   { path: MY_CVS, title: 'My CVs', area: CV, root: true },
   { path: `${CV}/versions/:versionId`, title: 'CV version', area: CV, back: MY_CVS },

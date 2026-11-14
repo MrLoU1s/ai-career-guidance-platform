@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PanelLeftClose, PanelLeftOpen, Settings as SettingsIcon } from 'lucide-react'
 import { Link, Outlet, useLocation } from 'react-router'
 
@@ -6,6 +6,7 @@ import { useAttention } from '../attention.js'
 import { ADDRESS_NONE, loadIdentity, useIdentity } from '../identity.js'
 import { platformAnswered } from '../platformStatus.js'
 import { useScrollRestoration } from '../scroll.js'
+import { useWide } from '../wide.js'
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_STEP, clampWidth, useSidebar } from '../sidebar.js'
 import { BackgroundWork } from './BackgroundWork.jsx'
 import { ConsentGate } from './ConsentGate.jsx'
@@ -55,14 +56,6 @@ function focusHeading(nav) {
 }
 
 const HISTORY_DRAWER_HEADING = 'history-drawer-heading'
-const WIDE = '(min-width: 64rem)'
-const subscribeWide = (notify) => {
-  const query = window.matchMedia?.(WIDE)
-  query?.addEventListener?.('change', notify)
-  return () => query?.removeEventListener?.('change', notify)
-}
-/** Whether the sidebar is on screen (from 1024 px): the history is drawn there, and in a drawer below. */
-const useWide = () => useSyncExternalStore(subscribeWide, () => Boolean(window.matchMedia?.(WIDE)?.matches), () => false)
 
 /** What the You tab says: the student's first name, cut with an ellipsis and never wrapped, or "You" when there is no name or none is to be used. */
 function useTabName() {
@@ -100,7 +93,7 @@ export function StudentLayout() {
   const tabName = useTabName()
 
   // A new screen opens at its top and Back returns to where the student was (T-22); the assistant places its own view (design-system.md §8.4)
-  useScrollRestoration(!page.pinned)
+  useScrollRestoration(!page.pinned, page.screen ?? null)
 
   // A screen that draws its own top bar says so, and the default (back arrow and name) steps aside until it leaves.
   const claim = useCallback(() => {
@@ -138,6 +131,7 @@ export function StudentLayout() {
   // Focus goes to the new screen's heading, but not on the first draw (the page has just loaded) and not between two conversations of
   // the assistant, which is one screen whose conversation changed under the student's own hands (T-17).
   const seen = useRef(page.path)
+  const seenScreen = useRef(page.screen)
   useEffect(() => {
     if (first.current) {
       first.current = false
@@ -146,7 +140,13 @@ export function StudentLayout() {
     if (seen.current === page.path && page.pinned) {
       return undefined
     }
+    // one screen at two addresses (Careers and a career's detail, Decision 148): the detail places focus itself
+    const sameScreen = page.screen !== undefined && seenScreen.current === page.screen
     seen.current = page.path
+    seenScreen.current = page.screen
+    if (sameScreen) {
+      return undefined
+    }
     return focusHeading(nav.current)
   }, [location.pathname, page.path, page.pinned])
 

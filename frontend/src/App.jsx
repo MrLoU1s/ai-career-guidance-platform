@@ -171,7 +171,12 @@ export function App() {
                   conversation, so opening a conversation keeps the same screen mounted. */}
               <Route path="/assistant/:conversationId?" element={<Guidance />} />
               <Route path="/sources" element={<Sources />} />
-              <Route path="/careers" element={<Recommendations />} />
+              {/* Decision 148: the list and a career's detail are one screen; the detail is a child address, so the list keeps its state */}
+              <Route path="/careers" element={<Recommendations />}>
+                <Route index element={null} />
+                <Route path="beyond/:position" element={null} />
+                <Route path=":careerId" element={null} />
+              </Route>
               <Route path="/careers/interests" element={<InterestCheck />} />
               <Route path="/cv" element={<CvCoaching />} />
               {/* FR-13: the CVs made from the record, the CV tab's second section (Decision 111; Sprint 8E.4); before the run's own route.

@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -45,6 +46,16 @@ public class RecommendationController {
     public CareerDirections.Directions directions(@AuthenticationPrincipal Jwt token) {
         long userId = Long.valueOf(token.getSubject());
         return directions.directions(userId, recommendations.lastListedTitles(userId));
+    }
+
+    /**
+     * Decision 148: one active career as its detail view shows it, for the caller: the record, the caller's route notes and mark, and
+     * whether they can mark it. A read, so a GET: nothing is ranked or stored and no model is called. {@code 404} for a career that is
+     * not active. The student is the token's; the address names a career, never a student.
+     */
+    @GetMapping("/careers/{careerId}")
+    public RecommendationView.CareerDetail career(@AuthenticationPrincipal Jwt token, @PathVariable String careerId) {
+        return recommendations.career(Long.valueOf(token.getSubject()), careerId);
     }
 
     /** What a card's mark is set to: {@code interested}, {@code not-for-me}, or null to clear it. */

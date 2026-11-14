@@ -2,6 +2,7 @@ package com.careerguidance.backend.recommendation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -384,6 +385,34 @@ class RecommendationEndpointIntegrationTest {
             // Decision 147: the field is the one the career's KeSCO code places it in, by the file's own prefixes
             assertThat(JsonPath.<String>read(body, at + "field")).isEqualTo(fieldByPrefix(row.get("kesco_code")));
         }
+    }
+
+    // ===== Decision 148: one career read on its own, for the detail view's own address ===========================================
+
+    @Test
+    void oneCareerIsReadOnItsOwnWithTheCardsFieldsRankedNowhereAndStoringNothing() throws Exception {
+        mvc.perform(get("/api/recommendations/careers/C010")).andExpect(status().isUnauthorized());
+
+        String body = mvc.perform(get("/api/recommendations/careers/C010").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        Map<String, String> row = Csv.read(Files.readString(Path.of("../datasets/careers.csv"))).stream()
+                .filter(r -> r.get("career_id").equals("C010")).findFirst().orElseThrow();
+        assertThat(JsonPath.<Map<String, Object>>read(body, "$").keySet()).containsExactly("career", "marking");
+        assertThat(JsonPath.<Map<String, Object>>read(body, "$.career").keySet()).containsExactlyInAnyOrder("rank", "careerId",
+                "title", "industry", "description", "requiredSkills", "entryRoutes", "routeNotes", "mark", "knowledge", "tools",
+                "activities", "reasons", "field");
+        assertThat(JsonPath.<Integer>read(body, "$.career.rank")).isZero();
+        assertThat(JsonPath.<String>read(body, "$.career.title")).isEqualTo(row.get("title"));
+        assertThat(JsonPath.<String>read(body, "$.career.entryRoutes")).isEqualTo(row.get("entry_routes"));
+        assertThat(JsonPath.<String>read(body, "$.career.field")).isEqualTo(fieldByPrefix(row.get("kesco_code")));
+        assertThat(body).doesNotContainIgnoringCase("score").doesNotContainIgnoringCase("similarity").doesNotContain("%");
+        // a read: the recommender was not asked and no list was stored
+        assertThat(recommender.ranks).isEmpty();
+        assertThat(recommendationCount()).isZero();
+
+        mvc.perform(get("/api/recommendations/careers/C999").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.detail").value(CareerNotListedException.MESSAGE));
     }
 
     /** The field a KeSCO code belongs to, read straight from the strand file's prefixes (independent of the service). */

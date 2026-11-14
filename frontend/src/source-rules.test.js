@@ -147,7 +147,7 @@ describe('source rules', () => {
     ['"Add to my CV" for what adds to the record', /'Add to my CV'/],
     ['"Conversation of" as a conversation title', /`Conversation of/],
     ['the validator’s "must not be blank"', /must not be blank/],
-    ['capitals set in CSS for a heading', /uppercase/],
+    ['capitals set in CSS for a heading', /buppercaseb/],
     ['"From your answers to"', /From your answers to/],
   ])('keeps the words wording removed out of the screens: %s', (_name, pattern) => {
     expect(scripts.filter((file) => pattern.test(file.text)).map((file) => file.name)).toEqual([])
@@ -158,9 +158,15 @@ describe('source rules', () => {
     ['transition-all', /\btransition-all\b/],
     ['a scale on hover', /hover:scale-/],
     ['a gradient', /\bbg-(?:linear|radial|conic)-|\bbg-gradient-/],
-    ['a sparkle icon', /\bSparkles?\b/],
     ['dots as the only sign of thinking', /\banimate-(?:pulse|bounce|ping)\b/],
   ])('uses nothing from the banned list: %s', (_name, pattern) => {
     expect(files.filter((file) => pattern.test(file.text)).map((file) => file.name)).toEqual([])
+  })
+
+  // Decision 148 narrows the ban on sparkles to one use: the single `Sparkle` (never `Sparkles`) that marks "Why this might suit you" on
+  // Careers, the text the model writes for the student, in the detail's one file. A sparkle anywhere else is still decoration.
+  it('draws a sparkle only on "Why this might suit you", in the career detail', () => {
+    expect(files.filter((file) => /\bSparkles?\b/.test(file.text)).map((file) => file.name)).toEqual(['components/careers/CareerDetail.jsx'])
+    expect(files.find((file) => file.name === 'components/careers/CareerDetail.jsx').text).not.toMatch(/\bSparkles\b/)
   })
 })

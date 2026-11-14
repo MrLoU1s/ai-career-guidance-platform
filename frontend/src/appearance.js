@@ -188,12 +188,20 @@ export function applyAppearance(settings, root = document.documentElement) {
   root.setAttribute('data-scheme', dark ? 'dark' : 'light')
   // A typeface other than the system's is fetched only when it is chosen (a student who does not choose it never downloads it)
   for (const face of new Set([settings.fontUi, settings.fontResponse])) {
-    if (FACES[face] && !loadedFaces.has(face)) {
-      loadedFaces.add(face)
-      FACES[face]().catch(() => loadedFaces.delete(face))
-    }
+    loadFace(face)
   }
   syncThemeColour(root)
+}
+
+/**
+ * Fetches one of the self-hosted faces once, the first time anything asks for it: a choice in Settings, or a screen that draws in it
+ * (Careers' numerals and heading in Lora, Decision 148). A face that is not one of them, or is already loaded, asks for nothing.
+ */
+export function loadFace(face) {
+  if (FACES[face] && !loadedFaces.has(face)) {
+    loadedFaces.add(face)
+    FACES[face]().catch(() => loadedFaces.delete(face))
+  }
 }
 
 /** The browser's own chrome (the address bar on a phone) takes the page's colour, in whichever look applies. */

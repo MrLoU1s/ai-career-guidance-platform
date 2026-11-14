@@ -45,4 +45,12 @@ public record RecommendationView(List<Result> results, Result different, List<Se
     /** A career the student marked "Not for me", by its title, so it can be brought back. */
     public record SetAside(String careerId, String title) {
     }
+
+    /**
+     * One career read on its own (Decision 148): the detail view of Careers opened at its own address, or reached from a direction's
+     * "Closest in our catalogue". {@code career} is the card's record with its {@code rank} 0, because it is not a place in a list;
+     * {@code marking} says whether the student can mark it (their memory is on). Nothing is ranked or stored to answer it.
+     */
+    public record CareerDetail(Result career, boolean marking) {
+    }
 }

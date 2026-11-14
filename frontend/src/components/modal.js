@@ -17,10 +17,11 @@ export function focusables(root) {
  * does not scroll, and focus returns to what opened it when it closes (or to `returnFocus()`, when that is gone: a menu's item). Back
  * closes it before it leaves the screen (T-22): it has an entry of its own in the history (`openModalEntry`).
  *
+ * @param entry false for a modal that is an address of its own, whose entry in the history is already there
  * @param returnFirst the screen's `returnFocus()` is asked first, and its answer, when it gives one, wins over the opener
  * @returns `onKeyDown`, for the modal's outermost element
  */
-export function useModal({ panel, fallback, initialFocus = null, returnFocus = null, returnFirst = false, onClose }) {
+export function useModal({ panel, fallback, initialFocus = null, returnFocus = null, returnFirst = false, onClose, entry = true }) {
   const opener = useRef(typeof document === 'undefined' ? null : document.activeElement)
   const close = useRef(onClose)
   close.current = onClose
@@ -29,7 +30,9 @@ export function useModal({ panel, fallback, initialFocus = null, returnFocus = n
   back.current = returnFocus
 
   // Back closes the modal first; one closed on the page takes its history entry off again (T-22)
-  useEffect(() => openModalEntry(() => close.current()), [])
+  // `entry` false: the modal is an address of its own (a career's detail, Decision 148), whose history entry Back already leaves
+  const withEntry = useRef(entry)
+  useEffect(() => (withEntry.current ? openModalEntry(() => close.current()) : undefined), [])
 
   // once, when the modal opens: a caller's inline `initialFocus` is a new function on every render and must not pull focus back
   useEffect(() => {

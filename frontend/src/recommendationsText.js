@@ -11,32 +11,20 @@ export const SUBTITLE =
 // T-15 (Sprint 8C.4, layer 6): what the screen says at its head; the subtitle above stays whole behind "How this works"
 export const SUBTITLE_SHORT = 'Ranked from the work you said you want and what you already bring.'
 
-/** "Top five careers in rank order" as drawn; a different number, if fewer careers are active, is written as a numeral. */
-export function heading(count) {
-  if (count === 5) {
-    return 'Top five careers in rank order'
-  }
-  return `Top ${count} career${count === 1 ? '' : 's'} in rank order`
-}
-
-export const HEADING_WHILE_WAITING = 'Recommendations'
 export const LOADING = 'Ranking careers from your profile…'
 export const EDIT_PROFILE = 'Edit profile'
 // T-15 (Sprint 8C.4, layer 6): the button a refusal for a thin profile ends in, beside "Take the interest check"
 export const ADD_TO_PROFILE = 'Add your programme and skills'
 
 export const SKILLS_LABEL = 'Required skills'
-export const ROUTES_LABEL = 'Kenyan routes'
 // Decision 98, D2: what sets a career apart, from its O*NET occupation; each shown only when the career has some.
 export const KNOWLEDGE_LABEL = 'Knowledge it draws on'
 export const ACTIVITIES_LABEL = 'What the work involves'
 export const TOOLS_LABEL = 'Tools and technology'
 
-// The three links at the foot of an open card (G-c point 7). "Practise an interview" opens interview practice with the career chosen.
-// The CV link takes G-b's wording, not Figure 4.12's "Review my CV": a drawing is not a build source (Decision 57;
-// cv-review-sprint-specification.md, RS1).
+// The three actions of a career's detail (G-c point 7; Decision 148). "Practise an interview" opens interview practice with the career
+// chosen; the CV tile says "Coach my CV" (COACH_MY_CV, below), not Figure 4.12's "Review my CV": a drawing is not a build source (Decision 57).
 export const PRACTISE_AN_INTERVIEW = 'Practise an interview'
-export const REVIEW_MY_CV = 'Coach my CV for this career'
 export const ASK_IN_CHAT = 'Ask in chat'
 
 /** The editable question "Ask in chat" puts in the box. It is not sent: the student presses Send (G-c test 8). */
@@ -50,11 +38,9 @@ export const MARKS_HELP = 'Kept in your memory. Your next list leans towards car
 
 // Decision 94 option 7: one career from an area of work the list above does not reach, with no word about how well it suits.
 export const DIFFERENT_HEADING = 'A different direction'
-export const DIFFERENT_SUBTITLE = 'From an area of work none of the careers above is in, chosen from the work you said you want.'
 
 // The careers marked "Not for me", so one can be brought back.
 export const SET_ASIDE_HEADING = 'Careers you set aside'
-export const SET_ASIDE_HELP = 'These are left out of your list. Bring one back if you change your mind.'
 export const SHOW_AGAIN = 'Bring back'
 // Sprint 8E.3: the quiet line on a set-aside career's row, and the labelled link under the heading
 export const SET_ASIDE_ROW = 'You marked this Not for me'
@@ -66,17 +52,10 @@ export const WHY_HEADING = 'Why this might suit you'
 export const TAKE_HEADING = 'What it would take'
 export const NOT_SHOWN_LABEL = 'Skills it asks for that your profile does not show yet'
 export const EXPLAIN_LOADING = 'Writing this from what you have told the platform…'
-export const EXPLAIN_SOURCE =
-  "Written by the platform’s AI from your profile, what you kept and the career's record. The entry route is shown above as recorded."
 
-// T-09 (Sprint 8C.4, layer 5): the lists after the top careers, one at a time behind a segmented control.
-export const MORE_LISTS = 'More careers'
-export const MORE_LINKED = 'Linked to your interests'
-export const MORE_CLOSE = 'Close to what you wrote'
 
 // Decision 142: the kinds of work a career shares with what the student wants, on the card; and the directions beyond the catalogue.
 export const reasonsLine = (kinds) => `Shares with the work you want: ${kinds.join(' and ')}.`
-export const DIRECTIONS_HEADING = 'Directions beyond our catalogue'
 export const DIRECTIONS_SUBTITLE =
   'Careers and fields our catalogue does not list, suggested from your programme, skills and what you said you enjoy.'
 export const DIRECTIONS_LOADING = 'Thinking about directions our catalogue does not list…'
@@ -84,3 +63,61 @@ export const DIRECTIONS_ENTER = 'How people enter'
 export const DIRECTIONS_NEAREST = 'Closest in our catalogue'
 export const directionQuestion = (title) =>
   `I was suggested ${title} as a direction beyond the catalogue. What would it take to get into it from where I am?`
+
+// ---- Decision 148: Careers in layout C, the detail at its own address, the actions, the Editorial style -------------------------------
+
+/** The page's heading in every state: one list at a time sits under it, so it no longer counts the first list. */
+export const PAGE_HEADING = 'Careers for you'
+
+// The sources as tabs: where a career comes from and what picked it. A tab is drawn only when its list exists.
+export const SOURCES_LABEL = 'Where these careers come from'
+export const SOURCE_FOR_YOU = 'For you'
+export const SOURCE_INTERESTS = 'By your interests'
+export const SOURCE_NOTE = 'By your note'
+export const SOURCE_BEYOND = 'Beyond our catalogue'
+/** A tab's label with its count, as read out: "For you, 6 careers". The count is how many rows the list holds, never a score. */
+export const sourceCount = (label, count) => `${label}, ${count} ${count === 1 ? 'career' : 'careers'}`
+
+/** The nine fields of Decision 146 by their names in `datasets/field-strands.json`, the platform's own vocabulary. */
+export const FIELD_NAMES = {
+  computing: 'Computing and ICT',
+  health: 'Health',
+  science: 'Science, environment and agriculture',
+  engineering: 'Engineering and the built environment',
+  business: 'Business, finance and management',
+  society: 'Law, social sciences and helping',
+  creative: 'Creative, media and culture',
+  education: 'Teaching and training',
+  services: 'Tourism, safety and protective services',
+}
+
+// The careers set aside, as one quiet line under For you.
+export const setAsideLine = (count) => `${count} ${count === 1 ? 'career' : 'careers'} set aside`
+export const SHOW = 'Show'
+export const HIDE = 'Hide'
+
+// The detail: where it came from, its states, and the way back.
+export const FROM_CATALOGUE = 'From our catalogue'
+export const DIRECTION_EYEBROW = 'Beyond our catalogue · written by the model'
+export const DETAIL_LOADING = 'Opening this career…'
+export const DIRECTION_LOADING = 'Opening this direction…'
+export const CAREER_NOT_FOUND = 'This career is not in our catalogue, or it has been taken out of it.'
+export const DIRECTION_NOT_FOUND =
+  'This direction is not in your list now. Your directions are written again when what you have told us changes.'
+export const BACK_TO_CAREERS = 'Back to Careers'
+export const CLOSE = 'Close'
+export const ENTRY_ROUTES_LABEL = 'How people usually enter'
+
+// "Why this might suit you" as a disclosure: written on the first tap and kept; its footnote says what is the model's and what is checked.
+export const WHY_FOOTNOTE = 'Written for you from what you told us. The skills and the route come from our checked data.'
+export const DIRECTION_WHY_FOOTNOTE = 'Written by the model from what you told us, not checked by us.'
+
+// The three actions: tiles on a phone (a short label under an icon), next-steps rows in the panel (a label and what opens).
+export const NEXT_STEPS = 'Next steps'
+export const COACH_MY_CV = 'Coach my CV'
+export const PRACTISE_LINE = 'Opens interview practice for this career'
+export const COACH_LINE = 'Your CV read against what this work asks for'
+export const ASK_LINE = 'A question about this career, drafted for you to edit'
+export const PRACTISE_DIRECTION_LINE = 'Opens interview practice for this direction'
+export const COACH_DIRECTION_LINE = 'Your CV read against what this direction asks for'
+export const ASK_DIRECTION_LINE = 'A question about this direction, drafted for you to edit'

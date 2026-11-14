@@ -39,10 +39,13 @@ export const RESTORE_WAIT_MS = 2000
  * Restores scroll as the history does. `enabled` is false for a screen that places the view itself (the assistant: a reopened
  * conversation opens at the start of its last answer, and the view follows the words, design-system.md §8.4), which this leaves alone.
  */
-export function useScrollRestoration(enabled) {
+export function useScrollRestoration(enabled, screen = null) {
   const location = useLocation()
   const type = useNavigationType()
   const key = useRef(location.key)
+  // the screen the last entry was (Decision 148): moving between entries of one screen (Careers' list and a career's detail over it)
+  // leaves the scroll where the student has it
+  const lastScreen = useRef(null)
   const on = useRef(enabled)
   on.current = enabled
 
@@ -90,7 +93,9 @@ export function useScrollRestoration(enabled) {
   // a new entry: its top, or, on Back, Forward and reload, the place it was left
   useLayoutEffect(() => {
     key.current = location.key
-    if (!enabled) {
+    const same = screen !== null && lastScreen.current === screen
+    lastScreen.current = screen
+    if (!enabled || same) {
       return undefined
     }
     load()
@@ -126,5 +131,5 @@ export function useScrollRestoration(enabled) {
     window.addEventListener('keydown', stop)
     place()
     return stop
-  }, [location.key, location.hash, type, enabled])
+  }, [location.key, location.hash, type, enabled, screen])
 }

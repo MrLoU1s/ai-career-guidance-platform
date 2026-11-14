@@ -496,6 +496,9 @@ export const recommend = () => request('/recommendations', { method: 'POST', rea
 // student's own memory, which the next list reads. 409 with the server's words when memory is off.
 export const markCareer = (careerId, mark) =>
   request(`/recommendations/${encodeURIComponent(careerId)}/mark`, { method: 'PUT', body: { mark } })
+// Decision 148: one active career as its detail view shows it (the record, the student's route notes and mark, and whether they can mark
+// it), for a career's own address opened directly and a direction's nearest careers. A read: nothing is ranked or stored. 404 when it is not active.
+export const readCareer = (careerId) => request(`/recommendations/careers/${encodeURIComponent(careerId)}`)
 // Decision 94 option 6: "Why this might suit you" and "What it would take" for one career, written by the model from what the student
 // confirmed, on a tap. Kept by the server for the data it was written from, so a second tap is quick.
 export const explainCareer = (careerId) =>
