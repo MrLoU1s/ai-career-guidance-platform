@@ -47,7 +47,14 @@ describe('the page header (redesign, phase 1)', () => {
         expect(page.back, page.path).toBeDefined()
       }
     }
-    expect(PAGES.filter(isRoot).map((page) => page.title)).toEqual(['Assistant', 'Careers', 'CV', 'My CVs', 'Interview', 'You'])
+    expect(PAGES.filter(isRoot).map((page) => page.title)).toEqual(['Assistant', 'Careers', 'Careers', 'Careers', 'CV', 'My CVs', 'Interview', 'You'])
+    // Decision 148: a career's detail and a direction's are the Careers screen at another address (a sheet or a panel that closes
+    // itself), so their bar is the root's, with no Back
+    expect(PAGES.filter(isRoot).filter((page) => page.title === 'Careers').map((page) => page.path)).toEqual([
+      '/careers',
+      '/careers/beyond/:position',
+      '/careers/:careerId',
+    ])
   })
 
   it('the mark is a sprout in the accent, the wordmark says TunzaCV with CV in the accent, and signed-out pages carry both', () => {
