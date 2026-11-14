@@ -159,8 +159,10 @@ describe('a direction handed over from Careers (Decision 148\'s tiles become a t
     })
     await waitFor(() => expect(screen.getByLabelText(/Career/)).toHaveTextContent('Data ethics specialist'))
     await user.click(screen.getByRole('button', { name: /Start practice/ }))
-    // the transcript says, once at the top, that the career's data is the model's
-    expect(await screen.findByText(MODEL_WRITTEN)).toBeInTheDocument()
+    // the transcript says, once at the top, that the career's data is the model's (waited for once the form has gone)
+    await waitFor(() => expect(api.calls).toContain('GET /api/interviews/9'), { timeout: 5000 })
+    await waitFor(() => expect(screen.queryByLabelText(/Career/)).not.toBeInTheDocument(), { timeout: 5000 })
+    await waitFor(() => expect(screen.getByText(MODEL_WRITTEN)).toBeInTheDocument(), { timeout: 5000 })
     expect(api.calls).toContain('POST /api/interviews')
   })
 })

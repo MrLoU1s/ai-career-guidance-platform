@@ -31,6 +31,10 @@ ALTER TABLE coaching_runs ADD COLUMN target_title VARCHAR(80);
 UPDATE coaching_runs SET target_kind = CASE WHEN career_id IS NULL THEN 'job' ELSE 'career' END;
 ALTER TABLE coaching_runs ALTER COLUMN target_kind SET NOT NULL;
 ALTER TABLE coaching_runs ALTER COLUMN target_kind SET DEFAULT 'career';
+-- V20's check asked for a career or a job description; a run may now be for a direction alone (its title is kept with it)
+ALTER TABLE coaching_runs DROP CONSTRAINT ck_coaching_runs_target;
+ALTER TABLE coaching_runs ADD CONSTRAINT ck_coaching_runs_target
+    CHECK (career_id IS NOT NULL OR job_text IS NOT NULL OR (target_kind = 'direction' AND target_title IS NOT NULL));
 
 -- A practice session is for a catalogue career or a direction profile; a direction's session has no career id.
 ALTER TABLE interview_sessions ALTER COLUMN career_id DROP NOT NULL;

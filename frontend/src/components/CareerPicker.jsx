@@ -449,7 +449,7 @@ function Row({ chosen = false, disabled = false, onClick, children }) {
       onClick={onClick}
       className={
         'flex min-h-11 w-full items-center justify-between gap-2 rounded-control px-2 text-left wrap-anywhere transition-colors ' +
-        'duration-(--duration-fast) ease-standard active:bg-fill active:duration-0 disabled:opacity-60 ' +
+        'duration-(--duration-fast) ease-standard active:bg-fill active:duration-0 disabled:opacity-40 ' +
         (chosen ? 'font-semibold text-action' : 'text-text')
       }
     >

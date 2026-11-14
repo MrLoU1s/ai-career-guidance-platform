@@ -365,8 +365,8 @@ class DirectionTargetsIntegrationTest {
     @Test
     void aCvVersionAimedAtADirectionFeedsTheProfileStatementsSuggestion() throws Exception {
         long id = profileId(amara, "Data ethics specialist");
-        long entry = jdbc.queryForObject("INSERT INTO record_entries (user_id, kind, title, lines, source, created_at, updated_at) "
-                + "VALUES (?, 'project', 'Survey tool', '[\"Built a survey tool for the class\"]'::jsonb, 'form', now(), now()) "
+        long entry = jdbc.queryForObject("INSERT INTO record_entries (user_id, kind, title, lines, source, status, created_at, "
+                + "updated_at) VALUES (?, 'project', 'Survey tool', '[\"Built a survey tool for the class\"]'::jsonb, 'form', 'built', now(), now()) "
                 + "RETURNING record_entry_id", Long.class, amaraId);
         String made = mvc.perform(post("/api/cv-versions").header(HttpHeaders.AUTHORIZATION, "Bearer " + amara)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"CV for data ethics\", \"target\": \"direction:" + id
