@@ -195,6 +195,8 @@ describe('an empty place ends in the button its words name (T-15)', () => {
     open('/cv/mine', {
       'GET /api/cv-versions': reply(200, []),
       'GET /api/job-descriptions': reply(200, []),
+      // the new CV's career picker (Decision 149) reads the careers when the sheet opens
+      'GET /api/careers': reply(200, []),
     })
     await user.click(await screen.findByRole('button', { name: 'Name your first CV' }))
     expect(document.getElementById('version-name')).toHaveFocus()

@@ -174,6 +174,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(ex.getStatus(), ex.getMessage());
     }
 
+    /** A direction profile not given (Decision 149): its status and the one sentence the picker shows. */
+    @ExceptionHandler(com.careerguidance.backend.targets.TargetRefused.class)
+    ProblemDetail handleTargetRefused(com.careerguidance.backend.targets.TargetRefused ex) {
+        return ProblemDetail.forStatusAndDetail(ex.getStatus(), ex.getMessage());
+    }
+
     /** UC-03: no such conversation for this student; another student's looks exactly the same (NFR-05). */
     /** E3's refusals (sprint-8b-specification.md): each says why, and nothing was generated or stored. */
     @ExceptionHandler(VersionRefusedException.class)

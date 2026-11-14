@@ -6,6 +6,7 @@ import { Select } from '../components/controls.jsx'
 import { SegmentedControl } from '../components/SegmentedControl.jsx'
 import { CHOOSE_A_CV, NO_CVS_YET, USE_MINE, USE_UPLOAD, WHICH_CV } from '../recordText.js'
 import { CareerPicker } from '../components/CareerPicker.jsx'
+import { useDirectionTarget } from '../components/directionTarget.js'
 import { FileUpload } from '../components/FileUpload.jsx'
 import { HowThisWorks } from '../components/HowThisWorks.jsx'
 import { JobDescriptionPicker } from '../components/JobDescriptionPicker.jsx'
@@ -49,6 +50,7 @@ import { pollAfter } from '../attention.js'
 import { useBackground } from '../components/BackgroundWork.jsx'
 import { describe } from '../errors.js'
 import { CV, CV_SECTIONS } from '../routes.js'
+import { MODEL_WRITTEN, WRITING_PROFILE, isDirection } from '../targetText.js'
 
 const groupClass = 'flex flex-col gap-3 rounded-card bg-grouped p-4'
 
@@ -68,7 +70,15 @@ export function CvCoaching() {
   // "Coach my CV for this career" on a recommendation arrives with the career in router state, not in the address; it is only a
   // request to choose it, checked against the active careers once they are loaded.
   const [requestedCareer] = useState(() => location.state?.careerId ?? null)
+  // a direction's "Coach my CV" (Decision 148) arrives as its title; its profile makes it a target (Decision 149)
+  const [requestedDirection] = useState(() => location.state?.direction ?? null)
+  // the target chosen: a catalogue career's id, or `direction:<id>` with its title beside it
   const [careerId, setCareerId] = useState('')
+  const [targetTitle, setTargetTitle] = useState(null)
+  const handedOver = useDirectionTarget(requestedDirection, (target, title) => {
+    setCareerId(target)
+    setTargetTitle(title)
+  })
   const [careers, setCareers] = useState({ state: 'loading', items: [], error: null })
   const [jobId, setJobId] = useState('')
   const [past, setPast] = useState({ state: 'loading', items: [], error: null })
@@ -84,7 +94,7 @@ export function CvCoaching() {
   ])
 
   useEffect(() => {
-    if (location.state?.careerId !== undefined) {
+    if (location.state?.careerId !== undefined || location.state?.direction !== undefined) {
       navigate(location.pathname, { replace: true, state: null })
     }
   }, [location.state, location.pathname, navigate])
@@ -303,13 +313,25 @@ export function CvCoaching() {
             labelId="cv-career-label"
             careers={careers.items}
             value={careerId}
-            onChange={setCareerId}
+            onChange={(next, about) => {
+              setCareerId(next)
+              setTargetTitle(about?.title ?? null)
+            }}
+            directions
+            chosenTitle={targetTitle}
             placeholder={NO_TARGET_CAREER}
             noneLabel={NO_TARGET_CAREER}
-            disabled={starting || careers.state === 'loading'}
+            disabled={starting || careers.state === 'loading' || handedOver?.state === 'writing'}
             {...toStart.field('cv-career', 'cv-career-help')}
           />
           <MissingNote need={toStart} field="cv-career" />
+          {handedOver?.state === 'writing' && (
+            <p role="status" className="text-subhead text-text-secondary">
+              {WRITING_PROFILE(handedOver.title)}
+            </p>
+          )}
+          {handedOver?.state === 'failed' && <ErrorMessage>{handedOver.error}</ErrorMessage>}
+          {isDirection(careerId) && <p className="text-subhead text-text-secondary">{MODEL_WRITTEN}</p>}
           {careers.state === 'loading' && (
             <Loading what={LOADING_CAREERS}>
               <Skeleton className="h-4 w-1/3" />

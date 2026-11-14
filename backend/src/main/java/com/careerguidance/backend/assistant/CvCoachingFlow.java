@@ -85,8 +85,8 @@ public class CvCoachingFlow implements Flow {
 
     @SuppressWarnings("unchecked")
     Found find(long userId, long runId) {
-        List<Map<String, Object>> rows = jdbc.queryForList("SELECT r.coaching_run_id, r.career_id, c.title, r.job_title, r.cv_text, "
-                + "CAST(r.parts AS text) AS parts FROM coaching_runs r LEFT JOIN career_records c ON c.career_id = r.career_id "
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT r.coaching_run_id, r.career_id, "
+                + "COALESCE(c.title, r.target_title) AS title, r.job_title, r.cv_text, CAST(r.parts AS text) AS parts FROM coaching_runs r LEFT JOIN career_records c ON c.career_id = r.career_id "
                 + "WHERE r.coaching_run_id = ? AND r.user_id = ?", runId, userId);
         if (rows.isEmpty()) {
             return null;

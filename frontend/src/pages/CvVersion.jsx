@@ -37,6 +37,7 @@ import { useBackground } from '../components/BackgroundWork.jsx'
 import { describe } from '../errors.js'
 import { AUTOSAVE_MS, clearDraft, readDraft, sameValue, useDraft, writeDraft } from '../drafts.js'
 import * as T from '../recordText.js'
+import { MODEL_WRITTEN } from '../targetText.js'
 
 const panelClass = 'flex max-w-content flex-col gap-4 rounded-card bg-grouped p-6'
 
@@ -552,6 +553,15 @@ export function CvVersion() {
                 <label htmlFor="version-job">{T.VERSION_JOB}</label>
                 <JobDescriptionPicker id="version-job" label={T.VERSION_JOB} value={jobId} onChange={setJobId} draftKey="cv" />
               </div>
+              {/* Decision 149: the career or direction it was made for, which its rewordings speak to; a direction says the model wrote it */}
+              {savedVersion?.version?.targetTitle && (
+                <div className="flex flex-col gap-1">
+                  <p className="font-semibold wrap-anywhere">{T.aimedAt(savedVersion.version.targetTitle)}</p>
+                  <p className="text-subhead text-text-secondary">
+                    {savedVersion.version.targetKind === 'direction' ? MODEL_WRITTEN : T.VERSION_CAREER_HELP}
+                  </p>
+                </div>
+              )}
             </section>
 
             <section aria-labelledby="builder-sections" className="flex flex-col gap-3">

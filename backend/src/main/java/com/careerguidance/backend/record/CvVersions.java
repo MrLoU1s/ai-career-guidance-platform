@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -18,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.careerguidance.backend.account.FieldRejectedException;
 import com.careerguidance.backend.record.RecordEntries.Entry;
 import com.careerguidance.backend.record.RecordEntries.NotFound;
+import com.careerguidance.backend.targets.Target;
+import com.careerguidance.backend.targets.Targets;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -34,13 +37,36 @@ public class CvVersions {
     public static final int MAX_NAME = 80;
     public static final int MAX_PROFILE = 600;
 
-    /** A version as the student sees it. */
+    /**
+     * A version as the student sees it.
+     *
+     * @param target the career or direction it is aimed at beside its job description (Decision 149): {@code career:C001} or
+     *        {@code direction:12}; null when none
+     * @param targetKind {@code career} or {@code direction}: a direction's data was written by the model, and the builder says so
+     * @param targetTitle the target's title; null when none, or when a direction's profile was cleared
+     */
     public record Version(long id, String name, Long jobDescriptionId, String jobTitle, String profile, List<Long> entries,
-            Map<String, List<String>> wording, Instant createdAt, Instant updatedAt) {
+            Map<String, List<String>> wording, Instant createdAt, Instant updatedAt, String target, String targetKind,
+            String targetTitle) {
+
+        public Version(long id, String name, Long jobDescriptionId, String jobTitle, String profile, List<Long> entries,
+                Map<String, List<String>> wording, Instant createdAt, Instant updatedAt) {
+            this(id, name, jobDescriptionId, jobTitle, profile, entries, wording, createdAt, updatedAt, null, null, null);
+        }
     }
 
-    /** What the student sets on a version. */
-    public record Spec(String name, Long jobDescriptionId, String profile, List<Long> entries, Map<String, List<String>> wording) {
+    /**
+     * What the student sets on a version.
+     *
+     * @param target a career or a direction to aim the version at ({@code career:C001}, a bare career id, or {@code direction:12});
+     *        null keeps what the version has, an empty value clears it (so a caller written before targets changes nothing)
+     */
+    public record Spec(String name, Long jobDescriptionId, String profile, List<Long> entries, Map<String, List<String>> wording,
+            String target) {
+
+        public Spec(String name, Long jobDescriptionId, String profile, List<Long> entries, Map<String, List<String>> wording) {
+            this(name, jobDescriptionId, profile, entries, wording, null);
+        }
     }
 
     /** A version with its entries resolved, in order, each with this version's lines: what the layout reads. */
@@ -56,6 +82,8 @@ public class CvVersions {
     private final JsonMapper json;
     private final RecordEntries record;
     private final Clock clock;
+    /** Resolves and names targets (Decision 149); set by the wiring; null leaves a version with no target. */
+    private Targets targets;
 
     public CvVersions(JdbcTemplate jdbc, JsonMapper json, RecordEntries record, Clock clock) {
         this.jdbc = jdbc;
@@ -64,8 +92,13 @@ public class CvVersions {
         this.clock = clock;
     }
 
+    public void setTargets(Targets targets) {
+        this.targets = targets;
+    }
+
     private static final String SELECT = "SELECT v.cv_version_id, v.name, v.job_description_id, j.title AS job_title, v.profile_text, "
-            + "CAST(v.entries AS text) AS entries, CAST(v.wording AS text) AS wording, v.created_at, v.updated_at FROM cv_versions v "
+            + "CAST(v.entries AS text) AS entries, CAST(v.wording AS text) AS wording, v.created_at, v.updated_at, v.target "
+            + "FROM cv_versions v "
             + "LEFT JOIN job_descriptions j ON j.job_description_id = v.job_description_id ";
 
     public List<Version> list(long userId) {
@@ -87,20 +120,23 @@ public class CvVersions {
         Spec clean = validate(userId, spec);
         Timestamp now = Timestamp.from(clock.instant());
         Long id = jdbc.queryForObject("INSERT INTO cv_versions (user_id, name, job_description_id, profile_text, entries, wording, "
-                + "created_at, updated_at) VALUES (?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, ?) RETURNING cv_version_id",
-                Long.class, userId, clean.name(), clean.jobDescriptionId(), clean.profile(), json.writeValueAsString(clean.entries()),
-                json.writeValueAsString(clean.wording()), now, now);
+                + "created_at, updated_at, target) VALUES (?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, ?, ?) "
+                + "RETURNING cv_version_id", Long.class, userId, clean.name(), clean.jobDescriptionId(), clean.profile(),
+                json.writeValueAsString(clean.entries()), json.writeValueAsString(clean.wording()), now, now,
+                clean.target() == null || clean.target().isEmpty() ? null : clean.target());
         return get(userId, id);
     }
 
     @Transactional
     public Version update(long userId, long versionId, Spec spec) {
-        get(userId, versionId);
+        Version was = get(userId, versionId);
         Spec clean = validate(userId, spec);
+        // null keeps the version's target; an empty value clears it
+        String target = clean.target() == null ? was.target() : clean.target().isEmpty() ? null : clean.target();
         jdbc.update("UPDATE cv_versions SET name = ?, job_description_id = ?, profile_text = ?, entries = CAST(? AS jsonb), "
-                + "wording = CAST(? AS jsonb), updated_at = ? WHERE cv_version_id = ? AND user_id = ?", clean.name(),
+                + "wording = CAST(? AS jsonb), updated_at = ?, target = ? WHERE cv_version_id = ? AND user_id = ?", clean.name(),
                 clean.jobDescriptionId(), clean.profile(), json.writeValueAsString(clean.entries()),
-                json.writeValueAsString(clean.wording()), Timestamp.from(clock.instant()), versionId, userId);
+                json.writeValueAsString(clean.wording()), Timestamp.from(clock.instant()), target, versionId, userId);
         return get(userId, versionId);
     }
 
@@ -224,14 +260,60 @@ public class CvVersions {
                 wording.put(String.valueOf(id), List.copyOf(lines));
             }
         }
-        return new Spec(name, job, profile, List.copyOf(entries), wording);
+        return new Spec(name, job, profile, List.copyOf(entries), wording, target(spec.target()));
+    }
+
+    static final String TARGET_REFUSED = "That career cannot be chosen. Choose one from the list.";
+
+    /**
+     * A version's target, checked (Decision 149): null stays null (keep), blank becomes empty (clear), a catalogue career must be
+     * active and a direction's profile must exist; a job description is chosen in its own field. Returned prefixed.
+     */
+    private String target(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        if (raw.isBlank()) {
+            return "";
+        }
+        Target target;
+        try {
+            target = Target.parse(raw);
+        } catch (Target.Invalid e) {
+            throw new FieldRejectedException("target", TARGET_REFUSED);
+        }
+        if (target.kind() == Target.Kind.JOB || targets == null || targets.resolve(target).isEmpty()) {
+            throw new FieldRejectedException("target", TARGET_REFUSED);
+        }
+        return target.value();
+    }
+
+    /** The version's target resolved for a prompt (the profile statement's suggestion, a line's rewrite); empty when it has none. */
+    public Optional<Targets.Resolved> target(Version version) {
+        if (version.target() == null || targets == null) {
+            return Optional.empty();
+        }
+        try {
+            return targets.resolve(Target.parse(version.target()));
+        } catch (Target.Invalid e) {
+            return Optional.empty();
+        }
     }
 
     private Version version(ResultSet rs, int row) throws SQLException {
         long job = rs.getLong("job_description_id");
         Long jobId = rs.wasNull() ? null : job;
+        String target = rs.getString("target");
+        Target parsed = null;
+        try {
+            parsed = Target.parse(target);
+        } catch (Target.Invalid e) {
+            target = null;
+        }
+        String title = parsed == null || targets == null ? null : targets.title(parsed).orElse(null);
         return new Version(rs.getLong("cv_version_id"), rs.getString("name"), jobId, rs.getString("job_title"),
                 rs.getString("profile_text"), json.readValue(rs.getString("entries"), IDS), json.readValue(rs.getString("wording"), WORDING),
-                rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant());
+                rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant(), target,
+                parsed == null ? null : parsed.kind().word(), title);
     }
 }

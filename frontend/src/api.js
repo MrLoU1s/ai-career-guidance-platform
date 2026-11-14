@@ -507,6 +507,14 @@ export const explainCareer = (careerId) =>
 // server for the data they were written from. 409 when nothing is known about the student yet.
 export const recommendDirections = () =>
   request('/recommendations/directions', { method: 'POST', timeoutMs: ANSWER_TIMEOUT_MS })
+// Decision 149: the directions kept for the caller, for the career picker's "Your directions": a read, nothing written, no model called;
+// an empty list when none were written yet.
+export const readDirections = () => request('/recommendations/directions')
+// Decision 149: the profile of a career outside the catalogue, by its title (one of "Your directions", or "Something else" typed by the
+// student): read from the shared cache, or written once by the model. {id, target: 'direction:12', title, ..., notice}. 422 with the one
+// sentence to show when the title is not a career, is in the catalogue, or no profile could be written.
+export const directionProfile = (title) =>
+  request('/directions/profiles', { method: 'POST', body: { title }, timeoutMs: ANSWER_TIMEOUT_MS })
 // The careers closest to the note the student kept about what they enjoy (Decision 73): the same view, or 409 if they kept none.
 export const recommendCloseToNote = () =>
   request('/recommendations/aspiration', { method: 'POST', read: true, timeoutMs: RECOMMEND_TIMEOUT_MS })

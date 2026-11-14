@@ -10,6 +10,8 @@ import {
   startInterview,
 } from '../api.js'
 import { CareerPicker } from '../components/CareerPicker.jsx'
+import { useDirectionTarget } from '../components/directionTarget.js'
+import { MODEL_WRITTEN, WRITING_PROFILE, isDirection } from '../targetText.js'
 import { HowThisWorks } from '../components/HowThisWorks.jsx'
 import { JobDescriptionPicker } from '../components/JobDescriptionPicker.jsx'
 import { Checkbox, choiceRowClass } from '../components/controls.jsx'
@@ -68,7 +70,14 @@ export function Interview() {
   const navigate = useNavigate()
   const { watch } = useBackground()
   const [requestedCareer] = useState(() => location.state?.careerId ?? null)
+  // a direction's "Practise an interview" (Decision 148) arrives as its title; its profile makes it a target (Decision 149)
+  const [requestedDirection] = useState(() => location.state?.direction ?? null)
   const [careerId, setCareerId] = useState('')
+  const [targetTitle, setTargetTitle] = useState(null)
+  const handedOver = useDirectionTarget(requestedDirection, (target, title) => {
+    setCareerId(target)
+    setTargetTitle(title)
+  })
   const [jobId, setJobId] = useState('')
   const [exampleKind, setExampleKind] = useState('')
   // FR-13 rule 16: offered only when the record holds a project
@@ -92,7 +101,7 @@ export function Interview() {
   const toStart = useMissing([{ field: 'career', missing: careerId === '', say: NEEDS_CAREER }])
 
   useEffect(() => {
-    if (location.state?.careerId !== undefined) {
+    if (location.state?.careerId !== undefined || location.state?.direction !== undefined) {
       navigate(location.pathname, { replace: true, state: null })
     }
   }, [location.state, location.pathname, navigate])
@@ -269,12 +278,24 @@ export function Interview() {
               labelId="career-label"
               careers={careers.items}
               value={careerId}
-              onChange={setCareerId}
+              onChange={(next, about) => {
+                setCareerId(next)
+                setTargetTitle(about?.title ?? null)
+              }}
+              directions
+              chosenTitle={targetTitle}
               placeholder={CHOOSE_CAREER}
-              disabled={starting || careers.state !== 'ready'}
+              disabled={starting || careers.state !== 'ready' || handedOver?.state === 'writing'}
               {...toStart.field('career')}
             />
             <MissingNote need={toStart} field="career" />
+            {handedOver?.state === 'writing' && (
+              <p role="status" className="text-subhead text-text-secondary">
+                {WRITING_PROFILE(handedOver.title)}
+              </p>
+            )}
+            {handedOver?.state === 'failed' && <ErrorMessage>{handedOver.error}</ErrorMessage>}
+            {isDirection(careerId) && <p className="text-subhead text-text-secondary">{MODEL_WRITTEN}</p>}
           </div>
 
           <div className="flex flex-col gap-2">

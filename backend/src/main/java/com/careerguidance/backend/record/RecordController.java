@@ -27,6 +27,8 @@ import com.careerguidance.backend.account.FieldRejectedException;
 import com.careerguidance.backend.cvcoaching.CoachingController;
 import com.careerguidance.backend.cvcoaching.CoachingProperties;
 import com.careerguidance.backend.cvcoaching.CoachingRuns;
+import com.careerguidance.backend.targets.Target;
+import com.careerguidance.backend.targets.Targets;
 import com.careerguidance.backend.record.RecordEntries.Entry;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -56,9 +58,11 @@ public class RecordController {
     private final CoachingRuns runs;
     private final CvBuilder builder;
     private final long maxBytes;
+    private final Targets targets;
 
     public RecordController(RecordEntries record, CvVersions versions, RecordSources sources, CvSplitter splitter,
-            CvLineRewriter rewriter, CoachingRuns runs, CoachingProperties limits, CvBuilder builder) {
+            CvLineRewriter rewriter, CoachingRuns runs, CoachingProperties limits, CvBuilder builder, Targets targets) {
+        this.targets = targets;
         this.builder = builder;
         this.record = record;
         this.versions = versions;
@@ -67,6 +71,12 @@ public class RecordController {
         this.rewriter = rewriter;
         this.runs = runs;
         this.maxBytes = limits.maxBytes().toBytes();
+    }
+
+    /** A career's or direction's data as one text the local encoder can fit the record's entries to, in place of an advert. */
+    static String targetText(Targets.Resolved target) {
+        return target.title() + ". " + String.join(". ", target.skills()) + ". " + String.join(". ", target.knowledge()) + ". "
+                + String.join(". ", target.tools()) + ". " + String.join(". ", target.activities());
     }
 
     // ---- the record --------------------------------------------------------------------------------------------------------
@@ -146,7 +156,7 @@ public class RecordController {
      *        {@code copyOf} holds, with its wording and profile statement; {@code empty}: nothing; absent: the entries sent
      */
     public record NewCv(String name, Long jobDescriptionId, String profile, List<Long> entries, Map<String, List<String>> wording,
-            String start, Long copyOf) {
+            String start, Long copyOf, String target) {
     }
 
     /** The new CV, and for {@code fit} whether the encoder chose its entries (false: it holds every entry, and the screen says so). */
@@ -164,21 +174,29 @@ public class RecordController {
             case "fit" -> {
                 // validated first, so another student's job description is refused before its text is read
                 CvVersions.Spec asked = versions.validate(userId, new CvVersions.Spec(body.name(), body.jobDescriptionId(),
-                        body.profile(), List.of(), Map.of()));
+                        body.profile(), List.of(), Map.of(), body.target()));
                 String advert = asked.jobDescriptionId() == null ? null : versions.jobText(userId, asked.jobDescriptionId());
+                if (advert == null && targets != null && asked.target() != null && !asked.target().isEmpty()) {
+                    // Decision 149: with no job description, the entries that fit the career or direction it is aimed at
+                    advert = targets.resolve(Target.parse(asked.target())).map(RecordController::targetText).orElse(null);
+                }
                 CvBuilder.Fit fit = builder.fit(userId, advert);
                 chosen = fit.chosen();
-                spec = new CvVersions.Spec(asked.name(), asked.jobDescriptionId(), asked.profile(), fit.entries(), Map.of());
+                spec = new CvVersions.Spec(asked.name(), asked.jobDescriptionId(), asked.profile(), fit.entries(), Map.of(),
+                        asked.target());
             }
             case "copy" -> {
                 if (body.copyOf() == null) {
                     throw new FieldRejectedException("copyOf", "Choose the CV to copy.");
                 }
                 CvVersions.Version from = versions.get(userId, body.copyOf());
-                spec = new CvVersions.Spec(body.name(), body.jobDescriptionId(), from.profile(), from.entries(), from.wording());
+                spec = new CvVersions.Spec(body.name(), body.jobDescriptionId(), from.profile(), from.entries(), from.wording(),
+                        body.target() != null ? body.target() : from.target());
             }
-            case "empty" -> spec = new CvVersions.Spec(body.name(), body.jobDescriptionId(), body.profile(), List.of(), Map.of());
-            case "" -> spec = new CvVersions.Spec(body.name(), body.jobDescriptionId(), body.profile(), body.entries(), body.wording());
+            case "empty" -> spec = new CvVersions.Spec(body.name(), body.jobDescriptionId(), body.profile(), List.of(), Map.of(),
+                    body.target());
+            case "" -> spec = new CvVersions.Spec(body.name(), body.jobDescriptionId(), body.profile(), body.entries(), body.wording(),
+                    body.target());
             default -> throw new FieldRejectedException("start", "Choose fit, copy or empty.");
         }
         CvVersions.Version made = versions.create(userId, spec);
@@ -192,6 +210,9 @@ public class RecordController {
         out.put("wording", made.wording());
         out.put("createdAt", made.createdAt());
         out.put("updatedAt", made.updatedAt());
+        out.put("target", made.target());
+        out.put("targetKind", made.targetKind());
+        out.put("targetTitle", made.targetTitle());
         if (chosen != null) {
             out.put("fitted", chosen);
         }
@@ -246,12 +267,14 @@ public class RecordController {
         long userId = ownerOf(token);
         CvVersions.Document document = versions.document(userId, versionId);
         String jobText = versions.jobText(userId, document.version());
+        // Decision 149: the career or direction the version is aimed at, as its own block, a direction saying the model wrote it
+        String target = versions.target(document.version()).map(Targets.Resolved::promptBlock).orElse(null);
         if (body == null || body.entryId() == null) {
             String profile = document.version().profile();
             if (profile == null) {
                 throw new FieldRejectedException("profile", "Write a profile statement first.");
             }
-            return rewriter.rewrite(userId, profile, null, jobText);
+            return rewriter.rewrite(userId, profile, null, jobText, target);
         }
         Entry entry = document.entries().stream().filter(e -> e.id() == body.entryId()).findFirst()
                 .orElseThrow(RecordEntries.NotFound::new);
@@ -260,7 +283,7 @@ public class RecordController {
             throw new FieldRejectedException("line", "Choose one of the entry's lines.");
         }
         String context = entry.kind() + ": " + entry.title() + (entry.organisation() == null ? "" : ", " + entry.organisation());
-        return rewriter.rewrite(userId, entry.lines().get(index), context, jobText);
+        return rewriter.rewrite(userId, entry.lines().get(index), context, jobText, target);
     }
 
     /**
@@ -278,8 +301,12 @@ public class RecordController {
             throw new FieldRejectedException("jobDescriptionId", "That job description was not found.");
         }
         Long job = jobDescriptionId != null ? jobDescriptionId : document.version().jobDescriptionId();
+        // the target named here, or else the career or direction the CV is aimed at while it still resolves (Decision 149): a CV whose
+        // direction's profile was cleared, or whose career was retired, is coached against its job description alone
+        String target = careerId != null && !careerId.isBlank() ? careerId
+                : versions.target(document.version()).isPresent() ? document.version().target() : null;
         byte[] file = CvPdf.render(CvLayout.blocks(document, null));
-        return Map.of("coachingRunId", runs.startFromVersion(userId, file, careerId, job, versionId));
+        return Map.of("coachingRunId", runs.startFromVersion(userId, file, target, job, versionId));
     }
 
     /**

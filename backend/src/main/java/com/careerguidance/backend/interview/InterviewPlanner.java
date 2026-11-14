@@ -58,9 +58,17 @@ public class InterviewPlanner {
             + "political party)\\b");
     private static final Pattern FIRST_PERSON = Pattern.compile("^(i|i'm|i've|my|we|our)\\b", Pattern.CASE_INSENSITIVE);
 
-    /** The career a session is for, as the dataset holds it. */
+    /**
+     * The career a session is for: a catalogue career as the dataset holds it, or a direction profile the model wrote (Decision 149),
+     * whose {@code careerId} is null, whose code is a representative nearest career's, and which says so wherever it is shown or sent.
+     */
     public record Career(String careerId, String title, String kescoCode, String description, List<String> skills,
-            List<String> knowledge, List<String> tools, List<String> activities) {
+            List<String> knowledge, List<String> tools, List<String> activities, boolean modelWritten) {
+
+        public Career(String careerId, String title, String kescoCode, String description, List<String> skills,
+                List<String> knowledge, List<String> tools, List<String> activities) {
+            this(careerId, title, kescoCode, description, skills, knowledge, tools, activities, false);
+        }
     }
 
     private final CoachingModel model;
@@ -337,7 +345,8 @@ public class InterviewPlanner {
 
         // the knowledge base: the career's own profile and the interview documents, the passages nearest each question
         List<Map<String, Object>> sources = new ArrayList<>();
-        sources.add(source("C", "career", career.title() + ": the platform's careers data (KeSCO and O*NET)", null, null));
+        sources.add(source("C", "career", career.modelWritten() ? career.title() + ": " + DIRECTION_SOURCE
+                : career.title() + ": the platform's careers data (KeSCO and O*NET)", null, null));
         if (jobText != null) {
             sources.add(source("J", "job", jobTitle == null ? "The job description" : jobTitle, null, null));
         }
@@ -354,7 +363,7 @@ public class InterviewPlanner {
         Map<String, String> passageIds = new LinkedHashMap<>();
         Map<String, List<String>> nearest = new LinkedHashMap<>();
         StringBuilder passages = new StringBuilder("[passages]\n");
-        String profile = "profile-" + career.careerId().toLowerCase(Locale.ROOT);
+        String profile = career.careerId() == null ? null : "profile-" + career.careerId().toLowerCase(Locale.ROOT);
         for (int i = 0; i < questions.size(); i++) {
             List<RetrievedPassage> found = retrieval.passagesOfDocuments(limits.guidanceDocuments(), profile, vectors.get(i)).stream()
                     .sorted(Comparator.comparingDouble(RetrievedPassage::similarity).reversed())
@@ -542,8 +551,13 @@ public class InterviewPlanner {
     // ---- shared --------------------------------------------------------------------------------------------------------------
 
     /** The career as the model reads it: its own data, in its own block. */
+    /** The source line of a direction's own data (Decision 149): the student reads plainly that the model wrote it. */
+    static final String DIRECTION_SOURCE = "a direction written by the model, not checked by us";
+
     static String careerBlock(Career career) {
-        return "[career]\nTitle: " + career.title() + "\nDescription: " + career.description() + "\nSkills: "
+        return "[career]\nTitle: " + career.title() + (career.modelWritten()
+                ? "\n(Outside the platform's catalogue: this profile was written by a language model, not checked.)" : "")
+                + "\nDescription: " + career.description() + "\nSkills: "
                 + String.join("; ", career.skills()) + "\nKnowledge areas: " + String.join("; ", career.knowledge())
                 + "\nWork activities: " + String.join("; ", career.activities()) + "\nTools and technology: "
                 + String.join("; ", career.tools()) + "\n[/career]";

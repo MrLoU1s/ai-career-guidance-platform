@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { BookOpen, ChevronRight, FileText, Plus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 
-import { createCvVersion, listCvVersions } from '../api.js'
+import { createCvVersion, listCareers, listCvVersions } from '../api.js'
+import { CareerPicker } from '../components/CareerPicker.jsx'
 import { JobDescriptionPicker } from '../components/JobDescriptionPicker.jsx'
 import { Button, Radio, Select, choiceRowClass } from '../components/controls.jsx'
 import { SectionSwitch } from '../components/SectionSwitch.jsx'
@@ -13,11 +14,13 @@ import { describe } from '../errors.js'
 import { jobLabel } from '../jobLabel.js'
 import * as T from '../recordText.js'
 import { CV_SECTIONS, MY_CVS, RECORD } from '../routes.js'
+import { MODEL_WRITTEN, isDirection } from '../targetText.js'
 
 const edited = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
-/** What a CV is for: the job description it was made for, or nothing in particular. */
-const forWhat = (version) => (version.jobTitle ? jobLabel(version.jobTitle) : T.CV_FOR_NOTHING)
+/** What a CV is for: the job description it was made for, else the career it is aimed at (Decision 149), or nothing in particular. */
+const forWhat = (version) =>
+  version.jobTitle ? jobLabel(version.jobTitle) : version.targetTitle ? T.aimedAt(version.targetTitle) : T.CV_FOR_NOTHING
 
 /**
  * My CVs (FR-13; Sprint 8E.5): the CVs the student made from their record, drawn as documents: a page, the CV's name, what it is for and
@@ -134,6 +137,20 @@ export function MyCvs() {
 function NewCv({ versions, onClose, onMade }) {
   const [name, setName] = useState('')
   const [job, setJob] = useState('')
+  // Decision 149: a career or a direction it is aimed at, from the one picker; the careers are read when the sheet opens
+  const [careers, setCareers] = useState([])
+  const [target, setTarget] = useState('')
+  const [targetTitle, setTargetTitle] = useState(null)
+  useEffect(() => {
+    let live = true
+    listCareers()
+      .then((items) => live && setCareers(Array.isArray(items) ? items : []))
+      .catch(() => live && setCareers([]))
+    return () => {
+      live = false
+    }
+  }, [])
+  const fits = Boolean(job || target)
   const [start, setStart] = useState('fit')
   const [copyOf, setCopyOf] = useState('')
   const [failure, setFailure] = useState(null)
@@ -151,10 +168,11 @@ function NewCv({ versions, onClose, onMade }) {
       const made = await createCvVersion({
         name,
         jobDescriptionId: job ? Number(job) : null,
+        target: target || null,
         start,
         copyOf: start === 'copy' ? Number(copyOf) : null,
       })
-      onMade(made, start === 'fit' && job && made.fitted === false ? T.NOT_FITTED : null)
+      onMade(made, start === 'fit' && fits && made.fitted === false ? T.NOT_FITTED : null)
     } catch (error) {
       setFailure(describe(error) ?? Object.values(error?.fieldErrors ?? {})[0] ?? null)
       setSaving(false)
@@ -173,13 +191,38 @@ function NewCv({ versions, onClose, onMade }) {
           <label htmlFor="version-job">{T.VERSION_JOB}</label>
           <JobDescriptionPicker id="version-job" label={T.VERSION_JOB} value={job} onChange={setJob} draftKey="cv" />
         </div>
+        <div className="flex flex-col gap-1">
+          <label id="version-career-label" htmlFor="version-career">
+            {T.VERSION_CAREER}
+          </label>
+          <CareerPicker
+            id="version-career"
+            labelId="version-career-label"
+            careers={careers}
+            value={target}
+            onChange={(next, about) => {
+              setTarget(next)
+              setTargetTitle(about?.title ?? null)
+            }}
+            directions
+            chosenTitle={targetTitle}
+            placeholder={T.VERSION_NO_CAREER}
+            noneLabel={T.VERSION_NO_CAREER}
+            aria-describedby="version-career-help"
+          />
+          <span id="version-career-help" className="text-subhead text-text-secondary">
+            {isDirection(target) ? MODEL_WRITTEN : T.VERSION_CAREER_HELP}
+          </span>
+        </div>
         <fieldset className="flex flex-col gap-1">
           <legend>{T.START_WITH}</legend>
           <label className={choiceRowClass}>
             <Radio name="start" checked={start === 'fit'} onChange={() => setStart('fit')} />
             <span className="flex min-w-0 flex-col">
-              <span>{job ? T.START_FIT : T.START_ALL}</span>
-              <span className="text-subhead text-text-secondary">{job ? T.START_FIT_HELP : T.START_FIT_NEEDS_JOB}</span>
+              <span>{job ? T.START_FIT : target ? T.START_FIT_CAREER : T.START_ALL}</span>
+              <span className="text-subhead text-text-secondary">
+                {job ? T.START_FIT_HELP : target ? T.START_FIT_CAREER_HELP : T.START_FIT_NEEDS_JOB}
+              </span>
             </span>
           </label>
           {versions.length > 0 && (

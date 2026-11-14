@@ -43,6 +43,20 @@ public final class InterviewExceptions {
         }
     }
 
+    /**
+     * A direction whose nearest catalogue careers give it no field the formats catalogue knows (Decision 149): practice cannot choose
+     * how to ask, so it says so instead of guessing.
+     */
+    public static class NoFormats extends Refused {
+
+        public static final String MESSAGE = "This direction is not close enough to any career in our catalogue for us to know how its "
+                + "interviews are run. Practise for the catalogue career closest to it instead.";
+
+        public NoFormats() {
+            super(HttpStatus.UNPROCESSABLE_CONTENT, MESSAGE);
+        }
+    }
+
     /** One session being prepared at a time for a student. */
     public static class Preparing extends Refused {
 

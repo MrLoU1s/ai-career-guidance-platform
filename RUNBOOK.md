@@ -446,6 +446,33 @@ a deployed run has the part:
     docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
       -c "SELECT coaching_run_id, parts->'screening'->>'status' FROM coaching_runs ORDER BY coaching_run_id DESC LIMIT 3"
 
+**Direction profiles and targets (Sprint SO; Decision 149).** A career outside the catalogue (a direction from Careers' "Beyond our
+catalogue", or a title the student types under "Something else" in the career picker) can be a target for CV coaching, interview
+practice and a CV version. Its profile (a description, skills, knowledge areas, tools, activities, the field and the nearest catalogue
+careers) is written once per title by one model call and kept in `direction_profiles` (V35), **shared by every student** who chooses
+that title: no user id, nothing personal (the prompt carries the title, the direction's general entry text and the nearest catalogue
+careers' checked data, never a student's). `POST /api/directions/profiles` with `{title}` reads the cache or writes the profile (422 with
+the sentence the screen shows when the title is not a career, is in the catalogue, carries a figure, or no profile passed the checks
+after one retry); `GET /api/directions/profiles/{id}` reads one; `GET /api/recommendations/directions` reads a student's kept
+directions without writing any (the picker's "Your directions"). The call is charged to the asking student under use `recommend` in
+`llm_usage`. A target travels as one prefixed id (`career:C001`, `direction:12`, `job:5`; a bare id is a career), so the old `careerId`
+parameters work unchanged; `coaching_runs` and `interview_sessions` record `target_kind`, `direction_profile_id` and `target_title`, and
+`cv_versions.target` holds a version's. No environment variable was added. To see the profiles:
+
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
+      -c "SELECT direction_profile_id, title, field_id, nearest, prompt_version, created_at FROM direction_profiles ORDER BY 1 DESC LIMIT 20"
+
+**To clear a bad profile** (wrong, out of date, or a title that should not have passed), delete its row by its number; the next
+student who chooses that title writes it again with one model call. Runs, sessions and CVs that pointed at it keep their title (the
+key is `ON DELETE SET NULL`) and can still be read, but cannot be coached or practised against again until the title is chosen anew:
+
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
+      -c "DELETE FROM direction_profiles WHERE direction_profile_id = 12"
+
+A CV version whose target was cleared keeps the prefixed id in `cv_versions.target` and shows no title; it resolves to nothing, so
+its rewordings simply stop naming a career. Raising `DirectionProfiles.PROMPT_VERSION` in the code makes every profile be written again
+on its next request, in place.
+
 ## The student's record and the CV (FR-13; Decisions 100(g), (h) and 108)
 
 **Since Sprint 7B** a student keeps a record (`/api/record`; `record_entries`, V25): education, work, projects, activities, skills and

@@ -34,6 +34,8 @@ import com.careerguidance.backend.profile.StudentProfileRepository;
 import com.careerguidance.backend.recommendation.CareerExplanations;
 import com.careerguidance.backend.recommendation.RecommenderRules;
 import com.careerguidance.backend.record.RecordEntries;
+import com.careerguidance.backend.targets.Target;
+import com.careerguidance.backend.targets.Targets;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -69,6 +71,8 @@ public class CoachingRuns {
     private final CoachingProperties limits;
     private final Clock clock;
     private final RecordEntries record;
+    /** Resolves a direction target (Decision 149); null resolves catalogue careers only, as before. */
+    private Targets targets;
 
     public CoachingRuns(CoachingSteps steps, CvText reader, JobDescriptions jobs, CareerExplanations careerGap,
             RecommenderRules careerRules, MemoryStore memory, StudentProfileRepository profiles, JdbcTemplate jdbc, JsonMapper json,
@@ -95,9 +99,14 @@ public class CoachingRuns {
         this.clock = clock;
     }
 
+    public void setTargets(Targets targets) {
+        this.targets = targets;
+    }
+
     /**
      * Reads the CV, stores the run and starts its job; returns the run's id at once.
      *
+     * @param careerId the target (Decision 149): {@code career:C001} or a bare career id, {@code direction:12}, or {@code job:5}
      * @throws NoTarget neither a career nor a job description was given
      * @throws RunInProgress the student already has a run going
      */
@@ -114,12 +123,24 @@ public class CoachingRuns {
     }
 
     private long start(long userId, byte[] file, String careerId, Long jobDescriptionId, Long cvVersionId) {
-        boolean hasCareer = careerId != null && !careerId.isBlank();
-        if (!hasCareer && jobDescriptionId == null) {
+        Target target;
+        try {
+            target = Target.parse(careerId);
+        } catch (Target.Invalid e) {
+            throw new CareerNotSelectable();
+        }
+        if (target != null && target.kind() == Target.Kind.JOB) {
+            // a job description sent as the target is the job description, unless one is named beside it
+            jobDescriptionId = jobDescriptionId != null ? jobDescriptionId : target.number();
+            target = null;
+        }
+        if (target == null && jobDescriptionId == null) {
             throw new NoTarget();
         }
         String text = reader.extract(file);
-        Career career = hasCareer ? career(careerId.strip()) : null;
+        Career career = target == null ? null : career(target);
+        String kind = career == null ? Target.Kind.JOB.word() : target.kind().word();
+        Long profileId = career != null && career.modelWritten() ? target.number() : null;
         JobDescriptions.Full job = jobDescriptionId == null ? null : jobs.open(userId, jobDescriptionId);
         Instant now = clock.instant();
         Map<String, Object> parts = new LinkedHashMap<>();
@@ -141,12 +162,14 @@ public class CoachingRuns {
                 throw new RunInProgress();
             }
             id = jdbc.queryForObject("INSERT INTO coaching_runs (user_id, career_id, job_description_id, job_title, job_text, cv_text, "
-                    + "status, parts, created_at, updated_at, cv_version_id) VALUES (?, ?, ?, ?, ?, ?, 'RUNNING', CAST(? AS jsonb), ?, ?, ?) "
+                    + "status, parts, created_at, updated_at, cv_version_id, target_kind, direction_profile_id, target_title) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, 'RUNNING', CAST(? AS jsonb), ?, ?, ?, ?, ?, ?) "
                     + "RETURNING coaching_run_id", Long.class, userId, career == null ? null : career.careerId(),
                     job == null ? null : job.jobDescriptionId(), job == null ? null : job.title(), job == null ? null : job.text(),
-                    text, json.writeValueAsString(parts), Timestamp.from(now), Timestamp.from(now), cvVersionId);
+                    text, json.writeValueAsString(parts), Timestamp.from(now), Timestamp.from(now), cvVersionId, kind, profileId,
+                    career == null ? null : career.title());
         }
-        if (career != null) {
+        if (career != null && career.careerId() != null) {
             // remembered for later conversations, when the student's memory is on (item M3)
             memory.noteCareer(userId, MemoryStore.Topic.CV_REVIEWED, career.careerId(), "coaching-run:" + id);
         }
@@ -168,7 +191,8 @@ public class CoachingRuns {
                 List<Requirement> found = jobText != null ? steps.requirementsFromJob(userId, jobText)
                         : CoachingSteps.requirementsFromCareer(career);
                 Map<String, Object> part = new LinkedHashMap<>();
-                part.put("from", jobText != null ? "job" : "career");
+                // "direction": the requirements are a direction profile's, written by the model (Decision 149), and the screen says so
+                part.put("from", jobText != null ? "job" : career.modelWritten() ? "direction" : "career");
                 part.put("items", found.stream().map(CoachingRuns::requirementView).toList());
                 return new Result<>(found, part);
             });
@@ -189,8 +213,8 @@ public class CoachingRuns {
                     List<Map<String, Object>> found = steps.projects(userId, gaps, jobText, student(userId, sent, ev));
                     Map<String, Object> part = new LinkedHashMap<>();
                     part.put("items", found);
-                    if (career != null) {
-                        // the career-level gap: 4B's "What it would take" rule, so the two never disagree (C4)
+                    if (career != null && career.careerId() != null) {
+                        // the career-level gap: 4B's "What it would take" rule, so the two never disagree (C4); a catalogue career's only
                         part.put("careerGap", Map.of("career", career.title(), "skills", careerGap.skillsNotShownFor(userId,
                                 career.careerId())));
                     }
@@ -333,19 +357,31 @@ public class CoachingRuns {
 
     public List<CoachingRunView.Summary> list(long userId) {
         closeStale(userId);
-        return jdbc.query("SELECT r.coaching_run_id, r.created_at, r.status, r.career_id, c.title, r.job_title FROM coaching_runs r "
-                + "LEFT JOIN career_records c ON c.career_id = r.career_id WHERE r.user_id = ? ORDER BY r.created_at DESC, "
-                + "r.coaching_run_id DESC", (rs, i) -> new CoachingRunView.Summary(rs.getLong(1), rs.getTimestamp(2).toInstant(),
-                        rs.getString(3), rs.getString(4) == null ? null : new CoachingRunView.Career(rs.getString(4), rs.getString(5)),
-                        rs.getString(6)), userId);
+        return jdbc.query("SELECT r.coaching_run_id, r.created_at, r.status, r.career_id, COALESCE(c.title, r.target_title), r.job_title, "
+                + "r.target_kind, r.direction_profile_id FROM coaching_runs r LEFT JOIN career_records c ON c.career_id = r.career_id "
+                + "WHERE r.user_id = ? ORDER BY r.created_at DESC, r.coaching_run_id DESC",
+                (rs, i) -> new CoachingRunView.Summary(rs.getLong(1), rs.getTimestamp(2).toInstant(), rs.getString(3),
+                        careerView(rs.getString(4), rs.getString(5), rs.getString(7), rs.getLong(8)), rs.getString(6)), userId);
+    }
+
+    /**
+     * What a run was coached against, as its view carries it: a catalogue career or a direction (with its kind, so the screen tags a
+     * direction as model-written), or null for a job description alone.
+     */
+    static CoachingRunView.Career careerView(String careerId, String title, String kind, long profileId) {
+        if (Target.Kind.DIRECTION.word().equals(kind)) {
+            return new CoachingRunView.Career(null, title, kind, profileId == 0 ? null : Target.direction(profileId).value());
+        }
+        return careerId == null ? null : new CoachingRunView.Career(careerId, title, Target.Kind.CAREER.word(),
+                Target.career(careerId).value());
     }
 
     @SuppressWarnings("unchecked")
     public CoachingRunView open(long userId, long runId) {
         closeStale(userId);
-        return jdbc.query("SELECT r.coaching_run_id, r.created_at, r.status, r.career_id, c.title, r.job_title, CAST(r.parts AS text) "
-                + "FROM coaching_runs r LEFT JOIN career_records c ON c.career_id = r.career_id WHERE r.coaching_run_id = ? "
-                + "AND r.user_id = ?", (rs, i) -> {
+        return jdbc.query("SELECT r.coaching_run_id, r.created_at, r.status, r.career_id, COALESCE(c.title, r.target_title), r.job_title, "
+                + "CAST(r.parts AS text), r.target_kind, r.direction_profile_id FROM coaching_runs r LEFT JOIN career_records c "
+                + "ON c.career_id = r.career_id WHERE r.coaching_run_id = ? AND r.user_id = ?", (rs, i) -> {
                     Map<String, Object> stored = json.readValue(rs.getString(7), Map.class);
                     Map<String, Object> parts = new LinkedHashMap<>();
                     boolean running = "RUNNING".equals(rs.getString(3));
@@ -356,8 +392,7 @@ public class CoachingRuns {
                                 : "failed"));
                     }
                     return new CoachingRunView(rs.getLong(1), rs.getTimestamp(2).toInstant(), rs.getString(3),
-                            rs.getString(4) == null ? null : new CoachingRunView.Career(rs.getString(4), rs.getString(5)),
-                            rs.getString(6), parts);
+                            careerView(rs.getString(4), rs.getString(5), rs.getString(8), rs.getLong(9)), rs.getString(6), parts);
                 }, runId, userId).stream().findFirst().orElseThrow(NotFound::new);
     }
 
@@ -381,6 +416,17 @@ public class CoachingRuns {
             jdbc.update("UPDATE coaching_runs SET status = 'FAILED' WHERE status = 'RUNNING' AND updated_at < ? AND user_id = ?",
                     before, userId);
         }
+    }
+
+    /** The career or direction a target names, as coaching reads it; a direction is resolved only once the targets are attached. */
+    private Career career(Target target) {
+        if (target.kind() == Target.Kind.DIRECTION) {
+            if (targets == null) {
+                throw new CareerNotSelectable();
+            }
+            return targets.resolve(target).map(Targets.Resolved::coachingCareer).orElseThrow(CareerNotSelectable::new);
+        }
+        return career(target.id());
     }
 
     private Career career(String careerId) {

@@ -14,6 +14,7 @@ import { ErrorMessage, TextLink } from '../components/ui.jsx'
 import { pollAfter } from '../attention.js'
 import { describe } from '../errors.js'
 import { useDraft } from '../drafts.js'
+import { MODEL_WRITTEN } from '../targetText.js'
 import {
   ANSWER_LABEL,
   ANSWER_PLACEHOLDER,
@@ -241,6 +242,8 @@ export function InterviewSession() {
     <div className="flex max-w-content flex-col gap-4">
       {/* the heading is drawn in every state, so the screen always has its one h1 (T-17); the header above carries it for the eye */}
       <h1 className="sr-only">{session !== null ? sessionHeading(session.career.title) : SESSION_TITLE}</h1>
+      {/* Decision 149: a session for a direction outside the catalogue says, once at the top, whose data it is built on */}
+      {session?.career?.kind === 'direction' && <p className="text-subhead text-text-secondary">{MODEL_WRITTEN}</p>}
       {ready && (
         <HeaderActions>
           <OverflowMenu label="More" items={[{ label: END, icon: CircleStop, destructive: true, onSelect: () => setEnding(true) }]} />

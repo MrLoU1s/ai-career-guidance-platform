@@ -49,6 +49,16 @@ public class RecommendationController {
     }
 
     /**
+     * Decision 149: the directions kept for the caller, whatever data they were written from, for the career picker's "Your
+     * directions". A read: nothing is written and no model is called; an empty list when none were written yet.
+     */
+    @GetMapping("/directions")
+    public CareerDirections.Directions storedDirections(@AuthenticationPrincipal Jwt token) {
+        return directions.stored(Long.valueOf(token.getSubject()))
+                .orElse(new CareerDirections.Directions(java.util.List.of(), CareerDirections.NOTICE, null));
+    }
+
+    /**
      * Decision 148: one active career as its detail view shows it, for the caller: the record, the caller's route notes and mark, and
      * whether they can mark it. A read, so a GET: nothing is ranked or stored and no model is called. {@code 404} for a career that is
      * not active. The student is the token's; the address names a career, never a student.

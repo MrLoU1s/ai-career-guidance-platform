@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 
 import { addCoachingProject, getCoachingRun, startConversation } from '../api.js'
 import { ADDED_TO_CV, ADD_TO_CV, RECORD_LINK, addedToVersion } from '../recordText.js'
+import { FROM_DIRECTION, MODEL_WRITTEN } from '../targetText.js'
 import { LabelChip } from '../components/controls.jsx'
 import { Disclosure } from '../components/Disclosure.jsx'
 import { LoadFailed, Loading, SkeletonCard } from '../components/states.jsx'
@@ -195,6 +196,7 @@ export function CvCoachingRun() {
         <section aria-labelledby="run-heading" className="flex max-w-content flex-col gap-6">
           <div className="flex flex-col gap-2">
             <p className="text-text-secondary">{RUN_FOR(run)}</p>
+            {run.career?.kind === 'direction' && <p className="text-subhead text-text-secondary">{MODEL_WRITTEN}</p>}
             {run.status === 'RUNNING' && (
               <p role="status" className={noteClass}>
                 {RUNNING}
@@ -305,6 +307,7 @@ function PartBody({ name, part, run }) {
       return (
         <>
           {part.from === 'career' && <p className="text-text-secondary">{FROM_CAREER}</p>}
+          {part.from === 'direction' && <p className="text-text-secondary">{FROM_DIRECTION}</p>}
           <ul className="flex flex-col gap-3">
             {part.items.map((r) => (
               <li key={r.id} className="flex flex-col gap-1 break-words">

@@ -135,7 +135,7 @@ public class AssistantToolbox {
     }
 
     private static final String LAST_CV_REVIEW = """
-            SELECT r.coaching_run_id, c.title, r.job_title, CAST(r.parts AS text) AS parts
+            SELECT r.coaching_run_id, COALESCE(c.title, r.target_title) AS title, r.job_title, CAST(r.parts AS text) AS parts
             FROM coaching_runs r LEFT JOIN career_records c ON c.career_id = r.career_id
             WHERE r.user_id = ?
             ORDER BY r.created_at DESC, r.coaching_run_id DESC

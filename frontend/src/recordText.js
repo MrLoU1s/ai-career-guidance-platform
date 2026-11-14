@@ -163,6 +163,11 @@ export const VERSION_NAME = 'Name of this CV'
 export const VERSION_NAME_HELP = 'For example, the job it is for.'
 export const VERSION_JOB = 'Job description (optional)'
 export const VERSION_NO_JOB = 'None'
+// Decision 149: a CV may be aimed at a career, or a direction beyond the catalogue, beside its job description
+export const VERSION_CAREER = 'Career it is for (optional)'
+export const VERSION_NO_CAREER = 'No career'
+export const VERSION_CAREER_HELP = 'Rewordings of its lines and its profile statement speak to this career.'
+export const aimedAt = (title) => `For: ${title}`
 export const MAKE_VERSION = 'Make a CV'
 
 // ---- one version ----------------------------------------------------------------------------------------------------------
@@ -311,7 +316,9 @@ export const CHECK_LOOK = 'To look at'
 export const START_WITH = 'Start with'
 export const START_FIT = 'Entries that fit the advert'
 export const START_FIT_HELP = 'Chosen on the platform itself by comparing your entries with the advert. You can change them.'
-export const START_FIT_NEEDS_JOB = 'With a job description above, it starts from the entries that fit it instead.'
+export const START_FIT_NEEDS_JOB = 'With a job description or a career above, it starts from the entries that fit it instead.'
+export const START_FIT_CAREER = 'Entries that fit the career'
+export const START_FIT_CAREER_HELP = 'Chosen on the platform itself by comparing your entries with the career. You can change them.'
 export const START_COPY = 'A copy of another CV'
 export const START_COPY_OF = 'Which CV'
 export const START_EMPTY = 'Empty'

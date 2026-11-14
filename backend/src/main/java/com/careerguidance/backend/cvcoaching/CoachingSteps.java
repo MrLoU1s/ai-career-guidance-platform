@@ -59,9 +59,17 @@ public class CoachingSteps {
     /** A bullet mark or dash at the start of a line, which a rewrite may drop without changing the line. */
     private static final Pattern BULLET = Pattern.compile("^[\\s•·\\-–—*▪●○◦]+");
 
-    /** The career a run is coached against, as the dataset holds it. */
+    /**
+     * The career a run is coached against: a catalogue career as the dataset holds it, or a direction profile the model wrote
+     * (Decision 149), whose {@code careerId} is null and which says so wherever it is shown or sent.
+     */
     public record Career(String careerId, String title, List<String> skills, List<String> knowledge, List<String> tools,
-            List<String> activities) {
+            List<String> activities, boolean modelWritten) {
+
+        public Career(String careerId, String title, List<String> skills, List<String> knowledge, List<String> tools,
+                List<String> activities) {
+            this(careerId, title, skills, knowledge, tools, activities, false);
+        }
     }
 
     /**
@@ -653,7 +661,8 @@ public class CoachingSteps {
     public Map<String, Object> strongCv(long userId, Career career, String jobTitle) {
         String profession = career != null ? career.title() : jobTitle;
         float[] vector = embeddings.embed(List.of("What a strong CV for a " + profession + " shows")).get(0);
-        String profile = career == null ? null : "profile-" + career.careerId().toLowerCase(Locale.ROOT);
+        // a direction has no profile document in the knowledge base: its data is the profile the model wrote (Decision 149)
+        String profile = career == null || career.careerId() == null ? null : "profile-" + career.careerId().toLowerCase(Locale.ROOT);
         List<RetrievedPassage> found = retrieval.passagesOfDocuments(limits.guidanceDocuments(), profile, vector).stream()
                 .sorted(Comparator.comparingDouble(RetrievedPassage::similarity).reversed()).limit(6).toList();
         if (found.isEmpty()) {
@@ -661,7 +670,9 @@ public class CoachingSteps {
         }
         StringBuilder prompt = new StringBuilder();
         if (career != null) {
-            prompt.append("[career]\nTitle: ").append(career.title()).append("\nSkills: ").append(String.join("; ", career.skills()))
+            prompt.append("[career]\nTitle: ").append(career.title()).append(career.modelWritten()
+                    ? "\n(Outside the platform's catalogue: this profile was written by a language model, not checked.)" : "")
+                    .append("\nSkills: ").append(String.join("; ", career.skills()))
                     .append("\nKnowledge areas: ").append(String.join("; ", career.knowledge())).append("\nWork activities: ")
                     .append(String.join("; ", career.activities())).append("\nTools and technology: ")
                     .append(String.join("; ", career.tools())).append("\n[/career]\n");

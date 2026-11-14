@@ -58,7 +58,7 @@ public class StudentContext {
      * or only partly. A run whose evidence is not stored yet says nothing.
      */
     private static final String LAST_CV_REVIEW = """
-            SELECT COALESCE(r.job_title, c.title) AS title,
+            SELECT COALESCE(r.job_title, c.title, r.target_title) AS title,
                    (SELECT string_agg(req->>'text', '; ')
                     FROM jsonb_array_elements(COALESCE(r.parts->'requirements'->'items', '[]'::jsonb)) req
                     WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(r.parts->'evidence'->'items', '[]'::jsonb)) e

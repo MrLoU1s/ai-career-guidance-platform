@@ -147,6 +147,9 @@ export function stubApi(given) {
     // The career picker (T-14) puts the student's recommended careers first, asked for when it first opens; a test that is not about
     // them gets a profile too thin to rank, so the picker lists every career without them.
     'POST /api/recommendations': reply(422, { status: 422, detail: 'Add to your profile first.' }),
+    // The career picker's "Your directions" (Decision 149) reads the student's kept directions when it first opens; a test that is not
+    // about them gets a student with none, so the group is not drawn.
+    'GET /api/recommendations/directions': reply(200, { directions: [], notice: '', writtenAt: null }),
     ...given,
   }
   const used = {}

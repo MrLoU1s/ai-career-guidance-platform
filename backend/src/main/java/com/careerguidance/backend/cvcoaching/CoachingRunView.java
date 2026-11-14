@@ -15,7 +15,14 @@ import java.util.Map;
 public record CoachingRunView(long coachingRunId, Instant createdAt, String status, Career career, String jobTitle,
         Map<String, Object> parts) {
 
-    public record Career(String careerId, String title) {
+    /**
+     * What the run was coached against (Decision 149).
+     *
+     * @param careerId the catalogue career's id; null for a direction
+     * @param kind {@code career} or {@code direction}: a direction's data was written by the model, and the screen says so
+     * @param target the prefixed id to coach against again ({@code career:C001}, {@code direction:12}); null when a profile was cleared
+     */
+    public record Career(String careerId, String title, String kind, String target) {
     }
 
     public record Summary(long coachingRunId, Instant createdAt, String status, Career career, String jobTitle) {

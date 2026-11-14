@@ -863,16 +863,25 @@ describe('directions beyond the catalogue by the same row and detail (Decision 1
     expect(api.count('POST /api/conversations')).toBe(0)
   })
 
-  it("gives practice and coaching the direction's title in router state, so their screens open as they do today", async () => {
+  it("gives practice and coaching the direction's title in router state, which CV coaching makes its target (Decision 149)", async () => {
     const user = userEvent.setup()
-    open({ ...ranked(), ...directionsList(), 'GET /api/careers': reply(200, []), 'GET /api/cv-coaching': reply(200, []), 'GET /api/job-descriptions': reply(200, []) })
+    open({
+      ...ranked(),
+      ...directionsList(),
+      'GET /api/careers': reply(200, []),
+      'GET /api/cv-coaching': reply(200, []),
+      'GET /api/job-descriptions': reply(200, []),
+      'POST /api/directions/profiles': reply(200, { id: 4, target: 'direction:4', kind: 'direction', title: DIRECTION.title }),
+    })
     await user.click(await screen.findByRole('tab', { name: sourceCount(SOURCE_BEYOND, 1) }))
     const sheet = await openRow(user, 'Conservation technologist')
 
     await user.click(within(sheet).getByRole('link', { name: COACH_MY_CV }))
     expect(await screen.findByRole('heading', { level: 1, name: 'CV coaching' })).toBeInTheDocument()
-    expect(screen.getByTestId('location-state')).toHaveTextContent(JSON.stringify({ direction: DIRECTION.title }))
-    await waitFor(() => expect(screen.getByLabelText('Career (optional)')).toHaveTextContent('No career'))
+    // the title arrived in router state: CV coaching asked for its profile, chose it, and cleared the state as it does for a career
+    await waitFor(() => expect(screen.getByLabelText('Career (optional)')).toHaveTextContent(DIRECTION.title))
+    expect(api.count('POST /api/directions/profiles')).toBe(1)
+    await waitFor(() => expect(screen.getByTestId('location-state')).toHaveTextContent('null'))
   })
 
   it("opens a nearest career's detail, read on its own, and Close returns to the list in one step", async () => {

@@ -30,6 +30,7 @@ import com.careerguidance.backend.cvcoaching.JobDescriptions;
 import com.careerguidance.backend.interview.InterviewExceptions.AnswerUnusable;
 import com.careerguidance.backend.interview.InterviewExceptions.CareerNotSelectable;
 import com.careerguidance.backend.interview.InterviewExceptions.MovedOn;
+import com.careerguidance.backend.interview.InterviewExceptions.NoFormats;
 import com.careerguidance.backend.interview.InterviewExceptions.NoStronger;
 import com.careerguidance.backend.interview.InterviewExceptions.NotAnswering;
 import com.careerguidance.backend.interview.InterviewExceptions.NotFound;
@@ -43,6 +44,8 @@ import com.careerguidance.backend.memory.Memory;
 import com.careerguidance.backend.memory.MemoryStore;
 import com.careerguidance.backend.record.RecordEntries;
 import com.careerguidance.backend.recommendation.RecommenderRules;
+import com.careerguidance.backend.targets.Target;
+import com.careerguidance.backend.targets.Targets;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -89,6 +92,13 @@ public class InterviewSessions {
         this.record = record;
     }
 
+    /** Resolves a direction target (Decision 149); set by the wiring; null resolves catalogue careers only, as before. */
+    private Targets targets;
+
+    public void setTargets(Targets targets) {
+        this.targets = targets;
+    }
+
     private final com.careerguidance.backend.knowledge.EmbeddingClient encoder;
 
     public InterviewSessions(InterviewPlanner planner, InterviewCoach coach, InterviewFormats formats, JobDescriptions jobs,
@@ -130,11 +140,27 @@ public class InterviewSessions {
      *        none
      */
     public long start(long userId, String careerId, Long jobDescriptionId, String exampleKind, boolean includeProjects) {
-        if (careerId == null || careerId.isBlank()) {
+        Target target;
+        try {
+            target = Target.parse(careerId);
+        } catch (Target.Invalid e) {
             throw new CareerNotSelectable();
         }
-        Career career = career(careerId.strip()).orElseThrow(CareerNotSelectable::new);
-        InterviewFormats.Field field = formats.fieldOf(career.kescoCode()).orElseThrow(CareerNotSelectable::new);
+        // FR-06: no career, no session; a job description alone has no field to choose the formats by
+        if (target == null || target.kind() == Target.Kind.JOB) {
+            throw new CareerNotSelectable();
+        }
+        Career career;
+        if (target.kind() == Target.Kind.DIRECTION) {
+            // Decision 149: a direction profile, its formats chosen by a representative nearest career's code
+            career = (targets == null ? Optional.<Targets.Resolved>empty() : targets.resolve(target))
+                    .map(Targets.Resolved::interviewCareer).orElseThrow(CareerNotSelectable::new);
+        } else {
+            career = career(target.id()).orElseThrow(CareerNotSelectable::new);
+        }
+        InterviewFormats.Field field = formats.fieldOf(career.kescoCode())
+                .orElseThrow(career.modelWritten() ? NoFormats::new : CareerNotSelectable::new);
+        Long profileId = career.modelWritten() ? target.number() : null;
         JobDescriptions.Full job = jobDescriptionId == null ? null : jobs.open(userId, jobDescriptionId);
         String kind = exampleKind != null && List.of("study", "volunteering", "work").contains(exampleKind) ? exampleKind : null;
         Instant now = clock.instant();
@@ -155,13 +181,17 @@ public class InterviewSessions {
                 progress.put("includeProjects", true);
             }
             id = jdbc.queryForObject("INSERT INTO interview_sessions (user_id, career_id, job_description_id, job_title, job_text, status, "
-                    + "progress, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'PREPARING', CAST(? AS jsonb), ?, ?) "
+                    + "progress, created_at, updated_at, target_kind, direction_profile_id, target_title) "
+                    + "VALUES (?, ?, ?, ?, ?, 'PREPARING', CAST(? AS jsonb), ?, ?, ?, ?, ?) "
                     + "RETURNING interview_session_id", Long.class, userId, career.careerId(),
                     job == null ? null : job.jobDescriptionId(), job == null ? null : job.title(), job == null ? null : job.text(),
-                    json.writeValueAsString(progress), Timestamp.from(now), Timestamp.from(now));
+                    json.writeValueAsString(progress), Timestamp.from(now), Timestamp.from(now), target.kind().word(), profileId,
+                    career.title());
         }
-        // remembered for later conversations, when the student's memory is on (item M3)
-        memory.noteCareer(userId, MemoryStore.Topic.INTERVIEW_PRACTISED, career.careerId(), "interview-session:" + id);
+        if (career.careerId() != null) {
+            // remembered for later conversations, when the student's memory is on (item M3); a direction's ripple is Sprint SP's
+            memory.noteCareer(userId, MemoryStore.Topic.INTERVIEW_PRACTISED, career.careerId(), "interview-session:" + id);
+        }
         long sessionId = id;
         executor.submit(() -> prepare(sessionId, userId, career, field, job, kind, includeProjects));
         return sessionId;
@@ -202,7 +232,7 @@ public class InterviewSessions {
                         .map(s -> Map.of("title", s.title(), "publisher", s.publisher(), "url", s.url())).toList());
             }
             Map<String, Object> plan = new LinkedHashMap<>();
-            plan.put("from", jobText != null ? "job" : "career");
+            plan.put("from", jobText != null ? "job" : career.modelWritten() ? "direction" : "career");
             plan.put("field", Map.of("code", field.code(), "name", field.name()));
             plan.put("formatsVersion", formats.version());
             plan.put("requirements", requirements.stream().map(InterviewSessions::requirementView).toList());
@@ -419,7 +449,9 @@ public class InterviewSessions {
         List<String> toWorkOn = (List<String>) s.report.get("toWorkOn");
         String content = "Practised an interview for " + s.careerTitle + ": answered " + s.report.get("answered") + " of "
                 + s.questions().size() + " questions" + (toWorkOn.isEmpty() ? "" : "; to work on: " + String.join("; ", toWorkOn));
-        memory.noteProgress(userId, MemoryStore.Topic.INTERVIEW_PRACTISED, s.careerId, content, "interview-session:" + s.id);
+        if (s.careerId != null) {
+            memory.noteProgress(userId, MemoryStore.Topic.INTERVIEW_PRACTISED, s.careerId, content, "interview-session:" + s.id);
+        }
         // I5: the stories the student told, offered for keeping; after the session, so ending it waits for nothing
         List<String> answers = new ArrayList<>();
         for (Map<String, Object> t : s.turns) {
@@ -563,7 +595,7 @@ public class InterviewSessions {
         v.put("interviewSessionId", s.id);
         v.put("createdAt", s.createdAt);
         v.put("status", s.status);
-        v.put("career", Map.of("careerId", s.careerId, "title", s.careerTitle));
+        v.put("career", careerView(s.careerId, s.careerTitle, s.targetKind, s.profileId));
         v.put("jobTitle", s.jobTitle);
         v.put("maxAnswerChars", limits.maxAnswerChars());
         if ("PREPARING".equals(s.status)) {
@@ -635,16 +667,18 @@ public class InterviewSessions {
     /** The caller's sessions, newest first, and their sessions from version 1, which can still be read. */
     public Map<String, Object> list(long userId) {
         closeStale(userId);
-        List<Map<String, Object>> sessions = jdbc.query("SELECT s.interview_session_id, s.created_at, s.status, s.career_id, c.title, "
-                + "s.job_title, jsonb_array_length(COALESCE(s.plan->'questions', '[]'::jsonb)) AS planned, "
-                + "(SELECT count(DISTINCT t->>'question') FROM jsonb_array_elements(s.turns) t WHERE t->>'kind' = 'answer') AS answered "
-                + "FROM interview_sessions s JOIN career_records c ON c.career_id = s.career_id WHERE s.user_id = ? "
+        List<Map<String, Object>> sessions = jdbc.query("SELECT s.interview_session_id, s.created_at, s.status, s.career_id, "
+                + "COALESCE(c.title, s.target_title), s.job_title, jsonb_array_length(COALESCE(s.plan->'questions', '[]'::jsonb)) AS planned, "
+                + "(SELECT count(DISTINCT t->>'question') FROM jsonb_array_elements(s.turns) t WHERE t->>'kind' = 'answer') AS answered, "
+                + "s.target_kind, s.direction_profile_id "
+                + "FROM interview_sessions s LEFT JOIN career_records c ON c.career_id = s.career_id WHERE s.user_id = ? "
                 + "ORDER BY s.created_at DESC, s.interview_session_id DESC", (rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("interviewSessionId", rs.getLong(1));
                     m.put("createdAt", rs.getTimestamp(2).toInstant());
                     m.put("status", rs.getString(3));
-                    m.put("career", Map.of("careerId", rs.getString(4), "title", rs.getString(5)));
+                    long profile = rs.getLong(10);
+                    m.put("career", careerView(rs.getString(4), rs.getString(5), rs.getString(9), rs.wasNull() ? null : profile));
                     m.put("jobTitle", rs.getString(6));
                     m.put("planned", rs.getInt(7));
                     m.put("answered", rs.getInt(8));
@@ -697,6 +731,9 @@ public class InterviewSessions {
         long id;
         String careerId;
         String careerTitle;
+        /** {@code career} or {@code direction} (Decision 149) */
+        String targetKind;
+        Long profileId;
         String jobTitle;
         String status;
         Instant createdAt;
@@ -721,9 +758,10 @@ public class InterviewSessions {
 
     @SuppressWarnings("unchecked")
     private Session load(long userId, long sessionId) {
-        return jdbc.query("SELECT s.interview_session_id, s.career_id, c.title, s.job_title, s.status, s.created_at, CAST(s.plan AS text), "
-                + "CAST(s.progress AS text), CAST(s.turns AS text), CAST(s.report AS text) FROM interview_sessions s "
-                + "JOIN career_records c ON c.career_id = s.career_id WHERE s.interview_session_id = ? AND s.user_id = ?", (rs, i) -> {
+        return jdbc.query("SELECT s.interview_session_id, s.career_id, COALESCE(c.title, s.target_title), s.job_title, s.status, "
+                + "s.created_at, CAST(s.plan AS text), CAST(s.progress AS text), CAST(s.turns AS text), CAST(s.report AS text), "
+                + "s.target_kind, s.direction_profile_id FROM interview_sessions s LEFT JOIN career_records c "
+                + "ON c.career_id = s.career_id WHERE s.interview_session_id = ? AND s.user_id = ?", (rs, i) -> {
                     Session s = new Session();
                     s.id = rs.getLong(1);
                     s.careerId = rs.getString(2);
@@ -735,6 +773,9 @@ public class InterviewSessions {
                     s.progress = json.readValue(rs.getString(8), LinkedHashMap.class);
                     s.turns = new ArrayList<>(json.readValue(rs.getString(9), List.class));
                     s.report = rs.getString(10) == null ? null : json.readValue(rs.getString(10), LinkedHashMap.class);
+                    s.targetKind = rs.getString(11);
+                    long profile = rs.getLong(12);
+                    s.profileId = rs.wasNull() ? null : profile;
                     return s;
                 }, sessionId, userId).stream().findFirst().orElseThrow(NotFound::new);
     }
@@ -762,6 +803,22 @@ public class InterviewSessions {
         jdbc.update("UPDATE interview_sessions SET status = 'FAILED', progress = progress || jsonb_build_object('failure', ?::text) "
                 + "WHERE status = 'PREPARING' AND updated_at < ? AND user_id = ?", INTERRUPTED,
                 Timestamp.from(clock.instant().minus(limits.staleAfter())), userId);
+    }
+
+    /**
+     * What a session is for, as its views carry it (Decision 149): the career's id (null for a direction), the title, the kind
+     * ({@code career} or {@code direction}, so the transcript tags a direction as model-written) and the prefixed target to practise
+     * for again (null when a direction's profile was cleared).
+     */
+    static Map<String, Object> careerView(String careerId, String title, String kind, Long profileId) {
+        boolean direction = Target.Kind.DIRECTION.word().equals(kind);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("careerId", careerId);
+        m.put("title", title);
+        m.put("kind", direction ? Target.Kind.DIRECTION.word() : Target.Kind.CAREER.word());
+        m.put("target", direction ? (profileId == null ? null : Target.direction(profileId).value())
+                : careerId == null ? null : Target.career(careerId).value());
+        return m;
     }
 
     private Optional<Career> career(String careerId) {

@@ -263,7 +263,7 @@ export function CareerBody({ career, line, wide, explanation, onExplain, marking
 /**
  * A direction's detail (Decision 142, in the row's shape): its field and reasons line, the model's why in place of the disclosure, how
  * people enter, its nearest catalogue careers as links to their detail, and the same three actions. Practice and coaching receive the
- * direction's title in router state; until direction targets exist (Sprint SO) those screens open with nothing chosen.
+ * direction's title in router state, and make it their target by its profile (Decision 149, `useDirectionTarget`).
  */
 export function DirectionBody({ direction, line, wide, nearestState }) {
   return (

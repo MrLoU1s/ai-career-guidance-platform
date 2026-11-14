@@ -35,6 +35,12 @@ class PersonalDataSchemaTest {
             "flyway_schema_history", // Flyway's own record of applied migrations
             "kb_passages",           // the curated knowledge base (DR-05): FR-10 must leave it untouched
             "career_records",        // the curated careers dataset (DR-05; Decision 56): FR-10 must leave it untouched
+            // Direction profiles (Decision 149, V35): one per career title outside the catalogue, written by the model from the title,
+            // a general entry text and catalogue careers' checked data, never from a student's data, and shared by every student who
+            // chooses that title. No user id; runs, sessions and versions point at a row with ON DELETE SET NULL and keep the title.
+            // A deletion has nothing of the student's to remove here, and a purge leaves the profiles, as it leaves the catalogue.
+            // DirectionTargetsIntegrationTest proves a profile's prompt carries nothing of the student's.
+            "direction_profiles",
             // The anonymous rows of the interest check's pilot (Decision 89(d)): a random key, the week, the instrument and the answers,
             // with no user, so no key can lead to an account and the cascade has nothing to remove. FR-10's purge empties the table
             // itself (AdminPersonalDataService.purgeStudents), which InterestPilotIntegrationTest proves; deleting one student cannot,
