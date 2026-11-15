@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -131,6 +131,56 @@ describe('the re-consent screen (Decision 90; v2 plan 6.3)', () => {
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument()
     expect(api.bodyOf('POST /api/account/consent')).toEqual({ accepted: true })
     expect(screen.queryByRole('heading', { name: RECONSENT_TITLE })).not.toBeInTheDocument()
+  })
+
+  // The bug of 2026-11-15: the gate takes the student shell's navigation out while the statement shows and puts a new one in when the student
+  // agrees, but the shell measured the bar once, on the one that was taken out, so --shell-bottom stayed 0 for the rest of the session and
+  // the floating tab bar covered the foot of every screen and every pinned button until the page was reloaded.
+  it('measures the navigation that is on the screen after the student agrees, so the foot of every screen clears it', async () => {
+    // a browser reports a bar's size and place only while it is in the page; a removed one measures nothing
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get() {
+        return this.isConnected && this.getAttribute('aria-label') === 'Main' ? 64 : 0
+      },
+    })
+    const real = window.getComputedStyle
+    window.getComputedStyle = (element, ...rest) =>
+      // the shell reads only the position and the offset of the bar: a floating pill, 12 px off the bottom
+      element.getAttribute?.('aria-label') === 'Main' && element.isConnected
+        ? { position: 'fixed', bottom: '12px', getPropertyValue: () => '' }
+        : real.call(window, element, ...rest)
+    // and tells whoever watches it when it changes or goes, which a browser does on its next frame
+    const watchers = []
+    const RealObserver = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class {
+      constructor(callback) {
+        this.callback = callback
+        watchers.push(this)
+      }
+      observe() {}
+      disconnect() {
+        this.callback = () => {}
+      }
+    }
+    try {
+      open({
+        'GET /api/account/consent': reply(200, { version: 11, agreed: false }),
+        'POST /api/account/consent': reply(204),
+      })
+      await screen.findByRole('heading', { name: RECONSENT_TITLE })
+      await userEvent.click(screen.getByLabelText(CONSENT_CHECKBOX_LABEL))
+      await userEvent.click(screen.getByRole('button', { name: 'Agree and continue' }))
+      await screen.findByRole('navigation', { name: 'Main' })
+      await act(async () => watchers.forEach((watcher) => watcher.callback([], watcher)))
+
+      // the bar's 64 px and the 12 px it floats above the bottom, measured on the bar that is there now
+      expect(document.documentElement.style.getPropertyValue('--shell-bottom')).toBe('76px')
+    } finally {
+      window.getComputedStyle = real
+      globalThis.ResizeObserver = RealObserver
+      delete HTMLElement.prototype.offsetHeight
+    }
   })
 
   it('leaves an account that has agreed alone', async () => {

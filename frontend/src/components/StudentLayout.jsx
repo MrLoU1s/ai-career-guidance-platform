@@ -89,6 +89,15 @@ export function StudentLayout() {
   // the history is drawn in the sidebar only while the sidebar is open; collapsed, it is the drawer
   const sideHistory = wide && !collapsed
   const nav = useRef(null)
+  // The navigation as an element, kept in state as well: the consent gate takes the navigation out of the page while the statement shows and
+  // puts a new one in when the student agrees, and what is measured below must be the bar that is in the page now. Measured once, at mount,
+  // it was the one taken out, so `--shell-bottom` stayed 0 for the rest of the session and the floating bar covered the foot of every
+  // screen and every pinned button until a reload (found 2026-11-15, after the consent version rose to 11).
+  const [bar, setBar] = useState(null)
+  const holdNav = useCallback((element) => {
+    nav.current = element
+    setBar(element)
+  }, [])
   const first = useRef(true)
   const tabName = useTabName()
 
@@ -153,17 +162,19 @@ export function StudentLayout() {
   // The height the navigation takes at the foot of a phone, so that what is pinned above it (the composer, the undo notice) and the
   // page's own end clear it: `--shell-bottom` is that height, and 0 where the navigation is a sidebar (design-system.md §19).
   useLayoutEffect(() => {
-    const bar = nav.current
     const root = document.documentElement
+    if (!bar) {
+      return undefined
+    }
     const measure = () => {
-      const style = bar && getComputedStyle(bar)
+      const style = getComputedStyle(bar)
       const fixed = style && style.position === 'fixed'
       // the floating pill (glass on, Decision 147) stands 12 px and the safe area off the bottom: what is pinned above it clears that too
       const lift = fixed ? Number.parseFloat(style.bottom) || 0 : 0
       root.style.setProperty('--shell-bottom', fixed ? `${bar.offsetHeight + lift}px` : '0px')
     }
     measure()
-    const watch = typeof ResizeObserver === 'undefined' || !bar ? null : new ResizeObserver(measure)
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
     watch?.observe(bar)
     // glass on or off changes the bar's shape without always changing its size
     const flip = typeof MutationObserver === 'undefined' ? null : new MutationObserver(measure)
@@ -175,7 +186,7 @@ export function StudentLayout() {
       window.removeEventListener('resize', measure)
       root.style.removeProperty('--shell-bottom')
     }
-  }, [])
+  }, [bar])
 
   // Every screen has the one header (the redesign, phase 1): the root variant on the five areas, the pushed one with Back on every screen
   // reached from them, and the live one while a task shows its progress. The assistant is pinned and draws its own controls into it.
@@ -236,7 +247,7 @@ export function StudentLayout() {
         )}
         <div className="min-h-dvh lg:flex">
           <nav
-            ref={nav}
+            ref={holdNav}
             aria-label="Main"
             data-collapsed={collapsed ? 'true' : undefined}
             style={{ '--sidebar-width': collapsed ? 'var(--spacing-rail)' : `${width}px` }}
