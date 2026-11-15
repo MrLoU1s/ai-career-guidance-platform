@@ -42,22 +42,27 @@ import com.careerguidance.backend.picture.WorkKinds;
  * <p><b>One from outside, framed.</b> Decision 104 counted three careers from other major groups at a quarter weight in every question's
  * spread, so questions far from the student's area came unannounced and read as irrelevant. Now one question comes late, framed ("One
  * from outside your area, so we are not assuming"): the activity the best-placed careers of the major groups the lead does not reach are
- * closest to, relative to the lead. Then, while the model may be asked, up to {@code maxScenarios} scenarios written by the model contrast
- * the closest careers, and the check stops when they are answered. Never more than {@code maxQuestions} in all.
+ * closest to, relative to the lead.
+ *
+ * <p><b>The model's questions</b> (Decision 151, superseding Decision 104(f)'s two scenarios). After the bank, while the model may be
+ * asked, it writes the questions: {@code modelMin} to {@code modelMax} of them, each an activity or a situation with choices, tagged with
+ * kinds of work and strands so they count here as the bank's do. Between the two the phase closes once the five leading careers have
+ * held for {@code stableFor} answers. When the model cannot write one, the bank's next activity by the spread rule stands in for it
+ * (a fallback question, which counts in the phase like the model's). Never more than {@code maxQuestions} in all.
  */
 public final class CheckEngine {
 
     /** The engine's settings, from {@code app.interest.check}. */
-    public record Settings(int minQuestions, int maxKindQuestions, int maxQuestions, int maxScenarios, int lead, int outside,
+    public record Settings(int minQuestions, int maxKindQuestions, int maxQuestions, int modelMin, int modelMax, int lead, int outside,
             int stableFor, int maxLines, int maxFields, int strandMin, int strandMax) {
 
         public Settings {
-            if (minQuestions < 2 || maxKindQuestions < minQuestions || maxQuestions < maxKindQuestions || maxQuestions > 30
-                    || maxScenarios < 0 || lead < 2 || outside < 0 || stableFor < 1 || maxLines < 1 || maxLines > InterestFacets.MAX
-                    || maxFields < 1 || strandMin < 0 || strandMax < strandMin) {
-                throw new IllegalStateException("app.interest.check: 2 to 30 questions with the minimum, then the kinds' cap, then the"
-                        + " overall cap in order, a lead of two or more, 1 to " + InterestFacets.MAX + " lines, at least one field, and the"
-                        + " strand questions' minimum at most their maximum");
+            if (minQuestions < 2 || maxKindQuestions < minQuestions || maxQuestions < maxKindQuestions || maxQuestions > 40
+                    || modelMin < 0 || modelMax < modelMin || lead < 2 || outside < 0 || stableFor < 1 || maxLines < 1
+                    || maxLines > InterestFacets.MAX || maxFields < 1 || strandMin < 0 || strandMax < strandMin) {
+                throw new IllegalStateException("app.interest.check: 2 to 40 questions with the minimum, then the kinds' cap, then the"
+                        + " overall cap in order, the model's questions' minimum at most their maximum, a lead of two or more, 1 to "
+                        + InterestFacets.MAX + " lines, at least one field, and the strand questions' minimum at most their maximum");
             }
         }
     }
@@ -76,7 +81,8 @@ public final class CheckEngine {
 
     /** What kind of question an answer was to. */
     public enum Type {
-        OPENER, ACTIVITY, STRAND, SCENARIO
+        /** The opener, a strand question, an activity of the kinds bank (a fallback one too), a question the model wrote. */
+        OPENER, ACTIVITY, STRAND, MODEL
     }
 
     /** What the model read an answer in the student's own words as: one kind of work, wanted or not, and how strongly. */
@@ -85,22 +91,30 @@ public final class CheckEngine {
 
     /**
      * One answered question, checked. {@code answer} is an activity's or strand question's {@code enjoy}, {@code unsure} or
-     * {@code avoid} (null if it was answered only in words); {@code choice} the opener's or a scenario's chosen choice (null for "Not
-     * sure" or words alone); {@code choiceKinds} each choice's kinds; {@code kinds} an activity's kinds; {@code strands} a strand
-     * question's strands; {@code read} what the model read the student's own words as (empty for none); {@code outside} true for the
-     * one activity asked from outside the student's area.
+     * {@code avoid} (null if it was answered only in words); {@code choice} the opener's or a model situation's chosen choice (null for
+     * "Not sure" or words alone); {@code choiceKinds} and {@code choiceStrands} each choice's kinds and strands; {@code kinds} an
+     * activity's kinds; {@code strands} a strand question's or a model activity's strands; {@code read} what the model read the
+     * student's own words as (empty for none); {@code outside} true for the one activity asked from outside the student's area;
+     * {@code fallback} true for a bank activity asked in the model's place (Decision 151).
      */
     public record Answered(Type type, String id, String answer, Integer choice, List<List<String>> choiceKinds, List<String> kinds,
-            List<String> strands, List<Read> read, boolean outside) {
+            List<String> strands, List<Read> read, boolean outside, List<List<String>> choiceStrands, boolean fallback) {
 
         public Answered {
             choiceKinds = choiceKinds == null ? List.of() : List.copyOf(choiceKinds);
             kinds = kinds == null ? List.of() : List.copyOf(kinds);
             strands = strands == null ? List.of() : List.copyOf(strands);
             read = read == null ? List.of() : List.copyOf(read);
+            choiceStrands = choiceStrands == null ? List.of() : List.copyOf(choiceStrands);
         }
 
-        /** An answer to the opener, an activity from the kinds bank, or a scenario. */
+        /** An answer asked before the model's questions. */
+        public Answered(Type type, String id, String answer, Integer choice, List<List<String>> choiceKinds, List<String> kinds,
+                List<String> strands, List<Read> read, boolean outside) {
+            this(type, id, answer, choice, choiceKinds, kinds, strands, read, outside, List.of(), false);
+        }
+
+        /** An answer to the opener or an activity from the kinds bank. */
         public Answered(Type type, String id, String answer, Integer choice, List<List<String>> choiceKinds, List<String> kinds,
                 List<Read> read) {
             this(type, id, answer, choice, choiceKinds, kinds, List.of(), read, false);
@@ -109,6 +123,27 @@ public final class CheckEngine {
         /** An answer to a strand question (Decision 146). */
         public static Answered strand(String id, String answer, List<String> strands, List<Read> read) {
             return new Answered(Type.STRAND, id, answer, null, List.of(), List.of(), strands, read, false);
+        }
+
+        /** An answer to an activity the model wrote (Decision 151): tapped like the bank's, about its kinds and strands. */
+        public static Answered modelActivity(String id, String answer, List<String> kinds, List<String> strands, List<Read> read) {
+            return new Answered(Type.MODEL, id, answer, null, List.of(), kinds, strands, read, false, List.of(), false);
+        }
+
+        /** An answer to a situation the model wrote (Decision 151): a choice, each about its kinds and strands. */
+        public static Answered modelChoice(String id, Integer choice, List<List<String>> choiceKinds, List<List<String>> choiceStrands,
+                List<Read> read) {
+            return new Answered(Type.MODEL, id, null, choice, choiceKinds, List.of(), List.of(), read, false, choiceStrands, false);
+        }
+
+        /** An answer to a bank activity asked in the model's place (Decision 151). */
+        public static Answered fallback(String id, String answer, List<String> kinds, List<Read> read) {
+            return new Answered(Type.ACTIVITY, id, answer, null, List.of(), kinds, List.of(), read, false, List.of(), true);
+        }
+
+        /** Whether this was asked in the model's part of the check (by the model, or by the bank in its place). */
+        public boolean late() {
+            return type == Type.MODEL || fallback;
         }
     }
 
@@ -135,13 +170,13 @@ public final class CheckEngine {
     /**
      * What comes next. {@code activity} for {@code ASK}; {@code strand} for {@code ASK_STRAND}; {@code frame} a sentence shown over the
      * question (the first strand question's, and the outside question's), null for none; {@code outside} true for the one question
-     * from outside the student's area; {@code lead} the closest careers for {@code SCENARIO}.
+     * from outside the student's area; {@code lead} the careers still close, for {@code MODEL} (Decision 151).
      */
     public record Next(What what, QuestionBank.Activity activity, StrandBank.Question strand, String frame, boolean outside,
             List<String> lead) {
 
         public enum What {
-            OPENER, ASK, ASK_STRAND, SCENARIO, STOP
+            OPENER, ASK, ASK_STRAND, MODEL, STOP
         }
 
         static Next of(What what) {
@@ -192,7 +227,8 @@ public final class CheckEngine {
     /** What one answer says about the kinds of work; a "Not sure" says nothing. */
     static List<Evidence> evidence(Answered a) {
         List<Evidence> out = new ArrayList<>();
-        if (a.type() == Type.ACTIVITY && a.answer() != null) {
+        // an activity's tap, the bank's or the model's (Decision 151)
+        if ((a.type() == Type.ACTIVITY || a.type() == Type.MODEL) && a.answer() != null) {
             double sign = sign(a.answer());
             if (sign != 0) {
                 for (int i = 0; i < a.kinds().size(); i++) {
@@ -200,7 +236,7 @@ public final class CheckEngine {
                 }
             }
         }
-        if ((a.type() == Type.OPENER || a.type() == Type.SCENARIO) && a.choice() != null && a.choice() >= 0
+        if ((a.type() == Type.OPENER || a.type() == Type.MODEL) && a.choice() != null && a.choice() >= 0
                 && a.choice() < a.choiceKinds().size()) {
             List<String> chosen = a.choiceKinds().get(a.choice());
             for (int i = 0; i < chosen.size(); i++) {
@@ -214,15 +250,24 @@ public final class CheckEngine {
         return out;
     }
 
-    /** What one answer says about the strands (Decision 146): only a strand question's tap; words are read as kinds. */
+    /**
+     * What one answer says about the strands (Decision 146): a strand question's tap, and (Decision 151) a model activity's tap or a
+     * model situation's chosen choice by the strands the model tagged them with; words are read as kinds.
+     */
     static List<StrandEvidence> strandEvidence(Answered a) {
         List<StrandEvidence> out = new ArrayList<>();
-        if (a.type() == Type.STRAND && a.answer() != null) {
+        if ((a.type() == Type.STRAND || a.type() == Type.MODEL) && a.answer() != null) {
             double sign = sign(a.answer());
             if (sign != 0) {
                 for (int i = 0; i < a.strands().size(); i++) {
                     out.add(new StrandEvidence(a.strands().get(i), sign * QuestionBank.weight(i)));
                 }
+            }
+        }
+        if (a.type() == Type.MODEL && a.choice() != null && a.choice() >= 0 && a.choice() < a.choiceStrands().size()) {
+            List<String> chosen = a.choiceStrands().get(a.choice());
+            for (int i = 0; i < chosen.size(); i++) {
+                out.add(new StrandEvidence(chosen.get(i), QuestionBank.weight(i)));
             }
         }
         return out;
@@ -355,9 +400,10 @@ public final class CheckEngine {
      * What follows these answers.
      *
      * @param start the student's weights from their picture before the check
-     * @param scenarioAllowed whether the model may be asked for a scenario now
+     * @param modelAllowed whether the model may be asked to write the next question now (Decision 151); when not, the check stops where
+     *        the model's questions would begin
      */
-    public Next next(Start start, List<Answered> answers, Careers careers, Collection<String> setAside, boolean scenarioAllowed) {
+    public Next next(Start start, List<Answered> answers, Careers careers, Collection<String> setAside, boolean modelAllowed) {
         if (answers.isEmpty()) {
             return Next.of(Next.What.OPENER);
         }
@@ -365,17 +411,19 @@ public final class CheckEngine {
         if (n >= settings.maxQuestions()) {
             return Next.of(Next.What.STOP);
         }
-        int kindAsked = (int) answers.stream().filter(a -> a.type() == Type.OPENER || (a.type() == Type.ACTIVITY && !a.outside())).count();
+        int kindAsked = (int) answers.stream()
+                .filter(a -> a.type() == Type.OPENER || (a.type() == Type.ACTIVITY && !a.outside() && !a.fallback())).count();
         int strandAsked = (int) answers.stream().filter(a -> a.type() == Type.STRAND).count();
         boolean outsideAsked = answers.stream().anyMatch(Answered::outside);
-        long scenarios = answers.stream().filter(a -> a.type() == Type.SCENARIO).count();
+        // the model's part (Decision 151): once it has begun, the bank's layers stay closed
+        int late = (int) answers.stream().filter(Answered::late).count();
         Set<String> asked = new HashSet<>();
         answers.forEach(a -> asked.add(a.id()));
         Candidates candidates = candidates(start, answers, careers, setAside);
         List<String> lead = candidates.lead();
 
-        // the first layer: the kinds of work, closed once a strand, outside or scenario question has been asked
-        boolean kindsOpen = strandAsked == 0 && !outsideAsked && scenarios == 0 && kindAsked < settings.maxKindQuestions();
+        // the first layer: the kinds of work, closed once a strand, outside or late question has been asked
+        boolean kindsOpen = strandAsked == 0 && !outsideAsked && late == 0 && kindAsked < settings.maxKindQuestions();
         if (kindsOpen) {
             QuestionBank.Activity best = null;
             double bestSpread = -1;
@@ -397,7 +445,7 @@ public final class CheckEngine {
         }
 
         // the second layer: strands, while the lead sits in few enough fields (Decision 146)
-        boolean strandsOpen = !outsideAsked && scenarios == 0 && strandAsked < settings.strandMax();
+        boolean strandsOpen = !outsideAsked && late == 0 && strandAsked < settings.strandMax();
         List<String> fields = new ArrayList<>(new LinkedHashSet<>(lead.stream().map(careers.fieldOf()::get).filter(Objects::nonNull).toList()));
         if (strandsOpen && !fields.isEmpty() && fields.size() <= settings.maxFields()) {
             StrandBank.Question best = null;
@@ -418,7 +466,7 @@ public final class CheckEngine {
         }
 
         // one from outside the student's area, late and framed (Decision 146)
-        if (!outsideAsked && scenarios == 0 && !candidates.outside().isEmpty()) {
+        if (!outsideAsked && late == 0 && !candidates.outside().isEmpty()) {
             QuestionBank.Activity best = null;
             double bestGap = -1;
             for (QuestionBank.Activity activity : bank.activities()) {
@@ -438,10 +486,58 @@ public final class CheckEngine {
             }
         }
 
-        if (scenarioAllowed && scenarios < settings.maxScenarios() && lead.size() >= 2) {
-            return new Next(Next.What.SCENARIO, null, null, null, false, lead.subList(0, Math.min(4, lead.size())));
+        // the model's questions (Decision 151): at least modelMin, at most modelMax, closing between once the lead holds
+        boolean settledLate = late >= settings.modelMin() && stable(start, answers, careers, setAside, settings.stableFor());
+        if (modelAllowed && late < settings.modelMax() && !settledLate && lead.size() >= 2) {
+            return new Next(Next.What.MODEL, null, null, null, false, lead.subList(0, Math.min(settings.lead(), lead.size())));
         }
         return Next.of(Next.What.STOP);
+    }
+
+    /**
+     * The bank's activity asked in the model's place when the model could not write a question (Decision 151): the one not yet asked
+     * whose kinds spread the leading careers most, or STOP when every activity has been asked.
+     */
+    public Next fallback(Start start, List<Answered> answers, Careers careers, Collection<String> setAside) {
+        Set<String> asked = new HashSet<>();
+        answers.forEach(a -> asked.add(a.id()));
+        List<String> lead = candidates(start, answers, careers, setAside).lead();
+        QuestionBank.Activity best = null;
+        double bestSpread = -1;
+        for (QuestionBank.Activity activity : bank.activities()) {
+            if (asked.contains(activity.id())) {
+                continue;
+            }
+            double s = separation(activity.kinds(), lead, careers.pictures());
+            if (s > bestSpread + 1e-12) {
+                bestSpread = s;
+                best = activity;
+            }
+        }
+        return best == null ? Next.of(Next.What.STOP) : new Next(Next.What.ASK, best, null, null, false, List.of());
+    }
+
+    /**
+     * For a model situation's choices tagged with strands (Decision 151): how many different choices the given careers would each be
+     * closest to by the strands they carry; a career that carries none of any choice's strands reaches none.
+     */
+    public int strandChoicesReached(List<List<String>> choiceStrands, List<String> careers) {
+        Set<Integer> reached = new HashSet<>();
+        for (String c : careers) {
+            int best = -1;
+            double bestValue = 0;
+            for (int i = 0; i < choiceStrands.size(); i++) {
+                double v = choiceStrands.get(i).isEmpty() ? 0 : strandCloseness(choiceStrands.get(i), c);
+                if (v > bestValue + 1e-12) {
+                    bestValue = v;
+                    best = i;
+                }
+            }
+            if (best >= 0) {
+                reached.add(best);
+            }
+        }
+        return reached.size();
     }
 
     /** The sentence over the first strand question: which field, or two, the answers point towards. */

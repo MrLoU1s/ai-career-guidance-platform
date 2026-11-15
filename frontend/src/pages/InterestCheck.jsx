@@ -33,6 +33,7 @@ import {
   MAX_FACET,
   MAX_OWN_WORDS,
   MILD,
+  MODEL_TAG,
   NEXT,
   NO_FACETS,
   NOT_NOW,
@@ -61,8 +62,9 @@ import {
 // server chooses every question from what the student has told the platform and the answers so far: the opener (work with people,
 // things, ideas or data), then activities from the platform's question bank, each answered "I'd enjoy it", "Not sure" or "I'd rather
 // not", then, when the leading careers sit in one field or two, three to six questions about that field's strands under a sentence
-// naming the field, one framed question from outside the student's area, and near the end up to two scenarios the model writes
-// (Decision 146). Any question can be answered in the student's own words instead. At
+// naming the field, one framed question from outside the student's area (Decision 146), then ten to sixteen questions the model
+// writes for this student from what they have told the platform and their answers, each marked as the model's, a bank activity
+// standing in, said so, when it cannot write one (Decision 151). Any question can be answered in the student's own words instead. At
 // the end the say-back offers lines, each a kind of work the answers were for or against, with the answers it came from; the student
 // keeps, flips, edits or drops each. Nothing is kept until the student presses Finish, and then only the lines they kept and what the
 // answers leaned towards, so leaving before the end saves nothing and everything is held in this screen's memory alone.
@@ -224,15 +226,25 @@ export function InterestCheck() {
       if (pending.outside) {
         entry.outside = true
       }
+      // Decision 151: an activity the model wrote goes back with its words and tags; a bank one asked in its place, marked
+      if (pending.model) {
+        entry.question = pending.text
+        entry.kinds = pending.kinds[0]
+        entry.strands = pending.strands?.[0] ?? []
+      }
+      if (pending.fallback) {
+        entry.fallback = true
+      }
     } else {
       if (picked === 'unsure') {
         entry.answer = 'unsure'
       } else if (picked !== null) {
         entry.choice = picked
       }
+      // a situation the model wrote goes back with its words and each choice's tags
       if (pending.kinds?.length) {
         entry.question = pending.text
-        entry.choices = pending.choices.map((text, i) => ({ text, kinds: pending.kinds[i] }))
+        entry.choices = pending.choices.map((text, i) => ({ text, kinds: pending.kinds[i], strands: pending.strands?.[i] ?? [] }))
       }
     }
     if (words !== '') {
@@ -407,13 +419,12 @@ export function InterestCheck() {
 
       {phase === 'question' && pending !== null && (
         <form onSubmit={answer} aria-label="Question" className="flex flex-col gap-6">
-          <div className="flex flex-col gap-2">
+          {/* Decision 151: the length depends on the answers, so the count stands alone, with no bar that would end short */}
+          <div className="flex flex-col gap-1">
             <p role="status" className="text-text-secondary">
-              {questionProgress(pending.number, pending.of)}
+              {questionProgress(pending.number)}
             </p>
-            <div aria-hidden="true" className="h-2 rounded-full bg-fill">
-              <div className="h-2 rounded-full bg-text-secondary" style={{ width: `${(pending.number / pending.of) * 100}%` }} />
-            </div>
+            {pending.model && <p className="text-subhead text-text-secondary">{MODEL_TAG}</p>}
           </div>
           <fieldset className="flex flex-col gap-2" disabled={waiting} aria-describedby={toAnswer.field('choice', 'clear-hint')['aria-describedby']}>
             <legend ref={heading} tabIndex={-1} className="mb-4 rounded-card text-title-2">

@@ -1,3 +1,9 @@
+// VERSION 11 (Decision 151; User.CONSENT_VERSION is 11): after the platform's own questions, the interest check's later questions are
+// written by the language model for the one student taking it, from what they have told the platform (their profile, record, kept
+// lines and what the assistant remembers, as the assistant already reads it) and their answers to the check's questions so far, which
+// are sent to it and not kept. Until now only the closest careers and answers in the student's own words were sent during the check.
+// Two sentences say so ("How answers are produced" and "How it is used"); nothing else changed. Every account agrees again.
+//
 // VERSION 10 (Sprint 8E.8, Decision 135; User.CONSENT_VERSION is 10): a student may sign in with Google, a new party for sign-in only,
 // from which the email address and the name are read; six-digit codes by email take the place of links; skills are kept once, in the
 // record, which can also hold a place and a project's link; a story the student keeps is marked as still to file, in the record or for
@@ -189,9 +195,10 @@ export const CONSENT_SECTIONS = [
     summary: 'A hosted AI model writes them. Contact details are hidden first and your name is never sent.',
     text:
       'By a language model hosted by Fireworks AI, a service outside Kenya. Your questions, your profile, the text of ' +
-      'a CV you submit, what it remembers about you, your interest check result and the lines you kept, and any answer you ' +
-      'write in your own words during the interest check, and your record, are sent to it so that it can write the answer, and so that it ' +
-      'can read what you saved or kept into your picture. Before anything is sent, email addresses, phone ' +
+      'a CV you submit, what it remembers about you, your interest check result and the lines you kept, your answers to the ' +
+      "interest check's questions, including any you write in your own words, and your record, are sent to it so that it can write " +
+      'the answer, write the later questions of the interest check for you, and read what you saved or kept into your picture. Your ' +
+      'answers to the interest check are not kept. Before anything is sent, email addresses, phone ' +
       'numbers, identity numbers and the contact lines of a CV are replaced with a marker, and your name is never sent. ' +
       "On 26 October 2026 Fireworks' published terms said that on the models this platform uses it keeps no prompt and no " +
       'answer by default, holds data in short-lived memory for a few minutes to answer faster, and logs only counts and ' +
@@ -232,7 +239,8 @@ export const CONSENT_SECTIONS = [
       'it is added to what the language model reads, and a conversation that has ended is read by the language model, ' +
       'like your questions, to write its summary and its suggestions. A conversation in which you said something ' +
       'suggesting you might be in danger is not read for this. Your picture, with your interest check result and the lines you ' +
-      'keep, is used to choose the next question of the interest check, to list careers for you and say why each one is listed, and ' +
+      'keep, is used to choose the next question of the interest check and, with your answers to it, is read by the language model to ' +
+      'write the later questions of the check for you; it is also used to list careers for you and say why each one is listed, and ' +
       'is read by the language model when it answers you. An answer in your own words that suggests you might be in danger is ' +
       'not sent to it. Your record is used to lay out the CVs you make, to suggest projects that build on it, to ask you about ' +
       'your projects in interview practice, and to say what a career would take.',

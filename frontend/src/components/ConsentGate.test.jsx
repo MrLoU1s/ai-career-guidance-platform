@@ -156,13 +156,16 @@ describe('changesSince (Decision 126)', () => {
   })
 
   it('names a version that has no sentence of its own with a general one, never with nothing', () => {
-    expect(changesSince(10, 11)).toEqual(['The statement has changed. The full statement is below.'])
+    expect(changesSince(11, 12)).toEqual(['The statement has changed. The full statement is below.'])
     // version 10 has its own sentence: Google, codes, skills in the record, titles
     expect(changesSince(9, 10)).toEqual([CONSENT_CHANGES[10]])
     expect(CONSENT_CHANGES[10]).toMatch(/Google/)
+    // version 11 has its own sentence: the interest check's later questions written for the student (Decision 151)
+    expect(changesSince(10, 11)).toEqual([CONSENT_CHANGES[11]])
+    expect(CONSENT_CHANGES[11]).toMatch(/interest check/)
   })
 
   it('has a sentence for every version the platform has had since 2', () => {
-    expect(Object.keys(CONSENT_CHANGES).map(Number)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10])
+    expect(Object.keys(CONSENT_CHANGES).map(Number)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
   })
 })

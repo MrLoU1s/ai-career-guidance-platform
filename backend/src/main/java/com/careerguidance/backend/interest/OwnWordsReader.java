@@ -131,13 +131,13 @@ public class OwnWordsReader {
     }
 
     static Map<String, Object> schema(WorkKinds kinds) {
-        Map<String, Object> work = ScenarioWriter.object(Map.of(
+        Map<String, Object> work = QuestionWriter.object(Map.of(
                 "kind", Map.of("type", "string", "enum", kinds.ids()),
                 "direction", Map.of("type", "string", "enum", List.of("for", "against")),
                 "strength", Map.of("type", "string", "enum", List.of("strong", "mild"))));
-        Map<String, Object> reading = ScenarioWriter.object(new LinkedHashMap<>(Map.of(
+        Map<String, Object> reading = QuestionWriter.object(new LinkedHashMap<>(Map.of(
                 "number", Map.of("type", "integer"),
                 "work", Map.of("type", "array", "items", work))));
-        return ScenarioWriter.object(Map.of("readings", Map.of("type", "array", "items", reading)));
+        return QuestionWriter.object(Map.of("readings", Map.of("type", "array", "items", reading)));
     }
 }

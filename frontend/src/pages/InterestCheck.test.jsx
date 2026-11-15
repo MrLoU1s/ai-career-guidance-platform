@@ -13,6 +13,7 @@ import {
   FLAT,
   INTRO_PARAGRAPHS,
   LEANING_HEADING,
+  MODEL_TAG,
   NO_FACETS,
   QUESTIONS_UNAVAILABLE,
   SAYBACK_LEAD,
@@ -24,7 +25,7 @@ const future = new Date(Date.now() + 60 * 60 * 1000).toISOString()
 const SAVED = reply(200, { saved: true, result: { takenAt: '2026-11-04T08:00:00Z', check: 'adaptive', leaning: [], outOf: 0, scores: [] } })
 const ANSWERS = ["I'd enjoy it", 'Not sure', "I'd rather not"]
 
-// The questions as the server sends them (Decision 102, R-5): the opener, an activity, a scenario. Which question comes next is the
+// The questions as the server sends them (Decision 102, R-5; Decision 151): the opener, an activity, a situation the model wrote. Which question comes next is the
 // server's rule, tested on the backend; this stands in for it, answering from how many questions the client says were answered.
 const QUESTIONS = [
   {
@@ -38,13 +39,16 @@ const QUESTIONS = [
   },
   { id: 'A060', type: 'activity', number: 2, of: 16, text: 'Look after dairy cows and check that they are healthy', choices: ANSWERS, kinds: [] },
   {
-    id: 'S1',
+    id: 'M1',
     type: 'choice',
     number: 3,
-    of: 16,
+    of: 36,
     text: 'Your team has a free afternoon. Which would you rather spend it on?',
     choices: ['Testing soil on a farm', 'Treating a sick calf'],
     kinds: [['science', 'nature'], ['caring']],
+    strands: [['science.agriculture-and-food'], []],
+    frame: 'From here the questions are written for you by the language model, from what you have told the platform and your answers so far.',
+    model: true,
   },
 ]
 const LINES = [
@@ -92,7 +96,7 @@ const choose = (label) => userEvent.click(screen.getByRole('radio', { name: labe
 const press = (name) => userEvent.click(screen.getByRole('button', { name }))
 const sentTo = (n) => JSON.parse(api.fetchMock.mock.calls.filter(([url]) => url === '/api/interests/next')[n][1].body)
 
-/** From Start, answers the opener, the activity and the scenario by the given choices, and reaches the say-back. */
+/** From Start, answers the opener, the activity and the model's situation by the given choices, and reaches the say-back. */
 async function toTheSayBack() {
   await press('Start')
   await screen.findByText(QUESTIONS[0].text)
@@ -114,9 +118,10 @@ describe('the interest check screen: the questions (Decision 102, R-5)', () => {
     for (const paragraph of INTRO_PARAGRAPHS) {
       expect(await screen.findByText(paragraph)).toBeInTheDocument()
     }
-    expect(INTRO_PARAGRAPHS[0]).toContain('up to 22 short questions')
-    expect(INTRO_PARAGRAPHS[1]).toContain('they are not a published or tested instrument, and they decide nothing for you')
-    expect(INTRO_PARAGRAPHS[2]).toContain('the language model is sent only the closest careers, never your answers')
+    expect(INTRO_PARAGRAPHS[0]).toContain('the language model writes ten to sixteen more questions just for you')
+    expect(INTRO_PARAGRAPHS[1]).toContain('None of them is a test of ability or a published or tested instrument, and they decide nothing for you')
+    // Decision 151 (consent version 11): what the model is sent to write its questions, and that the name is not
+    expect(INTRO_PARAGRAPHS[2]).toContain('your answers to the check so far, and the careers your answers point to. Your name is never sent')
     expect(INTRO_PARAGRAPHS[2]).toContain('only the lines you choose to keep, not your answer to any question')
     expect(api.count('POST /api/interests/next')).toBe(0)
     // the Mini-IP's licence attribution is gone with its items (R-6)
@@ -127,7 +132,9 @@ describe('the interest check screen: the questions (Decision 102, R-5)', () => {
     open({ 'POST /api/interests/next': asker() })
     await press('Start')
 
-    expect(await screen.findByText('Question 1 of up to 16')).toBeInTheDocument()
+    // Decision 151: the length depends on the answers, so the count stands alone
+    expect(await screen.findByText('Question 1')).toBeInTheDocument()
+    expect(screen.queryByText(/of up to/)).toBeNull()
     const radios = screen.getAllByRole('radio')
     expect(radios.map((radio) => radio.closest('label').textContent)).toEqual([...QUESTIONS[0].choices, 'Not sure'])
     expect(screen.getByText(CLEAR_HINT)).toBeInTheDocument()
@@ -144,21 +151,83 @@ describe('the interest check screen: the questions (Decision 102, R-5)', () => {
     expect(sentTo(0)).toEqual({ asked: [], finish: false })
   })
 
-  it('sends each answer as the server needs it: a choice by position, an activity by its answer, a scenario with its tagged choices', async () => {
+  it('sends each answer as the server needs it: a choice by position, an activity by its answer, a model situation with its tagged choices', async () => {
     open({ 'POST /api/interests/next': asker() })
     await toTheSayBack()
 
     expect(sentTo(1).asked).toEqual([{ id: 'Q00', choice: 1 }])
     expect(sentTo(2).asked).toEqual([{ id: 'Q00', choice: 1 }, { id: 'A060', answer: 'enjoy' }])
     expect(sentTo(3).asked[2]).toEqual({
-      id: 'S1',
+      id: 'M1',
       choice: 1,
       question: QUESTIONS[2].text,
       choices: [
-        { text: 'Testing soil on a farm', kinds: ['science', 'nature'] },
-        { text: 'Treating a sick calf', kinds: ['caring'] },
+        { text: 'Testing soil on a farm', kinds: ['science', 'nature'], strands: ['science.agriculture-and-food'] },
+        { text: 'Treating a sick calf', kinds: ['caring'], strands: [] },
       ],
     })
+  })
+
+  it('marks a question the model wrote, sends a model activity back with its words and tags, and a bank stand-in marked (Decision 151)', async () => {
+    const written = {
+      id: 'M1',
+      type: 'activity',
+      number: 2,
+      of: 36,
+      text: 'Spend a week helping a county clinic move its patient records onto tablets',
+      choices: ANSWERS,
+      kinds: [['computers', 'caring']],
+      strands: [['computing.software']],
+      frame: 'From here the questions are written for you by the language model, from what you have told the platform and your answers so far.',
+      model: true,
+    }
+    const stand = {
+      id: 'A002',
+      type: 'activity',
+      number: 3,
+      of: 36,
+      text: 'Spend the day checking water points in villages',
+      choices: ANSWERS,
+      kinds: [],
+      frame: 'The language model could not write this question, so it comes from our own list.',
+      fallback: true,
+    }
+    const steps = [QUESTIONS[0], written, stand]
+    open({
+      'POST /api/interests/next': (init) => {
+        const sent = JSON.parse(init.body)
+        if (sent.asked.length >= steps.length) {
+          return reply(200, { next: 'sayback', lines: LINES, leaning: LEANING, read: {} })
+        }
+        return reply(200, { next: 'question', question: steps[sent.asked.length], read: {} })
+      },
+    })
+    await press('Start')
+    await screen.findByText(QUESTIONS[0].text)
+    expect(screen.queryByText(MODEL_TAG)).toBeNull()
+    await choose('Going through figures')
+    await press('Next')
+
+    expect(await screen.findByText(written.text)).toBeInTheDocument()
+    expect(screen.getByText(written.frame)).toBeInTheDocument()
+    expect(screen.getByText(MODEL_TAG)).toBeInTheDocument()
+    await choose("I'd enjoy it")
+    await press('Next')
+    expect(await screen.findByText(stand.text)).toBeInTheDocument()
+    expect(screen.getByText(stand.frame)).toBeInTheDocument()
+    expect(screen.queryByText(MODEL_TAG)).toBeNull()
+    await choose("I'd rather not")
+    await press('Next')
+    await screen.findByText(SAYBACK_LEAD)
+
+    expect(sentTo(2).asked[1]).toEqual({
+      id: 'M1',
+      answer: 'enjoy',
+      question: written.text,
+      kinds: ['computers', 'caring'],
+      strands: ['computing.software'],
+    })
+    expect(sentTo(3).asked[2]).toEqual({ id: 'A002', answer: 'avoid', fallback: true })
   })
 
   it('shows an activity under "Would you enjoy this?" with its three answers, and sends Not sure as such', async () => {
@@ -269,7 +338,7 @@ describe('the interest check screen: the say-back and Finish (item 6C.4)', () =>
       { kind: 'records', direction: 'for', edited: false },
       { text: 'Outdoors, but near town', edited: true },
     ])
-    expect(sent.asked.map((a) => a.id)).toEqual(['Q00', 'A060', 'S1'])
+    expect(sent.asked.map((a) => a.id)).toEqual(['Q00', 'A060', 'M1'])
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/careers'))
   })
 

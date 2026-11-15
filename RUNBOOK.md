@@ -316,7 +316,7 @@ are the titles students reach for most:
 A title with many acts over several days is a career worth a catalogue record; add it through the careers import (the catalogue is
 `datasets/careers.csv`), and a student who then types it is told it is in the catalogue. Its row stays in `gap_log`, as every row does.
 
-## The interest check (Decisions 95, 102 and 146)
+## The interest check (Decisions 95, 102, 146 and 151)
 
 Since Sprint 6C the check is the platform's own adaptive check (Decision 102, R-5; the Mini-IP is retired, R-6). `POST
 /api/interests/next` takes the questions answered so far and gives the next one or the say-back; nothing is stored until the student
@@ -329,12 +329,12 @@ The questions come from `datasets/interest-check/question-bank.json` (102 activi
 of `work-kinds.json`), written for this platform and gated by the documentation repository's `tools/question_bank.py --check` (step 14
 of `grow_gate.py`); the backend reads it at start-up and refuses one whose tags name a kind that is not listed, so a change needs
 `docker compose up -d backend`. Which question comes next is `CheckEngine`'s rule, with the settings in `app.interest.check`
-(`application.yml`; no environment variable): at least 8 and at most 22 questions, the activity whose kinds best tell apart the 8
-leading careers, stopping once the five leading careers have not changed for 3 answers, then the second layer and the one outside
-question below, then up to 2 scenarios the model writes for the closest careers (sent only those careers, never an answer). An answer in the student's own words is read into
-kinds of work by the model, without their name, after the input screen has passed it. Both are counted under the `interest` use in
-`llm_usage` (`app.llm.models.interest`); a check with no typed answer makes at most two scenario calls, plus one more try each when a
-reply cannot be used. To see what it costs:
+(`application.yml`; no environment variable): the opener and at least 8, at most 12 activities, each the one whose kinds best tell
+apart the 8 leading careers, stopping once the five leading careers have not changed for 3 answers, then the second layer and the one
+outside question below, then the model's questions (Decision 151, below); never more than 36 in all. An answer in the student's own
+words is read into kinds of work by the model, without their name, after the input screen has passed it. Both are counted under the
+`interest` use in `llm_usage` (`app.llm.models.interest`); a check makes 10 to 16 question calls, plus one more try each when a reply
+cannot be used, about 3,000 tokens a call. To see what it costs:
 
     docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance       -c "SELECT day, count(*), sum(tokens_in) AS read, sum(tokens_cached) AS cached, sum(tokens_out) AS written FROM llm_usage WHERE use = 'interest' GROUP BY 1 ORDER BY 1 DESC"
 
@@ -344,7 +344,7 @@ and the 8 leading careers sit in at most 2 fields (`datasets/field-strands.json`
 each, every career tagged with one to three), 3 to 6 questions from those fields' part of `datasets/interest-check/strand-bank.json`
 follow, chosen by the same spread rule over the lead, the first under a sentence naming the field; then one framed question from
 outside the student's area ("One from outside your area, so we are not assuming"; the client sends it back marked `outside`); then the
-scenarios. Never more than 22 questions. The settings are `app.interest.check` (`max-kind-questions`, `max-fields`, `strand-min`,
+model's questions. The settings are `app.interest.check` (`max-kind-questions`, `max-fields`, `strand-min`,
 `strand-max`; `outside-weight` is gone). A strand answer adds to the student's strand weights, which the scorer's strand term reads
 (`PictureScorer.STRAND_WEIGHT`, 0.15, centred within the field so a field as a whole never rises or falls). The say-back offers up to
 three strand lines beside the eight about kinds ("Would enjoy: AI and data, within computing"); a kept one is `interest_facets.strand`
@@ -355,15 +355,23 @@ commands are the one-off model generation that wrote them (never run at check ti
 
     docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance       -c "SELECT kind AS strand, direction, count(*) FROM student_picture WHERE entry_type = 'strand' GROUP BY 1, 2 ORDER BY 3 DESC"
 
-If the model is unavailable the check carries on with the bank's questions and no scenario; only an answer in the student's own words
-waits for it (the screen offers Try again). A result saved from the Mini-IP before Sprint 6C stays in `interest_results`, counts weakly
+**The model's questions (Decision 151; consent version 11).** After the bank, `QuestionWriter` writes each next question for the
+student taking the check: 10 to 16 of them (`model-min`, `model-max`), stopping between the two once the five leading careers hold for
+`stable-for` answers. Each is written from the student block the assistant reads (`StudentContext.blockFor`: profile, record, kept
+lines, memory; never the name or email), every question asked so far with its answer, the 8 careers still close with the kinds they
+differ in, their fields' strands, and every question already asked; all of it passes `OutboundRedactor`. The model chooses an activity
+or a situation with 2 to 4 choices, tagged with kinds (held to the real ones by the schema) and strands, so the engine counts the
+answer as a bank answer. The client sends each back as `M1`, `M2`… with its words and tags. A reply is refused for a length, a digit, a
+web address, a career's title, a repeat of a question asked (word for word or sharing 60 % of its longer words), two choices with the
+same kinds, or not telling the careers still close apart; the second try is told why. When both tries fail, or the model cannot be
+asked (no consent to version 11, the budget, busy, unavailable), the bank's next activity stands in, sent back marked `fallback`, the
+first under "The language model could not write this question, so it comes from our own list." The check never stops for want of
+the model. Each refused try is logged with its reason and the reply:
+
+    docker compose logs backend --since 24h | grep -E "question try|no usable question|no question from the model"
+
+Only an answer in the student's own words waits for the model (the screen offers Try again). A result saved from the Mini-IP before Sprint 6C stays in `interest_results`, counts weakly
 in the picture and is shown with its six scores on the Profile screen, until the student takes the new check, which deletes it.
-
-**Why a scenario was not asked.** A scenario the model wrote but the checks refused is logged, each try, with the reason and the
-reply (written from the careers alone, nothing about the student): a career title in it, a kind that does not exist, two choices with
-the same kinds, a digit, or the leading careers all picking the same choice. Two refused tries end the questions without a scenario.
-
-    docker compose logs backend --since 24h | grep -E "scenario try|no usable scenario"
 
 **Direction and strength (Decision 102(a), V22).** Each line in `interest_facets` has `direction` (`for` or `against`) and
 `strength` (`strong` or `mild`), written as fields: since Sprint 6C the check's code sets them for a line kept as offered (or

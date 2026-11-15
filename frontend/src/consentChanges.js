@@ -27,6 +27,9 @@ export const CONSENT_CHANGES = {
     'You can now sign in with Google, which then confirms your email address and name to the platform; codes by email replace links; ' +
     'your skills are kept once, in your record, which can also hold a place and a project’s link; and a conversation’s first ' +
     'question and answer are read by the AI service to give it a title.',
+  11:
+    'The interest check’s later questions are now written by the AI service for you, from what you have told the platform and your ' +
+    'answers to the check so far, which are sent to it and not kept.',
   9:
     'The platform can now keep a name you give it and how you want to be addressed, shown only inside the platform and never sent to the AI service; a photo you choose stays in your browser.',
 }

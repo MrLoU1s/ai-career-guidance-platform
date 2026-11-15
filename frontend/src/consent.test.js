@@ -124,8 +124,13 @@ describe('the consent statement (DR-06; Decision 53, D9)', () => {
     )
     expect(stores).toContain('A picture of the work you want and would rather avoid')
     expect(stores).not.toMatch(/30 activities|six interest scores/)
-    expect(produced).toContain('any answer you write in your own words during the interest check')
-    expect(uses).toContain('is used to choose the next question of the interest check, to list careers for you')
+    // Decision 151 (version 11): the model is sent the answers to the check's questions, own words included, to write its later
+    // questions for the student; the answers are not kept
+    expect(produced).toContain("your answers to the interest check's questions, including any you write in your own words")
+    expect(produced).toContain('write the later questions of the interest check for you')
+    expect(produced).toContain('Your answers to the interest check are not kept.')
+    expect(uses).toContain('is used to choose the next question of the interest check and, with your answers to it, is read by the language model')
+    expect(uses).toContain('it is also used to list careers for you')
     expect(uses).toContain('An answer in your own words that suggests you might be in danger is not sent to it.')
     expect(uses).not.toContain('they are not given to the language model')
     expect(CONSENT_SECTIONS).toHaveLength(9)

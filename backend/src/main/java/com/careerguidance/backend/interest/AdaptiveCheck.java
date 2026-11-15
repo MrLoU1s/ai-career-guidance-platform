@@ -33,26 +33,39 @@ import com.careerguidance.backend.picture.WorkKinds;
 /**
  * The adaptive interest check (Decision 102, R-5 and R-6; v2 plan 6.20, items 6C.2 to 6C.4), in place of the O*NET Mini Interest
  * Profiler's two parts. It starts from the student's picture, opens with work with people, things, ideas or data, and asks each next
- * question by the rules of {@link CheckEngine}: quick activities from the platform's own bank, then up to two scenarios the model writes
- * for the closest careers ({@link ScenarioWriter}). An answer in the student's own words is read into fields by the model
+ * question by the rules of {@link CheckEngine}: quick activities from the platform's own bank, the strands of a field and one question
+ * from outside the student's area, then (Decision 151) ten to sixteen questions the model writes for this student from what they have
+ * told the platform and their answers ({@link QuestionWriter}), a bank activity standing in, said so, when the model cannot write one.
+ * An answer in the student's own words is read into fields by the model
  * ({@link OwnWordsReader}) after the input screen has passed it; one that suggests distress gets the platform's fixed reply and no
  * model call. At the end the say-back offers lines, each a kind of work for or against with the answers it came from, and the six kinds
  * of interest as a summary.
  *
  * <p>Stateless, as the check before it: the client sends back the questions and answers so far, and nothing is stored until the student
  * presses Finish, and then only the lines they kept and the summary, never an answer. What the client sends back is checked against the
- * bank: an activity or the opener is the bank's own, by its identifier; a scenario's words and tags are what this server wrote, as far as
- * the tags go (every tag a kind of work), and only ever change the sender's own check. Every call acts for the student the token names.
+ * bank: an activity or the opener is the bank's own, by its identifier; a model question's words and tags are what this server wrote, as
+ * far as the tags go (every tag a kind of work or a strand), and only ever change the sender's own check. Every call acts for the student
+ * the token names.
  */
 public class AdaptiveCheck {
 
     private static final Logger log = LoggerFactory.getLogger(AdaptiveCheck.class);
 
     static final int MAX_OWN_WORDS = 300;
-    static final String SCENARIO = "S";
+    /** The identifiers of the model's questions (Decision 151): M1, M2 and so on, in order. */
+    static final String MODEL = "M";
+    /** Said over the first question the model writes (Decision 151), so the student knows where the bank ends. */
+    public static final String MODEL_FRAME = "From here the questions are written for you by the language model, from what you have told "
+            + "the platform and your answers so far.";
+    /** Said over the first bank question asked in the model's place (Decision 151): the check never goes quiet about it. */
+    public static final String FALLBACK_FRAME = "The language model could not write this question, so it comes from our own list.";
 
-    /** One choice of a scenario, as the server wrote it and the client sends it back. */
-    public record AskedChoice(String text, List<String> kinds) {
+    /** One choice of a situation the model wrote, as the server wrote it and the client sends it back, with its strands. */
+    public record AskedChoice(String text, List<String> kinds, List<String> strands) {
+
+        public AskedChoice(String text, List<String> kinds) {
+            this(text, kinds, null);
+        }
     }
 
     /** What the model read an answer in the student's own words as, as the client sends it back. */
@@ -60,13 +73,21 @@ public class AdaptiveCheck {
     }
 
     /**
-     * One question the student was asked, with their answer. {@code id}: the opener's, an activity's, or {@code S1} and {@code S2} for
-     * a scenario. {@code answer}: an activity's {@code enjoy}, {@code unsure} or {@code avoid}, or {@code unsure} for "Not sure" to the
-     * opener or a scenario. {@code choice}: the opener's or a scenario's chosen choice, from 0. {@code question} and {@code choices}: a
-     * scenario's words and tagged choices. {@code ownWords}: the student's own words, if any; {@code read}: what the server read them as.
+     * One question the student was asked, with their answer. {@code id}: the opener's, an activity's, a strand question's, or
+     * {@code M1}, {@code M2}… for a question the model wrote (Decision 151). {@code answer}: an activity's {@code enjoy}, {@code unsure}
+     * or {@code avoid}, or {@code unsure} for "Not sure" to the opener or a situation. {@code choice}: the opener's or a situation's
+     * chosen choice, from 0. {@code question}: a model question's words; {@code choices} a model situation's tagged choices;
+     * {@code kinds} and {@code strands} a model activity's tags. {@code ownWords}: the student's own words, if any; {@code read}: what
+     * the server read them as. {@code outside}: the one question from outside the student's area; {@code fallback}: a bank activity
+     * asked in the model's place.
      */
     public record Asked(String id, String answer, Integer choice, String question, List<AskedChoice> choices, String ownWords,
-            List<ReadView> read, Boolean outside) {
+            List<ReadView> read, Boolean outside, List<String> kinds, List<String> strands, Boolean fallback) {
+
+        public Asked(String id, String answer, Integer choice, String question, List<AskedChoice> choices, String ownWords,
+                List<ReadView> read, Boolean outside) {
+            this(id, answer, choice, question, choices, ownWords, read, outside, null, null, null);
+        }
 
         public Asked(String id, String answer, Integer choice, String question, List<AskedChoice> choices, String ownWords,
                 List<ReadView> read) {
@@ -75,13 +96,20 @@ public class AdaptiveCheck {
     }
 
     /**
-     * A question as the screen shows it. {@code type} is {@code activity} (the three answers; a strand question too) or {@code choice}
-     * (the opener or a scenario); {@code kinds} are a scenario's choices' tags, which the client sends back with the answer (empty
-     * otherwise); {@code frame} a sentence shown over the question (Decision 146: the first strand question's and the outside
-     * question's), null for none; {@code outside} true for the one question from outside the student's area, sent back with the answer.
+     * A question as the screen shows it. {@code type} is {@code activity} (the three answers; a strand question and a model activity
+     * too) or {@code choice} (the opener or a model situation); {@code kinds} and {@code strands} are a model question's tags (one entry
+     * for an activity, one per choice for a situation), which the client sends back with the answer (empty otherwise); {@code frame} a
+     * sentence shown over the question, null for none; {@code outside} true for the one question from outside the student's area;
+     * {@code model} true for a question the model wrote (Decision 151); {@code fallback} true for a bank activity asked in its place.
+     * {@code outside}, {@code fallback} and a model question's words and tags are sent back with the answer.
      */
     public record Question(String id, String type, int number, int of, String text, List<String> choices, List<List<String>> kinds,
-            String frame, boolean outside) {
+            String frame, boolean outside, List<List<String>> strands, boolean model, boolean fallback) {
+
+        public Question(String id, String type, int number, int of, String text, List<String> choices, List<List<String>> kinds,
+                String frame, boolean outside) {
+            this(id, type, number, of, text, choices, kinds, frame, outside, List.of(), false, false);
+        }
 
         public Question(String id, String type, int number, int of, String text, List<String> choices, List<List<String>> kinds) {
             this(id, type, number, of, text, choices, kinds, null, false);
@@ -123,16 +151,21 @@ public class AdaptiveCheck {
     private final LongFunction<Set<String>> setAside;
     private final InputScreen screen;
     private final OwnWordsReader reader;
-    private final ScenarioWriter writer;
+    private final QuestionWriter writer;
+    private final LongFunction<String> studentBlock;
     private final InterestChecks checks;
     private final InterestFacets facets;
     private final MemoryStore memory;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
 
+    /**
+     * @param studentBlock what the student has told the platform, as the assistant reads it (no name, no email), for the model's
+     *        questions (Decision 151); null for nothing
+     */
     public AdaptiveCheck(CheckEngine engine, CareerPictures careers, StudentPicture picture, LongFunction<Set<String>> setAside,
-            InputScreen screen, OwnWordsReader reader, ScenarioWriter writer, InterestChecks checks, InterestFacets facets,
-            MemoryStore memory, JdbcTemplate jdbc, TransactionTemplate tx) {
+            InputScreen screen, OwnWordsReader reader, QuestionWriter writer, LongFunction<String> studentBlock, InterestChecks checks,
+            InterestFacets facets, MemoryStore memory, JdbcTemplate jdbc, TransactionTemplate tx) {
         this.engine = engine;
         this.kinds = careers.kinds();
         this.careers = careers;
@@ -141,6 +174,7 @@ public class AdaptiveCheck {
         this.screen = screen;
         this.reader = reader;
         this.writer = writer;
+        this.studentBlock = studentBlock;
         this.checks = checks;
         this.facets = facets;
         this.memory = memory;
@@ -177,16 +211,30 @@ public class AdaptiveCheck {
         CheckEngine.Careers all = new CheckEngine.Careers(pictures, majorGroups(), careers.fields());
         Set<String> aside = setAside.apply(userId);
         CheckEngine.Next next = engine.next(start, answers, all, aside, true);
-        if (next.what() == CheckEngine.Next.What.SCENARIO) {
-            ScenarioWriter.Scenario scenario = scenario(userId, next.lead(), pictures, sent);
-            if (scenario != null) {
-                long count = answers.stream().filter(a -> a.type() == Type.SCENARIO).count();
-                return question(new Question(SCENARIO + (count + 1), "choice", answers.size() + 1, engine.settings().maxQuestions(),
-                        scenario.text(), scenario.choices(), scenario.kinds()), fresh);
-            }
-            next = engine.next(start, answers, all, aside, false);
-        }
         List<String> answerTexts = engine.bank().answers().stream().map(QuestionBank.Choice::text).toList();
+        if (next.what() == CheckEngine.Next.What.MODEL) {
+            // Decision 151: the model writes the next question for this student; the first carries the sentence saying so
+            long written = answers.stream().filter(a -> a.type() == Type.MODEL).count();
+            QuestionWriter.Written q = writeQuestion(userId, next.lead(), pictures, sent, answers, (int) written + 1);
+            String id = MODEL + (written + 1);
+            int number = answers.size() + 1;
+            int of = engine.settings().maxQuestions();
+            if (q != null) {
+                String frame = written == 0 ? MODEL_FRAME : null;
+                return question(q.activity()
+                        ? new Question(id, "activity", number, of, q.text(), answerTexts, q.kinds(), frame, false, q.strands(), true, false)
+                        : new Question(id, "choice", number, of, q.text(), q.choices(), q.kinds(), frame, false, q.strands(), true, false),
+                        fresh);
+            }
+            // the model could not write one: the bank's next activity stands in, and the student is told the first time
+            CheckEngine.Next stand = engine.fallback(start, answers, all, aside);
+            if (stand.what() == CheckEngine.Next.What.ASK) {
+                boolean firstFallback = answers.stream().noneMatch(CheckEngine.Answered::fallback);
+                return question(new Question(stand.activity().id(), "activity", number, of, stand.activity().text(), answerTexts,
+                        List.of(), firstFallback ? FALLBACK_FRAME : null, false, List.of(), false, true), fresh);
+            }
+            next = stand;
+        }
         return switch (next.what()) {
             case OPENER -> {
                 QuestionBank.Opener op = engine.bank().opener();
@@ -224,18 +272,86 @@ public class AdaptiveCheck {
         return new Step("sayback", null, read, List.copyOf(lines), leaning, null);
     }
 
-    private ScenarioWriter.Scenario scenario(long userId, List<String> lead, Map<String, double[]> pictures, List<Asked> sent) {
-        Map<String, ScenarioWriter.Career> info = new LinkedHashMap<>();
+    /** A model activity must spread the careers still close at least this much by its kinds, unless its strands split them. */
+    static final double MIN_SPREAD = 0.02;
+
+    /**
+     * The model's next question for this student (Decision 151), or null when it could not write one: written from the student block,
+     * every question and answer so far, the careers still close and their fields' strands, and every question already asked.
+     */
+    private QuestionWriter.Written writeQuestion(long userId, List<String> lead, Map<String, double[]> pictures, List<Asked> sent,
+            List<Answered> answers, int number) {
+        Map<String, QuestionWriter.Career> info = new LinkedHashMap<>();
         List<String> titles = new ArrayList<>();
         jdbc.query("SELECT career_id, title, description FROM career_records WHERE status = 'active' ORDER BY career_id", rs -> {
             titles.add(rs.getString("title"));
-            info.put(rs.getString("career_id"), new ScenarioWriter.Career(rs.getString("career_id"), rs.getString("title"),
+            info.put(rs.getString("career_id"), new QuestionWriter.Career(rs.getString("career_id"), rs.getString("title"),
                     rs.getString("description")));
         });
-        List<ScenarioWriter.Career> careersShown = lead.stream().map(info::get).filter(java.util.Objects::nonNull).toList();
-        List<String> earlier = sent.stream().filter(a -> a.question() != null).map(Asked::question).toList();
-        return writer.write(userId, careersShown, pictures, earlier, ScenarioWriter.titleWords(titles),
-                choices -> engine.choicesReached(choices, lead, pictures));
+        List<QuestionWriter.Career> close = lead.stream().map(info::get).filter(java.util.Objects::nonNull).toList();
+        List<String> fields = new ArrayList<>(new java.util.LinkedHashSet<>(lead.stream().map(careers.fields()::get)
+                .filter(java.util.Objects::nonNull).toList()));
+        List<QuestionWriter.Said> said = new ArrayList<>();
+        List<String> asked = new ArrayList<>();
+        for (int i = 0; i < sent.size(); i++) {
+            String q = shownText(sent.get(i));
+            asked.add(q);
+            said.add(new QuestionWriter.Said(q, saidText(sent.get(i), answers.get(i))));
+        }
+        String block = studentBlock == null ? null : studentBlock.apply(userId);
+        QuestionWriter.Brief brief = new QuestionWriter.Brief(block, said, close, pictures, fields, asked, number,
+                engine.settings().modelMax());
+        return writer.write(userId, brief, QuestionWriter.titleWords(titles), q -> {
+            if (q.activity()) {
+                boolean byKinds = engine.separation(q.kinds().get(0), lead, pictures) >= MIN_SPREAD;
+                boolean byStrands = !q.strands().get(0).isEmpty() && engine.strandSeparation(q.strands().get(0), lead) > 1e-9;
+                return byKinds || byStrands ? null : "it does not tell the careers still close apart: they involve its work about equally";
+            }
+            boolean byKinds = engine.choicesReached(q.kinds(), lead, pictures) >= 2;
+            boolean byStrands = engine.strandChoicesReached(q.strands(), lead) >= 2;
+            return byKinds || byStrands ? null : "every career still close would pick the same choice";
+        });
+    }
+
+    /** A question as the student saw it: the bank's words, or the model's. */
+    private String shownText(Asked one) {
+        if (one.question() != null) {
+            return MemoryStore.clean(one.question(), QuestionWriter.MAX_QUESTION);
+        }
+        QuestionBank.Opener op = engine.bank().opener();
+        if (op.id().equals(one.id())) {
+            return op.text();
+        }
+        if (StrandBank.isStrandId(one.id())) {
+            return engine.strandBank().question(one.id()).map(StrandBank.Question::text).orElse("");
+        }
+        return engine.bank().activity(one.id()).map(QuestionBank.Activity::text).orElse("");
+    }
+
+    /** What the student answered, in words: the answer they tapped or the choice they took, and their own words. */
+    private String saidText(Asked one, Answered a) {
+        List<String> parts = new ArrayList<>();
+        if (a.answer() != null) {
+            parts.add(switch (a.answer()) {
+                case "enjoy" -> "I'd enjoy it";
+                case "avoid" -> "I'd rather not";
+                default -> "Not sure";
+            });
+        } else if (a.choice() != null) {
+            String chosen = null;
+            if (a.type() == Type.OPENER) {
+                chosen = engine.bank().opener().choices().get(a.choice()).text();
+            } else if (one.choices() != null && a.choice() < one.choices().size()) {
+                chosen = one.choices().get(a.choice()).text();
+            }
+            parts.add(chosen == null ? "a choice" : "Chose: " + chosen);
+        } else if ("unsure".equals(one.answer())) {
+            parts.add("Not sure");
+        }
+        if (one.ownWords() != null && !one.ownWords().isBlank()) {
+            parts.add("In their words: " + MemoryStore.clean(one.ownWords(), MAX_OWN_WORDS));
+        }
+        return parts.isEmpty() ? "No answer" : String.join(". ", parts);
     }
 
     private Map<String, String> majorGroups() {
@@ -284,7 +400,9 @@ public class AdaptiveCheck {
 
     private String questionText(Asked one) {
         if (one.question() != null) {
-            return MemoryStore.clean(one.question(), ScenarioWriter.MAX_QUESTION);
+            String q = MemoryStore.clean(one.question(), QuestionWriter.MAX_QUESTION);
+            // a model activity is a task to do, asked as the bank's are
+            return one.choices() == null || one.choices().isEmpty() ? "Would you enjoy this? " + q : q;
         }
         if (engine.bank().opener().id().equals(one.id())) {
             return engine.bank().opener().text();
@@ -306,7 +424,7 @@ public class AdaptiveCheck {
         }
         Set<String> ids = new HashSet<>();
         List<Answered> out = new ArrayList<>();
-        int scenarios = 0;
+        int written = 0;
         for (int i = 0; i < sent.size(); i++) {
             Asked one = sent.get(i);
             if (one == null || one.id() == null || !ids.add(one.id())) {
@@ -340,16 +458,32 @@ public class AdaptiveCheck {
                 StrandBank.Question strand = engine.strandBank().question(one.id())
                         .orElseThrow(() -> new IllegalArgumentException("A question is not one this check asks."));
                 out.add(Answered.strand(strand.id(), tapped(one, words), strand.strands(), read));
-            } else if (one.id().matches("S\\d+")) {
-                if (!one.id().equals(SCENARIO + (++scenarios)) || scenarios > engine.settings().maxScenarios()) {
+            } else if (one.id().matches("M\\d+")) {
+                // Decision 151: a question the model wrote, sent back with its words and tags, in order; its tags are checked against
+                // the kinds and strands, and only ever change the sender's own check
+                if (!one.id().equals(MODEL + (++written)) || written > engine.settings().modelMax()) {
                     throw new IllegalArgumentException("A question is not one this check asks.");
                 }
-                List<List<String>> tags = scenarioChoices(one);
-                Integer choice = choice(one, tags.size(), unsure, words);
-                out.add(new Answered(Type.SCENARIO, one.id(), null, choice, tags, List.of(), read));
+                if (one.question() == null || one.question().isBlank() || one.question().length() > QuestionWriter.MAX_QUESTION) {
+                    throw new IllegalArgumentException("A question is not one this check asks.");
+                }
+                if (one.choices() != null && !one.choices().isEmpty()) {
+                    List<List<String>> tags = modelChoices(one);
+                    List<List<String>> strandTags = one.choices().stream().map(c -> strandTags(c.strands())).toList();
+                    Integer choice = choice(one, tags.size(), unsure, words);
+                    out.add(Answered.modelChoice(one.id(), choice, tags, strandTags, read));
+                } else {
+                    List<String> tags = kindTags(one.kinds(), 3);
+                    out.add(Answered.modelActivity(one.id(), tapped(one, words), tags, strandTags(one.strands()), read));
+                }
             } else {
                 QuestionBank.Activity activity = engine.bank().activity(one.id())
                         .orElseThrow(() -> new IllegalArgumentException("A question is not one this check asks."));
+                if (Boolean.TRUE.equals(one.fallback())) {
+                    // Decision 151: a bank activity asked in the model's place
+                    out.add(Answered.fallback(activity.id(), tapped(one, words), activity.kinds(), read));
+                    continue;
+                }
                 // the one question from outside the student's area is sent back marked (Decision 146); the mark only tells the engine
                 // that it has been asked, and changes nothing but the sender's own check
                 out.add(new Answered(Type.ACTIVITY, activity.id(), tapped(one, words), null, List.of(), activity.kinds(), List.of(), read,
@@ -381,21 +515,39 @@ public class AdaptiveCheck {
         return one.choice();
     }
 
-    private List<List<String>> scenarioChoices(Asked one) {
-        if (one.question() == null || one.question().isBlank() || one.question().length() > ScenarioWriter.MAX_QUESTION
-                || one.choices() == null || one.choices().size() < 2 || one.choices().size() > 4) {
+    private List<List<String>> modelChoices(Asked one) {
+        if (one.choices().size() < 2 || one.choices().size() > 4) {
             throw new IllegalArgumentException("A question is not one this check asks.");
         }
         List<List<String>> tags = new ArrayList<>();
         for (AskedChoice c : one.choices()) {
-            if (c == null || c.text() == null || c.text().isBlank() || c.text().length() > ScenarioWriter.MAX_CHOICE || c.kinds() == null
-                    || c.kinds().isEmpty() || c.kinds().size() > 2 || c.kinds().stream().distinct().count() != c.kinds().size()
-                    || c.kinds().stream().anyMatch(k -> kinds.indexOf(k) < 0)) {
+            if (c == null || c.text() == null || c.text().isBlank() || c.text().length() > QuestionWriter.MAX_CHOICE) {
                 throw new IllegalArgumentException("A question is not one this check asks.");
             }
-            tags.add(List.copyOf(c.kinds()));
+            tags.add(kindTags(c.kinds(), 2));
         }
         return tags;
+    }
+
+    /** A model question's kinds sent back, checked: one to {@code most}, each once, each a kind of work. */
+    private List<String> kindTags(List<String> sent, int most) {
+        if (sent == null || sent.isEmpty() || sent.size() > most || sent.stream().distinct().count() != sent.size()
+                || sent.stream().anyMatch(k -> kinds.indexOf(k) < 0)) {
+            throw new IllegalArgumentException("A question is not one this check asks.");
+        }
+        return List.copyOf(sent);
+    }
+
+    /** A model question's strands sent back, checked: none to three, each once, each a strand. */
+    private List<String> strandTags(List<String> sent) {
+        if (sent == null) {
+            return List.of();
+        }
+        if (sent.size() > 3 || sent.stream().distinct().count() != sent.size()
+                || sent.stream().anyMatch(s -> careers.strands().find(s).isEmpty())) {
+            throw new IllegalArgumentException("A question is not one this check asks.");
+        }
+        return List.copyOf(sent);
     }
 
     /** A reading sent back, checked: null for none sent; a kind, direction or strength not allowed is refused. */

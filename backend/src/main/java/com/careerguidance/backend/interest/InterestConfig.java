@@ -2,6 +2,7 @@ package com.careerguidance.backend.interest;
 
 import java.time.Clock;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -11,6 +12,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.careerguidance.backend.assistant.InputScreen;
+import com.careerguidance.backend.assistant.StudentContext;
 import com.careerguidance.backend.conversation.BackgroundWork;
 import com.careerguidance.backend.conversation.GenerationGuard;
 import com.careerguidance.backend.knowledge.KnowledgeBaseProperties;
@@ -85,10 +87,16 @@ class InterestConfig {
     @Bean
     AdaptiveCheck adaptiveCheck(CheckEngine engine, CareerPictures careers, StudentPicture picture, RecommendationService recommendations,
             InputScreen screen, InterestQuestionModel model, GenerationGuard guard, InterestChecks checks, InterestFacets facets,
-            MemoryStore memory, JdbcTemplate jdbc, InterestProperties properties, PlatformTransactionManager transactions) {
+            MemoryStore memory, JdbcTemplate jdbc, InterestProperties properties, PlatformTransactionManager transactions,
+            ObjectProvider<StudentContext> students) {
+        // Decision 151: the model's questions are written from the student block the assistant reads (no name, no email), taken when
+        // a question is written so this bean does not wait on the assistant's
         return new AdaptiveCheck(engine, careers, picture, recommendations::setAside, screen,
                 new OwnWordsReader(model, guard, careers.kinds()),
-                new ScenarioWriter(model, guard, careers.kinds(), properties.check().maxTokens()), checks, facets, memory, jdbc,
-                new TransactionTemplate(transactions));
+                new QuestionWriter(model, guard, careers.kinds(), careers.strands(), properties.check().maxTokens()),
+                userId -> {
+                    StudentContext student = students.getIfAvailable();
+                    return student == null ? null : student.blockFor(userId);
+                }, checks, facets, memory, jdbc, new TransactionTemplate(transactions));
     }
 }

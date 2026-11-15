@@ -383,6 +383,79 @@ class CheckEngineTest {
         assertThat(CheckEngine.lineText(outdoors, Direction.AGAINST)).isEqualTo("Would rather avoid: Working outdoors");
     }
 
+    // ---- Decision 151: the model's questions after the bank -------------------------------------------------------------------
+
+    /** The bank's part of a check, answered as a student drawn to what this career has most of. */
+    private static List<Answered> bankPart(String career) {
+        return new ArrayList<>(runAs(NOTHING, career, CAREERS).answers());
+    }
+
+    /** A model activity this career's picture would enjoy: its two strongest kinds. */
+    private static Answered modelEnjoyed(int n, String career) {
+        double[] p = PICTURES.get(career);
+        int a = 0;
+        int b = 1;
+        for (int k = 0; k < p.length; k++) {
+            if (p[k] > p[a]) {
+                b = a;
+                a = k;
+            } else if (k != a && p[k] > p[b]) {
+                b = k;
+            }
+        }
+        return Answered.modelActivity("M" + n, "enjoy", List.of(KINDS.kinds().get(a).id(), KINDS.kinds().get(b).id()), List.of(),
+                List.of());
+    }
+
+    @Test
+    void afterTheBankTheModelWritesTenToSixteenQuestionsAndTheBankLayersStayClosed() {
+        String career = PICTURES.keySet().iterator().next();
+        List<Answered> answers = bankPart(career);
+        int bank = answers.size();
+        // with the model allowed, the next question after the bank is the model's, about the careers still close
+        Next first = ENGINE.next(NOTHING, answers, CAREERS, Set.of(), true);
+        assertThat(first.what()).isEqualTo(Next.What.MODEL);
+        assertThat(first.lead()).hasSizeBetween(2, ENGINE.settings().lead());
+        // without it, the check ends where the model's questions would begin, as before
+        assertThat(ENGINE.next(NOTHING, answers, CAREERS, Set.of(), false).what()).isEqualTo(Next.What.STOP);
+
+        for (int n = 1; n <= 16; n++) {
+            Next next = ENGINE.next(NOTHING, answers, CAREERS, Set.of(), true);
+            if (next.what() == Next.What.STOP) {
+                break;
+            }
+            // once the model's part has begun, no bank layer opens again
+            assertThat(next.what()).isEqualTo(Next.What.MODEL);
+            answers.add(modelEnjoyed(n, career));
+        }
+        int late = answers.size() - bank;
+        assertThat(late).isBetween(ENGINE.settings().modelMin(), ENGINE.settings().modelMax());
+        assertThat(ENGINE.next(NOTHING, answers, CAREERS, Set.of(), true).what()).isEqualTo(Next.What.STOP);
+    }
+
+    @Test
+    void aModelAnswerCountsAsEvidenceForItsKindsAndStrandsAndABankActivityCanStandInForIt() {
+        Answered enjoyed = Answered.modelActivity("M1", "enjoy", List.of("nature", "science"), List.of("computing.software"), List.of());
+        assertThat(CheckEngine.evidence(enjoyed)).extracting(CheckEngine.Evidence::kind).containsExactly("nature", "science");
+        Answered chose = Answered.modelChoice("M2", 1, List.of(List.of("data"), List.of("caring")), List.of(List.of(), List.of()),
+                List.of());
+        assertThat(CheckEngine.evidence(chose)).singleElement().satisfies(e -> assertThat(e.kind()).isEqualTo("caring"));
+        Answered unsure = Answered.modelChoice("M3", null, List.of(List.of("data"), List.of("caring")), List.of(), List.of());
+        assertThat(CheckEngine.evidence(unsure)).isEmpty();
+        assertThat(ENGINE.sayBack(List.of(enjoyed))).extracting(Line::kind).contains("nature");
+
+        // the bank's next activity by the spread rule stands in when the model cannot write one, never one already asked
+        String career = PICTURES.keySet().iterator().next();
+        List<Answered> answers = bankPart(career);
+        Next stand = ENGINE.fallback(NOTHING, answers, CAREERS, Set.of());
+        assertThat(stand.what()).isEqualTo(Next.What.ASK);
+        assertThat(answers).extracting(Answered::id).doesNotContain(stand.activity().id());
+        answers.add(Answered.fallback(stand.activity().id(), "enjoy", stand.activity().kinds(), List.of()));
+        assertThat(answers.get(answers.size() - 1).late()).isTrue();
+        // and the model is asked again for the next one; the bank's layers stay closed
+        assertThat(ENGINE.next(NOTHING, answers, CAREERS, Set.of(), true).what()).isEqualTo(Next.What.MODEL);
+    }
+
     @Test
     void aScenarioThatTheLeadingCareersWouldAllAnswerAlikeSeparatesNothing() {
         List<String> lead = ENGINE.top(wants("caring"), List.of(), 0, CAREERS, Set.of()).subList(0, 4);

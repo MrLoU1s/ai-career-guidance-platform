@@ -130,25 +130,27 @@ app:
     import-retries: 10
     import-retry-wait: 30s
   interest:
-    # Decision 102, R-5 (v2 plan 6.20, Sprint 6C) and Decision 146: the adaptive interest check (CheckEngine). It opens with work with
-    # people, things, ideas or data, then asks the bank's activity whose kinds of work best tell apart the `lead` careers the answers
-    # point to. From `min-questions` that first layer may close once the five leading careers have not changed for `stable-for`
-    # answers, and at `max-kind-questions` it closes anyway. Then, when the lead sits in at most `max-fields` fields, `strand-min` to
-    # `strand-max` questions from those fields' strand bank narrow within the field (Decision 146); then one framed question from
-    # outside the student's area, chosen for the `outside` best-placed careers of the major groups the lead misses; then up to
-    # `max-scenarios` model-written scenarios contrast the closest careers. Never more than `max-questions` in all. The say-back offers
-    # at most `max-lines` lines about kinds of work, and up to three about strands. The first layer's numbers were set by simulation
-    # on the real career pictures (Decision 104).
+    # Decision 102, R-5 (v2 plan 6.20, Sprint 6C), Decision 146 and Decision 151: the adaptive interest check (CheckEngine). It opens
+    # with work with people, things, ideas or data, then asks the bank's activity whose kinds of work best tell apart the `lead` careers
+    # the answers point to. From `min-questions` that first layer may close once the five leading careers have not changed for
+    # `stable-for` answers, and at `max-kind-questions` it closes anyway. Then, when the lead sits in at most `max-fields` fields,
+    # `strand-min` to `strand-max` questions from those fields' strand bank narrow within the field (Decision 146); then one framed
+    # question from outside the student's area, chosen for the `outside` best-placed careers of the major groups the lead misses. Then
+    # the model writes the questions (Decision 151): `model-min` to `model-max`, each from the student's picture, the answers so far,
+    # the careers still close and every question already asked, stopping between the two once the five leading careers hold for
+    # `stable-for` answers. Never more than `max-questions` in all. The say-back offers at most `max-lines` lines about kinds of work,
+    # and up to three about strands. The first layer's numbers were set by simulation on the real career pictures (Decision 104).
     check:
       min-questions: 8
       max-kind-questions: 12
-      max-questions: 22
-      max-scenarios: 2
+      max-questions: 36
+      model-min: 10
+      model-max: 16
       lead: 8
       outside: 3
       stable-for: 3
       max-lines: 8
-      # the cap on what the model writes for one scenario
+      # the cap on what the model writes for one question
       max-tokens: 900
       max-fields: 2
       strand-min: 3

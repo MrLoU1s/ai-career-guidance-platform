@@ -5,16 +5,17 @@
 
 export const CHECK_HEADING = 'Interest check'
 
-// Decision 102, R-5 (Sprint 6C): the adaptive check's introduction, in three paragraphs, Opus 5.5's wording under Decision 90(m). It
-// replaces Decision 95(g)'s, which introduced the Mini-IP's 30 activities. "Interest check." is the screen's heading above.
+// Decision 151: the check's introduction, in three paragraphs, rewritten when the later questions came to be written by the model for
+// the student (replacing Decision 102's wording, which promised that the model was sent only the closest careers). "Interest check." is
+// the screen's heading above.
 export const INTRO_PARAGRAPHS = [
-  "You'll get up to 22 short questions about kinds of work. Most describe one activity: say whether you'd enjoy it, or tap Not sure. A few ask you to choose between kinds of work. Once your answers point into one field, such as computing or health, a few ask which part of that field suits you, and one comes from outside your area so nothing is assumed. You can always answer in your own words instead. It takes about six minutes. There are no right or wrong answers, and you don't need training or experience: think only about whether you would enjoy it.",
-  'The questions start from what you have already told the platform, and each one is chosen to tell apart the careers your answers point to, so two students rarely get the same questions. They were written for this platform for students in Kenya. They are not a test of ability, they are not a published or tested instrument, and they decide nothing for you. Near the end the language model may write one or two questions that compare the closest careers.',
-  'For those questions the language model is sent only the closest careers, never your answers. If you answer in your own words, your words are sent to it, without your name, to be read as kinds of work, and are not kept. At the end you see what your answers say, line by line. If you finish, we keep the date, the kinds of interest your answers leaned towards and only the lines you choose to keep, not your answer to any question, so we can list careers for you. You can see or delete them on your Profile screen, and they are erased if you delete your account.',
+  "The check starts with short questions from the platform's own list. Most describe one activity: say whether you'd enjoy it, or tap Not sure. A few ask you to choose between kinds of work. Once your answers point into one field, such as computing or health, a few ask which part of that field suits you, and one comes from outside your area so nothing is assumed. Then the language model writes ten to sixteen more questions just for you, from what you have told the platform and your answers so far, each one different from the last. You can always answer in your own words instead. It takes about fifteen minutes. There are no right or wrong answers, and you don't need training or experience: think only about whether you would enjoy it.",
+  "The questions start from what you have already told the platform, and each one is chosen or written to tell apart the careers your answers point to, so two students rarely get the same questions. The platform's own questions were written for students in Kenya. None of them is a test of ability or a published or tested instrument, and they decide nothing for you. The model's questions can take a few seconds each to write.",
+  'To write its questions, the language model is sent what you have told the platform (your profile, your record, the lines you kept and what the assistant remembers about you), your answers to the check so far, and the careers your answers point to. Your name is never sent, contact details are hidden first, and your answers are not kept. At the end you see what your answers say, line by line. If you finish, we keep the date, the kinds of interest your answers leaned towards and only the lines you choose to keep, not your answer to any question, so we can list careers for you. You can see or delete them on your Profile screen, and they are erased if you delete your account.',
 ]
 // T-15 (Sprint 8C.4, layer 6): what the introduction says at a glance. The three paragraphs above stay whole behind "How this works".
 export const INTRO_SUMMARY =
-  'Up to 22 short questions about kinds of work, about six minutes. There are no right or wrong answers, and at the end you choose what is kept.'
+  'About twenty to thirty-five short questions, about fifteen minutes. The first come from our own list; the rest are written for you by the language model. At the end you choose what is kept.'
 export const START = 'Start'
 export const NOT_NOW = 'Not now'
 
@@ -31,7 +32,10 @@ export const NEXT = 'Next'
 export const SAVE_AND_FINISH = 'Save and finish'
 
 // The questions.
-export const questionProgress = (n, of) => `Question ${n} of up to ${of}`
+/** The check's length depends on the answers (Decision 151), so the screen counts the questions and never says how many are left. */
+export const questionProgress = (n) => `Question ${n}`
+/** Under the count on every question the model wrote (Decision 151), so the student can always tell. */
+export const MODEL_TAG = 'Written for you by the language model'
 export const ACTIVITY_LEAD = 'Would you enjoy this?'
 export const NOT_SURE = 'Not sure'
 export const OWN_WORDS_LABEL = 'Or say it in your own words (optional)'
@@ -123,7 +127,7 @@ export const LIST_INVITATION = 'Take the interest check to see careers linked to
 
 // The check's entry at the top of the Careers screen (T-04): one sentence, as its description (the look pass; the introduction itself is
 // the check's own first screen).
-export const CHECK_ENTRY_DESCRIPTION = 'Answer up to 16 short questions about kinds of work. It takes about five minutes.'
+export const CHECK_ENTRY_DESCRIPTION = 'Answer short questions about kinds of work, the later ones written for you. It takes about fifteen minutes.'
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 

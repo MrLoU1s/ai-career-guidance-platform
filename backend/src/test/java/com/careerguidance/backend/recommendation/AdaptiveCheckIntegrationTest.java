@@ -49,7 +49,9 @@ import tools.jackson.databind.json.JsonMapper;
  * a real PostgreSQL and the real careers dataset and question bank; the recommender and the model are stubbed (no test calls Fireworks
  * or Ollama: AGENTS.md section 8), and background work is off, so the picture's reader is run directly.
  * <ul>
- * <li>a student goes from the opener through the bank and a scenario to the say-back, and keeps, flips and edits lines;</li>
+ * <li>a student goes from the opener through the bank and the model's questions to the say-back, and keeps, flips and edits lines;
+ *     the model's questions are written from what the student told the platform and their answers, never their name or email, and
+ *     a bank activity stands in, said so, when the model cannot write one (Decision 151);</li>
  * <li>nothing is kept without a press: the questions write nothing; a line not offered is refused;</li>
  * <li>two students with different profiles get different questions; an answer brings a career from outside the lead into the lists;</li>
  * <li>an answer in the student's own words is read by the model, as data, with nothing that names them; one suggesting distress gets
@@ -68,7 +70,7 @@ class AdaptiveCheckIntegrationTest {
     static class StubModel implements InterestQuestionModel {
 
         final List<List<ChatMessage>> prompts = new ArrayList<>();
-        Function<String, String> scenario = prompt -> "{}";
+        Function<String, String> question = prompt -> "{}";
         Function<String, String> words = prompt -> "{\"readings\": []}";
         Function<String, String> picture = prompt -> "{\"readings\": []}";
 
@@ -77,8 +79,8 @@ class AdaptiveCheckIntegrationTest {
             prompts.add(messages);
             String system = messages.get(0).content();
             String user = messages.get(messages.size() - 1).content();
-            if (system.startsWith("You write one question of an interest check")) {
-                return scenario.apply(messages.get(1).content());
+            if (system.startsWith("You are a careers adviser writing the next question of an interest check")) {
+                return question.apply(messages.get(1).content());
             }
             if (system.contains("Some questions they answered in their own words")) {
                 return words.apply(user);
@@ -145,7 +147,8 @@ class AdaptiveCheckIntegrationTest {
         ranking.refresh();
         model.prompts.clear();
         refusedOnce = false;
-        model.scenario = this::separatingScenario;
+        written = 0;
+        model.question = this::separatingQuestion;
         model.words = prompt -> "{\"readings\": []}";
         model.picture = prompt -> "{\"readings\": []}";
         amara = studentToken("amara@strathmore.edu");
@@ -164,16 +167,37 @@ class AdaptiveCheckIntegrationTest {
         asked.put("id", id);
         if (id.equals("Q00")) {
             asked.put("choice", 1);
-        } else if (id.matches("S\\d+")) {
+        } else if (id.matches("M\\d+")) {
+            // Decision 151: a question the model wrote goes back with its words and tags; a situation's first choice, an activity enjoyed
             asked.put("question", question.get("text"));
-            List<String> texts = (List<String>) question.get("choices");
             List<List<String>> kinds = (List<List<String>>) question.get("kinds");
-            List<Map<String, Object>> choices = new ArrayList<>();
-            for (int i = 0; i < texts.size(); i++) {
-                choices.add(Map.of("text", texts.get(i), "kinds", kinds.get(i)));
+            List<List<String>> strands = (List<List<String>>) question.get("strands");
+            if ("choice".equals(question.get("type"))) {
+                List<String> texts = (List<String>) question.get("choices");
+                List<Map<String, Object>> choices = new ArrayList<>();
+                for (int i = 0; i < texts.size(); i++) {
+                    choices.add(Map.of("text", texts.get(i), "kinds", kinds.get(i), "strands", strands.get(i)));
+                }
+                asked.put("choices", choices);
+                // the same student: the choice about the land, the outdoors or science, otherwise "Not sure"
+                int liked = -1;
+                for (int i = 0; i < kinds.size() && liked < 0; i++) {
+                    if (kinds.get(i).stream().anyMatch(k -> List.of("nature", "outdoors", "science").contains(k))) {
+                        liked = i;
+                    }
+                }
+                if (liked >= 0) {
+                    asked.put("choice", liked);
+                } else {
+                    asked.put("answer", "unsure");
+                }
+            } else {
+                asked.put("kinds", kinds.get(0));
+                asked.put("strands", strands.get(0));
+                String main = kinds.get(0).get(0);
+                asked.put("answer", List.of("nature", "outdoors", "science").contains(main) ? "enjoy"
+                        : List.of("persuading", "records", "business").contains(main) ? "avoid" : "unsure");
             }
-            asked.put("choices", choices);
-            asked.put("choice", 0);
         } else {
             // a strand question (Decision 146: its id starts "S-") is answered "Not sure" here; the kinds' activities by their main kind
             String main = BANK_KINDS.getOrDefault(id, "");
@@ -181,6 +205,9 @@ class AdaptiveCheckIntegrationTest {
                     : List.of("persuading", "records", "business").contains(main) ? "avoid" : "unsure");
             if (Boolean.TRUE.equals(question.get("outside"))) {
                 asked.put("outside", true);
+            }
+            if (Boolean.TRUE.equals(question.get("fallback"))) {
+                asked.put("fallback", true);
             }
         }
         return asked;
@@ -210,7 +237,7 @@ class AdaptiveCheckIntegrationTest {
 
     /** Takes the check to its say-back; the questions asked are left in {@code asked}. */
     private Map<String, Object> walk(String token, List<Map<String, Object>> asked) throws Exception {
-        for (int guard = 0; guard < 30; guard++) {
+        for (int guard = 0; guard < 40; guard++) {
             String body = next(token, asked, false).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
             Map<String, Object> step = JsonPath.read(body, "$");
             if (!"question".equals(step.get("next"))) {
@@ -224,7 +251,7 @@ class AdaptiveCheckIntegrationTest {
     }
 
     @Test
-    void aStudentGoesFromTheOpenerThroughTheBankAndAScenarioToTheSayBackAndKeepsFlipsAndEditsLines() throws Exception {
+    void aStudentGoesFromTheOpenerThroughTheBankAndTheModelsQuestionsToTheSayBackAndKeepsFlipsAndEditsLines() throws Exception {
         long writes = writes();
         next(amara, List.of(), false).andExpect(status().isOk()).andExpect(jsonPath("$.next").value("question"))
                 .andExpect(jsonPath("$.question.id").value("Q00")).andExpect(jsonPath("$.question.type").value("choice"))
@@ -233,14 +260,23 @@ class AdaptiveCheckIntegrationTest {
         List<Map<String, Object>> asked = new ArrayList<>();
         Map<String, Object> sayBack = walk(amara, asked);
 
-        assertThat(asked.size()).isBetween(8, 22);
+        assertThat(asked.size()).isBetween(18, 36);
         // Decision 146: the one question from outside the student's area came framed, once
         assertThat(asked.stream().filter(a -> Boolean.TRUE.equals(a.get("outside"))).count()).isEqualTo(1);
-        assertThat(asked).extracting(a -> a.get("id")).contains("S1");
-        // the scenario was written from the closest careers alone: nothing of the student's
-        String scenarioPrompt = model.prompts.stream().filter(m -> m.get(0).content().startsWith("You write one question")).findFirst()
-                .orElseThrow().toString();
-        assertThat(scenarioPrompt).contains("[careers]").doesNotContain("amara").doesNotContain("strathmore");
+        // Decision 151: after the bank, the model wrote ten to sixteen questions, in order, none standing in from the bank
+        List<Object> written = asked.stream().map(a -> a.get("id")).filter(id -> ((String) id).matches("M\\d+")).toList();
+        assertThat(written.size()).isBetween(10, 16);
+        assertThat(written.get(0)).isEqualTo("M1");
+        assertThat(asked.stream().filter(a -> a.get("fallback") != null).count()).isZero();
+        // each was written from what the student has told the platform and every question and answer so far, never their name or email
+        List<String> questionPrompts = model.prompts.stream()
+                .filter(m -> m.get(0).content().startsWith("You are a careers adviser writing the next question")).map(m -> m.get(1).content())
+                .toList();
+        String last = questionPrompts.get(questionPrompts.size() - 1);
+        assertThat(last).contains("[student]", "[answers]", "[careers]", "[asked]", "I'd enjoy it")
+                .contains("It's your first week in a new job").doesNotContain("amara").doesNotContain("strathmore");
+        // and the questions already asked are in it, so none is asked twice
+        assertThat(last).contains((String) asked.get(asked.size() - 2).get("question"));
         assertThat(sayBack.get("next")).isEqualTo("sayback");
         List<Map<String, Object>> lines = (List<Map<String, Object>>) sayBack.get("lines");
         assertThat(lines).isNotEmpty().allSatisfy(l -> assertThat(l.keySet()).containsExactlyInAnyOrder("kind", "text", "label",
@@ -290,6 +326,34 @@ class AdaptiveCheckIntegrationTest {
         // a copy of each line in memory, the edited one as the student's own words
         assertThat(jdbc.queryForObject("SELECT count(*) FROM student_facts WHERE user_id = ? AND kind = 'INTEREST'", Long.class, amaraId))
                 .isEqualTo(3);
+    }
+
+    @Test
+    void whenTheModelCannotWriteAQuestionABankActivityStandsInSaidSoAndTheCheckStillEnds() throws Exception {
+        model.question = prompt -> "{}";
+        List<Map<String, Object>> asked = new ArrayList<>();
+        List<Map<String, Object>> fallbacks = new ArrayList<>();
+        Map<String, Object> step = null;
+        for (int guard = 0; guard < 40; guard++) {
+            step = JsonPath.read(next(amara, asked, false).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$");
+            if (!"question".equals(step.get("next"))) {
+                break;
+            }
+            Map<String, Object> question = (Map<String, Object>) step.get("question");
+            assertThat((String) question.get("id")).doesNotMatch("M\\d+");
+            if (Boolean.TRUE.equals(question.get("fallback"))) {
+                fallbacks.add(question);
+            }
+            asked.add(answer(question));
+        }
+        assertThat(step.get("next")).isEqualTo("sayback");
+        // the bank stood in for the model's ten to sixteen, the first saying so, and the model was asked twice for each
+        assertThat(fallbacks.size()).isBetween(10, 16);
+        assertThat(fallbacks.get(0).get("frame")).isEqualTo(com.careerguidance.backend.interest.AdaptiveCheck.FALLBACK_FRAME);
+        assertThat(fallbacks.subList(1, fallbacks.size())).allSatisfy(q -> assertThat(q.get("frame")).isNull());
+        assertThat(model.callsFor("You are a careers adviser writing the next question")).isEqualTo(2L * fallbacks.size());
+        // and what was asked can be saved
+        save(amara, asked, List.of()).andExpect(status().isOk());
     }
 
     @Test
@@ -462,17 +526,26 @@ class AdaptiveCheckIntegrationTest {
     // ---- helpers ---------------------------------------------------------------------------------------------------------------
 
     /**
-     * A scenario that tells the first two careers in the prompt apart: one choice for a kind of work the first has much more of, one
-     * for a kind the second has much more of. Its first reply names a career, which the check refuses, so it is asked again.
+     * A question that tells the first two careers in the prompt apart: one choice for a kind of work the first has much more of, one
+     * for a kind the second has much more of, in a situation of its own each time (the check refuses a repeat). Its first reply names a
+     * career, which the check refuses, so it is asked again.
      */
     private boolean refusedOnce;
+    private int written;
+    private static final List<String> SITUATIONS = List.of("A market day in Nakuru", "A rainy morning at the campus library",
+            "A county fair weekend", "Visitors arrive at your hostel", "A power cut during exams week", "The matatu strike begins",
+            "Harvest season reaches Kericho", "Your church plans a fundraiser", "A drought hits the north", "Graduation week arrives",
+            "The football league starts", "A new road opens near home", "Floods close the bridge", "A hackathon comes to Kisumu",
+            "Cousins visit from Mombasa", "The school holiday begins", "A clinic opens in your ward", "Elections approach");
 
-    private String separatingScenario(String prompt) {
+    private String separatingQuestion(String prompt) {
         if (!refusedOnce) {
             refusedOnce = true;
-            return "{\"text\": \"Which would you rather do as a Surgeon?\", \"choices\": [{\"text\": \"Operate\", \"kinds\": [\"caring\"]}, "
-                    + "{\"text\": \"Write\", \"kinds\": [\"writing\"]}]}";
+            return "{\"form\": \"choice\", \"text\": \"Which would you rather do as a Surgeon?\", \"kinds\": [], \"strands\": [], "
+                    + "\"choices\": [{\"text\": \"Operate\", \"kinds\": [\"caring\"], \"strands\": []}, "
+                    + "{\"text\": \"Write\", \"kinds\": [\"writing\"], \"strands\": []}]}";
         }
+        String situation = SITUATIONS.get(written++ % SITUATIONS.size());
         Map<String, String> byTitle = new LinkedHashMap<>();
         jdbc.query("SELECT career_id, title FROM career_records WHERE status = 'active'", rs -> {
             byTitle.put(rs.getString("title"), rs.getString("career_id"));
@@ -503,9 +576,10 @@ class AdaptiveCheckIntegrationTest {
                     }
                 }
                 if (p[k1] > p[k2] && q[k2] > q[k1]) {
-                    return "{\"text\": \"Your team has a free afternoon. Which would you rather spend it on?\", \"choices\": ["
-                            + "{\"text\": \"The first kind of task\", \"kinds\": [\"" + ids.get(k1) + "\"]}, "
-                            + "{\"text\": \"The second kind of task\", \"kinds\": [\"" + ids.get(k2) + "\"]}]}";
+                    return "{\"form\": \"choice\", \"text\": \"" + situation + ". Which would you rather spend it on?\", "
+                            + "\"kinds\": [], \"strands\": [], \"choices\": ["
+                            + "{\"text\": \"The first kind of task\", \"kinds\": [\"" + ids.get(k1) + "\"], \"strands\": []}, "
+                            + "{\"text\": \"The second kind of task\", \"kinds\": [\"" + ids.get(k2) + "\"], \"strands\": []}]}";
                 }
             }
         }
