@@ -359,6 +359,12 @@ If the model is unavailable the check carries on with the bank's questions and n
 waits for it (the screen offers Try again). A result saved from the Mini-IP before Sprint 6C stays in `interest_results`, counts weakly
 in the picture and is shown with its six scores on the Profile screen, until the student takes the new check, which deletes it.
 
+**Why a scenario was not asked.** A scenario the model wrote but the checks refused is logged, each try, with the reason and the
+reply (written from the careers alone, nothing about the student): a career title in it, a kind that does not exist, two choices with
+the same kinds, a digit, or the leading careers all picking the same choice. Two refused tries end the questions without a scenario.
+
+    docker compose logs backend --since 24h | grep -E "scenario try|no usable scenario"
+
 **Direction and strength (Decision 102(a), V22).** Each line in `interest_facets` has `direction` (`for` or `against`) and
 `strength` (`strong` or `mild`), written as fields: since Sprint 6C the check's code sets them for a line kept as offered (or
 flipped); a line the student edited, a line kept from a conversation card and every line kept before V22 are labelled by `FacetLabels`, a background job: after each keep,

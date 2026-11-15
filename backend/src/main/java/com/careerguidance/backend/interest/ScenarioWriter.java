@@ -94,10 +94,16 @@ public class ScenarioWriter {
             for (int attempt = 0; attempt < 2; attempt++) {
                 String raw = guard.forStudent(userId, () -> guard.generate(userId,
                         () -> LlmCall.as(LlmUse.INTEREST, userId, () -> model.complete(List.copyOf(messages), schema(), maxTokens))));
-                Scenario scenario = check(raw, earlier, titles);
-                if (scenario != null && separates.applyAsInt(scenario.kinds()) >= 2) {
-                    return scenario;
+                Checked checked = checked(raw, earlier, titles);
+                int reached = checked.scenario() == null ? 0 : separates.applyAsInt(checked.scenario().kinds());
+                if (checked.scenario() != null && reached >= 2) {
+                    return checked.scenario();
                 }
+                // why this try could not be used, with the model's reply: it was written from the careers alone and carries nothing
+                // about the student, so it may be logged (the diagnosis of 2026-11-15: most scenarios were refused, for no named reason)
+                String reason = checked.scenario() == null ? checked.reason()
+                        : "the leading careers " + lead.stream().map(Career::careerId).toList() + " would all pick the same choice";
+                log.info("Interest check: scenario try {} refused: {}; the reply was: {}", attempt + 1, reason, forLog(raw));
                 messages.add(new ChatMessage("user", "That question could not be used. Write a different one as described: 2 to 4 "
                         + "short choices, each typical of a different career, each tagged with its kinds of work."));
             }
@@ -156,58 +162,101 @@ public class ScenarioWriter {
 
     /** The reply, checked; null when it is not usable. */
     Scenario check(String raw, List<String> earlier, Set<String> titles) {
+        return checked(raw, earlier, titles).scenario();
+    }
+
+    /** A reply checked: the scenario, or null with the reason it could not be used. */
+    record Checked(Scenario scenario, String reason) {
+
+        static Checked refused(String reason) {
+            return new Checked(null, reason);
+        }
+    }
+
+    /** The reply, checked, with the first reason it is not usable. */
+    Checked checked(String raw, List<String> earlier, Set<String> titles) {
         JsonNode root;
         try {
             root = JSON.readTree(raw == null ? "" : raw);
         } catch (RuntimeException e) {
-            return null;
+            return Checked.refused("the reply is not JSON");
         }
         if (root == null || !root.isObject()) {
-            return null;
+            return Checked.refused("the reply is not a JSON object");
         }
         String text = MemoryStore.clean(root.path("text").asString(""), MAX_QUESTION + 1);
-        if (text.length() < 10 || text.length() > MAX_QUESTION || !plain(text, titles)) {
-            return null;
+        if (text.length() < 10 || text.length() > MAX_QUESTION) {
+            return Checked.refused("the question is " + text.length() + " characters (10 to " + MAX_QUESTION + ")");
+        }
+        String unplain = unplain(text, titles);
+        if (unplain != null) {
+            return Checked.refused("the question " + unplain);
         }
         Set<String> seen = new HashSet<>();
         earlier.forEach(e -> seen.add(e.toLowerCase(Locale.ROOT)));
         if (seen.contains(text.toLowerCase(Locale.ROOT))) {
-            return null;
+            return Checked.refused("the question was asked already");
         }
         List<String> choices = new ArrayList<>();
         List<List<String>> tags = new ArrayList<>();
         Set<String> words = new HashSet<>();
         Set<Set<String>> kindSets = new HashSet<>();
+        int n = 0;
         for (JsonNode choice : root.path("choices")) {
+            n++;
             String w = MemoryStore.clean(choice.path("text").asString(""), MAX_CHOICE + 1);
-            if (w.isEmpty() || w.length() > MAX_CHOICE || !plain(w, titles) || !words.add(w.toLowerCase(Locale.ROOT))) {
-                return null;
+            if (w.isEmpty() || w.length() > MAX_CHOICE) {
+                return Checked.refused("choice " + n + " is " + w.length() + " characters (1 to " + MAX_CHOICE + ")");
+            }
+            unplain = unplain(w, titles);
+            if (unplain != null) {
+                return Checked.refused("choice " + n + " " + unplain);
+            }
+            if (!words.add(w.toLowerCase(Locale.ROOT))) {
+                return Checked.refused("choice " + n + " repeats another");
             }
             Set<String> named = new LinkedHashSet<>();
             choice.path("kinds").forEach(k -> named.add(k.asString("")));
-            if (named.isEmpty() || named.size() > 2 || named.stream().anyMatch(k -> kinds.indexOf(k) < 0) || !kindSets.add(named)) {
-                return null;
+            List<String> unknown = named.stream().filter(k -> kinds.indexOf(k) < 0).toList();
+            if (named.isEmpty() || named.size() > 2) {
+                return Checked.refused("choice " + n + " has " + named.size() + " kinds (1 or 2)");
+            }
+            if (!unknown.isEmpty()) {
+                return Checked.refused("choice " + n + " names kinds that do not exist " + unknown);
+            }
+            if (!kindSets.add(named)) {
+                return Checked.refused("choice " + n + " has the same kinds as another " + named);
             }
             choices.add(w);
             tags.add(List.copyOf(named));
         }
         if (choices.size() < 2 || choices.size() > 4) {
-            return null;
+            return Checked.refused("there are " + choices.size() + " choices (2 to 4)");
         }
-        return new Scenario(text, List.copyOf(choices), List.copyOf(tags));
+        return new Checked(new Scenario(text, List.copyOf(choices), List.copyOf(tags)), null);
     }
 
-    private static boolean plain(String text, Set<String> titles) {
-        if (ADDRESS.matcher(text).find() || DIGIT.matcher(text).find()) {
-            return false;
+    /** Why a text is not plain (a web address, a digit, or a career's title in it), or null when it is. */
+    private static String unplain(String text, Set<String> titles) {
+        if (ADDRESS.matcher(text).find()) {
+            return "has a web address";
+        }
+        if (DIGIT.matcher(text).find()) {
+            return "has a digit";
         }
         String lower = " " + text.toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", " ") + " ";
         for (String title : titles) {
             if (lower.contains(" " + title + " ")) {
-                return false;
+                return "names the career title \"" + title + "\"";
             }
         }
-        return true;
+        return null;
+    }
+
+    /** A reply as one log line: on one line, at most 1,500 characters. */
+    static String forLog(String raw) {
+        String one = raw == null ? "(none)" : raw.replaceAll("\\s+", " ").strip();
+        return one.length() <= 1500 ? one : one.substring(0, 1500) + "…";
     }
 
     /** Career titles as {@link #plain} compares them: lower case, letters and single spaces. */
