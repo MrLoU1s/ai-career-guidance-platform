@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, Heart, ListChecks, UserRoundPen } from 'lucide-react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router'
 
-import { explainCareer, markCareer, readCareer, recommend, recommendCloseToNote, recommendDirections, recommendLinkedToInterests } from '../api.js'
+import { explainCareer, markCareer, markDirection, readCareer, recommend, recommendCloseToNote, recommendDirections, recommendLinkedToInterests } from '../api.js'
 import { loadFace } from '../appearance.js'
 import { CLOSE_LOADING, CLOSE_NONE, CLOSE_SUBTITLE } from '../aspiration.js'
 import { CAREERS, INTERESTS, WORK_I_WANT, careerPath, directionPath } from '../routes.js'
@@ -35,6 +35,7 @@ import {
   SUBTITLE,
   SUBTITLE_SHORT,
   THE_WORK_I_WANT,
+  directionSetAsideNow,
   reasonsLine,
   setAsideLine,
   setAsideNow,
@@ -82,7 +83,11 @@ export function Recommendations() {
   // Decision 83: careers linked to the student's interest check result. 'none' is a student who has not taken the check.
   const [linked, setLinked] = useState({ state: 'idle', results: [], takenAt: null, ordered: false, error: null })
   // Decision 142: directions beyond the catalogue, written by the model once the main list is shown. 'none' is nothing known yet.
-  const [directions, setDirections] = useState({ state: 'idle', items: [], notice: null, error: null })
+  const [directions, setDirections] = useState({ state: 'idle', items: [], notice: null, marking: false, error: null })
+  // Decision 150: the marks on directions, by title, and the one just marked Not for me (it leaves the list at once, as a career does)
+  const [directionMarks, setDirectionMarks] = useState({})
+  const [directionsAside, setDirectionsAside] = useState([])
+  const [justDirectionAside, setJustDirectionAside] = useState(null)
   // the tab shown, and whether the student chose it (a detail opened directly shows its own list's tab until they choose)
   const [source, setSource] = useState('foryou')
   const chose = useRef(false)
@@ -97,14 +102,19 @@ export function Recommendations() {
   }, [])
 
   function loadDirections() {
-    setDirections({ state: 'loading', items: [], notice: null, error: null })
+    setDirections({ state: 'loading', items: [], notice: null, marking: false, error: null })
     return recommendDirections()
-      .then((body) => setDirections({ state: 'ready', items: body.directions ?? [], notice: body.notice ?? null, error: null }))
+      .then((body) => {
+        const items = body.directions ?? []
+        setDirections({ state: 'ready', items, notice: body.notice ?? null, marking: body.marking === true, error: null })
+        setDirectionsAside([])
+        setDirectionMarks(Object.fromEntries(items.map((direction) => [direction.title, direction.mark ?? null])))
+      })
       .catch((failure) =>
         setDirections(
           failure?.status === 409
-            ? { state: 'none', items: [], notice: null, error: null }
-            : { state: 'failed', items: [], notice: null, error: describe(failure) },
+            ? { state: 'none', items: [], notice: null, marking: false, error: null }
+            : { state: 'failed', items: [], notice: null, marking: false, error: describe(failure) },
         ),
       )
   }
@@ -170,14 +180,14 @@ export function Recommendations() {
     rank()
   }, [])
 
-  function saveMark(careerId, value) {
+  function saveMark(id, value, send = markCareer) {
     if (savingNow.current) {
       return null
     }
     savingNow.current = true
     setSaving(true)
     setMarkError(null)
-    return markCareer(careerId, value).finally(() => {
+    return send(id, value).finally(() => {
       savingNow.current = false
       setSaving(false)
     })
@@ -195,6 +205,20 @@ export function Recommendations() {
           setJustSetAside(career.title)
         }
         setMarks((current) => ({ ...current, [career.careerId]: value === 'interested' ? 'interested' : null }))
+      })
+      .catch((failure) => setMarkError(describe(failure)))
+  }
+
+  // Decision 150: a mark on a direction is kept by its title. "Not for me" closes the detail and the direction leaves the list at once.
+  function markADirection(direction, value) {
+    saveMark(direction.title, value, markDirection)
+      ?.then(() => {
+        if (value === 'not-for-me') {
+          closeDetail()
+          setDirectionsAside((current) => [...current, direction.title])
+          setJustDirectionAside(direction.title)
+        }
+        setDirectionMarks((current) => ({ ...current, [direction.title]: value === 'interested' ? 'interested' : null }))
       })
       .catch((failure) => setMarkError(describe(failure)))
   }
@@ -224,6 +248,9 @@ export function Recommendations() {
   linkedHere.forEach((career) => shown.add(career.careerId))
   const closer = close.results.filter((career) => !shown.has(career.careerId) && !setAsideIds.has(career.careerId))
 
+  // the directions without the ones just marked Not for me; positions, counts and the detail all read this list, as the server's next one is
+  const directionItems = directions.items.filter((direction) => !directionsAside.includes(direction.title))
+
   // A tab is drawn only when its list exists: the ranked list, the check taken, a note kept, directions written (or on their way).
   const exists = (list) => list.state !== 'idle' && list.state !== 'none'
   const sources =
@@ -233,7 +260,7 @@ export function Recommendations() {
           { key: 'foryou', label: SOURCE_FOR_YOU, count: mainShown.length + (different ? 1 : 0) },
           exists(linked) && { key: 'interests', label: SOURCE_INTERESTS, count: linked.state === 'ready' ? linkedHere.length : null },
           exists(close) && { key: 'note', label: SOURCE_NOTE, count: close.state === 'ready' ? closer.length : null },
-          exists(directions) && { key: 'beyond', label: SOURCE_BEYOND, count: directions.state === 'ready' ? directions.items.length : null },
+          exists(directions) && { key: 'beyond', label: SOURCE_BEYOND, count: directions.state === 'ready' ? directionItems.length : null },
         ].filter(Boolean)
   const showing = sources.some((s) => s.key === source) ? source : 'foryou'
 
@@ -355,7 +382,7 @@ export function Recommendations() {
         </DetailFrame>
       )
     }
-    const direction = directions.state === 'ready' ? directions.items[detailPosition - 1] : undefined
+    const direction = directions.state === 'ready' ? directionItems[detailPosition - 1] : undefined
     let body
     if (direction) {
       body = (
@@ -364,6 +391,11 @@ export function Recommendations() {
           line={direction.reasons?.length > 0 ? reasonsLine(direction.reasons) : null}
           wide={wide}
           nearestState={nearestState}
+          marking={directions.marking}
+          mark={directionMarks[direction.title] ?? direction.mark ?? null}
+          onMark={markADirection}
+          saving={saving}
+          markError={markError}
         />
       )
     } else if (directions.state === 'failed') {
@@ -535,8 +567,14 @@ export function Recommendations() {
           <>
             {/* the server's notice, above the list: the model's general knowledge, not the platform's checked data */}
             {directions.notice && <p className={`${noteBox} text-subhead`}>{directions.notice}</p>}
+            {justDirectionAside && (
+              <p role="status" className="text-subhead text-text-secondary">
+                {directionSetAsideNow(justDirectionAside)}
+              </p>
+            )}
+            {markError && !detailOpen && <ErrorMessage>{markError}</ErrorMessage>}
             <ol aria-label={SOURCE_BEYOND} className="flex flex-col divide-y divide-separator">
-              {directions.items.map((direction, index) => (
+              {directionItems.map((direction, index) => (
                 <li key={direction.title}>
                   <CareerRow
                     number={index + 1}

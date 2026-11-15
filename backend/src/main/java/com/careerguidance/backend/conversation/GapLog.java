@@ -16,8 +16,11 @@ import org.springframework.stereotype.Component;
 @Component
 public class GapLog {
 
-    /** {@code WEB}: an answer that used the web tier, counted by the web page it cited (v2 plan 6.6; V15). */
-    public enum Kind { NOT_COVERED, UNHELPFUL, WEB }
+    /**
+     * {@code WEB}: an answer that used the web tier, counted by the web page it cited (v2 plan 6.6; V15). {@code DIRECTION}: a career
+     * outside the catalogue a student acted on, counted by its normalised title (Decision 150; V36).
+     */
+    public enum Kind { NOT_COVERED, UNHELPFUL, WEB, DIRECTION }
 
     /** The topic of a gap that has no category to name. */
     public static final String NONE = "none";

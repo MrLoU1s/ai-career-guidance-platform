@@ -22,6 +22,7 @@ import {
   DIRECTIONS_ENTER,
   DIRECTIONS_NEAREST,
   DIRECTION_EYEBROW,
+  DIRECTION_MARKS_LABEL,
   DIRECTION_NOT_FOUND,
   DIRECTION_WHY_FOOTNOTE,
   EDIT_PROFILE,
@@ -52,6 +53,7 @@ import {
   WHY_HEADING,
   chatQuestion,
   directionQuestion,
+  directionSetAsideNow,
   reasonsLine,
   setAsideLine,
   setAsideNow,
@@ -915,6 +917,74 @@ describe('directions beyond the catalogue by the same row and detail (Decision 1
 
     expect(await screen.findByRole('dialog', { name: 'Conservation technologist' })).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('tab', { name: sourceCount(SOURCE_BEYOND, 1) })).toHaveAttribute('aria-selected', 'true'))
+  })
+
+  // Decision 150: Interested and Not for me on a direction, kept in memory by title
+  it('offers Interested and Not for me on a direction while memory is on, and keeps Interested by its title', async () => {
+    const user = userEvent.setup()
+    open({
+      ...ranked(),
+      'POST /api/recommendations/directions': reply(200, { directions: [DIRECTION], notice: NOTICE, marking: true }),
+      'PUT /api/recommendations/directions/marks': reply(204),
+    })
+    await user.click(await screen.findByRole('tab', { name: sourceCount(SOURCE_BEYOND, 1) }))
+    const sheet = await openRow(user, 'Conservation technologist')
+
+    expect(within(sheet).getByText(DIRECTION_MARKS_LABEL)).toBeInTheDocument()
+    await user.click(within(sheet).getByRole('button', { name: INTERESTED }))
+    await waitFor(() => expect(within(sheet).getByRole('button', { name: INTERESTED })).toHaveAttribute('aria-pressed', 'true'))
+    expect(api.bodyOf('PUT /api/recommendations/directions/marks')).toEqual({ title: DIRECTION.title, mark: 'interested' })
+  })
+
+  it('shows a direction already marked Interested pressed', async () => {
+    const user = userEvent.setup()
+    open({
+      ...ranked(),
+      'POST /api/recommendations/directions': reply(200, { directions: [{ ...DIRECTION, mark: 'interested' }], notice: NOTICE, marking: true }),
+    })
+    await user.click(await screen.findByRole('tab', { name: sourceCount(SOURCE_BEYOND, 1) }))
+    const sheet = await openRow(user, 'Conservation technologist')
+    expect(within(sheet).getByRole('button', { name: INTERESTED })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('takes a direction marked Not for me out of the list at once, with a line saying it will not be suggested again', async () => {
+    const user = userEvent.setup()
+    open({
+      ...ranked(),
+      'POST /api/recommendations/directions': reply(200, {
+        directions: [DIRECTION, { ...DIRECTION, title: 'Policy analyst', reasons: [], field: null, nearest: [] }],
+        notice: NOTICE,
+        marking: true,
+      }),
+      'PUT /api/recommendations/directions/marks': reply(204),
+    })
+    await user.click(await screen.findByRole('tab', { name: sourceCount(SOURCE_BEYOND, 2) }))
+    const sheet = await openRow(user, 'Conservation technologist')
+
+    await user.click(within(sheet).getByRole('button', { name: NOT_FOR_ME }))
+
+    expect(api.bodyOf('PUT /api/recommendations/directions/marks')).toEqual({ title: DIRECTION.title, mark: 'not-for-me' })
+    await waitFor(() => expect(where()).toBe('/careers'))
+    expect(await screen.findByText(directionSetAsideNow(DIRECTION.title))).toBeInTheDocument()
+    expect(rowTitles(SOURCE_BEYOND)).toEqual(['Policy analyst'])
+    expect(numbers(SOURCE_BEYOND)).toEqual(['1'])
+    expect(screen.getByRole('tab', { name: sourceCount(SOURCE_BEYOND, 1) })).toBeInTheDocument()
+  })
+
+  it("shows the server's refusal in its own words and keeps the direction when a mark is refused", async () => {
+    const user = userEvent.setup()
+    const refused = 'Marking directions uses your memory, which is off. Switch it on in your Profile to mark directions.'
+    open({
+      ...ranked(),
+      'POST /api/recommendations/directions': reply(200, { directions: [DIRECTION], notice: NOTICE, marking: true }),
+      'PUT /api/recommendations/directions/marks': reply(409, { status: 409, detail: refused }),
+    })
+    await user.click(await screen.findByRole('tab', { name: sourceCount(SOURCE_BEYOND, 1) }))
+    const sheet = await openRow(user, 'Conservation technologist')
+
+    await user.click(within(sheet).getByRole('button', { name: NOT_FOR_ME }))
+    expect(await within(sheet).findByText(refused)).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: DIRECTION.title })).toBeInTheDocument()
   })
 
   it('draws no tab when nothing is known about the student yet, and Try again in its tab when the writing failed', async () => {

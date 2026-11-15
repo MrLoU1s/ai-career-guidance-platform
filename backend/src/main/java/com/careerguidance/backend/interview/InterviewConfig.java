@@ -63,11 +63,13 @@ class InterviewConfig {
     InterviewSessions interviewSessions(InterviewPlanner planner, InterviewCoach coach, InterviewFormats formats, JobDescriptions jobs,
             InputScreen screen, MemoryStore memory, GenerationGuard guard, RecommenderRules careerRules, JdbcTemplate jdbc,
             JsonMapper json, ExecutorService interviewExecutor, InterviewProperties limits, Clock clock, RecordEntries record,
-            com.careerguidance.backend.knowledge.EmbeddingClient encoder, com.careerguidance.backend.targets.Targets targets) {
+            com.careerguidance.backend.knowledge.EmbeddingClient encoder, com.careerguidance.backend.targets.Targets targets,
+            com.careerguidance.backend.recommendation.DirectionActs acts) {
         InterviewSessions sessions = new InterviewSessions(planner, coach, formats, jobs, screen, memory, guard, careerRules, jdbc,
                 json, interviewExecutor, limits, clock, encoder);
         sessions.setRecord(record);
         sessions.setTargets(targets);
+        sessions.setActs(acts);
         return sessions;
     }
 

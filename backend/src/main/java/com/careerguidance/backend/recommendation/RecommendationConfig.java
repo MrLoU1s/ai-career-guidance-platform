@@ -110,9 +110,17 @@ class RecommendationConfig {
     @Bean
     CareerDirections careerDirections(StudentProfileRepository profiles, MemoryStore memory, InterestFacets facets, StudentPicture picture,
             CareerPictures careerPictures, RecommendationModel model, GenerationGuard guard, JdbcTemplate jdbc, Clock clock,
-            RecommenderProperties properties) {
-        return new CareerDirections(profiles, memory, facets,
+            RecommenderProperties properties, DirectionActs acts) {
+        CareerDirections directions = new CareerDirections(profiles, memory, facets,
                 properties.method() == RecommenderProperties.Method.PICTURE_V3 ? picture : null, careerPictures, model, guard, jdbc, clock);
+        directions.setActs(acts);
+        return directions;
+    }
+
+    /** Decision 150: what a student does with a career outside the catalogue, and the gap log's count of it. */
+    @Bean
+    DirectionActs directionActs(JdbcTemplate jdbc, com.careerguidance.backend.conversation.GapLog gaps) {
+        return new DirectionActs(jdbc, gaps);
     }
 
     /** Read once at startup; a preference with no matching flag, or a template without its slots, stops the backend. */

@@ -34,6 +34,7 @@ import com.careerguidance.backend.profile.StudentProfileRepository;
 import com.careerguidance.backend.recommendation.CareerExplanations;
 import com.careerguidance.backend.recommendation.RecommenderRules;
 import com.careerguidance.backend.record.RecordEntries;
+import com.careerguidance.backend.recommendation.DirectionActs;
 import com.careerguidance.backend.targets.Target;
 import com.careerguidance.backend.targets.Targets;
 
@@ -101,6 +102,13 @@ public class CoachingRuns {
 
     public void setTargets(Targets targets) {
         this.targets = targets;
+    }
+
+    /** Counts a run for a direction in the gap log (Decision 150); null counts nothing. */
+    private DirectionActs acts;
+
+    public void setActs(DirectionActs acts) {
+        this.acts = acts;
     }
 
     /**
@@ -172,6 +180,10 @@ public class CoachingRuns {
         if (career != null && career.careerId() != null) {
             // remembered for later conversations, when the student's memory is on (item M3)
             memory.noteCareer(userId, MemoryStore.Topic.CV_REVIEWED, career.careerId(), "coaching-run:" + id);
+        }
+        if (career != null && career.modelWritten() && acts != null) {
+            // Decision 150: a run for a career outside the catalogue is one act on that direction, counted for the catalogue's growth list
+            acts.record(career.title());
         }
         long runId = id;
         executor.submit(() -> run(runId, userId, text, career, job));

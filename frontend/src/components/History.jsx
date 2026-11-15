@@ -39,7 +39,8 @@ export function labelOf(conversation) {
  * `source`:
  *  - `title`, `loadingWhat`, `failedWhat`, `searchLabel`, `searchPlaceholder`, `noMatch(query)`: the words
  *  - `state` ('loading' | 'ready' | 'failed'), `error`, `onRetry`
- *  - `items`: `{ key, to, title, quiet, startedAt, menu }`; `menu` is `{ label, items: [{ label, icon, destructive, onSelect }] }`
+ *  - `items`: `{ key, to, title, quiet, tag, startedAt, menu }`; `tag` (Decision 150) is "written by the model" on a row for a direction
+ *    beyond the catalogue: it is part of `quiet` (read out in the sidebar, shown in the drawer) and is added to the row's tooltip too; `menu` is `{ label, items: [{ label, icon, destructive, onSelect }] }`
  *  - `newAction`: `{ to, label }` for a leading "New ..." row (the Assistant only), `footer`: `{ to, label }` for a link at the foot
  *  - `empty`: `{ words, action: { to, label, onClick } }`; with no `to` the action is a button that only moves focus on the screen
  *  - `disabled`: the row menus wait (an answer is being written)
@@ -87,7 +88,7 @@ export function History({ source, heading = true, headingId, onNavigate, now, co
           aria-label={item.title}
           aria-describedby={item.quiet ? `${listId}-${item.key}` : undefined}
           aria-current={active ? 'page' : undefined}
-          title={compact ? item.title : undefined}
+          title={compact ? (item.tag ? `${item.title} · ${item.tag}` : item.title) : undefined}
           onClick={onNavigate}
           className={
             'flex min-h-11 min-w-0 grow flex-col justify-center rounded-control py-2 transition-colors duration-(--duration-fast) ' +

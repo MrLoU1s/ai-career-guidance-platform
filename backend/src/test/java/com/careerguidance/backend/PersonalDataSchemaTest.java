@@ -53,7 +53,9 @@ class PersonalDataSchemaTest {
             "account_codes",
             // The gap log (item X3): daily counts of questions the knowledge base did not cover and answers marked "not helpful", by topic
             // and knowledge-base version, with no user and no student text, so nothing in it can lead to a person and a deletion has
-            // nothing to remove. FeedbackIntegrationTest proves it names no one.
+            // nothing to remove. FeedbackIntegrationTest proves it names no one. Since Decision 150 (V36) it also counts, under the
+            // kind DIRECTION, the acts on a career outside the catalogue by its normalised title: the same shape, a count by day, so a
+            // deletion has nothing of the student's to remove here either, and a purge leaves it (the test below names its columns).
             "gap_log",
             // What the hosted model was asked and what it cost, in tokens (Decision 90, V14): no text. Its key to users is ON DELETE SET NULL,
             // so deleting a student cuts the row's link to them and keeps the cost record, which then describes nobody (DR-08).
@@ -220,6 +222,46 @@ class PersonalDataSchemaTest {
                 + "AND column_name = 'collected_week'", String.class)).isEqualTo("date");
         assertThat(jdbc.queryForObject("SELECT confrelid::regclass::text FROM pg_constraint WHERE contype = 'f' "
                 + "AND conrelid = 'interest_facets'::regclass", String.class)).isEqualTo("users");
+    }
+
+    /**
+     * Decision 150 (V35, V36): what a student does with a career outside the catalogue is held on rows that cascade from {@code users},
+     * so a deletion takes it with the account, and the two shared tables hold nothing personal. The columns are named here, so one added
+     * or moved to a table outside the cascade fails this test instead of quietly outliving a student.
+     */
+    @Test
+    void whatAStudentDoesWithADirectionIsOnTablesTheDeletionCoversAndTheSharedTablesHoldNoUser() {
+        List<Edge> edges = jdbc.query("SELECT conrelid::regclass::text AS child, confrelid::regclass::text AS parent, "
+                + "confdeltype = 'c' AS cascades FROM pg_constraint "
+                + "WHERE contype = 'f' AND connamespace = 'public'::regnamespace",
+                (row, i) -> new Edge(row.getString("child"), row.getString("parent"), row.getBoolean("cascades")));
+        Set<String> covered = covered(edges);
+
+        // the student's own: a run, a session, a CV version (its target) and a mark (a decision item, by the direction's title)
+        for (String column : List.of("coaching_runs.target_kind", "coaching_runs.direction_profile_id", "coaching_runs.target_title",
+                "interview_sessions.target_kind", "interview_sessions.direction_profile_id", "interview_sessions.target_title",
+                "cv_versions.target", "student_facts.topic", "student_facts.content")) {
+            String[] parts = column.split("\\.");
+            assertThat(columnsOf(parts[0])).as(column + " exists").contains(parts[1]);
+            assertThat(covered).as(parts[0] + " is reached from users by cascading keys").contains(parts[0]);
+        }
+        // the shared profiles carry no user and no student text; the gap log's counts carry none either
+        assertThat(columnsOf("direction_profiles")).containsExactly("direction_profile_id", "title_key", "title", "description", "skills",
+                "knowledge", "tools", "activities", "field_id", "nearest", "prompt_version", "created_at");
+        assertThat(columnsOf("gap_log")).containsExactly("day", "kind", "topic", "kb_version", "count", "source_url");
+        assertThat(covered).doesNotContain("direction_profiles", "gap_log");
+        // a run, a session and a version only point at a profile: deleting a profile (RUNBOOK) clears the link and keeps the title
+        for (String child : List.of("coaching_runs", "interview_sessions")) {
+            assertThat(jdbc.queryForObject("SELECT confdeltype FROM pg_constraint WHERE conrelid = ?::regclass AND confrelid = "
+                    + "'direction_profiles'::regclass", String.class, child)).as(child + " -> direction_profiles").isEqualTo("n");
+        }
+        // the gap log accepts the new kind and still no other
+        jdbc.update("INSERT INTO gap_log (day, kind, topic, kb_version, count) VALUES (current_date, 'DIRECTION', 'test direction', "
+                + "'schema-test', 1)");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM gap_log WHERE topic = 'test direction'", Integer.class)).isEqualTo(1);
+        jdbc.update("DELETE FROM gap_log WHERE topic = 'test direction'");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> jdbc.update("INSERT INTO gap_log (day, kind, topic, kb_version, count) "
+                + "VALUES (current_date, 'STUDENT', 'x', 'y', 1)")).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     }
 
     private List<String> columnsOf(String table) {

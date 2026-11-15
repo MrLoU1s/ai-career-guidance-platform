@@ -1,4 +1,5 @@
 import { jobLabel } from './jobLabel.js'
+import { directionTag } from './targetText.js'
 // The words the CV Coaching screens add of their own (v2 plan 6.11; Decisions 97 and 98). Everything else they show is the server's,
 // as sent: the requirements and their quotes, what the CV shows of each, the projects, the rewrites, the cited points, and every
 // refusal. Coaching shows no grade of any kind, no score, percentage, rating, readiness value or verdict (FR-05's non-outputs, kept):
@@ -168,6 +169,8 @@ export const HISTORY_OPEN = 'Open your past coaching'
 export const HISTORY_SEARCH = 'Search past coaching'
 export const HISTORY_SEARCH_PLACEHOLDER = 'Search titles'
 export const historyNone = (query) => `No coaching matches “${query}”.`
+/** A run's quiet line in the history: its status, and the tag when it was coached against a direction beyond the catalogue (Decision 150). */
+export const runQuiet = (run) => [RUN_STATUS[run.status] ?? run.status, directionTag(run)].filter(Boolean).join(' · ')
 export const runTitle = (run) => [run.career?.title, run.jobTitle].filter(Boolean).join(' · ') || formatWhen(run.createdAt)
 
 export const pastRunLabel = (run) => [formatWhen(run.createdAt), run.jobTitle, run.career?.title].filter(Boolean).join(' · ')

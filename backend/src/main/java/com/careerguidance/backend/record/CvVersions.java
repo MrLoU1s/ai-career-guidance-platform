@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.careerguidance.backend.account.FieldRejectedException;
 import com.careerguidance.backend.record.RecordEntries.Entry;
 import com.careerguidance.backend.record.RecordEntries.NotFound;
+import com.careerguidance.backend.recommendation.DirectionActs;
 import com.careerguidance.backend.targets.Target;
 import com.careerguidance.backend.targets.Targets;
 
@@ -96,6 +97,25 @@ public class CvVersions {
         this.targets = targets;
     }
 
+    /** Counts a version aimed at a direction in the gap log (Decision 150); null counts nothing. */
+    private DirectionActs acts;
+
+    public void setActs(DirectionActs acts) {
+        this.acts = acts;
+    }
+
+    /** One act on a direction when a version is aimed at one (Decision 150): the growth list's count, never the student. */
+    private void noteDirection(String target) {
+        if (acts == null || targets == null || target == null || !target.startsWith(Target.Kind.DIRECTION.word() + ":")) {
+            return;
+        }
+        try {
+            targets.title(Target.parse(target)).ifPresent(acts::record);
+        } catch (Target.Invalid e) {
+            // a target that names nothing was refused when the version was validated
+        }
+    }
+
     private static final String SELECT = "SELECT v.cv_version_id, v.name, v.job_description_id, j.title AS job_title, v.profile_text, "
             + "CAST(v.entries AS text) AS entries, CAST(v.wording AS text) AS wording, v.created_at, v.updated_at, v.target "
             + "FROM cv_versions v "
@@ -124,6 +144,7 @@ public class CvVersions {
                 + "RETURNING cv_version_id", Long.class, userId, clean.name(), clean.jobDescriptionId(), clean.profile(),
                 json.writeValueAsString(clean.entries()), json.writeValueAsString(clean.wording()), now, now,
                 clean.target() == null || clean.target().isEmpty() ? null : clean.target());
+        noteDirection(clean.target());
         return get(userId, id);
     }
 
@@ -137,6 +158,9 @@ public class CvVersions {
                 + "wording = CAST(? AS jsonb), updated_at = ?, target = ? WHERE cv_version_id = ? AND user_id = ?", clean.name(),
                 clean.jobDescriptionId(), clean.profile(), json.writeValueAsString(clean.entries()),
                 json.writeValueAsString(clean.wording()), Timestamp.from(clock.instant()), target, versionId, userId);
+        if (target != null && !target.equals(was.target())) {
+            noteDirection(target);
+        }
         return get(userId, versionId);
     }
 

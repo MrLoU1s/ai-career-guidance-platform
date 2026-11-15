@@ -366,7 +366,9 @@ public class AssistantToolbox {
                 + "profile in a conversation, or a guided exploration of what might suit them.",
                 Map.of("target", enumerated("Which tool.", List.of("INTEREST_CHECK", "CV_REVIEW", "INTERVIEW", "RECOMMENDATIONS",
                         "PROFILE", "PROFILE_SETUP", "EXPLORATION")),
-                        "career", string("Optional, for CV_REVIEW or INTERVIEW: the career's name or identifier.")),
+                        "career", string("Optional, for CV_REVIEW or INTERVIEW: the career's name or identifier."),
+                        "direction", string("Optional, for CV_REVIEW or INTERVIEW: the title of one of the student's directions beyond "
+                                + "the catalogue, exactly as get_recommendations showed it, in place of a career.")),
                 List.of("target")));
         return tools;
     }
@@ -447,7 +449,7 @@ public class AssistantToolbox {
                 session.concern = true;
                 yield "The support message is shown to the student.";
             }
-            case OPEN -> open(session, text(arguments, "target"), text(arguments, "career"));
+            case OPEN -> open(session, text(arguments, "target"), text(arguments, "career"), text(arguments, "direction"));
             case GET_RECORD -> {
                 listener.status(TurnListener.Step.READING_PROFILE);
                 yield readRecord(session);
@@ -614,6 +616,7 @@ public class AssistantToolbox {
                 item.put("entryRoutes", result.entryRoutes());
                 item.put("routeNotes", result.routeNotes());
                 item.put("reasons", result.reasons());
+                item.put("field", result.field());
                 items.add(item);
                 ids.add(result.careerId());
                 titles.add(result.title());
@@ -682,6 +685,9 @@ public class AssistantToolbox {
             item.put("why", d.why());
             item.put("howPeopleEnter", d.howPeopleEnter());
             item.put("nearest", d.nearest().stream().map(n -> Map.of("careerId", n.careerId(), "title", n.title())).toList());
+            // Decision 150: the row's own shape (the field and the reasons line), so the card draws a direction as Careers does
+            item.put("reasons", d.reasons());
+            item.put("field", d.field());
             list.add(item);
             text.append("\n- ").append(d.title()).append(": ").append(d.why());
             if (!d.howPeopleEnter().isBlank()) {
@@ -1242,7 +1248,7 @@ public class AssistantToolbox {
         return "A card offers to mark the project " + status + ". Nothing changes unless the student presses it." + STILL_ANSWER;
     }
 
-    private String open(Session session, String target, String named) {
+    private String open(Session session, String target, String named, String namedDirection) {
         Target which;
         try {
             which = Target.valueOf(target == null ? "" : target.strip().toUpperCase(Locale.ROOT));
@@ -1251,11 +1257,22 @@ public class AssistantToolbox {
         }
         String careerId = named == null ? null : resolveCareer(named).orElse(null);
         String title = careerId == null ? null : vocabulary.current().titles().get(careerId);
+        // Decision 150: a direction beyond the catalogue is a target too, but only one of this student's own directions: the tool reads
+        // the caller's kept directions and nothing it is given can name another student's or make a profile for an invented title
+        String direction = careerId == null && (which == Target.CV_REVIEW || which == Target.INTERVIEW)
+                ? ownDirection(session.userId, namedDirection != null ? namedDirection : named) : null;
+        if (direction == null && namedDirection != null && careerId == null && (which == Target.CV_REVIEW || which == Target.INTERVIEW)) {
+            return "\u201c" + namedDirection.strip() + "\u201d is not one of this student's directions or a career in the catalogue, so "
+                    + "no button was made. Use a title exactly as get_recommendations showed it.";
+        }
         NextStep step = switch (which) {
             case INTEREST_CHECK -> NextStep.open(NextStep.INTERESTS, "Take the interest check", null);
-            case CV_REVIEW -> title == null ? NextStep.open(NextStep.CV_REVIEW, "Coach my CV", null)
+            case CV_REVIEW -> direction != null ? NextStep.openDirection(NextStep.CV_REVIEW, "Coach my CV for " + direction, direction)
+                    : title == null ? NextStep.open(NextStep.CV_REVIEW, "Coach my CV", null)
                     : NextStep.open(NextStep.CV_REVIEW, "Coach my CV for " + title, careerId);
-            case INTERVIEW -> title == null ? NextStep.open(NextStep.INTERVIEW, "Practise an interview", null)
+            case INTERVIEW -> direction != null
+                    ? NextStep.openDirection(NextStep.INTERVIEW, "Practise an interview for " + direction, direction)
+                    : title == null ? NextStep.open(NextStep.INTERVIEW, "Practise an interview", null)
                     : NextStep.open(NextStep.INTERVIEW, "Practise an interview for " + title, careerId);
             case RECOMMENDATIONS -> NextStep.open(NextStep.RECOMMENDATIONS, "See my recommendations", null);
             case PROFILE -> NextStep.open(NextStep.PROFILE, "Open my profile", null);
@@ -1264,6 +1281,22 @@ public class AssistantToolbox {
         };
         return addAction(session, step) ? "A button \"" + step.label() + "\" is shown under your answer." + STILL_ANSWER
                 : "No more buttons can be shown for this answer.";
+    }
+
+    /** The title, as the student was shown it, of one of the caller's own directions that {@code named} names; null when it is none. */
+    private String ownDirection(long userId, String named) {
+        if (directions == null || named == null || named.isBlank()) {
+            return null;
+        }
+        try {
+            String key = com.careerguidance.backend.recommendation.DirectionActs.key(named);
+            return directions.stored(userId).flatMap(kept -> kept.directions().stream()
+                    .filter(d -> com.careerguidance.backend.recommendation.DirectionActs.key(d.title()).equals(key))
+                    .map(com.careerguidance.backend.recommendation.CareerDirections.Direction::title).findFirst()).orElse(null);
+        } catch (RuntimeException e) {
+            log.info("A direction could not be read for a button: {}", e.getClass().getSimpleName());
+            return null;
+        }
     }
 
     /** A button for the answer, unless it is already there or the answer has its three. */

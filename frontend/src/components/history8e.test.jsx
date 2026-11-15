@@ -105,6 +105,23 @@ describe('a row is a short title and one quiet line, with no model asked (Sprint
     expect(drawer.getByRole('link', { name: 'Actuary' })).toHaveAccessibleDescription('From the earlier version')
   })
 
+  // Decision 150: a run or a session for a direction beyond the catalogue is named by its title and carries the tag in its quiet line
+  it('tags a coaching run and a practice session for a direction as written by the model, in the drawer', async () => {
+    const direction = { careerId: null, title: 'Data ethics specialist', kind: 'direction', target: 'direction:12' }
+    open('/cv', { 'GET /api/cv-coaching': reply(200, [{ ...RUNS[0], career: direction, jobTitle: null }]) })
+    await userEvent.click(await screen.findByRole('button', { name: 'Open your past coaching' }))
+    const runs = within(await screen.findByRole('dialog', { name: 'Past coaching' }))
+    expect(await runs.findByRole('link', { name: 'Data ethics specialist' })).toHaveAccessibleDescription('Ready · written by the model')
+  })
+
+  it('tags a practice session for a direction the same way', async () => {
+    const direction = { careerId: null, title: 'Data ethics specialist', kind: 'direction', target: 'direction:12' }
+    open('/interview', { 'GET /api/interviews': reply(200, { ...SESSIONS, sessions: [{ ...SESSIONS.sessions[0], career: direction, jobTitle: null }] }) })
+    await userEvent.click(await screen.findByRole('button', { name: 'Open your practice sessions' }))
+    const drawer = within(await screen.findByRole('dialog', { name: 'Your practice sessions' }))
+    expect(await drawer.findByRole('link', { name: 'Data ethics specialist' })).toHaveAccessibleDescription('2 of 6 answered · in progress · written by the model')
+  })
+
   it('filters by title as the student types, and says when nothing matches', async () => {
     const user = userEvent.setup()
     open('/cv', { 'GET /api/cv-coaching': reply(200, RUNS) })

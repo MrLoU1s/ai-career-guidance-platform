@@ -114,22 +114,50 @@ describe('a decision keep card names the careers it rules out or settles on (Dec
 
 // Decision 142 and 143(d): the recommendations card's reasons and directions, and the draft card the student edits and copies.
 describe('the recommendations card with directions, and the draft card', () => {
-  it('shows the kinds of work a career shares with what the student wants, and the directions beyond the catalogue with the notice', () => {
+  // Decision 150: careers and directions in the rows of the Careers page, each a link to its detail, numbering restarted for the directions
+  it('draws careers and directions as the rows of the Careers page, each linking to its detail, with the notice above the directions', () => {
     show([
       {
         type: 'RECOMMENDATIONS',
-        items: [{ ...career('C001', 'Software Engineer'), rank: 1, reasons: ['Working with computers and software'] }],
-        directions: [{ title: 'Conservation technologist', why: 'You build software and care about wildlife.', nearest: [{ careerId: 'C001', title: 'Software Engineer' }] }],
+        items: [
+          { ...career('C001', 'Software Engineer'), rank: 1, field: 'computing', reasons: ['Working with computers and software'] },
+          { ...career('C014', 'Actuary'), rank: 2, reasons: [] },
+        ],
+        directions: [
+          {
+            title: 'Conservation technologist',
+            why: 'You build software and care about wildlife.',
+            field: 'science',
+            reasons: ['Fieldwork, within Science, environment and agriculture'],
+            nearest: [{ careerId: 'C001', title: 'Software Engineer' }],
+          },
+          { title: 'Data ethics specialist', why: 'Why.', nearest: [] },
+        ],
         directionsNotice: 'Written by the language model.',
       },
     ])
 
     const card = screen.getByRole('region', { name: 'Your recommended careers' })
+    const careers = within(within(card).getByRole('list', { name: 'Your recommended careers' })).getAllByRole('link')
+    expect(careers.map((link) => link.getAttribute('href'))).toEqual(['/careers/C001', '/careers/C014'])
+    expect(careers[0]).toHaveTextContent('1')
+    expect(careers[0]).toHaveTextContent('Software Engineer')
+    expect(careers[0]).toHaveTextContent('Computing and ICT')
     expect(within(card).getByText('Shares with the work you want: Working with computers and software.')).toBeInTheDocument()
-    expect(within(card).getByText('Conservation technologist')).toBeInTheDocument()
-    expect(within(card).getByText('You build software and care about wildlife.')).toBeInTheDocument()
-    expect(within(card).getByText('Closest in our catalogue: Software Engineer')).toBeInTheDocument()
-    expect(within(card).getByText('Written by the language model.')).toBeInTheDocument()
+    // the card is rows only: the record, the why and the actions are on the career's detail, one press away
+    expect(within(card).queryByText('Software Engineer description.')).not.toBeInTheDocument()
+
+    const directions = within(within(card).getByRole('list', { name: 'Directions beyond our catalogue' })).getAllByRole('link')
+    expect(directions.map((link) => link.getAttribute('href'))).toEqual(['/careers/beyond/1', '/careers/beyond/2'])
+    // numbering restarts inside the directions part
+    expect(directions[0]).toHaveTextContent('1')
+    expect(directions[0]).toHaveTextContent('Conservation technologist')
+    expect(directions[0]).toHaveTextContent('Science, environment and agriculture')
+    expect(within(card).getByText('Shares with the work you want: Fieldwork, within Science, environment and agriculture.')).toBeInTheDocument()
+    expect(directions[1]).toHaveTextContent('2')
+    // the model-written notice stays above the directions
+    const notice = within(card).getByText('Written by the language model.')
+    expect(notice.compareDocumentPosition(directions[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('draws a draft in a box the student can edit, with Copy and the notice, and never sends anything', async () => {

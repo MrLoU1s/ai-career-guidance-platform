@@ -56,7 +56,7 @@ describe('cards, choices and a profile change on offer (items A1, A3, U4)', () =
     ...extra,
   })
 
-  it('shows a recommendation card with the careers in order and no score, and opens one to read its record', async () => {
+  it('shows a recommendation card with the careers in order and no score, each row a link to its career (Decision 150)', async () => {
     const careers = [
       { rank: 1, careerId: 'C014', title: 'Actuary', industry: 'Finance', description: 'Assesses risk.', requiredSkills: ['Mathematics'], entryRoutes: 'A degree.', routeNotes: [] },
       { rank: 2, careerId: 'C001', title: 'Software Engineer', industry: 'ICT', description: 'Builds software.', requiredSkills: ['Programming'], entryRoutes: 'A degree.', routeNotes: [] },
@@ -70,15 +70,17 @@ describe('cards, choices and a profile change on offer (items A1, A3, U4)', () =
         }),
       ]),
     })
-    const user = userEvent.setup()
 
     const card = await screen.findByRole('region', { name: 'Your recommended careers' })
 
     expect(card.textContent).toMatch(/Actuary.*Software Engineer/s)
     expect(card.textContent).not.toMatch(/score|percent|%|match|fit/i)
-    await user.click(within(card).getByText('Actuary'))
-    expect(await within(card).findByText('Assesses risk.')).toBeVisible()
-    expect(within(card).getAllByRole('link', { name: 'Coach my CV for this career' })[0]).toHaveAttribute('href', '/cv')
+    // the rows are the Careers page's: each opens the career at its own address, where the record, the why and the actions are
+    const rows = within(card).getAllByRole('link')
+    expect(rows.map((row) => row.getAttribute('href'))).toEqual(['/careers/C014', '/careers/C001'])
+    expect(rows[0]).toHaveTextContent('Actuary')
+    expect(rows[0]).toHaveTextContent('Finance')
+    expect(within(card).queryByText('Assesses risk.')).not.toBeInTheDocument()
   })
 
   it('offers a profile change as Add and No thanks, and saves nothing until Add is pressed', async () => {

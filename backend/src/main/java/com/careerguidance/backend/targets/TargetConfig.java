@@ -21,8 +21,11 @@ class TargetConfig {
 
     @Bean
     DirectionProfiles directionProfiles(CoachingModel model, GenerationGuard guard, EmbeddingClient embeddings,
-            CareerPictures careerPictures, RecommenderRules careerRules, JdbcTemplate jdbc, Clock clock) {
-        return new DirectionProfiles(model, guard, embeddings, careerPictures, careerRules, jdbc, clock);
+            CareerPictures careerPictures, RecommenderRules careerRules, JdbcTemplate jdbc, Clock clock,
+            com.careerguidance.backend.recommendation.DirectionActs acts) {
+        DirectionProfiles profiles = new DirectionProfiles(model, guard, embeddings, careerPictures, careerRules, jdbc, clock);
+        profiles.setActs(acts);
+        return profiles;
     }
 
     @Bean

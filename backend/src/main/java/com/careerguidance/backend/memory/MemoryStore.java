@@ -194,6 +194,16 @@ public interface MemoryStore {
             return key + ":" + careerId;
         }
 
+        /** The stored topic of this mark on a direction beyond the catalogue (Decision 150), for example {@code notfor:d-3fa9c01b2e}. */
+        public String ofDirection(String title) {
+            return key + ":d-" + DirectionTitle.digest(title);
+        }
+
+        /** Whether a mark's topic is on a direction and not on a catalogue career (no career's id starts "d-"). */
+        public static boolean onDirection(String topic) {
+            return topic != null && topic.contains(":d-");
+        }
+
         /** The mark a stored topic names, or empty for any other topic. */
         public static Optional<CareerMark> from(String topic) {
             if (topic == null || !topic.contains(":")) {
@@ -219,6 +229,34 @@ public interface MemoryStore {
      * {@code mark} is null. False when memory is off, the career is not active, or the student holds {@link #MAX_ITEMS} items.
      */
     boolean markCareer(long userId, String careerId, CareerMark mark);
+
+    /** One mark the student set on a direction beyond the catalogue, by the title it was marked under. */
+    record DirectionMark(String title, CareerMark mark) {
+    }
+
+    /**
+     * Marks a direction beyond the catalogue "Interested" or "Not for me" by its title (Decision 150), replacing any mark the student
+     * had on it, or clears the mark when {@code mark} is null. A direction is a title the model wrote, not a record, so there is nothing
+     * to look up: the caller checks that the title is one of the student's directions. False when memory is off, the title is empty,
+     * or the student holds {@link #MAX_ITEMS} items.
+     */
+    boolean markDirection(long userId, String title, CareerMark mark);
+
+    /** The marks the student set on directions, newest first; none when memory is off. */
+    default List<DirectionMark> directionMarks(long userId) {
+        List<DirectionMark> found = new java.util.ArrayList<>();
+        for (Memory item : usable(userId)) {
+            var mark = CareerMark.from(item.topic());
+            if (mark.isPresent() && CareerMark.onDirection(item.topic()) && item.kind() == Memory.Kind.DECISION
+                    && item.content().startsWith(mark.get().lead())) {
+                String title = item.content().substring(mark.get().lead().length()).strip();
+                if (!title.isEmpty()) {
+                    found.add(new DirectionMark(title, mark.get()));
+                }
+            }
+        }
+        return List.copyOf(found);
+    }
 
     /** Keeps a pending item, applying its proposal; false if it is not the student's own pending item. */
     boolean keep(long userId, long itemId);

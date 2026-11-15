@@ -1,4 +1,5 @@
 import { jobLabel } from './jobLabel.js'
+import { directionTag } from './targetText.js'
 // The words the Interview Practice screens add of their own (derived copy, Decision 52(a); FR-06, version 2: Decision 99). Everything
 // else they show is the server's, as sent: each question, the points, the feedback, the follow-ups and the refusals. Nothing here names
 // a score, a mark, a grade, a rating or a readiness: FR-06 forbids showing one, and a test holds that.
@@ -58,7 +59,10 @@ export const HISTORY_SEARCH = 'Search practice sessions'
 export const HISTORY_SEARCH_PLACEHOLDER = 'Search titles'
 export const historyNone = (query) => `No practice session matches “${query}”.`
 export const sessionTitle = (session) => [session.career.title, session.jobTitle].filter(Boolean).join(' · ')
-export const sessionQuiet = (session) => `${session.answered} of ${session.planned} answered · ${STATUS_TAG[session.status] ?? session.status}`
+export const sessionQuiet = (session) =>
+  [`${session.answered} of ${session.planned} answered · ${STATUS_TAG[session.status] ?? session.status}`, directionTag(session)]
+    .filter(Boolean)
+    .join(' · ')
 export const EARLIER_QUIET = 'From the earlier version'
 
 /** One line of the list: the career (and job), when it began, and how far it went. */

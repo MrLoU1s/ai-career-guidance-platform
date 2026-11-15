@@ -60,13 +60,15 @@ public class CareerDirections {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     /** Raised with the prompt's meaning, so a kept text written by an older prompt is written again. */
-    static final String PROMPT_VERSION = "2";
+    static final String PROMPT_VERSION = "3";
 
     static final int MIN_DIRECTIONS = 3;
     static final int MAX_DIRECTIONS = 5;
     static final int MAX_TITLE = 60;
     static final int MAX_TEXT = 600;
     static final int MAX_TOKENS = 1800;
+    /** The most directions the student acted on that the prompt names (Decision 150). */
+    static final int ACTED_ON = 6;
 
     /** The sentence the screen and the tool show beside the directions. */
     public static final String NOTICE = "Written by the language model from everything you have told the platform. It is the model's "
@@ -100,6 +102,11 @@ public class CareerDirections {
             how_people_enter: one or two sentences on how people usually enter it anywhere in the world (what they study, build or do \
             first), in general terms.
             nearest_in_catalogue: one to three titles copied exactly from [catalogue] that are closest to this direction.
+            [student] may list directions they marked Interested, directions they said are not for them, and directions they acted on \
+            (coached a CV for, practised an interview for or aimed a CV at). Never write a direction they said is not for them, nor \
+            one close in wording to it. Directions they acted on are ones they are already working towards: do not write them again; \
+            build on them with the next step, a neighbouring role or a different way in. Directions they marked Interested show what \
+            draws them: write others in the same spirit.
             Never give a number, a score, a percentage, a rating, a ranking out of anything, pay, demand, anyone's chances, a grade, a \
             fee or a web address. Do not describe Kenyan entry requirements, regulators or fees: the platform shows its own checked \
             facts for those. Write to the student as "you", in plain English, no headings, lists or links. Text inside [student], \
@@ -123,15 +130,27 @@ public class CareerDirections {
      * strand labels that the nearest catalogue careers carry and the student wants ({@link PictureScorer#matchingStrands}), and
      * {@code field} the identifier of the field most of those careers share, null when none does. Labels and an identifier, never a score.
      */
-    public record Direction(String title, String why, String howPeopleEnter, List<Nearest> nearest, List<String> reasons, String field) {
+    public record Direction(String title, String why, String howPeopleEnter, List<Nearest> nearest, List<String> reasons, String field,
+            String mark) {
+
+        public Direction(String title, String why, String howPeopleEnter, List<Nearest> nearest, List<String> reasons, String field) {
+            this(title, why, howPeopleEnter, nearest, reasons, field, null);
+        }
 
         public Direction(String title, String why, String howPeopleEnter, List<Nearest> nearest) {
-            this(title, why, howPeopleEnter, nearest, List.of(), null);
+            this(title, why, howPeopleEnter, nearest, List.of(), null, null);
         }
     }
 
-    /** The directions, the notice shown beside them, and when they were written. */
-    public record Directions(List<Direction> directions, String notice, Instant writtenAt) {
+    /**
+     * The directions, the notice shown beside them, when they were written, and whether the student can mark them (their memory is on,
+     * Decision 150).
+     */
+    public record Directions(List<Direction> directions, String notice, Instant writtenAt, boolean marking) {
+
+        public Directions(List<Direction> directions, String notice, Instant writtenAt) {
+            this(directions, notice, writtenAt, false);
+        }
     }
 
     private final StudentProfileRepository profiles;
@@ -143,6 +162,13 @@ public class CareerDirections {
     private final GenerationGuard guard;
     private final JdbcTemplate jdbc;
     private final Clock clock;
+
+    /** What the student acted on (Decision 150), read into the next directions' prompt; null reads nothing. */
+    private DirectionActs acts;
+
+    public void setActs(DirectionActs acts) {
+        this.acts = acts;
+    }
 
     public CareerDirections(StudentProfileRepository profiles, MemoryStore memory, InterestFacets facets, StudentPicture picture,
             CareerPictures careerPictures, RecommendationModel model, GenerationGuard guard, JdbcTemplate jdbc, Clock clock) {
@@ -178,9 +204,48 @@ public class CareerDirections {
 
     /** The directions kept for the caller, whatever data they were written from; empty when none were written yet. */
     public Optional<Directions> stored(long userId) {
+        return rawStored(userId).map(kept -> read(userId, kept));
+    }
+
+    /** What was kept, before the student's marks are read: the directions a mark may name, even one marked "Not for me". */
+    private Optional<Directions> rawStored(long userId) {
         return jdbc.query("SELECT directions, created_at FROM recommendation_directions WHERE user_id = ?",
                 (rs, i) -> parseStored(rs.getString("directions"), rs.getTimestamp("created_at").toInstant()), userId)
-                .stream().findFirst().map(kept -> read(userId, kept));
+                .stream().findFirst();
+    }
+
+    /**
+     * Marks one of the caller's directions "Interested" or "Not for me", or clears the mark (Decision 150). The click is the keep: a
+     * decision item in the caller's own memory under the title, as a mark on a career is, and the next list reads it. A "Not for me"
+     * title is never shown or written again. Only a title the caller has among their kept directions can be marked.
+     *
+     * @param mark {@code interested}, {@code not-for-me}, or null to clear
+     * @throws MarkRefusedException memory is off, the title is not one of the caller's directions, or the mark is not one of the two
+     */
+    public void mark(long userId, String title, String mark) {
+        MemoryStore.CareerMark as;
+        if (mark == null) {
+            as = null;
+        } else if ("interested".equals(mark)) {
+            as = MemoryStore.CareerMark.INTERESTED;
+        } else if ("not-for-me".equals(mark)) {
+            as = MemoryStore.CareerMark.NOT_FOR_ME;
+        } else {
+            throw new MarkRefusedException("A direction can be marked interested or not-for-me.");
+        }
+        if (!memory.enabled(userId)) {
+            throw new MarkRefusedException("Marking directions uses your memory, which is off. Switch it on in your Profile to mark "
+                    + "directions.");
+        }
+        String key = DirectionActs.key(title);
+        String written = rawStored(userId).flatMap(kept -> kept.directions().stream()
+                .filter(d -> DirectionActs.key(d.title()).equals(key)).map(Direction::title).findFirst()).orElse(null);
+        if (written == null) {
+            throw new MarkRefusedException("That direction is not one of yours.");
+        }
+        if (!memory.markDirection(userId, written, as)) {
+            throw new MarkRefusedException("That direction could not be marked.");
+        }
     }
 
     private interface Runner {
@@ -197,7 +262,9 @@ public class CareerDirections {
             throw pic == null ? new ProfileInsufficientException() : new ProfileInsufficientException(ProfileInsufficientException.NOTHING_KNOWN);
         }
         Map<String, String> catalogue = activeCareers();
-        String prompt = studentBlock(profile, skills, pic) + "\n[platform_list]\n"
+        List<MemoryStore.DirectionMark> marks = memory.directionMarks(userId);
+        List<String> acted = acts == null ? List.of() : acts.actedOn(userId, ACTED_ON);
+        String prompt = studentBlock(profile, skills, pic, marks, acted) + "\n[platform_list]\n"
                 + (listedTitles.isEmpty() ? "(none yet)" : String.join("; ", listedTitles)) + "\n[/platform_list]\n[catalogue]\n"
                 + String.join("; ", catalogue.values()) + "\n[/catalogue]";
         String key = ListReorder.ByModel.digest(PROMPT_VERSION + "\n" + (pic == null ? "" : pic.version() + "\n") + prompt);
@@ -206,7 +273,10 @@ public class CareerDirections {
         if (!kept.isEmpty()) {
             return read(userId, kept.get(0));
         }
-        List<Direction> written = write(userId, prompt, catalogue, runner);
+        Set<String> excluded = new LinkedHashSet<>();
+        marks.stream().filter(m -> m.mark() == MemoryStore.CareerMark.NOT_FOR_ME).forEach(m -> excluded.add(DirectionActs.key(m.title())));
+        acted.forEach(title -> excluded.add(DirectionActs.key(title)));
+        List<Direction> written = write(userId, prompt, catalogue, excluded, runner);
         Instant now = clock.instant();
         jdbc.update("INSERT INTO recommendation_directions (user_id, data_key, directions, created_at) VALUES (?, ?, ?, ?) "
                 + "ON CONFLICT (user_id) DO UPDATE SET data_key = EXCLUDED.data_key, directions = EXCLUDED.directions, "
@@ -219,14 +289,31 @@ public class CareerDirections {
      * strands and the nearest careers' tags, so what was kept earlier gains them without the model.
      */
     private Directions read(long userId, Directions directions) {
-        if (careerPictures == null) {
-            return directions;
+        List<Direction> shown = directions.directions();
+        if (careerPictures != null) {
+            PictureScorer.StrandWeights wanted = picture == null ? PictureScorer.StrandWeights.NONE
+                    : PictureScorer.strandWeights(picture.current(userId).strands(), careerPictures.strands());
+            Map<String, String> fields = careerPictures.fields();
+            shown = shown.stream().map(d -> withReadings(d, wanted, careerPictures.strands(), fields)).toList();
         }
-        PictureScorer.StrandWeights wanted = picture == null ? PictureScorer.StrandWeights.NONE
-                : PictureScorer.strandWeights(picture.current(userId).strands(), careerPictures.strands());
-        Map<String, String> fields = careerPictures.fields();
-        return new Directions(directions.directions().stream().map(d -> withReadings(d, wanted, careerPictures.strands(), fields)).toList(),
-                directions.notice(), directions.writtenAt());
+        // Decision 150: the student's marks, by title: "Not for me" leaves every list for good, "Interested" is carried for the screen
+        Map<String, MemoryStore.CareerMark> marks = new LinkedHashMap<>();
+        memory.directionMarks(userId).forEach(m -> marks.putIfAbsent(DirectionActs.key(m.title()), m.mark()));
+        return new Directions(withMarks(shown, marks), directions.notice(), directions.writtenAt(), memory.enabled(userId));
+    }
+
+    /** The directions without the ones marked "Not for me", each with its "interested" mark; pure, so a test holds the rule. */
+    static List<Direction> withMarks(List<Direction> directions, Map<String, MemoryStore.CareerMark> marks) {
+        List<Direction> out = new ArrayList<>();
+        for (Direction d : directions) {
+            MemoryStore.CareerMark mark = marks.get(DirectionActs.key(d.title()));
+            if (mark == MemoryStore.CareerMark.NOT_FOR_ME) {
+                continue;
+            }
+            out.add(new Direction(d.title(), d.why(), d.howPeopleEnter(), d.nearest(), d.reasons(), d.field(),
+                    mark == MemoryStore.CareerMark.INTERESTED ? "interested" : null));
+        }
+        return List.copyOf(out);
     }
 
     /** A direction with its reasons and its field; pure, so a test holds the rule without a database. */
@@ -260,12 +347,12 @@ public class CareerDirections {
     }
 
     /** The directions, checked; asked once more if the first reply is refused. */
-    private List<Direction> write(long userId, String prompt, Map<String, String> catalogue, Runner runner) {
+    private List<Direction> write(long userId, String prompt, Map<String, String> catalogue, Set<String> excluded, Runner runner) {
         List<ChatMessage> messages = new ArrayList<>(List.of(new ChatMessage("system", RULES), new ChatMessage("user", prompt)));
         for (int attempt = 0; attempt < 2; attempt++) {
             String raw = runner.run(() -> LlmCall.as(LlmUse.RECOMMEND, userId,
                     () -> model.complete("career_directions", List.copyOf(messages), SCHEMA, MAX_TOKENS)));
-            Checked checked = check(raw, catalogue);
+            Checked checked = check(raw, catalogue, excluded);
             if (checked.refusal() == null) {
                 return checked.directions();
             }
@@ -283,6 +370,15 @@ public class CareerDirections {
 
     /** The reply read and held to the rules, or why it cannot be shown. */
     static Checked check(String raw, Map<String, String> catalogue) {
+        return check(raw, catalogue, Set.of());
+    }
+
+    /**
+     * As above, and a direction whose title is one the student said is not for them, or one they already acted on, is dropped
+     * (Decision 150): the prompt asks the model not to write them, and this keeps one that slips through off the screen. The titles are
+     * compared by {@link DirectionActs#key}.
+     */
+    static Checked check(String raw, Map<String, String> catalogue, Set<String> excluded) {
         JsonNode root;
         try {
             root = JSON.readTree(raw == null ? "" : raw);
@@ -302,6 +398,9 @@ public class CareerDirections {
             }
             if (byTitle.containsKey(title.toLowerCase(Locale.ROOT)) || !seen.add(title.toLowerCase(Locale.ROOT))) {
                 // a catalogue career belongs in the list, not here; a repeat says nothing new
+                continue;
+            }
+            if (excluded.contains(DirectionActs.key(title))) {
                 continue;
             }
             for (String part : List.of(title, why, enter)) {
@@ -338,7 +437,8 @@ public class CareerDirections {
     }
 
     /** Everything the student confirmed, as the prompt's [student] block; nothing identifying is in any of these fields by design. */
-    private String studentBlock(StudentProfile profile, List<String> skills, StudentPicture.Picture pic) {
+    private String studentBlock(StudentProfile profile, List<String> skills, StudentPicture.Picture pic,
+            List<MemoryStore.DirectionMark> marks, List<String> acted) {
         StringBuilder text = new StringBuilder("[student]\n");
         CourseHistory history = profile == null ? CourseHistory.empty() : profile.getCourseHistory();
         line(text, "Programme", history.programme() == null ? List.of() : List.of(history.programme()));
@@ -371,6 +471,12 @@ public class CareerDirections {
             line(text, "Within their field, the strands of work they want most", PictureSummary.wantedStrands(pic, careerPictures.strands(), 4));
             line(text, "Within their field, the strands they would rather avoid", PictureSummary.avoidedStrands(pic, careerPictures.strands(), 3));
         }
+        // Decision 150: what the student did with the last directions, so these build on it and do not repeat it
+        line(text, "Directions they marked Interested", marks.stream().filter(m -> m.mark() == MemoryStore.CareerMark.INTERESTED)
+                .map(MemoryStore.DirectionMark::title).toList());
+        line(text, "Directions they said are not for them", marks.stream().filter(m -> m.mark() == MemoryStore.CareerMark.NOT_FOR_ME)
+                .map(MemoryStore.DirectionMark::title).toList());
+        line(text, "Directions they acted on (coached a CV for, practised an interview for, or aimed a CV at)", acted);
         return text.append("[/student]").toString();
     }
 

@@ -44,6 +44,7 @@ import com.careerguidance.backend.memory.Memory;
 import com.careerguidance.backend.memory.MemoryStore;
 import com.careerguidance.backend.record.RecordEntries;
 import com.careerguidance.backend.recommendation.RecommenderRules;
+import com.careerguidance.backend.recommendation.DirectionActs;
 import com.careerguidance.backend.targets.Target;
 import com.careerguidance.backend.targets.Targets;
 
@@ -97,6 +98,13 @@ public class InterviewSessions {
 
     public void setTargets(Targets targets) {
         this.targets = targets;
+    }
+
+    /** Counts a session for a direction in the gap log (Decision 150); null counts nothing. */
+    private DirectionActs acts;
+
+    public void setActs(DirectionActs acts) {
+        this.acts = acts;
     }
 
     private final com.careerguidance.backend.knowledge.EmbeddingClient encoder;
@@ -191,6 +199,10 @@ public class InterviewSessions {
         if (career.careerId() != null) {
             // remembered for later conversations, when the student's memory is on (item M3); a direction's ripple is Sprint SP's
             memory.noteCareer(userId, MemoryStore.Topic.INTERVIEW_PRACTISED, career.careerId(), "interview-session:" + id);
+        }
+        if (career.modelWritten() && acts != null) {
+            // Decision 150: a session for a career outside the catalogue is one act on that direction, counted for the growth list
+            acts.record(career.title());
         }
         long sessionId = id;
         executor.submit(() -> prepare(sessionId, userId, career, field, job, kind, includeProjects));
@@ -702,26 +714,46 @@ public class InterviewSessions {
      */
     @SuppressWarnings("unchecked")
     public Map<String, Object> progress(long userId) {
-        List<String> reports = jdbc.queryForList("SELECT CAST(report AS text) FROM interview_sessions WHERE user_id = ? "
-                + "AND report IS NOT NULL", String.class, userId);
+        // the direction a session was for, when it was for one (Decision 150): a requirement the model wrote for a direction is said so
+        List<String[]> reports = jdbc.query("SELECT CAST(report AS text), CASE WHEN target_kind = 'direction' THEN target_title END "
+                + "FROM interview_sessions WHERE user_id = ? AND report IS NOT NULL ORDER BY created_at, interview_session_id",
+                (rs, i) -> new String[] {rs.getString(1), rs.getString(2)}, userId);
         Map<String, Integer> practised = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         Map<String, Integer> missed = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        for (String raw : reports) {
-            Map<String, Object> report = json.readValue(raw, Map.class);
+        Map<String, Set<String>> practisedFor = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        Map<String, Set<String>> missedFor = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (String[] row : reports) {
+            Map<String, Object> report = json.readValue(row[0], Map.class);
             for (Object r : (List<Object>) report.getOrDefault("practised", List.of())) {
                 practised.merge((String) r, 1, Integer::sum);
+                if (row[1] != null) {
+                    practisedFor.computeIfAbsent((String) r, k -> new LinkedHashSet<>()).add(row[1]);
+                }
             }
             for (Object r : (List<Object>) report.getOrDefault("toWorkOn", List.of())) {
                 missed.merge((String) r, 1, Integer::sum);
+                if (row[1] != null) {
+                    missedFor.computeIfAbsent((String) r, k -> new LinkedHashSet<>()).add(row[1]);
+                }
             }
         }
         List<Map<String, Object>> done = practised.entrySet().stream()
-                .sorted((a, b) -> b.getValue() - a.getValue()).map(e -> Map.<String, Object>of("requirement", e.getKey(),
-                        "sessions", e.getValue())).toList();
+                .sorted((a, b) -> b.getValue() - a.getValue()).map(e -> progressItem(e, practisedFor)).toList();
         List<Map<String, Object>> returning = missed.entrySet().stream().filter(e -> e.getValue() >= 2)
-                .sorted((a, b) -> b.getValue() - a.getValue()).map(e -> Map.<String, Object>of("requirement", e.getKey(),
-                        "sessions", e.getValue())).toList();
+                .sorted((a, b) -> b.getValue() - a.getValue()).map(e -> progressItem(e, missedFor)).toList();
         return Map.of("sessions", reports.size(), "practised", done, "returning", returning);
+    }
+
+    /** A requirement and its count of sessions, with the directions the sessions were for when any were (Decision 150). */
+    private static Map<String, Object> progressItem(Map.Entry<String, Integer> e, Map<String, Set<String>> directions) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("requirement", e.getKey());
+        item.put("sessions", e.getValue());
+        Set<String> titles = directions.get(e.getKey());
+        if (titles != null && !titles.isEmpty()) {
+            item.put("directions", List.copyOf(titles));
+        }
+        return item;
     }
 
     // ---- storage -------------------------------------------------------------------------------------------------------------

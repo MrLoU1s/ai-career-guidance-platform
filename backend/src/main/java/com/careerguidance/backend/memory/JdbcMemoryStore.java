@@ -416,6 +416,35 @@ public class JdbcMemoryStore implements MemoryStore {
 
     @Override
     @Transactional
+    public boolean markDirection(long userId, String title, CareerMark mark) {
+        String clean = MemoryStore.clean(title, 60);
+        if (!enabled(userId) || DirectionTitle.key(clean).isEmpty()) {
+            return false;
+        }
+        // as markCareer: the student's own row serialises their marks, and a mark replaces the other mark on the same direction
+        jdbc.queryForList("SELECT user_id FROM users WHERE user_id = ? FOR UPDATE", Long.class, userId);
+        jdbc.update("DELETE FROM student_facts WHERE user_id = ? AND topic IN (?, ?)", userId,
+                CareerMark.INTERESTED.ofDirection(clean), CareerMark.NOT_FOR_ME.ofDirection(clean));
+        if (mark == null) {
+            forgetWelcome(userId);
+            return true;
+        }
+        if (count(userId) >= MAX_ITEMS) {
+            return false;
+        }
+        Instant now = Instant.now();
+        jdbc.update("INSERT INTO student_facts (user_id, kind, content, source, evidence, topic, status, created_at, updated_at) "
+                + "VALUES (?, 'DECISION', ?, 'EVENT', 'recommendations', ?, 'KEPT', ?, ?) "
+                + "ON CONFLICT (user_id, topic) WHERE topic IS NOT NULL DO UPDATE SET content = EXCLUDED.content, "
+                + "updated_at = EXCLUDED.updated_at", userId, MemoryStore.clean(mark.lead() + clean), mark.ofDirection(clean),
+                Timestamp.from(now), Timestamp.from(now));
+        forgetWelcome(userId);
+        embeddings.soon();
+        return true;
+    }
+
+    @Override
+    @Transactional
     public int clear(long userId) {
         int deleted = jdbc.update("DELETE FROM student_facts WHERE user_id = ?", userId);
         forgetWelcome(userId);

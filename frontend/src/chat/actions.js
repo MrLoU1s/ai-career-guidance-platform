@@ -11,7 +11,7 @@ const MODULES = {
   INTERESTS: '/careers/interests',
 }
 
-/** The modules that take a career with them, in router state. */
+/** The modules that take a career, or a direction beyond the catalogue, with them, in router state. */
 const TAKES_A_CAREER = new Set(['CV_REVIEW', 'INTERVIEW'])
 
 /**
@@ -34,5 +34,15 @@ export function destinationOf(action, where = {}) {
       ? { to, state: { back: '/assistant', done: '/careers' } }
       : { to, state: { conversationId, back: `/assistant/${conversationId}`, done: `/assistant/${conversationId}` } }
   }
-  return TAKES_A_CAREER.has(action.target) && action.careerId ? { to, state: { careerId: action.careerId } } : { to }
+  if (TAKES_A_CAREER.has(action.target)) {
+    // Decision 150: a direction beyond the catalogue travels as its title, as a direction's tiles on Careers send it; the flow turns it
+    // into a target by its profile (Decision 149)
+    if (typeof action.direction === 'string' && action.direction) {
+      return { to, state: { direction: action.direction } }
+    }
+    if (action.careerId) {
+      return { to, state: { careerId: action.careerId } }
+    }
+  }
+  return { to }
 }

@@ -11,7 +11,7 @@ import {
 } from '../api.js'
 import { CareerPicker } from '../components/CareerPicker.jsx'
 import { useDirectionTarget } from '../components/directionTarget.js'
-import { MODEL_WRITTEN, WRITING_PROFILE, isDirection } from '../targetText.js'
+import { MODEL_WRITTEN, WRITING_PROFILE, directionTag, directionsFor, isDirection } from '../targetText.js'
 import { HowThisWorks } from '../components/HowThisWorks.jsx'
 import { JobDescriptionPicker } from '../components/JobDescriptionPicker.jsx'
 import { Checkbox, choiceRowClass } from '../components/controls.jsx'
@@ -182,6 +182,7 @@ export function Interview() {
           to: `/interview/${session.interviewSessionId}`,
           title: sessionTitle(session),
           quiet: sessionQuiet(session),
+          tag: directionTag(session),
           startedAt: session.createdAt,
         })),
         ...sessions.earlier.map((session) => ({
@@ -367,6 +368,9 @@ export function Interview() {
                 {progress.returning.map((item) => (
                   <li key={item.requirement} className="rounded-full bg-grouped px-4 py-2 text-subhead">
                     {item.requirement} <span className="text-text-secondary">· {sessionsCount(item.sessions)}</span>
+                    {item.directions?.length > 0 && (
+                      <span className="text-text-secondary"> · {directionsFor(item.directions)}</span>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -379,6 +383,9 @@ export function Interview() {
                 {progress.practised.map((item) => (
                   <li key={item.requirement} className="rounded-full bg-grouped px-4 py-2 text-subhead">
                     {item.requirement} <span className="text-text-secondary">· {sessionsCount(item.sessions)}</span>
+                    {item.directions?.length > 0 && (
+                      <span className="text-text-secondary"> · {directionsFor(item.directions)}</span>
+                    )}
                   </li>
                 ))}
               </ul>

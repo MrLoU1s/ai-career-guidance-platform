@@ -58,6 +58,21 @@ public class RecommendationController {
                 .orElse(new CareerDirections.Directions(java.util.List.of(), CareerDirections.NOTICE, null));
     }
 
+    /** What a direction's mark is set to, and which direction: its title, as the student was shown it. */
+    public record DirectionMarkRequest(String title, String mark) {
+    }
+
+    /**
+     * Decision 150: the caller marks one of their directions beyond the catalogue "Interested" or "Not for me", or clears the mark. Kept in
+     * their own memory by title, like a mark on a career; a "Not for me" direction is never shown or written for them again.
+     * {@code 204}, or {@code 409} with the reason (memory off, a title that is not one of their directions, an unknown mark).
+     */
+    @PutMapping("/directions/marks")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markDirection(@AuthenticationPrincipal Jwt token, @RequestBody DirectionMarkRequest request) {
+        directions.mark(Long.valueOf(token.getSubject()), request == null ? null : request.title(), request == null ? null : request.mark());
+    }
+
     /**
      * Decision 148: one active career as its detail view shows it, for the caller: the record, the caller's route notes and mark, and
      * whether they can mark it. A read, so a GET: nothing is ranked or stored and no model is called. {@code 404} for a career that is

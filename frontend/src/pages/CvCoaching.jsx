@@ -39,18 +39,18 @@ import {
   NO_PAST_RUNS,
   NO_TARGET_CAREER,
   PAST_RUNS,
-  RUN_STATUS,
   SUBMIT,
   TOO_LARGE,
   YOUR_CV,
   historyNone,
+  runQuiet,
   runTitle,
 } from '../coachingText.js'
 import { pollAfter } from '../attention.js'
 import { useBackground } from '../components/BackgroundWork.jsx'
 import { describe } from '../errors.js'
 import { CV, CV_SECTIONS } from '../routes.js'
-import { MODEL_WRITTEN, WRITING_PROFILE, isDirection } from '../targetText.js'
+import { MODEL_WRITTEN, WRITING_PROFILE, directionTag, isDirection } from '../targetText.js'
 
 const groupClass = 'flex flex-col gap-3 rounded-card bg-grouped p-4'
 
@@ -167,7 +167,8 @@ export function CvCoaching() {
         key: run.coachingRunId,
         to: `/cv/${run.coachingRunId}`,
         title: runTitle(run),
-        quiet: RUN_STATUS[run.status] ?? run.status,
+        quiet: runQuiet(run),
+        tag: directionTag(run),
         startedAt: run.createdAt,
       })),
     }),

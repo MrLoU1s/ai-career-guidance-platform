@@ -19,9 +19,17 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * @param careerId the career the module opens with, or null
  * @param question for a {@code QUESTION} button only, the fixed question the press sends as the student's next message (the label is
  *        what the button says), or null
+ * @param direction for a {@code CV_REVIEW} or {@code INTERVIEW} button aimed at a direction beyond the catalogue (Decision 150), the
+ *        direction's title as the student was shown it; the screen hands it to the flow, which makes its profile the target
+ *        (Decision 149), exactly as a direction's tiles on Careers do. Null for a catalogue career or no career.
  */
 public record NextStep(String kind, String target, String label, String careerId,
-        @JsonInclude(JsonInclude.Include.NON_NULL) String question) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) String question, @JsonInclude(JsonInclude.Include.NON_NULL) String direction) {
+
+    /** A button with a question and no direction, which is every button written before directions could be a target. */
+    public NextStep(String kind, String target, String label, String careerId, String question) {
+        this(kind, target, label, careerId, question, null);
+    }
 
     /** A button whose press sends a fixed question to the grounded chat, which is not the button's own words (Decision 83(g)(4)). */
     public static final String QUESTION = "QUESTION";
@@ -83,6 +91,11 @@ public record NextStep(String kind, String target, String label, String careerId
         return new NextStep(OPEN, target, label, careerId);
     }
 
+    /** A button that opens CV coaching or interview practice aimed at a direction beyond the catalogue, by its title (Decision 150). */
+    static NextStep openDirection(String target, String label, String direction) {
+        return new NextStep(OPEN, target, label, null, null, direction);
+    }
+
     /** The form stored in {@code messages.meta}. */
     Map<String, Object> toMap() {
         Map<String, Object> map = new LinkedHashMap<>();
@@ -95,6 +108,9 @@ public record NextStep(String kind, String target, String label, String careerId
         if (question != null) {
             map.put("question", question);
         }
+        if (direction != null) {
+            map.put("direction", direction);
+        }
         return map;
     }
 
@@ -105,6 +121,7 @@ public record NextStep(String kind, String target, String label, String careerId
             return null;
         }
         return new NextStep(kind, target, label, map.get("career_id") instanceof String id ? id : null,
-                map.get("question") instanceof String question ? question : null);
+                map.get("question") instanceof String question ? question : null,
+                map.get("direction") instanceof String direction ? direction : null);
     }
 }

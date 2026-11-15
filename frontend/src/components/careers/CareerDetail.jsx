@@ -17,6 +17,8 @@ import {
   COACH_MY_CV,
   DIRECTIONS_ENTER,
   DIRECTIONS_NEAREST,
+  DIRECTION_MARKS_HELP,
+  DIRECTION_MARKS_LABEL,
   DIRECTION_WHY_FOOTNOTE,
   ENTRY_ROUTES_LABEL,
   EXPLAIN_LOADING,
@@ -265,7 +267,7 @@ export function CareerBody({ career, line, wide, explanation, onExplain, marking
  * people enter, its nearest catalogue careers as links to their detail, and the same three actions. Practice and coaching receive the
  * direction's title in router state, and make it their target by its profile (Decision 149, `useDirectionTarget`).
  */
-export function DirectionBody({ direction, line, wide, nearestState }) {
+export function DirectionBody({ direction, line, wide, nearestState, marking, mark, onMark, saving, markError }) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -310,6 +312,18 @@ export function DirectionBody({ direction, line, wide, nearestState }) {
         draft={directionQuestion(direction.title)}
         lines={[PRACTISE_DIRECTION_LINE, COACH_DIRECTION_LINE, ASK_DIRECTION_LINE]}
       />
+      {/* Decision 150: the two marks, kept by the direction's title; only while the student's memory is on */}
+      {marking && onMark && (
+        <Marks
+          career={direction}
+          mark={mark}
+          onMark={onMark}
+          saving={saving}
+          label={DIRECTION_MARKS_LABEL}
+          help={DIRECTION_MARKS_HELP}
+        />
+      )}
+      {markError && <ErrorMessage>{markError}</ErrorMessage>}
     </div>
   )
 }
@@ -439,10 +453,10 @@ function Actions({ wide, interview, cv, draft, lines }) {
 const markClass = buttonClass('secondary', 'aria-pressed:bg-fill')
 
 /** Decision 94 option 5, last in the detail: "Interested" toggles; "Not for me" sets the career aside. Only while the student's memory is on. */
-function Marks({ career, mark, onMark, saving }) {
+function Marks({ career, mark, onMark, saving, label = MARKS_LABEL, help = MARKS_HELP }) {
   return (
     <div className="flex flex-col gap-2 border-t border-separator pt-4">
-      <p className="text-subhead font-semibold text-text-secondary">{MARKS_LABEL}</p>
+      <p className="text-subhead font-semibold text-text-secondary">{label}</p>
       <div className="flex flex-wrap gap-4">
         <button type="button" aria-pressed={mark === 'interested'} className={markClass} disabled={saving}
           onClick={() => onMark(career, mark === 'interested' ? null : 'interested')}>
@@ -452,7 +466,7 @@ function Marks({ career, mark, onMark, saving }) {
           {NOT_FOR_ME}
         </button>
       </div>
-      <p className="text-subhead text-text-secondary">{MARKS_HELP}</p>
+      <p className="text-subhead text-text-secondary">{help}</p>
     </div>
   )
 }

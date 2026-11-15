@@ -141,7 +141,7 @@ class DirectionTargetsIntegrationTest {
         return out.append("]}").toString();
     }
 
-    private static Map<String, Function<String, String>> replies() {
+    static Map<String, Function<String, String>> replies() {
         return Map.of(
                 "direction_profile", prompt -> prompt.contains("Banana smoothie") ? NOT_A_CAREER : PROFILE,
                 "interview_blueprint", prompt -> BLUEPRINT,

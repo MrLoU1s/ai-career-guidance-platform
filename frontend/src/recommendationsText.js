@@ -36,6 +36,13 @@ export const NOT_FOR_ME = 'Not for me'
 export const MARKS_LABEL = 'Your view of this career'
 export const MARKS_HELP = 'Kept in your memory. Your next list leans towards careers like the ones you are interested in.'
 
+// Decision 150: the same two marks on a direction beyond the catalogue, kept by its title. "Not for me" is not suggested again.
+export const DIRECTION_MARKS_LABEL = 'Your view of this direction'
+export const DIRECTION_MARKS_HELP =
+  'Kept in your memory. Your next directions are written with this in mind, and one you mark Not for me is not suggested again.'
+export const directionSetAsideNow = (title) =>
+  `${title} will not be suggested again. It is kept in your memory as Not for me; remove it there to see it again.`
+
 // Decision 94 option 7: one career from an area of work the list above does not reach, with no word about how well it suits.
 export const DIFFERENT_HEADING = 'A different direction'
 

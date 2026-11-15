@@ -7,7 +7,6 @@ import {
   CARD_DRAFT_COPIED,
   CARD_DRAFT_COPY,
   CARD_DRAFT_EDIT,
-  CARD_NEAREST,
   CARD_FIELDS,
   CARD_KNOWLEDGE,
   CARD_TOOLS,
@@ -38,6 +37,8 @@ import { Button, LabelChip } from './controls.jsx'
 import { EntrySummary } from './EntrySummary.jsx'
 import { KIND_OPTIONS, STATUS_BUTTON, STATUS_LABELS } from '../recordText.js'
 import { reasonsLine } from '../recommendationsText.js'
+import { careerPath, directionPath } from '../routes.js'
+import { CareerRow } from './careers/CareerRows.jsx'
 
 // Cards under an answer (item A3): data the server built from its own records, drawn in the contract's tokens (design-system.md §8.2,
 // item 4: the measure's full width, a grouped surface, no edge or shadow) and
@@ -156,58 +157,57 @@ function CareerBody({ career }) {
 }
 
 const cardFrame = 'flex flex-col gap-4 rounded-card bg-grouped p-4 text-body'
+// the rows sit on the page's own surface inside the grouped card, so a row's hover and pressed fills show against it
+const rowsFrame = 'flex flex-col divide-y divide-separator rounded-card bg-page px-2'
 
+/**
+ * The assistant's recommendations (Decision 150): the rows of the Careers page (a number, the title, the field with its dot, the reasons
+ * line, a chevron), careers and directions alike, each a link to its detail at its own address (`/careers/:careerId`, a direction's
+ * `/careers/beyond/:position`, the position being its place in the student's directions). Numbering restarts in the directions part,
+ * which has the server's model-written notice above it. No score, percentage or fit label: the server sends none (FR-04's non-outputs).
+ */
 function RecommendationsCard({ items, directions, directionsNotice }) {
   const careers = Array.isArray(items) ? items : []
   const beyond = Array.isArray(directions) ? directions : []
+  // opened from the chat, a detail's Close goes back to the chat (Careers reads the depth)
+  const state = { depth: 1 }
   return (
     <section aria-label={CARD_RECOMMENDED} className={cardFrame}>
       <h3 className={heading}>{CARD_RECOMMENDED}</h3>
-      <ol className="flex flex-col gap-2">
-        {careers.map((career) => (
-          <li key={career.careerId} className="rounded-control bg-page">
-            <details>
-              <summary className="flex min-h-11 cursor-pointer items-center gap-4 rounded-control px-4 py-2 active:bg-fill">
-                <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-grouped text-subhead font-semibold tabular-nums">
-                  {career.rank}
-                </span>
-                <span className="flex min-w-0 grow flex-col">
-                  <span className="font-semibold">{career.title}</span>
-                  <span className="text-subhead text-text-secondary">{career.industry}</span>
-                  {/* Decision 142: the kinds of work it shares with what the student wants; labels, never a number */}
-                  {list(career.reasons).length > 0 && (
-                    <span className="text-subhead text-text-secondary">{reasonsLine(list(career.reasons))}</span>
-                  )}
-                </span>
-              </summary>
-              <div className="flex flex-col gap-4 px-4 pb-4 pt-2">
-                <CareerBody career={career} />
-                <CardLink to="/cv" state={{ careerId: career.careerId }}>
-                  {CARD_REVIEW_CV}
-                </CardLink>
-              </div>
-            </details>
+      <ol aria-label={CARD_RECOMMENDED} className={rowsFrame}>
+        {careers.map((career, index) => (
+          <li key={career.careerId}>
+            <CareerRow
+              number={career.rank ?? index + 1}
+              title={career.title}
+              field={career.field}
+              industry={career.industry}
+              line={list(career.reasons).length > 0 ? reasonsLine(list(career.reasons)) : null}
+              to={careerPath(career.careerId)}
+              state={state}
+            />
           </li>
         ))}
       </ol>
-      {/* Decision 142: directions beyond the catalogue, the model's general knowledge, labelled by the notice the server sends */}
+      {/* Decision 142: directions beyond the catalogue, the model's general knowledge, labelled by the notice the server sends above them */}
       {beyond.length > 0 && (
         <div className="flex flex-col gap-2">
           <h4 className={heading}>{CARD_DIRECTIONS}</h4>
-          <ul className="flex flex-col gap-2">
-            {beyond.map((direction) => (
-              <li key={direction.title} className="flex flex-col gap-1 rounded-control bg-page px-4 py-3">
-                <span className="font-semibold">{direction.title}</span>
-                <span>{direction.why}</span>
-                {list((direction.nearest ?? []).map((n) => n?.title)).length > 0 && (
-                  <span className="text-subhead text-text-secondary">
-                    {CARD_NEAREST}: {list((direction.nearest ?? []).map((n) => n?.title)).join(', ')}
-                  </span>
-                )}
+          {directionsNotice && <p className="text-subhead text-text-secondary">{directionsNotice}</p>}
+          <ol aria-label={CARD_DIRECTIONS} className={rowsFrame}>
+            {beyond.map((direction, index) => (
+              <li key={direction.title}>
+                <CareerRow
+                  number={index + 1}
+                  title={direction.title}
+                  field={direction.field}
+                  line={list(direction.reasons).length > 0 ? reasonsLine(list(direction.reasons)) : null}
+                  to={directionPath(index + 1)}
+                  state={state}
+                />
               </li>
             ))}
-          </ul>
-          {directionsNotice && <p className="text-subhead text-text-secondary">{directionsNotice}</p>}
+          </ol>
         </div>
       )}
     </section>

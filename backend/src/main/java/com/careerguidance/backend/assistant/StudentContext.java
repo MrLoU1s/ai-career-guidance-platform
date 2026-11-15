@@ -7,6 +7,7 @@ import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import com.careerguidance.backend.recommendation.DirectionActs;
 import com.careerguidance.backend.interest.InterestFacets;
 import com.careerguidance.backend.interest.InterestChecks;
 import com.careerguidance.backend.interest.InterestScoring;
@@ -120,8 +121,18 @@ public class StudentContext {
             wanted = interestResults.summary(userId).map(result -> result.leaning().stream().map(InterestType::label).toList())
                     .orElse(List.of());
         }
+        // Decision 150: the directions beyond the catalogue the student acted on, so a conversation builds on them and does not repeat them
+        List<String> directionsActed = acts == null ? List.of() : acts.actedOn(userId, 4);
         return compose(profiles.view(userId), recommended, cvCareer, cvNotShown, wanted, avoided, strands, facets.forPrompt(userId),
-                settings.maxTokens());
+                directionsActed, settings.maxTokens());
+    }
+
+    private DirectionActs acts;
+
+    /** What the student did with directions beyond the catalogue (Decision 150), when the platform records it. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setActs(DirectionActs acts) {
+        this.acts = acts;
     }
 
     private StudentPicture picture;
@@ -163,6 +174,12 @@ public class StudentContext {
     /** As above, with the strands within their field the student wants (Decision 146). */
     static String compose(ProfileView profile, List<String> recommended, String cvCareer, String cvNotShown, List<String> wanted,
             List<String> avoided, List<String> strands, List<String> keptFacets, int maxTokens) {
+        return compose(profile, recommended, cvCareer, cvNotShown, wanted, avoided, strands, keptFacets, List.of(), maxTokens);
+    }
+
+    /** As above, with the directions beyond the catalogue the student acted on (Decision 150), after the last CV coaching. */
+    static String compose(ProfileView profile, List<String> recommended, String cvCareer, String cvNotShown, List<String> wanted,
+            List<String> avoided, List<String> strands, List<String> keptFacets, List<String> directionsActed, int maxTokens) {
         List<String> parts = new ArrayList<>();
         CourseHistory history = profile.courseHistory();
         add(parts, maxTokens, "Programme: ", history == null ? List.of() : single(history.programme()));
@@ -193,6 +210,8 @@ public class StudentContext {
             add(parts, maxTokens, "Last CV coaching, for " + clean(cvCareer) + ", did not show yet: ",
                     clean(List.of(cvNotShown.split(";"))));
         }
+        add(parts, maxTokens, "Directions beyond the catalogue they acted on (coached a CV for, practised an interview for, or aimed a CV "
+                + "at; do not suggest them again, build on them): ", clean(directionsActed));
         return parts.isEmpty() ? null : String.join(" ", parts);
     }
 

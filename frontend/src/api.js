@@ -510,6 +510,9 @@ export const recommendDirections = () =>
 // Decision 149: the directions kept for the caller, for the career picker's "Your directions": a read, nothing written, no model called;
 // an empty list when none were written yet.
 export const readDirections = () => request('/recommendations/directions')
+// Decision 150: a mark on a direction beyond the catalogue, by its title: 'interested', 'not-for-me', or null to clear. Kept in the student's
+// own memory; a 'not-for-me' direction is never shown or written for them again. 204; 409 with the reason (memory off, not their direction).
+export const markDirection = (title, mark) => request('/recommendations/directions/marks', { method: 'PUT', body: { title, mark } })
 // Decision 149: the profile of a career outside the catalogue, by its title (one of "Your directions", or "Something else" typed by the
 // student): read from the shared cache, or written once by the model. {id, target: 'direction:12', title, ..., notice}. 422 with the one
 // sentence to show when the title is not a career, is in the catalogue, or no profile could be written.

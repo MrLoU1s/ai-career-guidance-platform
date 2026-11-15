@@ -31,9 +31,10 @@ class RecordConfig {
 
     @Bean
     CvVersions cvVersions(JdbcTemplate jdbc, JsonMapper json, RecordEntries record, Clock clock,
-            com.careerguidance.backend.targets.Targets targets) {
+            com.careerguidance.backend.targets.Targets targets, com.careerguidance.backend.recommendation.DirectionActs acts) {
         CvVersions versions = new CvVersions(jdbc, json, record, clock);
         versions.setTargets(targets);
+        versions.setActs(acts);
         return versions;
     }
 

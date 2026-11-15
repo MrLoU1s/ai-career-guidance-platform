@@ -32,6 +32,25 @@ class StudentContextTest {
                 + "Last CV coaching, for Actuary, did not show yet: Mathematics, Writing.");
     }
 
+    // Decision 150: the directions beyond the catalogue the student acted on, so a conversation builds on them and does not repeat them
+    @Test
+    void theBlockNamesTheDirectionsTheStudentActedOnAfterTheLastCoaching() {
+        String block = StudentContext.compose(profile("BBIT", List.of("Python"), List.of(), List.of()), List.of("Actuary"), "Actuary",
+                "Mathematics", List.of(), List.of(), List.of(), List.of(), List.of("Data ethics specialist", "Climate risk analyst"), 200);
+
+        assertThat(block).endsWith("Last CV coaching, for Actuary, did not show yet: Mathematics. Directions beyond the catalogue they "
+                + "acted on (coached a CV for, practised an interview for, or aimed a CV at; do not suggest them again, build on "
+                + "them): Data ethics specialist, Climate risk analyst.");
+    }
+
+    @Test
+    void aStudentWhoActedOnNoDirectionHasNoSuchLineAndOneWhoActedOnlyOnOneHasABlock() {
+        assertThat(StudentContext.compose(profile("BBIT", List.of(), List.of(), List.of()), List.of(), null, null, 80))
+                .doesNotContain("Directions beyond the catalogue");
+        assertThat(StudentContext.compose(profile(null, List.of(), List.of(), List.of()), List.of(), null, null, List.of(), List.of(),
+                List.of(), List.of(), List.of("Data ethics specialist"), 200)).startsWith("Directions beyond the catalogue they acted on");
+    }
+
     @Test
     void aStudentWhoHasSharedNothingHasNoBlock() {
         assertThat(StudentContext.compose(profile(null, List.of(), List.of(), List.of()), List.of(), null, null, 80))

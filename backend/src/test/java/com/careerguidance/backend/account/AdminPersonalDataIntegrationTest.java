@@ -74,6 +74,7 @@ class AdminPersonalDataIntegrationTest {
     void freshState() throws Exception {
         jdbc.execute("TRUNCATE users RESTART IDENTITY CASCADE");
         jdbc.execute("TRUNCATE kb_passages RESTART IDENTITY");
+        jdbc.execute("TRUNCATE direction_profiles, gap_log RESTART IDENTITY CASCADE");
         // The curated careers, which a deletion must leave alone, and which a student's recommendations name.
         jdbc.execute("TRUNCATE recommendation_items, recommendations, career_records CASCADE");
         for (int i = 1; i <= 3; i++) {
@@ -212,11 +213,15 @@ class AdminPersonalDataIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE role = 'STUDENT'", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users", Integer.class)).isEqualTo(1);
         for (String table : List.of("student_profiles", "password_tokens", "conversations", "messages",
-                "recommendations", "recommendation_items", "record_entries")) {
+                "recommendations", "recommendation_items", "record_entries", "coaching_runs", "interview_sessions", "cv_versions",
+                "student_facts")) {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class)).as(table).isZero();
         }
         mvc.perform(login(ADMIN_EMAIL, ADMIN_PASSWORD)).andExpect(status().isOk());
         assertThat(curatedFingerprint()).isEqualTo(curatedBefore);
+        // Decision 150: the shared profile and the gap log's counts (one for each of the three students) are still there
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM direction_profiles", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT sum(count) FROM gap_log WHERE kind = 'DIRECTION'", Integer.class)).isEqualTo(3);
         assertThat(output.getAll()).contains("Personal data for 3 students was deleted.")
                 .doesNotContain("one@strathmore.edu");
     }
@@ -277,6 +282,27 @@ class AdminPersonalDataIntegrationTest {
             jdbc.update("INSERT INTO recommendation_items (recommendation_id, career_id, rank, similarity_score) "
                     + "VALUES (?, ?, ?, ?)", recommendation, "C00" + rank, rank, 0.9 - rank / 10.0);
         }
+        // Decision 150: what a student does with a career outside the catalogue. The run, the session, the CV version and the mark are
+        // the student's own and go with the account; the shared profile they point at and the gap log's count of the act are not
+        // theirs and stay (a count by day holds no one: the table has no user column).
+        long profileId = jdbc.query("SELECT direction_profile_id FROM direction_profiles WHERE title_key = 'data ethics specialist'",
+                (rs, i) -> rs.getLong(1)).stream().findFirst().orElseGet(() -> jdbc.queryForObject(
+                "INSERT INTO direction_profiles (title_key, title, description, skills, knowledge, tools, activities, nearest, "
+                        + "prompt_version, created_at) VALUES ('data ethics specialist', 'Data ethics specialist', 'A role.', '[\"a\"]', "
+                        + "'[\"b\"]', '[\"c\"]', '[\"d\"]', '[]', '1', now()) RETURNING direction_profile_id", Long.class));
+        jdbc.update("INSERT INTO coaching_runs (user_id, cv_text, status, parts, created_at, updated_at, target_kind, direction_profile_id, "
+                + "target_title) VALUES (?, 'cv', 'DONE', '{}'::jsonb, now(), now(), 'direction', ?, 'Data ethics specialist')", id, profileId);
+        jdbc.update("INSERT INTO interview_sessions (user_id, status, progress, created_at, updated_at, target_kind, "
+                + "direction_profile_id, target_title) VALUES (?, 'READY', '{}'::jsonb, now(), now(), 'direction', ?, "
+                + "'Data ethics specialist')", id, profileId);
+        jdbc.update("INSERT INTO cv_versions (user_id, name, profile_text, entries, wording, created_at, updated_at, target) "
+                + "VALUES (?, 'CV', '', '[]'::jsonb, '{}'::jsonb, now(), now(), ?)", id, "direction:" + profileId);
+        jdbc.update("INSERT INTO student_facts (user_id, kind, content, source, evidence, topic, status, created_at, updated_at) "
+                + "VALUES (?, 'DECISION', 'Not for me: Data ethics specialist', 'EVENT', 'recommendations', 'notfor:d-0123456789', "
+                + "'KEPT', now(), now())", id);
+        jdbc.update("INSERT INTO gap_log (day, kind, topic, kb_version, source_url, count) VALUES (current_date, 'DIRECTION', "
+                + "'data ethics specialist', 'test', '', 1) ON CONFLICT (day, kind, topic, kb_version, source_url) "
+                + "DO UPDATE SET count = gap_log.count + 1");
         // An entry in the student's record (FR-13): it goes with the student.
         jdbc.update("INSERT INTO record_entries (user_id, kind, title, lines, source, created_at, updated_at) "
                 + "VALUES (?, 'work', 'Data intern', CAST(? AS jsonb), 'form', now(), now())", id, "[\"Cleaned survey data\"]");
@@ -305,8 +331,10 @@ class AdminPersonalDataIntegrationTest {
                 + "WHERE p.user_id = ?) "
                 + "+ (SELECT count(*) FROM recommendation_items i JOIN recommendations r USING (recommendation_id) "
                 + "JOIN student_profiles p USING (student_profile_id) WHERE p.user_id = ?) "
-                + "+ (SELECT count(*) FROM record_entries WHERE user_id = ?)",
-                Integer.class, userId, userId, userId, userId, userId, userId, userId);
+                + "+ (SELECT count(*) FROM record_entries WHERE user_id = ?) "
+                + "+ (SELECT count(*) FROM coaching_runs WHERE user_id = ?) + (SELECT count(*) FROM interview_sessions WHERE user_id = ?) "
+                + "+ (SELECT count(*) FROM cv_versions WHERE user_id = ?) + (SELECT count(*) FROM student_facts WHERE user_id = ?)",
+                Integer.class, userId, userId, userId, userId, userId, userId, userId, userId, userId, userId, userId);
     }
 
     private List<Long> everyRowInEveryTableThatMentionsAUser() {
@@ -322,7 +350,10 @@ class AdminPersonalDataIntegrationTest {
         return jdbc.queryForObject("SELECT (SELECT count(*) || ':' || coalesce(md5(string_agg(passage_key || "
                 + "document_id || source_text || provenance::text, ',' ORDER BY passage_key)), '') FROM kb_passages) "
                 + "|| ' ' || (SELECT count(*) || ':' || coalesce(md5(string_agg(t::text, '|' ORDER BY career_id)), '') "
-                + "FROM career_records t)", String.class);
+                + "FROM career_records t)"
+                // Decision 150: the shared direction profiles and the gap log are no student's, so a deletion and a purge leave them as they were
+                + "|| ' ' || (SELECT count(*) || ':' || coalesce(md5(string_agg(t::text, '|' ORDER BY direction_profile_id)), '') "
+                + "FROM direction_profiles t) || ' ' || (SELECT count(*) || ':' || coalesce(sum(count), 0) FROM gap_log)", String.class);
     }
 
     private ResultActions asAdmin(MockHttpServletRequestBuilder request) throws Exception {

@@ -1,7 +1,6 @@
 package com.careerguidance.backend.targets;
 
 import java.sql.Timestamp;
-import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -31,6 +30,7 @@ import com.careerguidance.backend.llm.LlmCall;
 import com.careerguidance.backend.llm.LlmUse;
 import com.careerguidance.backend.picture.CareerPictures;
 import com.careerguidance.backend.recommendation.CareerDirections;
+import com.careerguidance.backend.recommendation.DirectionActs;
 import com.careerguidance.backend.recommendation.RecommenderRules;
 
 import tools.jackson.core.type.TypeReference;
@@ -141,6 +141,13 @@ public class DirectionProfiles {
     private final JdbcTemplate jdbc;
     private final Clock clock;
 
+    /** Counts a typed title in the gap log (Decision 150); set by the wiring, null counts nothing. */
+    private DirectionActs acts;
+
+    public void setActs(DirectionActs acts) {
+        this.acts = acts;
+    }
+
     public DirectionProfiles(CoachingModel model, GenerationGuard guard, EmbeddingClient embeddings, CareerPictures careerPictures,
             RecommenderRules careerRules, JdbcTemplate jdbc, Clock clock) {
         this.model = model;
@@ -168,12 +175,19 @@ public class DirectionProfiles {
             throw TargetRefused.unprocessable("“" + catalogued.get() + "” is in our catalogue: choose it under All careers.");
         }
         String key = key(title);
-        Optional<Profile> kept = byKey(key, true);
-        if (kept.isPresent()) {
-            return kept.get();
-        }
         // one of the caller's current directions brings its entry text and its nearest careers (both written for no one in particular)
         CurrentDirection current = currentDirection(userId, key).orElse(null);
+        // Decision 150: a title typed under "Something else" is one act on a direction, counted for the catalogue's growth list once it
+        // has a profile (a title that was refused is not a career and is not counted); a current direction handed over from Careers or
+        // chosen in the picker is counted when the run, session or version it starts is
+        boolean typedTitle = current == null && acts != null;
+        Optional<Profile> kept = byKey(key, true);
+        if (kept.isPresent()) {
+            if (typedTitle) {
+                acts.record(title);
+            }
+            return kept.get();
+        }
         List<String> nearest = current != null && !current.nearest().isEmpty() ? current.nearest() : nearestByRule(title);
         List<Example> examples = examples(nearest);
         Written written = write(userId, title, current == null ? null : current.howPeopleEnter(), examples);
@@ -189,7 +203,11 @@ public class DirectionProfiles {
                 json(written.skills()), json(written.knowledge()), json(written.tools()), json(written.activities()), field,
                 json(nearest), PROMPT_VERSION, Timestamp.from(now));
         log.info("Direction profile written ({} nearest careers, field {})", nearest.size(), field == null ? "none" : field);
-        return byKey(key, false).orElseThrow(TargetRefused::notFound);
+        Profile profile = byKey(key, false).orElseThrow(TargetRefused::notFound);
+        if (typedTitle) {
+            acts.record(title);
+        }
+        return profile;
     }
 
     /** A profile by its number, whoever wrote it: profiles are shared and hold nothing personal. */
@@ -365,9 +383,7 @@ public class DirectionProfiles {
 
     /** The title's key: lower case, accents dropped, every run of other characters one space. */
     static String key(String title) {
-        String folded = Normalizer.normalize(title, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
-        String key = folded.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
-        return key.length() > 80 ? key.substring(0, 80).strip() : key;
+        return DirectionActs.key(title);
     }
 
     private Optional<String> catalogueTitle(String title) {

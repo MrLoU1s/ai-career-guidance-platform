@@ -300,6 +300,22 @@ Under an answer built from documents a student can press "Helpful" or "Not helpf
 A topic that keeps coming back as `NOT_COVERED`, or with many `UNHELPFUL` votes, is where to add documents next. Since Decision 92 a
 third kind, `WEB`, counts each web page an answer cited, by its address (`source_url`, with no query string); see "Web search" below.
 
+**The catalogue's growth list (`DIRECTION`, Decision 150, V36).** A fourth kind counts what students do with a career outside the
+catalogue: each coaching run, practice session or CV version aimed at a direction, and each title typed under "Something else" that
+became a profile, adds one to the day's count for that direction's **normalised title** (lower case, accents dropped, every run of other
+characters one space, so "Data-ethics Specialist" and "data ethics specialist" are one topic), against the careers dataset's version the
+catalogue lacked it in (`kb_version`). It is a count of acts, not of students: a student who coaches a CV and then practises for the same
+direction adds two, and the table cannot say who. A direction handed over from Careers or chosen under "Your directions" is counted when
+the run, session or version it starts is made, not when its profile is read; a title the model refused as not a career is not counted.
+No row names a student, so FR-10's deletion has nothing to remove here and a purge leaves it. The careers to add to the catalogue next
+are the titles students reach for most:
+
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance \
+      -c "SELECT topic, sum(count) AS acts, count(DISTINCT day) AS days, min(day) AS first_seen FROM gap_log WHERE kind = 'DIRECTION' GROUP BY 1 ORDER BY acts DESC, days DESC LIMIT 30"
+
+A title with many acts over several days is a career worth a catalogue record; add it through the careers import (the catalogue is
+`datasets/careers.csv`), and a student who then types it is told it is in the catalogue. Its row stays in `gap_log`, as every row does.
+
 ## The interest check (Decisions 95, 102 and 146)
 
 Since Sprint 6C the check is the platform's own adaptive check (Decision 102, R-5; the Mini-IP is retired, R-6). `POST
