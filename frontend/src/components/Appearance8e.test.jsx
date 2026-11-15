@@ -118,6 +118,18 @@ describe('Appearance: field colour, glass, headings and twelve accents (Decision
     expect(root.getAttribute('data-glass')).toBe('on')
   })
 
+  it('has "Keep Back and Next in view" on by default, and the switch writes data-pinned (Decision 152)', async () => {
+    const user = userEvent.setup()
+    render(<AppearanceSettings />)
+    const pinned = screen.getByRole('switch', { name: /Keep Back and Next in view/ })
+    expect(pinned).toBeChecked()
+    expect(screen.getByText(/the buttons stay above the tab bar while you scroll/)).toBeInTheDocument()
+    await user.click(pinned)
+    expect(root.getAttribute('data-pinned')).toBe('off')
+    await user.click(pinned)
+    expect(root.getAttribute('data-pinned')).toBe('on')
+  })
+
   it('says glass is off, and writes it off, in High contrast, though the switch is on', async () => {
     window.matchMedia = undefined
     const user = userEvent.setup()

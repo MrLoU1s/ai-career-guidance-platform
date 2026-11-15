@@ -79,10 +79,16 @@ public class AdaptiveCheck {
      * chosen choice, from 0. {@code question}: a model question's words; {@code choices} a model situation's tagged choices;
      * {@code kinds} and {@code strands} a model activity's tags. {@code ownWords}: the student's own words, if any; {@code read}: what
      * the server read them as. {@code outside}: the one question from outside the student's area; {@code fallback}: a bank activity
-     * asked in the model's place.
+     * asked in the model's place. {@code basedOn}: the student's own words a model question built on, sent back so the questions that
+     * follow build on other parts of what they told the platform (Decision 152).
      */
     public record Asked(String id, String answer, Integer choice, String question, List<AskedChoice> choices, String ownWords,
-            List<ReadView> read, Boolean outside, List<String> kinds, List<String> strands, Boolean fallback) {
+            List<ReadView> read, Boolean outside, List<String> kinds, List<String> strands, Boolean fallback, List<String> basedOn) {
+
+        public Asked(String id, String answer, Integer choice, String question, List<AskedChoice> choices, String ownWords,
+                List<ReadView> read, Boolean outside, List<String> kinds, List<String> strands, Boolean fallback) {
+            this(id, answer, choice, question, choices, ownWords, read, outside, kinds, strands, fallback, null);
+        }
 
         public Asked(String id, String answer, Integer choice, String question, List<AskedChoice> choices, String ownWords,
                 List<ReadView> read, Boolean outside) {
@@ -101,10 +107,16 @@ public class AdaptiveCheck {
      * for an activity, one per choice for a situation), which the client sends back with the answer (empty otherwise); {@code frame} a
      * sentence shown over the question, null for none; {@code outside} true for the one question from outside the student's area;
      * {@code model} true for a question the model wrote (Decision 151); {@code fallback} true for a bank activity asked in its place.
-     * {@code outside}, {@code fallback} and a model question's words and tags are sent back with the answer.
+     * {@code outside}, {@code fallback} and a model question's words, tags and {@code because} are sent back with the answer.
+     * {@code because}: the student's own words a model question builds on, shown to them as its reason (Decision 152).
      */
     public record Question(String id, String type, int number, int of, String text, List<String> choices, List<List<String>> kinds,
-            String frame, boolean outside, List<List<String>> strands, boolean model, boolean fallback) {
+            String frame, boolean outside, List<List<String>> strands, boolean model, boolean fallback, List<String> because) {
+
+        public Question(String id, String type, int number, int of, String text, List<String> choices, List<List<String>> kinds,
+                String frame, boolean outside, List<List<String>> strands, boolean model, boolean fallback) {
+            this(id, type, number, of, text, choices, kinds, frame, outside, strands, model, fallback, List.of());
+        }
 
         public Question(String id, String type, int number, int of, String text, List<String> choices, List<List<String>> kinds,
                 String frame, boolean outside) {
@@ -152,7 +164,7 @@ public class AdaptiveCheck {
     private final InputScreen screen;
     private final OwnWordsReader reader;
     private final QuestionWriter writer;
-    private final LongFunction<String> studentBlock;
+    private final LongFunction<CheckMaterial.Material> material;
     private final InterestChecks checks;
     private final InterestFacets facets;
     private final MemoryStore memory;
@@ -160,11 +172,11 @@ public class AdaptiveCheck {
     private final TransactionTemplate tx;
 
     /**
-     * @param studentBlock what the student has told the platform, as the assistant reads it (no name, no email), for the model's
-     *        questions (Decision 151); null for nothing
+     * @param material what the student has told the platform, as the model's questions are written from it (Decision 152: no name,
+     *        no email); null for nothing
      */
     public AdaptiveCheck(CheckEngine engine, CareerPictures careers, StudentPicture picture, LongFunction<Set<String>> setAside,
-            InputScreen screen, OwnWordsReader reader, QuestionWriter writer, LongFunction<String> studentBlock, InterestChecks checks,
+            InputScreen screen, OwnWordsReader reader, QuestionWriter writer, LongFunction<CheckMaterial.Material> material, InterestChecks checks,
             InterestFacets facets, MemoryStore memory, JdbcTemplate jdbc, TransactionTemplate tx) {
         this.engine = engine;
         this.kinds = careers.kinds();
@@ -174,7 +186,7 @@ public class AdaptiveCheck {
         this.screen = screen;
         this.reader = reader;
         this.writer = writer;
-        this.studentBlock = studentBlock;
+        this.material = material;
         this.checks = checks;
         this.facets = facets;
         this.memory = memory;
@@ -222,8 +234,10 @@ public class AdaptiveCheck {
             if (q != null) {
                 String frame = written == 0 ? MODEL_FRAME : null;
                 return question(q.activity()
-                        ? new Question(id, "activity", number, of, q.text(), answerTexts, q.kinds(), frame, false, q.strands(), true, false)
-                        : new Question(id, "choice", number, of, q.text(), q.choices(), q.kinds(), frame, false, q.strands(), true, false),
+                        ? new Question(id, "activity", number, of, q.text(), answerTexts, q.kinds(), frame, false, q.strands(), true, false,
+                                q.basedOn())
+                        : new Question(id, "choice", number, of, q.text(), q.choices(), q.kinds(), frame, false, q.strands(), true, false,
+                                q.basedOn()),
                         fresh);
             }
             // the model could not write one: the bank's next activity stands in, and the student is told the first time
@@ -272,12 +286,18 @@ public class AdaptiveCheck {
         return new Step("sayback", null, read, List.copyOf(lines), leaning, null);
     }
 
-    /** A model activity must spread the careers still close at least this much by its kinds, unless its strands split them. */
+    /** A model question must spread the careers still close at least this much by its kinds, unless its strands split them. */
     static final double MIN_SPREAD = 0.02;
+    /** How many items of the student's own material each model question is told to build on. */
+    static final int FOCUS_ITEMS = 2;
+    /** How many everyday places each model question is offered, as optional flavour. */
+    static final int PLACES_OFFERED = 2;
 
     /**
-     * The model's next question for this student (Decision 151), or null when it could not write one: written from the student block,
-     * every question and answer so far, the careers still close and their fields' strands, and every question already asked.
+     * The model's next question for this student (Decision 151, made specific in Decision 152), or null when it could not write one:
+     * written from what the student has told the platform, the two items of it the question must build on (those the earlier questions
+     * built on least), every question and answer so far, the careers still close and their fields' strands, and every question already
+     * asked; refused unless it quotes the student.
      */
     private QuestionWriter.Written writeQuestion(long userId, List<String> lead, Map<String, double[]> pictures, List<Asked> sent,
             List<Answered> answers, int number) {
@@ -293,24 +313,42 @@ public class AdaptiveCheck {
                 .filter(java.util.Objects::nonNull).toList()));
         List<QuestionWriter.Said> said = new ArrayList<>();
         List<String> asked = new ArrayList<>();
+        List<List<String>> builtOn = new ArrayList<>();
+        StringBuilder ownWords = new StringBuilder();
         for (int i = 0; i < sent.size(); i++) {
             String q = shownText(sent.get(i));
             asked.add(q);
             said.add(new QuestionWriter.Said(q, saidText(sent.get(i), answers.get(i))));
+            if (sent.get(i).basedOn() != null) {
+                builtOn.add(sent.get(i).basedOn());
+            }
+            if (sent.get(i).ownWords() != null) {
+                ownWords.append('\n').append(sent.get(i).ownWords());
+            }
         }
-        String block = studentBlock == null ? null : studentBlock.apply(userId);
-        QuestionWriter.Brief brief = new QuestionWriter.Brief(block, said, close, pictures, fields, asked, number,
-                engine.settings().modelMax());
+        CheckMaterial.Material mine = material == null ? CheckMaterial.Material.NONE : material.apply(userId);
+        List<String> focus = CheckFocus.pick(mine.focus(), builtOn, FOCUS_ITEMS);
+        QuestionWriter.Brief brief = new QuestionWriter.Brief(mine.student(), said, close, pictures, fields, asked, number,
+                engine.settings().modelMax(), focus, CheckFocus.offer(asked, number, PLACES_OFFERED));
+        // what a question says it builds on is checked against everything the student wrote, their own words in this check included
+        QuestionWriter.Basis basis = new QuestionWriter.Basis(mine.corpus() + ownWords, focus);
         return writer.write(userId, brief, QuestionWriter.titleWords(titles), q -> {
             if (q.activity()) {
                 boolean byKinds = engine.separation(q.kinds().get(0), lead, pictures) >= MIN_SPREAD;
                 boolean byStrands = !q.strands().get(0).isEmpty() && engine.strandSeparation(q.strands().get(0), lead) > 1e-9;
                 return byKinds || byStrands ? null : "it does not tell the careers still close apart: they involve its work about equally";
             }
-            boolean byKinds = engine.choicesReached(q.kinds(), lead, pictures) >= 2;
-            boolean byStrands = engine.strandChoicesReached(q.strands(), lead) >= 2;
-            return byKinds || byStrands ? null : "every career still close would pick the same choice";
-        });
+            // a situation is useful when some choice is about work that some of the careers still close involve a lot and others little
+            // (Decision 152; Decision 151 asked that the careers would pick different choices, which a lead of near-identical careers
+            // can never do)
+            for (int i = 0; i < q.kinds().size(); i++) {
+                if (engine.separation(q.kinds().get(i), lead, pictures) >= MIN_SPREAD
+                        || (!q.strands().get(i).isEmpty() && engine.strandSeparation(q.strands().get(i), lead) > 1e-9)) {
+                    return null;
+                }
+            }
+            return "no choice is about work that the careers still close differ on: they involve all of it about equally";
+        }, basis);
     }
 
     /** A question as the student saw it: the bank's words, or the model's. */
@@ -465,6 +503,10 @@ public class AdaptiveCheck {
                     throw new IllegalArgumentException("A question is not one this check asks.");
                 }
                 if (one.question() == null || one.question().isBlank() || one.question().length() > QuestionWriter.MAX_QUESTION) {
+                    throw new IllegalArgumentException("A question is not one this check asks.");
+                }
+                if (one.basedOn() != null && (one.basedOn().size() > QuestionWriter.MAX_BASED_ON
+                        || one.basedOn().stream().anyMatch(b -> b == null || b.length() > QuestionWriter.MAX_PHRASE))) {
                     throw new IllegalArgumentException("A question is not one this check asks.");
                 }
                 if (one.choices() != null && !one.choices().isEmpty()) {

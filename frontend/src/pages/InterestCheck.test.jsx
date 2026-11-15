@@ -4,9 +4,11 @@ import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { App } from '../App.jsx'
+import { resetAppearance, setAppearance } from '../appearance.js'
 import { saveSession } from '../auth/session.js'
 import {
   ACTIVITY_LEAD,
+  BUILT_ON,
   CLEAR_HINT,
   FINISH_EDIT_FIRST,
   NEEDS_ANSWER,
@@ -481,5 +483,99 @@ describe('the interest check screen: distress (v2 plan M-K4)', () => {
     await press('Go on without that answer')
     expect(await screen.findByText(SAYBACK_LEAD)).toBeInTheDocument()
     expect(sentTo(3)).toEqual({ asked: [{ id: 'Q00', choice: 0 }], finish: true })
+  })
+})
+
+describe("the interest check screen: the model's questions say what they are built on, and the buttons stay in view (Decision 152)", () => {
+  afterEach(() => resetAppearance())
+
+  const written = {
+    id: 'M1',
+    type: 'activity',
+    number: 2,
+    of: 36,
+    text: 'Spend a week helping a conservancy keep its sighting records safe from tampering',
+    choices: ANSWERS,
+    kinds: [['computers', 'nature']],
+    strands: [['computing.security']],
+    because: ['Cryptography and security design', 'Biology, especially wildlife'],
+    model: true,
+  }
+
+  it("shows the student's own words a model question is built on, and sends them back with the answer so the next builds on something else", async () => {
+    const steps = [QUESTIONS[0], written]
+    open({
+      'POST /api/interests/next': (init) => {
+        const sent = JSON.parse(init.body)
+        if (sent.asked.length >= steps.length) {
+          return reply(200, { next: 'sayback', lines: LINES, leaning: LEANING, read: {} })
+        }
+        return reply(200, { next: 'question', question: steps[sent.asked.length], read: {} })
+      },
+    })
+    await press('Start')
+    await screen.findByText(QUESTIONS[0].text)
+    expect(screen.queryByText(new RegExp(BUILT_ON))).toBeNull()
+    await choose('Going through figures')
+    await press('Next')
+
+    expect(await screen.findByText(`${BUILT_ON} Cryptography and security design; Biology, especially wildlife`)).toBeInTheDocument()
+    await choose("I'd enjoy it")
+    await press('Next')
+    await screen.findByText(SAYBACK_LEAD)
+    expect(sentTo(2).asked[1]).toEqual({
+      id: 'M1',
+      answer: 'enjoy',
+      question: written.text,
+      kinds: ['computers', 'nature'],
+      strands: ['computing.security'],
+      basedOn: ['Cryptography and security design', 'Biology, especially wildlife'],
+    })
+  })
+
+  it('keeps Back and Next in a pinned row above the tab bar, with "Finish now" a link under the answers, while "Keep Back and Next in view" is on', async () => {
+    open({ 'POST /api/interests/next': asker() })
+    await press('Start')
+    await screen.findByText(QUESTIONS[0].text)
+
+    const next = screen.getByRole('button', { name: 'Next' })
+    const bar = next.closest('.scroll-edge')
+    expect(bar).not.toBeNull()
+    expect(bar).toHaveClass('sticky', 'bottom-0')
+    expect(bar).toContainElement(screen.getByRole('button', { name: 'Back' }))
+    // Finish now is outside the bar: the bar holds two buttons
+    const finish = screen.getByRole('button', { name: 'Finish now' })
+    expect(bar).not.toContainElement(finish)
+    expect(bar.querySelectorAll('button')).toHaveLength(2)
+  })
+
+  it('puts the buttons at the end of the page as before when "Keep Back and Next in view" is off', async () => {
+    setAppearance({ pinned: 'off' })
+    open({ 'POST /api/interests/next': asker() })
+    await press('Start')
+    await screen.findByText(QUESTIONS[0].text)
+
+    const next = screen.getByRole('button', { name: 'Next' })
+    expect(next.closest('.scroll-edge')).toBeNull()
+    // Back, Finish now and Next in one row, as they were
+    expect(next.parentElement).toContainElement(screen.getByRole('button', { name: 'Back' }))
+    expect(next.parentElement).toContainElement(screen.getByRole('button', { name: 'Finish now' }))
+  })
+
+  it('counts the lines kept, dropped and not chosen beside Save and finish, and says the ones not chosen are not saved', async () => {
+    open({ 'POST /api/interests/next': asker(), 'PUT /api/interests': SAVED })
+    await toTheSayBack()
+
+    const line = (start) => screen.getAllByRole('listitem').find((item) => item.textContent.startsWith(start))
+    const counts = () => screen.getByText(/not chosen/)
+    expect(counts()).toHaveTextContent('0 kept · 0 dropped · 3 not chosen, not saved')
+    expect(screen.getByRole('button', { name: 'Save and finish' }).closest('.scroll-edge')).not.toBeNull()
+    await userEvent.click(within(line('Would enjoy: Plants')).getByRole('radio', { name: 'Keep' }))
+    await userEvent.click(within(line('Would rather avoid: Keeping records')).getByRole('radio', { name: 'Drop' }))
+    expect(counts()).toHaveTextContent('1 kept · 1 dropped · 1 not chosen, not saved')
+    await userEvent.click(within(line('Would enjoy: Working outdoors')).getByRole('radio', { name: 'Flip' }))
+    // every line decided: nothing is left out, so nothing is said to be unsaved
+    expect(counts()).toHaveTextContent('2 kept · 1 dropped · 0 not chosen')
+    expect(counts()).not.toHaveTextContent('not saved')
   })
 })

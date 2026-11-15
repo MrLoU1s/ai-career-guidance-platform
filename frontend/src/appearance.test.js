@@ -11,7 +11,7 @@ import { DEFAULTS, OPTIONS, STORAGE_KEY, applyAppearance, glassForcedOff, readAp
 const root = document.documentElement
 const ATTRIBUTES = [
   'mode', 'palette', 'accent', 'density', 'chat', 'avatar', 'scheme', 'text', 'width', 'font-ui', 'font-response', 'motion',
-  'fields', 'glass', 'headings',
+  'fields', 'glass', 'headings', 'pinned',
 ].map((name) => `data-${name}`)
 
 afterEach(() => {
@@ -44,6 +44,14 @@ describe('sanitise', () => {
       expect(sanitise({ accent }).accent).toBe(accent)
     }
     expect(sanitise({ fields: 'sometimes', glass: 1, headings: 'huge', accent: 'neon' })).toEqual(DEFAULTS)
+  })
+
+  it('has "Keep Back and Next in view" on by default, accepts on and off, and falls back on anything else (Decision 152)', () => {
+    expect(DEFAULTS.pinned).toBe('on')
+    expect(sanitise({ pinned: 'off' }).pinned).toBe('off')
+    expect(sanitise({ pinned: 'on' }).pinned).toBe('on')
+    expect(sanitise({ pinned: 'sticky' }).pinned).toBe('on')
+    expect(sanitise({ pinned: undefined }).pinned).toBe('on')
   })
 
   it('offers, for each choice, exactly the values it accepts', () => {

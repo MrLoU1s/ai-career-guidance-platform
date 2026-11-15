@@ -120,6 +120,8 @@ class AdaptiveCheckIntegrationTest {
     @Autowired
     private StubModel model;
     @Autowired
+    private com.careerguidance.backend.memory.MemoryStore memoryStore;
+    @Autowired
     private RecommendationEndpointIntegrationTest.FakeRecommender recommender;
     @Autowired
     private CareerRanking ranking;
@@ -170,6 +172,9 @@ class AdaptiveCheckIntegrationTest {
         } else if (id.matches("M\\d+")) {
             // Decision 151: a question the model wrote goes back with its words and tags; a situation's first choice, an activity enjoyed
             asked.put("question", question.get("text"));
+            if (question.get("because") != null) {
+                asked.put("basedOn", question.get("because"));
+            }
             List<List<String>> kinds = (List<List<String>>) question.get("kinds");
             List<List<String>> strands = (List<List<String>>) question.get("strands");
             if ("choice".equals(question.get("type"))) {
@@ -482,6 +487,80 @@ class AdaptiveCheckIntegrationTest {
         assertThat(count("interest_checks")).isZero();
     }
 
+    // ---- Decision 152: the model's questions are about the student ---------------------------------------------------------------
+
+    private void profileOf(String token, List<String> interests, String aspiration) throws Exception {
+        String list = String.join(", ", interests.stream().map(i -> "\"" + i + "\"").toList());
+        mvc.perform(put("/api/profile").header(HttpHeaders.AUTHORIZATION, "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"declaredSkills\": [], \"interests\": [" + list + "], \"courseHistory\": {\"programme\": null, "
+                        + "\"courses\": []}, \"personalConstraints\": [], \"aspiration\": \"" + aspiration + "\"}"))
+                .andExpect(status().isOk());
+    }
+
+    private List<String> modelPrompts() {
+        return model.prompts.stream().filter(m -> m.get(0).content().startsWith("You are a careers adviser writing the next question"))
+                .map(m -> m.get(1).content()).toList();
+    }
+
+    @Test
+    void theModelsQuestionsBuildOnTheStudentsOwnWordsAndRotateThroughThem() throws Exception {
+        List<String> interests = List.of("Biology, especially wildlife", "Machine learning", "Cryptography and security design",
+                "Building software applications", "Insects, birds and arachnids");
+        profileOf(amara, interests, "Build tools that help conservancies protect animals");
+        memoryStore.remember(amaraId, com.careerguidance.backend.memory.Memory.Kind.STRENGTH, "Explaining hard ideas to younger students");
+
+        List<Map<String, Object>> asked = new ArrayList<>();
+        Map<String, Object> sayBack = walk(amara, asked);
+        assertThat(sayBack.get("next")).isEqualTo("sayback");
+
+        // every model question was written from the student's own material, with the two items it must build on
+        // (one prompt for each question: a refused try is asked again with the same one)
+        List<String> prompts = modelPrompts().stream().distinct().toList();
+        assertThat(prompts).hasSizeGreaterThan(3);
+        String first = prompts.get(0);
+        assertThat(first).contains("[student]", "[focus]", "[places]");
+        assertThat(first).contains("Biology, especially wildlife").contains("Explaining hard ideas to younger students")
+                .contains("Build tools that help conservancies").doesNotContain("amara").doesNotContain("strathmore");
+        assertThat(focusOf(first)).hasSize(2).first().isEqualTo("Biology, especially wildlife");
+
+        // and each was shown with its reason, the student's own words, which come back with the answer
+        List<Map<String, Object>> model = asked.stream().filter(a -> ((String) a.get("id")).matches("M\\d+")).toList();
+        assertThat(model).isNotEmpty().allSatisfy(a -> assertThat((List<String>) a.get("basedOn")).isNotEmpty());
+        assertThat((List<String>) model.get(0).get("basedOn")).containsExactly("Biology, especially wildlife");
+
+        // the next question was told to build on something else: the items used least come first
+        List<String> usedBefore = new ArrayList<>();
+        for (int i = 1; i < prompts.size() && i <= 3; i++) {
+            usedBefore.add(focusOf(prompts.get(i)).get(0));
+        }
+        assertThat(usedBefore).doesNotHaveDuplicates().doesNotContain("Biology, especially wildlife");
+    }
+
+    @Test
+    void aQuestionThatDoesNotQuoteTheStudentIsNotAskedAndABankQuestionStandsIn() throws Exception {
+        profileOf(amara, List.of("Biology, especially wildlife", "Machine learning"), "");
+        // the model writes a usable question but builds it on words the student never wrote
+        model.question = prompt -> separatingQuestion(prompt).replace(citation(prompt), "[\"Quantum basket weaving\"]");
+        List<Map<String, Object>> asked = new ArrayList<>();
+        walk(amara, asked);
+
+        assertThat(asked.stream().filter(a -> ((String) a.get("id")).matches("M\\d+")).count()).isZero();
+        assertThat(asked.stream().filter(a -> a.get("fallback") != null).count()).isBetween(10L, 16L);
+        // the second try was told why, in the model's own conversation
+        assertThat(model.prompts.stream().anyMatch(m -> m.stream().anyMatch(c -> c.content().contains("based_on holds no words the student wrote"))))
+                .isTrue();
+    }
+
+    @Test
+    void aStudentWithNothingOnFileIsNotRefusedForNotQuotingThem() throws Exception {
+        // nothing to quote: the question is asked on its merits, with no reason shown
+        List<Map<String, Object>> asked = new ArrayList<>();
+        walk(amara, asked);
+        List<Map<String, Object>> model = asked.stream().filter(a -> ((String) a.get("id")).matches("M\\d+")).toList();
+        assertThat(model).isNotEmpty();
+        assertThat(modelPrompts().get(0)).contains("[focus]\n(nothing in particular");
+    }
+
     // ---- R-6: the Mini-IP retired -----------------------------------------------------------------------------------------------
 
     @Test
@@ -538,6 +617,36 @@ class AdaptiveCheckIntegrationTest {
             "The football league starts", "A new road opens near home", "Floods close the bridge", "A hackathon comes to Kisumu",
             "Cousins visit from Mombasa", "The school holiday begins", "A clinic opens in your ward", "Elections approach");
 
+    /** The first item of the prompt's [focus] as a JSON list, the way a model asked to quote the student does; empty when there is none. */
+    private static String citation(String prompt) {
+        int from = prompt.indexOf("[focus]\n");
+        int to = prompt.indexOf("[/focus]");
+        if (from < 0 || to < 0) {
+            return "[]";
+        }
+        for (String line : prompt.substring(from, to).split("\n")) {
+            if (line.startsWith("- ")) {
+                return "[\"" + line.substring(2).replace("\"", "") + "\"]";
+            }
+        }
+        return "[]";
+    }
+
+    /** The items the prompt's [focus] names, in order. */
+    private static List<String> focusOf(String prompt) {
+        List<String> out = new ArrayList<>();
+        int from = prompt.indexOf("[focus]\n");
+        int to = prompt.indexOf("[/focus]");
+        if (from >= 0 && to > from) {
+            for (String line : prompt.substring(from, to).split("\n")) {
+                if (line.startsWith("- ")) {
+                    out.add(line.substring(2));
+                }
+            }
+        }
+        return out;
+    }
+
     private String separatingQuestion(String prompt) {
         if (!refusedOnce) {
             refusedOnce = true;
@@ -546,6 +655,7 @@ class AdaptiveCheckIntegrationTest {
                     + "{\"text\": \"Write\", \"kinds\": [\"writing\"], \"strands\": []}]}";
         }
         String situation = SITUATIONS.get(written++ % SITUATIONS.size());
+        String basedOn = citation(prompt);
         Map<String, String> byTitle = new LinkedHashMap<>();
         jdbc.query("SELECT career_id, title FROM career_records WHERE status = 'active'", rs -> {
             byTitle.put(rs.getString("title"), rs.getString("career_id"));
@@ -579,7 +689,8 @@ class AdaptiveCheckIntegrationTest {
                     return "{\"form\": \"choice\", \"text\": \"" + situation + ". Which would you rather spend it on?\", "
                             + "\"kinds\": [], \"strands\": [], \"choices\": ["
                             + "{\"text\": \"The first kind of task\", \"kinds\": [\"" + ids.get(k1) + "\"], \"strands\": []}, "
-                            + "{\"text\": \"The second kind of task\", \"kinds\": [\"" + ids.get(k2) + "\"], \"strands\": []}]}";
+                            + "{\"text\": \"The second kind of task\", \"kinds\": [\"" + ids.get(k2) + "\"], \"strands\": []}], "
+                            + "\"based_on\": " + basedOn + "}";
                 }
             }
         }

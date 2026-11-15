@@ -17,6 +17,7 @@
     fields: ['on', 'off'],
     glass: ['on', 'off'],
     headings: ['small', 'default', 'large', 'largest'],
+    pinned: ['on', 'off'],
   }
   var DEFAULTS = {
     mode: 'auto',
@@ -33,6 +34,7 @@
     fields: 'on',
     glass: 'on',
     headings: 'default',
+    pinned: 'on',
   }
   var ATTRIBUTE = {
     mode: 'data-mode',
@@ -49,6 +51,7 @@
     fields: 'data-fields',
     glass: 'data-glass',
     headings: 'data-headings',
+    pinned: 'data-pinned',
   }
   var stored = {}
   try {

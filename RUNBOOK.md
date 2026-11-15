@@ -355,20 +355,32 @@ commands are the one-off model generation that wrote them (never run at check ti
 
     docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance       -c "SELECT kind AS strand, direction, count(*) FROM student_picture WHERE entry_type = 'strand' GROUP BY 1, 2 ORDER BY 3 DESC"
 
-**The model's questions (Decision 151; consent version 11).** After the bank, `QuestionWriter` writes each next question for the
+**The model's questions (Decisions 151 and 152; consent version 11).** After the bank, `QuestionWriter` writes each next question for the
 student taking the check: 10 to 16 of them (`model-min`, `model-max`), stopping between the two once the five leading careers hold for
-`stable-for` answers. Each is written from the student block the assistant reads (`StudentContext.blockFor`: profile, record, kept
-lines, memory; never the name or email), every question asked so far with its answer, the 8 careers still close with the kinds they
-differ in, their fields' strands, and every question already asked; all of it passes `OutboundRedactor`. The model chooses an activity
-or a situation with 2 to 4 choices, tagged with kinds (held to the real ones by the schema) and strands, so the engine counts the
-answer as a bank answer. The client sends each back as `M1`, `M2`… with its words and tags. A reply is refused for a length, a digit, a
-web address, a career's title, a repeat of a question asked (word for word or sharing 60 % of its longer words), two choices with the
-same kinds, or not telling the careers still close apart; the second try is told why. When both tries fail, or the model cannot be
-asked (no consent to version 11, the budget, busy, unavailable), the bank's next activity stands in, sent back marked `fallback`, the
-first under "The language model could not write this question, so it comes from our own list." The check never stops for want of
-the model. Each refused try is logged with its reason and the reply:
+`stable-for` answers. Each is written from what `CheckMaterial` gathers about the student: the student block the assistant reads
+(`StudentContext.blockFor(userId, 700)`: programme, skills, interests, the work they want and would rather avoid, kept lines, last
+recommendations and CV gaps), their aspiration, what they bring (the picture's facts), and, while their memory is on, the interests,
+strengths, goals and decisions the assistant remembers; never the name, the email or the record. It also gets every question asked so far
+with its answer, the 8 careers still close with the kinds they differ in, their fields' strands, every question already asked, **two items
+of the student's own material it must build on** (`CheckFocus.pick`: those the earlier questions built on least, so twelve interests are all
+asked about) and two optional everyday places (`CheckFocus.offer`: about forty, none used by an earlier question). All of it passes
+`OutboundRedactor`. The model chooses an activity or a situation with 2 to 4 choices, tagged with kinds (an activity one to three, a choice
+one or two; held to the real ones by the schema) and strands, so the engine counts the answer as a bank answer, and names in `based_on`
+the student's own words it built on. The client sends each back as `M1`, `M2`... with its words, tags and `basedOn`. A reply is refused for
+a length, a digit, a web address, a career's title, a repeat of a question asked (word for word or sharing 60 % of its longer words), two
+choices with the same kinds, `based_on` that holds no words the student wrote or no item of the focus (a student with nothing on file is
+not asked to quote), or for telling the careers still close apart too little (some choice must be about work they differ on, by 0.02 of
+spread in closeness, or by a strand); the second try is told why. When both tries fail, or the model cannot be asked (no consent to
+version 11, the budget, busy, unavailable), the bank's next activity stands in, sent back marked `fallback`, the first under "The language
+model could not write this question, so it comes from our own list." The check never stops for want of the model. The screen shows each
+model question's reason ("Built on: ..."). Each refused try is logged with its reason and the reply, and each question asked with the words
+it built on (a student's own interests, so the log is read on the server and not kept elsewhere):
 
-    docker compose logs backend --since 24h | grep -E "question try|no usable question|no question from the model"
+    docker compose logs backend --since 24h | grep -E "question [0-9]+ written|question try|no usable question|no question from the model"
+
+The setting "Keep Back and Next in view" (Settings, Appearance; on the device only, `pinned` in `appearance.js` and `appearance-init.js`) pins
+Back and Next above the tab bar on the check's questions and say-back, as the `scroll-edge` fade in `index.css`; off, they sit at the end of
+the page.
 
 Only an answer in the student's own words waits for the model (the screen offers Try again). A result saved from the Mini-IP before Sprint 6C stays in `interest_results`, counts weakly
 in the picture and is shown with its six scores on the Profile screen, until the student takes the new check, which deletes it.

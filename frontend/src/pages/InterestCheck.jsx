@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 import { continueAfterInterestCheck, nextInterestQuestion, saveInterestResult } from '../api.js'
+import { useAppearance } from '../appearance.js'
 import { Check, Pencil } from 'lucide-react'
 
 import { Button, IconButton, Radio } from '../components/controls.jsx'
@@ -21,6 +22,7 @@ import {
   NEEDS_LINE,
   DROP,
   EDIT_LABEL,
+  BUILT_ON,
   FINISH_NOW,
   FLAT,
   FLIP,
@@ -53,6 +55,7 @@ import {
   WRITING,
   editLine,
   lineChoiceLabel,
+  lineCounts,
   lineText,
   plainKind,
   questionProgress,
@@ -91,7 +94,34 @@ function said(entry, question) {
   return parts.join('; ')
 }
 
+/**
+ * The row of buttons at the foot of a question or of the say-back (Decision 152). Pinned (the setting "Keep Back and Next in view", on by
+ * default), it stays above the tab bar however long the question is, in the same place on every question, with the text fading out above it
+ * (a scroll edge, not a second glass bar over the tab bar's); the space it takes is the page's own, so nothing can sit behind it. Not pinned,
+ * it is the row at the end of the page as it was. `note` is what is said just above the buttons.
+ */
+function ActionBar({ pinned, note, children }) {
+  if (!pinned) {
+    return (
+      <>
+        {note}
+        <div className="flex flex-wrap items-center gap-4">{children}</div>
+      </>
+    )
+  }
+  return (
+    <div className="scroll-edge sticky bottom-0 z-20 -mx-4 -mb-(--shell-bottom) px-4 pt-6 pb-(--shell-bottom) md:-mx-6 md:px-6">
+      <div className="mx-auto flex w-full max-w-content flex-col gap-3 pb-3">
+        {note}
+        <div className="grid grid-cols-[1fr_1.6fr] gap-3">{children}</div>
+      </div>
+    </div>
+  )
+}
+
 export function InterestCheck() {
+  const { settings } = useAppearance()
+  const pinned = settings.pinned === 'on'
   const location = useLocation()
   const navigate = useNavigate()
   const origin = location.state ?? {}
@@ -231,6 +261,9 @@ export function InterestCheck() {
         entry.question = pending.text
         entry.kinds = pending.kinds[0]
         entry.strands = pending.strands?.[0] ?? []
+        if (pending.because?.length) {
+          entry.basedOn = pending.because
+        }
       }
       if (pending.fallback) {
         entry.fallback = true
@@ -245,6 +278,9 @@ export function InterestCheck() {
       if (pending.kinds?.length) {
         entry.question = pending.text
         entry.choices = pending.choices.map((text, i) => ({ text, kinds: pending.kinds[i], strands: pending.strands?.[i] ?? [] }))
+        if (pending.because?.length) {
+          entry.basedOn = pending.because
+        }
       }
     }
     if (words !== '') {
@@ -425,6 +461,11 @@ export function InterestCheck() {
               {questionProgress(pending.number)}
             </p>
             {pending.model && <p className="text-subhead text-text-secondary">{MODEL_TAG}</p>}
+            {pending.model && pending.because?.length > 0 && (
+              <p className="text-subhead text-text-secondary">
+                {BUILT_ON} {pending.because.join('; ')}
+              </p>
+            )}
           </div>
           <fieldset className="flex flex-col gap-2" disabled={waiting} aria-describedby={toAnswer.field('choice', 'clear-hint')['aria-describedby']}>
             <legend ref={heading} tabIndex={-1} className="mb-4 rounded-card text-title-2">
@@ -466,18 +507,30 @@ export function InterestCheck() {
             </label>
           </fieldset>
           {status}
-          <div className="flex flex-wrap items-center gap-4">
-            <button type="button" className={secondaryButtonClass} disabled={waiting} onClick={back}>
-              {BACK}
-            </button>
-            <button type="button" className={secondaryButtonClass} disabled={waiting} onClick={finishNow}>
+          {/* pinned, "Finish now" is a quiet link under the answers so the bar holds only Back and Next (Decision 152) */}
+          {pinned && (
+            <button
+              type="button"
+              className="min-h-11 self-start font-semibold text-action underline underline-offset-4 disabled:opacity-40"
+              disabled={waiting}
+              onClick={finishNow}
+            >
               {FINISH_NOW}
             </button>
-            {retry}
-            <PrimaryButton type="submit" busy={waiting}>
+          )}
+          <ActionBar pinned={pinned} note={retry}>
+            <button type="button" className={`${secondaryButtonClass} ${pinned ? 'w-full' : ''}`} disabled={waiting} onClick={back}>
+              {BACK}
+            </button>
+            {!pinned && (
+              <button type="button" className={secondaryButtonClass} disabled={waiting} onClick={finishNow}>
+                {FINISH_NOW}
+              </button>
+            )}
+            <PrimaryButton type="submit" busy={waiting} className={pinned ? 'w-full' : undefined}>
               {NEXT}
             </PrimaryButton>
-          </div>
+          </ActionBar>
         </form>
       )}
 
@@ -589,16 +642,29 @@ export function InterestCheck() {
             </div>
           )}
           {status}
-          <div className="flex flex-wrap items-center gap-4">
-            <button type="button" className={secondaryButtonClass} disabled={waiting} onClick={back}>
+          <ActionBar
+            pinned={pinned}
+            note={
+              lines !== null && (
+                <p role="status" className="text-center text-subhead text-text-secondary">
+                  {lineCounts(
+                    lines.filter((line) => line.status === 'kept').length,
+                    lines.filter((line) => line.status === 'dropped').length,
+                    lines.filter((line) => line.status === 'open').length,
+                  )}
+                </p>
+              )
+            }
+          >
+            <button type="button" className={`${secondaryButtonClass} ${pinned ? 'w-full' : ''}`} disabled={waiting} onClick={back}>
               {BACK}
             </button>
             {(lines !== null || leaning.length > 0) && (
-              <PrimaryButton type="button" busy={waiting} onClick={() => (toContinue.check() ? undefined : finish())}>
+              <PrimaryButton type="button" busy={waiting} className={pinned ? 'w-full' : undefined} onClick={() => (toContinue.check() ? undefined : finish())}>
                 {SAVE_AND_FINISH}
               </PrimaryButton>
             )}
-          </div>
+          </ActionBar>
         </section>
       )}
 

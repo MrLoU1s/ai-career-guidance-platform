@@ -23,6 +23,8 @@ export const DEFAULTS = {
   fields: 'on',
   glass: 'on',
   headings: 'default',
+  // Decision 152: the interest check's Back and Next stay above the tab bar while a long question scrolls (on), or sit at the end of the page (off)
+  pinned: 'on',
 }
 
 /** The words each choice is shown with, in the order they are offered (the wording table, design-system.md §9). */
@@ -108,6 +110,7 @@ const ALLOWED = {
   fields: ['on', 'off'],
   glass: ['on', 'off'],
   headings: OPTIONS.headings.map((option) => option.value),
+  pinned: ['on', 'off'],
 }
 
 /** The attribute of the root each choice is written to. */
@@ -126,6 +129,7 @@ const ATTRIBUTE = {
   fields: 'data-fields',
   glass: 'data-glass',
   headings: 'data-headings',
+  pinned: 'data-pinned',
 }
 
 /** What is stored, kept to the values that exist: anything else (an old or hand-edited value) falls back to the default. */

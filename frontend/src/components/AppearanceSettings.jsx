@@ -32,6 +32,8 @@ export const FONT_LABEL = 'Typeface'
 export const DENSITY_LABEL = 'Density'
 export const DENSITY_NOTE = 'Compact fits more on screen; targets stay at least 44 px.'
 export const CHAT_LABEL = 'Chat style'
+export const PINNED_LABEL = 'Keep Back and Next in view'
+export const PINNED_NOTE = 'On the interest check, the buttons stay above the tab bar while you scroll. Off puts them at the end of the page.'
 export const AVATAR_LABEL = 'Show the assistant’s avatar'
 export const AVATAR_NOTE = 'Off is quieter for long answers.'
 export const MOTION_LABEL = 'Motion'
@@ -236,6 +238,16 @@ export function AppearanceSettings() {
             {GLASS_FORCED[glassOff]}
           </p>
         )}
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <Label>{PINNED_LABEL}</Label>
+        <div className="rounded-card bg-grouped px-4">
+          <Switch checked={settings.pinned === 'on'} onChange={(on) => set({ pinned: on ? 'on' : 'off' })} className="min-h-14 w-full">
+            <span className="block">{PINNED_LABEL}</span>
+            <span className="block text-subhead text-text-secondary">{PINNED_NOTE}</span>
+          </Switch>
+        </div>
       </section>
 
       <section className="flex flex-col gap-2">

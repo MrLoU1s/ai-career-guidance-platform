@@ -9,9 +9,9 @@ export const CHECK_HEADING = 'Interest check'
 // the student (replacing Decision 102's wording, which promised that the model was sent only the closest careers). "Interest check." is
 // the screen's heading above.
 export const INTRO_PARAGRAPHS = [
-  "The check starts with short questions from the platform's own list. Most describe one activity: say whether you'd enjoy it, or tap Not sure. A few ask you to choose between kinds of work. Once your answers point into one field, such as computing or health, a few ask which part of that field suits you, and one comes from outside your area so nothing is assumed. Then the language model writes ten to sixteen more questions just for you, from what you have told the platform and your answers so far, each one different from the last. You can always answer in your own words instead. It takes about fifteen minutes. There are no right or wrong answers, and you don't need training or experience: think only about whether you would enjoy it.",
+  "The check starts with short questions from the platform's own list. Most describe one activity: say whether you'd enjoy it, or tap Not sure. A few ask you to choose between kinds of work. Once your answers point into one field, such as computing or health, a few ask which part of that field suits you, and one comes from outside your area so nothing is assumed. Then the language model writes ten to sixteen more questions just for you, from what you have told the platform and your answers so far, each one different from the last and each saying which of your own words it is built on. You can always answer in your own words instead. It takes about fifteen minutes. There are no right or wrong answers, and you don't need training or experience: think only about whether you would enjoy it.",
   "The questions start from what you have already told the platform, and each one is chosen or written to tell apart the careers your answers point to, so two students rarely get the same questions. The platform's own questions were written for students in Kenya. None of them is a test of ability or a published or tested instrument, and they decide nothing for you. The model's questions can take a few seconds each to write.",
-  'To write its questions, the language model is sent what you have told the platform (your profile, your record, the lines you kept and what the assistant remembers about you), your answers to the check so far, and the careers your answers point to. Your name is never sent, contact details are hidden first, and your answers are not kept. At the end you see what your answers say, line by line. If you finish, we keep the date, the kinds of interest your answers leaned towards and only the lines you choose to keep, not your answer to any question, so we can list careers for you. You can see or delete them on your Profile screen, and they are erased if you delete your account.',
+  'To write its questions, the language model is sent what you have told the platform (your profile and aspiration, what you said you bring, the lines you kept, and what the assistant remembers about you while memory is on), your answers to the check so far, and the careers your answers point to. Your name is never sent, contact details are hidden first, and your answers are not kept. At the end you see what your answers say, line by line. If you finish, we keep the date, the kinds of interest your answers leaned towards and only the lines you choose to keep, not your answer to any question, so we can list careers for you. You can see or delete them on your Profile screen, and they are erased if you delete your account.',
 ]
 // T-15 (Sprint 8C.4, layer 6): what the introduction says at a glance. The three paragraphs above stay whole behind "How this works".
 export const INTRO_SUMMARY =
@@ -36,6 +36,11 @@ export const SAVE_AND_FINISH = 'Save and finish'
 export const questionProgress = (n) => `Question ${n}`
 /** Under the count on every question the model wrote (Decision 151), so the student can always tell. */
 export const MODEL_TAG = 'Written for you by the language model'
+/** Said under it, with the student's own words the question was built on (Decision 152), so a question is never without its reason. */
+export const BUILT_ON = 'Built on:'
+/** What the say-back's bar says of the lines: unchosen lines are not saved (Decision 152; the Keep, Flip and Drop choice stays as it was). */
+export const lineCounts = (kept, dropped, open) =>
+  `${kept} kept · ${dropped} dropped · ${open} not chosen${open > 0 ? ', not saved' : ''}`
 export const ACTIVITY_LEAD = 'Would you enjoy this?'
 export const NOT_SURE = 'Not sure'
 export const OWN_WORDS_LABEL = 'Or say it in your own words (optional)'

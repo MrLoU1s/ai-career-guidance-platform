@@ -95,6 +95,14 @@ public class StudentContext {
 
     /** The block for this student, or null when they have shared nothing yet or the block is switched off. */
     public String blockFor(long userId) {
+        return blockFor(userId, settings.maxTokens());
+    }
+
+    /**
+     * As above with the budget the caller names: the interest check's questions are written from a larger one than a conversation's
+     * (Decision 152), so that more of what the student told the platform reaches the model.
+     */
+    public String blockFor(long userId, int maxTokens) {
         if (!settings.enabled()) {
             return null;
         }
@@ -124,7 +132,7 @@ public class StudentContext {
         // Decision 150: the directions beyond the catalogue the student acted on, so a conversation builds on them and does not repeat them
         List<String> directionsActed = acts == null ? List.of() : acts.actedOn(userId, 4);
         return compose(profiles.view(userId), recommended, cvCareer, cvNotShown, wanted, avoided, strands, facets.forPrompt(userId),
-                directionsActed, settings.maxTokens());
+                directionsActed, maxTokens);
     }
 
     private DirectionActs acts;

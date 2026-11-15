@@ -385,6 +385,11 @@
     box-shadow: var(--shadow-float);
   }
 }
+/* the scroll edge behind a pinned row of actions (Decision 152; narrows design-system.md §10 item 8): the page colour fades in over the top 24 px of the
+   row, so the text above the buttons never meets them at a hard edge. One colour, no blur, no second glass bar over the tab bar's. */
+.scroll-edge {
+  background-image: linear-gradient(to top, var(--color-page) 60%, color-mix(in srgb, var(--color-page) 0%, transparent));
+}
 /* a soft wash of the action colour behind the top of every screen, so that the glass has something to reflect (two radial gradients, 16 % and 10 %) */
 :root[data-glass='on'] body {
   background-image:

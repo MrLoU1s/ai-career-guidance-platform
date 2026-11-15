@@ -21,6 +21,7 @@ import com.careerguidance.backend.picture.CareerPictures;
 import com.careerguidance.backend.picture.FieldStrands;
 import com.careerguidance.backend.picture.StudentPicture;
 import com.careerguidance.backend.picture.WorkKinds;
+import com.careerguidance.backend.profile.ProfileService;
 import com.careerguidance.backend.recommendation.InterestQuestionModel;
 import com.careerguidance.backend.recommendation.RecommendationService;
 
@@ -88,15 +89,14 @@ class InterestConfig {
     AdaptiveCheck adaptiveCheck(CheckEngine engine, CareerPictures careers, StudentPicture picture, RecommendationService recommendations,
             InputScreen screen, InterestQuestionModel model, GenerationGuard guard, InterestChecks checks, InterestFacets facets,
             MemoryStore memory, JdbcTemplate jdbc, InterestProperties properties, PlatformTransactionManager transactions,
-            ObjectProvider<StudentContext> students) {
-        // Decision 151: the model's questions are written from the student block the assistant reads (no name, no email), taken when
+            ObjectProvider<StudentContext> students, ProfileService profiles) {
+        // Decision 152: the model's questions are written from what the student has told the platform (the student block the assistant
+        // reads, at a larger budget, with their aspiration, what they bring and what they keep and the assistant remembers), taken when
         // a question is written so this bean does not wait on the assistant's
+        CheckMaterial material = new CheckMaterial(students, profiles, facets, memory, picture);
         return new AdaptiveCheck(engine, careers, picture, recommendations::setAside, screen,
                 new OwnWordsReader(model, guard, careers.kinds()),
                 new QuestionWriter(model, guard, careers.kinds(), careers.strands(), properties.check().maxTokens()),
-                userId -> {
-                    StudentContext student = students.getIfAvailable();
-                    return student == null ? null : student.blockFor(userId);
-                }, checks, facets, memory, jdbc, new TransactionTemplate(transactions));
+                material::of, checks, facets, memory, jdbc, new TransactionTemplate(transactions));
     }
 }

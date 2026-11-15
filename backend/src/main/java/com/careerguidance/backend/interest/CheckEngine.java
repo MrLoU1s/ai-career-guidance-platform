@@ -517,29 +517,6 @@ public final class CheckEngine {
         return best == null ? Next.of(Next.What.STOP) : new Next(Next.What.ASK, best, null, null, false, List.of());
     }
 
-    /**
-     * For a model situation's choices tagged with strands (Decision 151): how many different choices the given careers would each be
-     * closest to by the strands they carry; a career that carries none of any choice's strands reaches none.
-     */
-    public int strandChoicesReached(List<List<String>> choiceStrands, List<String> careers) {
-        Set<Integer> reached = new HashSet<>();
-        for (String c : careers) {
-            int best = -1;
-            double bestValue = 0;
-            for (int i = 0; i < choiceStrands.size(); i++) {
-                double v = choiceStrands.get(i).isEmpty() ? 0 : strandCloseness(choiceStrands.get(i), c);
-                if (v > bestValue + 1e-12) {
-                    bestValue = v;
-                    best = i;
-                }
-            }
-            if (best >= 0) {
-                reached.add(best);
-            }
-        }
-        return reached.size();
-    }
-
     /** The sentence over the first strand question: which field, or two, the answers point towards. */
     String strandFrame(List<String> fields) {
         List<String> names = fields.stream().map(id -> strands.field(id).map(FieldStrands.Field::shortName).orElse(id)).toList();
