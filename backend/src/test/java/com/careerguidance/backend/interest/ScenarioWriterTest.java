@@ -67,6 +67,20 @@ class ScenarioWriterTest {
     }
 
     @Test
+    void theScenariosAlreadyAskedAreInThePromptAndTheRetrySaysWhy() {
+        double[] picture = new double[KINDS.size()];
+        java.util.Map<String, double[]> pictures = java.util.Map.of("C1", picture, "C2", picture);
+        List<ScenarioWriter.Career> lead = List.of(new ScenarioWriter.Career("C1", "Botanist", "Studies plants."),
+                new ScenarioWriter.Career("C2", "Data Scientist", "Finds patterns in data."));
+        assertThat(WRITER.prompt(lead, pictures, List.of())).doesNotContain("[asked]");
+        String prompt = WRITER.prompt(lead, pictures, List.of("Your study group has a free afternoon. Which task would you enjoy?"));
+        assertThat(prompt).contains("[asked]\n- Your study group has a free afternoon. Which task would you enjoy?\n[/asked]");
+        assertThat(prompt.indexOf("[/careers]")).isLessThan(prompt.indexOf("[asked]"));
+        assertThat(ScenarioWriter.retry("the question was asked already"))
+                .startsWith("That question could not be used: the question was asked already. Write a different one");
+    }
+
+    @Test
     void aReplyIsLoggedOnOneLine() {
         assertThat(ScenarioWriter.forLog("{\n  \"text\": \"a\"\n}")).isEqualTo("{ \"text\": \"a\" }");
         assertThat(ScenarioWriter.forLog(null)).isEqualTo("(none)");

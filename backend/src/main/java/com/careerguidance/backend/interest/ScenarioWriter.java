@@ -89,7 +89,7 @@ public class ScenarioWriter {
             java.util.function.ToIntFunction<List<List<String>>> separates) {
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(new ChatMessage("system", instructions()));
-        messages.add(new ChatMessage("user", prompt(lead, pictures)));
+        messages.add(new ChatMessage("user", prompt(lead, pictures, earlier)));
         try {
             for (int attempt = 0; attempt < 2; attempt++) {
                 String raw = guard.forStudent(userId, () -> guard.generate(userId,
@@ -104,8 +104,10 @@ public class ScenarioWriter {
                 String reason = checked.scenario() == null ? checked.reason()
                         : "the leading careers " + lead.stream().map(Career::careerId).toList() + " would all pick the same choice";
                 log.info("Interest check: scenario try {} refused: {}; the reply was: {}", attempt + 1, reason, forLog(raw));
-                messages.add(new ChatMessage("user", "That question could not be used. Write a different one as described: 2 to 4 "
-                        + "short choices, each typical of a different career, each tagged with its kinds of work."));
+                // the second try is told what was wrong (the diagnosis of 2026-11-15: told only "could not be used", the model kept the
+                // question and changed the choices, and the repeat was refused again)
+                messages.add(new ChatMessage("assistant", raw == null ? "" : raw));
+                messages.add(new ChatMessage("user", retry(reason)));
             }
             log.info("Interest check: no usable scenario after two tries; the check goes on without one");
         } catch (RuntimeException e) {
@@ -122,11 +124,27 @@ public class ScenarioWriter {
         return text.append("\nReply with JSON: text, the question; choices, each with its text and kinds.").toString();
     }
 
-    /** The careers, each with its description cut short, then the kinds of work the careers differ in most. */
-    String prompt(List<Career> lead, Map<String, double[]> pictures) {
-        return "[careers]\n" + String.join("\n", lead.stream().map(c -> MemoryStore.clean(c.title(), 100) + ": "
+    /**
+     * The careers, each with its description cut short, then the kinds of work the careers differ in most; then the scenarios already
+     * asked in this check, so the model writes a different situation (they are this server's own earlier questions, never the
+     * student's words or answers).
+     */
+    String prompt(List<Career> lead, Map<String, double[]> pictures, List<String> earlier) {
+        String careers = "[careers]\n" + String.join("\n", lead.stream().map(c -> MemoryStore.clean(c.title(), 100) + ": "
                 + cut(MemoryStore.clean(c.description(), 2000), 240)).toList()) + "\n\n" + differences(lead, pictures, kinds)
                 + "[/careers]";
+        if (earlier.isEmpty()) {
+            return careers;
+        }
+        return careers + "\n\nAlready asked in this check, so write a different situation with different choices:\n[asked]\n"
+                + String.join("\n", earlier.stream().map(q -> "- " + MemoryStore.clean(q, MAX_QUESTION)).toList()) + "\n[/asked]";
+    }
+
+    /** What the second try is told: why the first could not be used, and what to write instead. */
+    static String retry(String reason) {
+        return "That question could not be used: " + reason + ". Write a different one as described: a new situation, 2 to 4 short "
+                + "choices, each typical of a different career, each tagged with one or two of the listed kind ids, with no job title "
+                + "and no number.";
     }
 
     /** For each career, how much it involves each of the five kinds of work the careers differ in most, in words. */
