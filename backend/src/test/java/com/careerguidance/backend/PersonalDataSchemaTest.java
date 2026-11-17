@@ -113,7 +113,39 @@ class PersonalDataSchemaTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private com.careerguidance.backend.account.StudentDataExport studentCopy;
+
     // ===== the real schema ====================================================================================
+
+    /**
+     * Decision 154: "Download my data" is built from the same foreign keys the deletion relies on, so the copy holds exactly the tables
+     * whose rows a deletion removes (less the one that holds only hashes of one-time tokens), plus the two usage tables that name a student
+     * with a link cut on deletion. A table added for a later feature joins the copy, or this test fails; and every statement of the copy
+     * runs against the real schema here, with no student's rows needed.
+     */
+    @Test
+    void theCopyAStudentCanDownloadHoldsEveryTableTheDeletionRemoves() {
+        List<Edge> edges = jdbc.query("SELECT conrelid::regclass::text AS child, confrelid::regclass::text AS parent, "
+                + "confdeltype = 'c' AS cascades FROM pg_constraint WHERE contype = 'f' AND connamespace = 'public'::regnamespace",
+                (row, i) -> new Edge(row.getString("child"), row.getString("parent"), row.getBoolean("cascades")));
+        Set<String> expected = new HashSet<>(covered(edges));
+        expected.removeAll(com.careerguidance.backend.account.StudentDataExport.NOT_EXPORTED);
+        expected.addAll(com.careerguidance.backend.account.StudentDataExport.COUNTS_ONLY);
+
+        assertThat(new HashSet<>(studentCopy.tables())).isEqualTo(expected);
+        assertThat(studentCopy.tables()).doesNotContain("password_tokens", "kb_passages", "career_records", "gap_log", "account_codes",
+                "admin_actions", "app_settings", "interest_pilot_responses");
+
+        Long id = jdbc.queryForObject("INSERT INTO users (email, role, active, token_version, consented_at, consent_version) "
+                + "VALUES ('copy.schema@strathmore.edu', 'STUDENT', true, 0, now(), 1) RETURNING user_id", Long.class);
+        try {
+            assertThat(studentCopy.export(id).toString()).contains("copy.schema@strathmore.edu").doesNotContain("password_hash");
+        }
+        finally {
+            jdbc.update("DELETE FROM users WHERE user_id = ?", id);
+        }
+    }
 
     @Test
     void everyTableInTheRealSchemaIsAccountedForByTheDeletion() {

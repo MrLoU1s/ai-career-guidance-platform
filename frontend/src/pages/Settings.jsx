@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Brain, LogOut, Palette, Shield, Smartphone, Trash2, UserRound, BookOpen } from 'lucide-react'
+import { Brain, Download, LogOut, Palette, Shield, Smartphone, Trash2, UserRound, BookOpen } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { useAuth } from '../auth/AuthContext.jsx'
@@ -56,6 +56,7 @@ export function Settings() {
       <RowGroup label="Privacy and data">
         <Row to="/settings/devices" icon={Smartphone} title="Signed-in devices" subtitle="See them, or sign out of all" />
         <Row to="/settings/consent" icon={Shield} title="Consent statement" subtitle="What is kept and what leaves the server" />
+        <Row to="/settings/data" icon={Download} title="Download my data" subtitle="A copy of everything kept about you" />
       </RowGroup>
 
       <RowGroup label="About">

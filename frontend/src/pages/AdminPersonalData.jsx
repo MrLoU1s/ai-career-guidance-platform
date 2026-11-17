@@ -7,6 +7,7 @@ import {
   PURGE_PHRASE,
   deletedMany,
   deletedOne,
+  formatDate,
   roleLabel,
   stateOf,
   studentAccounts,
@@ -178,6 +179,14 @@ export function AdminPersonalData() {
               <dd>{roleLabel(found.role)}</dd>
               <dt className="font-semibold">State</dt>
               <dd>{stateOf(found)}</dd>
+              <dt className="font-semibold">Consent</dt>
+              <dd>{found.consentCurrent ? 'Current' : 'Asked again at next sign-in'}</dd>
+              {found.deletionDueAt && (
+                <>
+                  <dt className="font-semibold">Their own deletion</dt>
+                  <dd>Due {formatDate(found.deletionDueAt)}</dd>
+                </>
+              )}
             </dl>
             <ErrorMessage>{deleteError}</ErrorMessage>
             <div className="flex flex-col gap-2">

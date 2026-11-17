@@ -184,6 +184,37 @@ export const setPassword = (token, newPassword) =>
 // Decision 100(b): ends every sign-in of this account, this one too (204).
 export const signOutEverywhere = () => request('/account/sign-out-everywhere', { method: 'POST' })
 
+// Decision 154: "Download my data", the student's own copy of everything held about them, as one JSON file (a Blob). It needs a sign-in
+// from the last 15 minutes (403 otherwise) and is limited to one an hour (429); both come with the words to show.
+export async function downloadMyData() {
+  const session = loadSession()
+  if (session === null) {
+    sessionEnded()
+    throw new ApiError('http', 401, null)
+  }
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS)
+  let response
+  try {
+    response = await fetch('/api/account/data-export', {
+      headers: { Accept: 'application/json, application/problem+json', Authorization: `Bearer ${session.accessToken}` },
+      signal: controller.signal,
+    })
+  } catch (error) {
+    throw new ApiError(error?.name === 'AbortError' ? 'timeout' : 'network')
+  } finally {
+    clearTimeout(timer)
+  }
+  if (!response.ok) {
+    if (response.status === 401) {
+      sessionEnded()
+    }
+    const text = await response.text()
+    throw problem(response.status, text ? safeJson(text) : null)
+  }
+  return response.blob()
+}
+
 // FR-14 (Decision 112(a)): a student's own deletion of their account. {deletionDueAt}: the date a press now would delete it on, and
 // after the press the date it will be deleted on. The press ends every sign-in, this one too.
 export const getDeletionDate = () => request('/account/deletion')
@@ -558,17 +589,37 @@ export const importDatasets = () => request('/admin/datasets/import', { method: 
 
 // FR-09 (UC-09) and FR-10 (UC-10), for the administrator (Decision 55). An address travels in a request body and
 // a student is then named by id, never by an address in the path: the proxy's access log records URLs.
-export const listAccounts = () => request('/admin/accounts')
-export const createAccount = (email, consentConfirmed) =>
-  request('/admin/accounts', { method: 'POST', body: { email, consentConfirmed } })
-export const deactivateAccount = (id) =>
-  request(`/admin/accounts/${encodeURIComponent(id)}/deactivate`, { method: 'POST' })
+// Decision 154: there is no call that creates an account for someone; a student makes their own and agrees to the consent statement themselves.
+// The list pages, searches by address and narrows by state: { q, state: 'all' | 'active' | 'waiting' | 'deactivated', page, size }.
+const query = (params) => {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(params ?? {})) {
+    if (value !== undefined && value !== null && value !== '') {
+      search.set(key, String(value))
+    }
+  }
+  const text = search.toString()
+  return text ? `?${text}` : ''
+}
+export const listAccounts = (params) => request(`/admin/accounts${query(params)}`)
+// `reason` is one of the fixed four: ABUSE, REQUEST, TEST or OTHER; it is kept in the administrator's record.
+export const deactivateAccount = (id, reason) =>
+  request(`/admin/accounts/${encodeURIComponent(id)}/deactivate`, { method: 'POST', body: { reason } })
 export const reactivateAccount = (id) =>
   request(`/admin/accounts/${encodeURIComponent(id)}/reactivate`, { method: 'POST' })
 export const lookUpPerson = (email) => request('/admin/personal-data/lookup', { method: 'POST', body: { email } })
 export const deleteStudent = (id) => request(`/admin/students/${encodeURIComponent(id)}`, { method: 'DELETE' })
 export const purgeStudents = (expectedCount) =>
   request('/admin/students/purge', { method: 'POST', body: { expectedCount } })
+
+// Decision 154, the administrator's console: the numbers for today and the sign-up switch, the record of what administrators did, what
+// students needed that the platform lacked, and each account's token use. All of it is counts; none of it carries anything a student wrote.
+export const getOverview = () => request('/admin/overview')
+export const setSignUp = (open) => request('/admin/settings/sign-up', { method: 'PUT', body: { open } })
+export const listAdminActions = (params) => request(`/admin/actions${query(params)}`)
+export const getGaps = (days) => request(`/admin/gaps${query({ days })}`)
+// { days, use, filter: 'all' | 'used' | 'half' | 'new' | 'deactivated', q, sort: 'today' | 'range' | 'calls' | 'email' | 'created', dir: 'asc' | 'desc', page }
+export const getUsage = (params) => request(`/admin/usage${query(params)}`)
 
 // FR-13: the student's record and the CVs built from it. Every entry is saved only by the student's own press.
 export const getRecord = () => request('/record')

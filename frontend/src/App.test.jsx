@@ -53,6 +53,19 @@ function stubAssistant(extra = {}) {
   stub = stubApi({ 'GET /api/conversations': reply(200, []), ...extra })
 }
 
+/** The administrator's home reads today's numbers (Decision 154); a test that is only about where an administrator lands gets quiet ones. */
+function stubAdminHome() {
+  stub = stubApi({
+    'GET /api/admin/overview': reply(200, {
+      accounts: { total: 1, students: 0, newToday: 0, newLast7Days: 0, pendingDeletion: 0, deactivated: 0, waitingForPassword: 0 },
+      tokens: { usedToday: 0, dailyBudget: 3000000, perStudentBudget: 400000, callsToday: 0 },
+      emails: { sentLastDay: 0, limit: 80 },
+      signUp: { open: true, setHere: false },
+      versions: { knowledgeBase: '0.48.0', careers: '1.4.0', consent: 11 },
+    }),
+  })
+}
+
 const assistantHeading = () => screen.findByRole('heading', { level: 1, name: 'Assistant' })
 
 describe('role routing (NFR-05, client half; the specification rule R5)', () => {
@@ -74,7 +87,8 @@ describe('role routing (NFR-05, client half; the specification rule R5)', () => 
     expect(screen.queryByText(/Signed in as an administrator/)).not.toBeInTheDocument()
   })
 
-  it('links the three administrator screens (Decisions 54, 55, 56)', async () => {
+  it('links the administrator screens (Decisions 54, 55, 56, 154)', async () => {
+    stubAdminHome()
     signedInAs('ADMINISTRATOR')
     renderAt('/admin')
     const main = await screen.findByRole('main')
@@ -85,9 +99,13 @@ describe('role routing (NFR-05, client half; the specification rule R5)', () => 
       'href',
       '/admin/careers',
     )
-    expect(within(main).getAllByRole('link')).toHaveLength(3)
+    for (const [name, href] of [['Usage', '/admin/usage'], ['What students need', '/admin/gaps'], ['Admin actions', '/admin/actions']]) {
+      expect(within(main).getByRole('link', { name })).toHaveAttribute('href', href)
+    }
+    expect(within(main).getAllByRole('link')).toHaveLength(6)
     expect(within(main).queryByText('Not available yet')).not.toBeInTheDocument()
     expect(within(main).getAllByRole('button').map((button) => button.textContent)).toEqual(['Sign out'])
+    expect(await within(main).findByRole('switch', { name: /Anyone can create an account/ })).toBeInTheDocument()
   })
 
   it.each(['/admin/accounts', '/admin/personal-data', '/admin/careers'])('sends a signed-out visitor from %s to sign-in', (path) => {
@@ -112,6 +130,7 @@ describe('role routing (NFR-05, client half; the specification rule R5)', () => 
   })
 
   it('keeps an administrator out of the student screens', () => {
+    stubAdminHome()
     signedInAs('ADMINISTRATOR')
     renderAt('/assistant')
     expect(screen.getByRole('heading', { name: /Signed in as an administrator/ })).toBeInTheDocument()
@@ -317,6 +336,7 @@ describe('sign-out and ended sessions (FR-01 rules 4, 5 and 8)', () => {
   })
 
   it('signs an administrator out the same way', async () => {
+    stubAdminHome()
     signedInAs('ADMINISTRATOR')
     renderAt('/admin')
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))

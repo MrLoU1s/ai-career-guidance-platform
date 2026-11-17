@@ -79,8 +79,9 @@ describe('the index (the redesign, phase 5)', () => {
     expect(link('TunzaCV')).toHaveAttribute('href', '/settings/about')
     expect(link('Delete my account')).toHaveAttribute('href', '/settings/delete')
     expect(screen.getByRole('button', { name: /Sign out/ })).toBeInTheDocument()
-    // the platform has no notifications and no download of one's data, so the index has no row for either
-    expect(screen.queryByText(/Notifications|Download my data/)).not.toBeInTheDocument()
+    // Decision 154: a student can download their own data, from Privacy and data; the platform still has no notifications to switch
+    expect(link('Download my data')).toHaveAttribute('href', '/settings/data')
+    expect(screen.queryByText(/Notifications/)).not.toBeInTheDocument()
   })
 
   it('signs out from its row', async () => {

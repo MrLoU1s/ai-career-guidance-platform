@@ -24,6 +24,9 @@ import { SignIn } from './pages/SignIn.jsx'
 // first download. The sign-in screens, the record and the emailed link's screen are not among them: SetPassword must take the token out of the
 // address the moment the page opens, not after a file has come.
 const AdminAccounts = lazyScreen(() => import('./pages/AdminAccounts.jsx'), 'AdminAccounts')
+const AdminActions = lazyScreen(() => import('./pages/AdminActions.jsx'), 'AdminActions')
+const AdminGaps = lazyScreen(() => import('./pages/AdminGaps.jsx'), 'AdminGaps')
+const AdminUsage = lazyScreen(() => import('./pages/AdminUsage.jsx'), 'AdminUsage')
 const AdminDatasets = lazyScreen(() => import('./pages/AdminDatasets.jsx'), 'AdminDatasets')
 const AdminHome = lazyScreen(() => import('./pages/AdminHome.jsx'), 'AdminHome')
 const AdminLayout = lazyScreen(() => import('./components/AdminLayout.jsx'), 'AdminLayout')
@@ -47,6 +50,7 @@ const SettingsAccount = lazyScreen(() => import('./pages/SettingsScreens.jsx'), 
 const SettingsAppearance = lazyScreen(() => import('./pages/SettingsScreens.jsx'), 'SettingsAppearance')
 const SettingsConsent = lazyScreen(() => import('./pages/SettingsScreens.jsx'), 'SettingsConsent')
 const SettingsDelete = lazyScreen(() => import('./pages/SettingsScreens.jsx'), 'SettingsDelete')
+const SettingsData = lazyScreen(() => import('./pages/SettingsScreens.jsx'), 'SettingsData')
 const SettingsDevices = lazyScreen(() => import('./pages/SettingsScreens.jsx'), 'SettingsDevices')
 const Sources = lazyScreen(() => import('./pages/Sources.jsx'), 'Sources')
 
@@ -157,6 +161,9 @@ export function App() {
               }
             >
               <Route path="/admin/accounts" element={<AdminAccounts />} />
+              <Route path="/admin/usage" element={<AdminUsage />} />
+              <Route path="/admin/gaps" element={<AdminGaps />} />
+              <Route path="/admin/actions" element={<AdminActions />} />
               <Route path="/admin/personal-data" element={<AdminPersonalData />} />
               <Route path="/admin/careers" element={<AdminDatasets />} />
             </Route>
@@ -202,6 +209,7 @@ export function App() {
               <Route path="/settings/appearance" element={<SettingsAppearance />} />
               <Route path="/settings/devices" element={<SettingsDevices />} />
               <Route path="/settings/consent" element={<SettingsConsent />} />
+              <Route path="/settings/data" element={<SettingsData />} />
               <Route path="/settings/delete" element={<SettingsDelete />} />
               <Route path="/settings/about" element={<SettingsAbout />} />
               {/* The old addresses, kept so that a bookmark, an old message's link or a card's saved link still arrives (IA-09; Decision 98

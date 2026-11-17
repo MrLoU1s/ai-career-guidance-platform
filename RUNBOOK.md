@@ -155,7 +155,7 @@ docker compose logs backend | grep "first administrator"
 - **`JWT_SIGNING_KEY`** signs every sign-in token. Anyone holding it can forge a
   token for any account, so it lives only in `.env`. Changing it signs everyone out.
   Use a different key on the server from the one on the laptop.
-- **`ADMIN_EMAIL` / `ADMIN_INITIAL_PASSWORD`** create the first administrator, and
+- **`ADMIN_EMAIL` / `ADMIN_INITIAL_PASSWORD`** (the second only until the first start) create the first administrator, and
   only when no administrator exists yet. Look for *"Created the first administrator
   account from the environment"* in the log.
 - **Then delete `ADMIN_INITIAL_PASSWORD` from `.env`.** It is used exactly once;
@@ -165,7 +165,18 @@ docker compose logs backend | grep "first administrator"
   the administrator password is lost, delete that one row and let the next start
   recreate it from the variables:
   `docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance -c "DELETE FROM users WHERE role = 'ADMINISTRATOR';"`
-  then set `ADMIN_INITIAL_PASSWORD` again and `docker compose up -d backend`.
+  then set `ADMIN_INITIAL_PASSWORD` again and `docker compose up -d backend`. Or, without deleting the account, set a new hash by hand: see
+  "If the administrator cannot get in" under "The administrator's pages".
+
+## A student's own copy of their data (Decision 154)
+
+Settings, Privacy and data, **Download my data**: one JSON file with everything held about the student (`GET /api/account/data-export`), built
+when asked and kept nowhere. It is made from the database's own foreign keys, so it holds exactly the tables a student's deletion removes
+(FR-10 rule 8) and a table added for a later feature joins it by itself; `PersonalDataSchemaTest` fails if the two ever differ, and runs every
+statement of the copy. Left out of it: the table of hashes of one-time tokens and, in every table, any column that is a hash, a token version or
+a vector computed from the student's words. The usage tables are in it as counts. It needs a sign-in from the last 15 minutes (403 with the
+words "sign in again first" otherwise) and may be asked for once an hour per student (429; kept in memory, so a restart forgives it). Only the
+fact that a copy was made, and its size, is logged. The administrator cannot see or fetch it.
 
 ## Backups (Decision 112(b))
 
@@ -232,26 +243,61 @@ When something is wrong, in this order (the first two are in Cloudflare's dashbo
    blocked: a class signs in from one address, so a rule on `/api/auth/login` should count dozens a minute, not ten.
 3. On the server: `docker stats --no-stream` (processor and memory per container) and `docker compose logs backend --tail 100`.
    Do not restart anything first; a restart forgives the sign-in limit's memory.
-4. If accounts are being created in bulk, **pause sign-up**: set `SIGNUP_OPEN=false` in the server's `.env` and `docker compose up -d backend`.
-   Registration, its code step and Google's "Create my account" answer 503 "Creating new accounts is paused"; signing in and every existing
-   account go on. Set it back to `true` the same way. (If it is Google that is abused, empty `GOOGLE_CLIENT_ID` and do the same.)
-5. Afterwards: the accounts that agreed to the consent statement that day
-   (`SELECT count(*) FROM users WHERE consented_at > now() - interval '1 day'`), the day's tokens
-   (`SELECT sum(tokens_in + tokens_out) FROM llm_usage WHERE day = current_date`), and a line in the log of what happened.
+4. If accounts are being created in bulk, **pause sign-up** on the administrator home: the switch "Anyone can create an account" (Decision 154).
+   It takes effect on the next request and needs no restart, so it is the first move, not the last. Registration, its code step and Google's
+   "Create my account" answer 503 "Creating new accounts is paused"; signing in and every existing account go on. Switch it back the same
+   way. The switch is kept in the database (`app_settings`, V38) and, once set there, overrides `SIGNUP_OPEN` in the server's `.env`, which is
+   only the starting value. (If it is Google that is abused, empty `GOOGLE_CLIENT_ID` and restart the backend.) To find the accounts behind
+   a spike, open **Usage** on the administrator pages and sort by today's tokens; deactivate one with a reason from **Accounts**.
+5. Afterwards: the administrator home's "Today" (new accounts, tokens against the day's budget, account emails against the 80 a day), the
+   **Admin actions** page for what was done and when, and a line in the log of what happened.
 
 `scripts/load/` holds two k6 tests that find the limits on a laptop (`README.md` there). They are never run against the live site.
 
-## The administrator's record (Decision 153)
+## The administrator's pages (Decisions 153 and 154)
 
-Every administrator action that changes an account, looks a person up, deletes personal data or imports the datasets leaves a row in
-`admin_actions` (V37): the administrator's account number, the action, the account concerned as a number, a count and the time, never an
-address. A row stays after the student it names is deleted. There is no screen for it yet; read it with:
+What the administrator sees and does, all behind the administrator role, and none of it showing anything a student wrote:
 
-    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance -c \
-      "SELECT created_at, admin_id, action, target_id, count FROM admin_actions ORDER BY id DESC LIMIT 50"
+- **Home, "Today".** Tokens used today against the platform's daily budget, account emails in the last 24 hours against the daily limit (80),
+  new accounts today, student accounts, deletions waiting (students who asked to delete themselves; they are counted, not listed), deactivated
+  accounts, the knowledge-base, careers and consent versions, and the **sign-up switch** (see "If the site is attacked").
+- **Accounts.** Search by part of an address, narrow by state (active, waiting for password, deactivated), 50 to a page. Each account shows its
+  state, whether its consent is current (an older version means the student is asked again at their next sign-in and the assistant cannot
+  answer them until they agree) and when it was made. **There is no way to create an account for someone** (Decision 154): the form saved the
+  student's consent on the administrator's say-so. A student signs themselves up and agrees to the consent statement themselves.
+- **Deactivating** a student takes one of four reasons (abuse, the student asked, a test, another reason), kept in the record; it works on the
+  very next request. Reactivating needs none.
+- **Usage.** Every student account with its tokens today, over the period and by kind of work, sortable and filterable; calls with no account
+  (deleted accounts and background work) are one line. Counts only.
+- **What students need** (the gap log, see its section below): counts by kind and topic for 7, 30 or 90 days.
+- **Admin actions.** The record: the administrator's account number, the action, the account concerned as a number, a count, a reason or an
+  outcome, and the time, never an address. A row stays after the student it names is deleted. It records creating nothing any more, but
+  deactivating (with its reason), reactivating, looking a person up, deleting one student or all, importing the datasets (and whether it was
+  applied, changed nothing or was refused), opening or pausing sign-up, and every sign-in and every **failed sign-in to an administrator's
+  account**. Read it on the page, or with:
+
+      docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance -c \
+        "SELECT created_at, admin_id, action, target_id, count, reason, outcome FROM admin_actions ORDER BY id DESC LIMIT 50"
 
 `ADMIN_PURGE_ENABLED` (default `false`) switches the "Delete all students' data" control and its endpoint on; leave it off while sign-up is
 open.
+
+### If the administrator cannot get in, and a second administrator (break-glass)
+
+The app cannot make a second administrator and email recovery is refused for administrators (FR-11 is for students). Both are done on the
+server, deliberately, and this is the rehearsal to run once on the laptop stack so it is known to work before it is needed:
+
+1. A hash for the new password (the server's own encoder is bcrypt, cost 10; the password needs 12 to 64 characters with all four kinds):
+   `docker run --rm httpd:2-alpine htpasswd -nbBC 10 "" 'THE-NEW-PASSWORD' | tr -d ':\n' | sed 's/\$2y/\$2a/'`
+2. **A second administrator:**
+   `docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance -c "INSERT INTO users (email, password_hash, role, active, token_version) VALUES ('second.admin@example.com', '<the hash>', 'ADMINISTRATOR', true, 0);"`
+3. **A lost password**, and ending every session of that account at once:
+   `docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance -c "UPDATE users SET password_hash = '<the hash>', token_version = token_version + 1 WHERE email = 'the.admin@example.com' AND role = 'ADMINISTRATOR';"`
+4. Sign in with it, then see **Admin actions** for the sign-in. The hash is in your shell history: clear it, and never paste the password or
+   the hash into a chat.
+
+Also keep an offline copy of `JWT_SIGNING_KEY`: it is the one key that signs every token, so losing it signs everyone out and leaking it lets
+anyone forge an administrator's token.
 
 ## Registration and password-recovery mail (Sprint 1a)
 

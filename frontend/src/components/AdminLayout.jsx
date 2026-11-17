@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router'
 
 import { useAuth } from '../auth/AuthContext.jsx'
 import { ErrorBoundary } from './ErrorBoundary.jsx'
+import { ADMIN_SECTIONS } from '../adminText.js'
 import { Brand } from './ui.jsx'
 
 const linkClass = ({ isActive }) =>
@@ -34,6 +35,13 @@ export function AdminLayout() {
                   Administrator page
                 </NavLink>
               </li>
+              {ADMIN_SECTIONS.map((section) => (
+                <li key={section.path}>
+                  <NavLink to={section.path} className={linkClass}>
+                    {section.title}
+                  </NavLink>
+                </li>
+              ))}
               <li className="border-separator sm:border-l sm:pl-2">
                 <button
                   type="button"

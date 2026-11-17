@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, KeyRound, Mail } from 'lucide-react'
 
-import { requestPasswordReset } from '../api.js'
+import { downloadMyData, requestPasswordReset } from '../api.js'
+import { useAuth } from '../auth/AuthContext.jsx'
 import { AccountDeletionPanel } from '../components/AccountDeletionPanel.jsx'
 import { CodeStep } from '../components/CodeStep.jsx'
 import { AppearanceSettings } from '../components/AppearanceSettings.jsx'
@@ -13,7 +14,7 @@ import { SegmentedControl } from '../components/SegmentedControl.jsx'
 import { SessionsPanel } from '../components/SessionsPanel.jsx'
 import { usePageHeader } from '../components/shell.jsx'
 import { UserAvatar } from '../components/UserAvatar.jsx'
-import { ErrorMessage, inputClass } from '../components/ui.jsx'
+import { ErrorMessage, inputClass, noteClass, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 import { loadIdentity, saveIdentity, useIdentity } from '../identity.js'
 
@@ -153,6 +154,80 @@ export function SettingsConsent() {
     <div className="flex max-w-content flex-col gap-4">
       <h1 className="sr-only">Consent statement</h1>
       <ConsentStatement id="settings-consent" titleId="settings-consent-title" title="The full statement" />
+    </div>
+  )
+}
+
+/** The words of "Download my data" (Decision 154), kept here so the screen and its test say the same. */
+export const DATA_DOWNLOADED = 'Your copy was downloaded. Keep it somewhere private: it holds what you wrote.'
+
+/**
+ * Download my data (Decision 154): the student's own copy of everything the platform holds about them, as one file. It is built when asked and
+ * kept nowhere. Because it holds everything, it needs a sign-in from the last few minutes, and it can be asked for once an hour; the server
+ * says which when it refuses, and the words are shown as sent.
+ */
+export function SettingsData() {
+  usePageHeader({ subtitle: 'A copy of everything kept about you' })
+  const { signOut } = useAuth()
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(false)
+  const [problem, setProblem] = useState(null)
+  const [needsSignIn, setNeedsSignIn] = useState(false)
+
+  async function download() {
+    setBusy(true)
+    setDone(false)
+    setProblem(null)
+    setNeedsSignIn(false)
+    try {
+      const blob = await downloadMyData()
+      const link = document.createElement('a')
+      const url = URL.createObjectURL(blob)
+      link.href = url
+      link.download = `tunzacv-my-data-${new Date().toISOString().slice(0, 10)}.json`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+      setDone(true)
+    } catch (failure) {
+      setNeedsSignIn(failure?.status === 403)
+      setProblem(describe(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex max-w-content flex-col gap-6">
+      <h1 className="sr-only">Download my data</h1>
+      <p className="text-text-secondary">
+        One file with everything TunzaCV keeps about your account: what you wrote or chose (your profile, record, CV versions, conversations,
+        what the assistant remembers, your interest check and interview practice), what the platform made for you, and the size of the calls
+        made on your behalf. It holds no password and nothing about anyone else.
+      </p>
+      <p className="text-text-secondary">
+        It is built when you ask and is not kept on the server. Because it holds so much, you need to have signed in within the last 15
+        minutes, and you can download it once an hour.
+      </p>
+      <div aria-live="polite" className="flex flex-col gap-3">
+        <ErrorMessage>{problem}</ErrorMessage>
+        {done && (
+          <p role="status" className={noteClass}>
+            {DATA_DOWNLOADED}
+          </p>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <button type="button" disabled={busy} onClick={download} className={secondaryButtonClass}>
+          {busy ? 'Preparing your copy…' : 'Download my data'}
+        </button>
+        {needsSignIn && (
+          <button type="button" onClick={() => signOut()} className={secondaryButtonClass}>
+            Sign out to sign in again
+          </button>
+        )}
+      </div>
     </div>
   )
 }
