@@ -104,9 +104,11 @@ public class AuthService {
         if (found.isEmpty() || !found.get().hasPassword() || !found.get().isActive() || !matches) {
             limit.recordFailure(address, origin);
             // Decision 154: a failed try at an administrator's account is recorded under the administrator's own number (never what was
-            // typed); the answer is the same for every failure, so this tells the caller nothing
+            // typed). It is written off the response path, on its own thread, so a failure at an administrator's address takes no longer
+            // than any other failure (rule 7: the same timing for every failure) and tells the caller nothing.
             found.filter(candidate -> candidate.getRole() == Role.ADMINISTRATOR)
-                    .ifPresent(admin -> recordAdministrator(admin, com.careerguidance.backend.account.AdminAudit.ADMIN_SIGN_IN_FAILED));
+                    .ifPresent(admin -> Thread.startVirtualThread(
+                            () -> recordAdministrator(admin, com.careerguidance.backend.account.AdminAudit.ADMIN_SIGN_IN_FAILED)));
             throw new InvalidCredentialsException();
         }
         limit.recordSuccess(address, origin);

@@ -1,3 +1,9 @@
+// VERSION 12 (Decision 154; User.CONSENT_VERSION is 12): the platform counts, for each account and day, the tokens its calls to the language
+// model used and for what kind of work, never the words, and the administrator can see those counts with the account's address (the
+// Usage page, to find the account behind a spike); "Who can see it" now says what the administrator's pages show and do not show, and that
+// a student can download a copy of their own data in Settings. "What we store" and "Who can see it" say so; nothing else changed. Every
+// account agrees again.
+//
 // VERSION 11 (Decision 151; User.CONSENT_VERSION is 11): after the platform's own questions, the interest check's later questions are
 // written by the language model for the one student taking it, from what they have told the platform (their profile, record, kept
 // lines and what the assistant remembers, as the assistant already reads it) and their answers to the check's questions so far, which
@@ -176,7 +182,9 @@ export const CONSENT_SECTIONS = [
       'or your coaching, with the place and dates you give, a link you add to a project and the status you give each project, and ' +
       'the CV versions you make from it. Your skills are kept once, here. Your name, contact details ' +
       'and referees are never stored: you type them when you download a CV, they are kept only in your browser, and they are sent ' +
-      'only to make the file, which is not kept.',
+      'only to make the file, which is not kept. For each day, how many tokens the calls made for you used and for what kind of work ' +
+      '(never the words), so that you and everyone else can be held to a daily allowance and a spike can be traced; these counts stay, ' +
+      'with no link to you, after you delete your account.',
   },
   {
     heading: 'Where it is kept.',
@@ -187,8 +195,12 @@ export const CONSENT_SECTIONS = [
   },
   {
     heading: 'Who can see it.',
-    summary: 'You and the administrator.',
-    text: "You, and the platform's administrator. The services named below see only the text they are sent.",
+    summary: 'You, and the administrator, whose pages show your account and its usage counts, not your words.',
+    text:
+      "You, and the platform's administrator, who is the researcher running it. The administrator's pages show your account's address, " +
+      'whether it is active, which statement it agreed to, when it was made, and how many tokens its calls used each day and for what ' +
+      'kind of work; they do not show what you wrote or what the assistant answered, but the administrator can reach the server and so ' +
+      'the database itself. You can download a copy of your own data in Settings. The services named below see only the text they are sent.',
   },
   {
     heading: 'How answers are produced.',

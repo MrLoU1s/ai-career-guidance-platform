@@ -88,7 +88,11 @@ describe('the consent statement (DR-06; Decision 53, D9)', () => {
   })
 
   it("names the two readers DR-08 allows: the account owner and the administrator", () => {
-    expect(fullText).toContain("You, and the platform's administrator.")
+    // Decision 154 (version 12): and says what the administrator's pages show, and do not
+    expect(fullText).toContain("You, and the platform's administrator, who is the researcher running it.")
+    expect(fullText).toContain('how many tokens its calls used each day and for what kind of work')
+    expect(fullText).toContain('they do not show what you wrote or what the assistant answered')
+    expect(fullText).toContain('You can download a copy of your own data in Settings.')
     expect(fullText).toContain('The services named below see only the text they are sent.')
   })
 

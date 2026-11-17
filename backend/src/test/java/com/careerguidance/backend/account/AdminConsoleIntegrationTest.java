@@ -170,6 +170,11 @@ class AdminConsoleIntegrationTest {
         long adminId = users.findByEmail(ADMIN_EMAIL).orElseThrow().getId();
         mvc.perform(login(ADMIN_EMAIL, "not the password")).andExpect(status().isUnauthorized());
         mvc.perform(login("student@strathmore.edu", "not the password")).andExpect(status().isUnauthorized());
+        // the failed try is recorded off the response path, so give it a moment
+        for (int wait = 0; wait < 50 && jdbc.queryForObject("SELECT count(*) FROM admin_actions WHERE action = 'ADMIN_SIGN_IN_FAILED'",
+                Integer.class) == 0; wait++) {
+            Thread.sleep(100);
+        }
         asAdmin(post("/api/admin/accounts/" + student.getId() + "/deactivate").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"reason\":\"abuse\"}")).andExpect(status().isOk());
 

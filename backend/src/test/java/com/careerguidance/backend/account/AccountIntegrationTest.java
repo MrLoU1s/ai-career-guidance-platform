@@ -90,7 +90,7 @@ class AccountIntegrationTest {
                 .getContentAsString();
         User made = users.findByEmail(NEW_ADDRESS).orElseThrow();
         assertThat(made.getDisplayName()).isEqualTo(NAME);
-        assertThat(made.getConsentVersion()).isEqualTo(User.CONSENT_VERSION).isEqualTo(11);
+        assertThat(made.getConsentVersion()).isEqualTo(User.CONSENT_VERSION).isEqualTo(12);
         assertThat(made.getConsentedAt()).isNotNull();
         assertThat(made.hasPassword()).isFalse();
         // a code signs nobody in: there is no session in the answer, and no sign-in before the password is chosen

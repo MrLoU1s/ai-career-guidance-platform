@@ -30,6 +30,10 @@ export const CONSENT_CHANGES = {
   11:
     'The interest check’s later questions are now written by the AI service for you, from what you have told the platform and your ' +
     'answers to the check so far, which are sent to it and not kept.',
+  12:
+    'The statement now says that the platform counts, for each account and day, the tokens its calls to the AI service used and for ' +
+    'what kind of work (never the words); that the administrator can see those counts with your address but not what you wrote; and ' +
+    'that you can download a copy of your own data in Settings.',
   9:
     'The platform can now keep a name you give it and how you want to be addressed, shown only inside the platform and never sent to the AI service; a photo you choose stays in your browser.',
 }
