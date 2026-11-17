@@ -45,7 +45,12 @@ public class AdministratorBootstrap implements ApplicationRunner {
         // The same rule as every other password (Decision 100(a)); the message names what is missing, never the value.
         String refused = PasswordRules.message(PasswordRules.unmet(properties.initialPassword(), properties.email()));
         if (refused != null) {
-            throw new IllegalStateException("ADMIN_INITIAL_PASSWORD does not meet the password rule: " + refused);
+            // Decision 154 (found 2026-11-17): this used to throw, which stopped the whole backend and so took the student site down for ten
+            // minutes over a setting only the administrator uses. It is logged at error level instead, and the backend starts without an
+            // administrator until a good password is set and the backend is recreated. The message names what is wrong, never the value.
+            log.error("No administrator account was created: ADMIN_INITIAL_PASSWORD does not meet the password rule: {} "
+                    + "Set a better one (see the runbook) and recreate the backend.", refused);
+            return;
         }
         users.save(User.newAdministrator(properties.email(), passwordEncoder.encode(properties.initialPassword())));
         log.info("Created the first administrator account from the environment.");
