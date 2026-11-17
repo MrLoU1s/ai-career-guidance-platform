@@ -87,25 +87,25 @@ describe('role routing (NFR-05, client half; the specification rule R5)', () => 
     expect(screen.queryByText(/Signed in as an administrator/)).not.toBeInTheDocument()
   })
 
-  it('links the administrator screens (Decisions 54, 55, 56, 154)', async () => {
+  it('draws the administrator shell: five areas in a named navigation and the overview, with no student navigation (Decisions 54, 55, 56, 154)', async () => {
     stubAdminHome()
     signedInAs('ADMINISTRATOR')
     renderAt('/admin')
-    const main = await screen.findByRole('main')
-    expect(within(main).getByText('Choose an administrator function.')).toBeInTheDocument()
-    expect(within(main).getByRole('link', { name: 'Accounts' })).toHaveAttribute('href', '/admin/accounts')
-    expect(within(main).getByRole('link', { name: 'Personal data' })).toHaveAttribute('href', '/admin/personal-data')
-    expect(within(main).getByRole('link', { name: 'Careers data and knowledge base' })).toHaveAttribute(
-      'href',
-      '/admin/careers',
-    )
-    for (const [name, href] of [['Usage', '/admin/usage'], ['What students need', '/admin/gaps'], ['Admin actions', '/admin/actions']]) {
-      expect(within(main).getByRole('link', { name })).toHaveAttribute('href', href)
+    const nav = await screen.findByRole('navigation', { name: 'Administrator' })
+    const areas = within(within(nav).getByRole('list'))
+    for (const [name, href] of [['Overview', '/admin'], ['Accounts', '/admin/accounts'], ['Usage', '/admin/usage'], ['Content', '/admin/gaps'], ['Activity', '/admin/actions']]) {
+      expect(areas.getByRole('link', { name })).toHaveAttribute('href', href)
     }
-    expect(within(main).getAllByRole('link')).toHaveLength(6)
-    expect(within(main).queryByText('Not available yet')).not.toBeInTheDocument()
-    expect(within(main).getAllByRole('button').map((button) => button.textContent)).toEqual(['Sign out'])
+    expect(areas.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
+    const main = screen.getByRole('main')
+    // the screen itself is fetched when first opened, so it arrives a moment after the shell
+    expect(await within(main).findByRole('heading', { name: 'Overview' })).toBeInTheDocument()
+    for (const [name, href] of [['Look up a person', '/admin/personal-data'], ['Re-import careers and knowledge base', '/admin/careers']]) {
+      expect(await within(main).findByRole('link', { name: new RegExp(name) })).toHaveAttribute('href', href)
+    }
     expect(await within(main).findByRole('switch', { name: /Anyone can create an account/ })).toBeInTheDocument()
+    expect(within(main).queryByText('Not available yet')).not.toBeInTheDocument()
   })
 
   it.each(['/admin/accounts', '/admin/personal-data', '/admin/careers'])('sends a signed-out visitor from %s to sign-in', (path) => {
@@ -133,7 +133,7 @@ describe('role routing (NFR-05, client half; the specification rule R5)', () => 
     stubAdminHome()
     signedInAs('ADMINISTRATOR')
     renderAt('/assistant')
-    expect(screen.getByRole('heading', { name: /Signed in as an administrator/ })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Administrator' })).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument()
   })
 
@@ -339,7 +339,8 @@ describe('sign-out and ended sessions (FR-01 rules 4, 5 and 8)', () => {
     stubAdminHome()
     signedInAs('ADMINISTRATOR')
     renderAt('/admin')
-    await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    // Sign out is in the bar on a phone and at the foot of the sidebar on a wide screen: both are in the page
+    await userEvent.click(screen.getAllByRole('button', { name: 'Sign out' })[0])
     expect(loadSession()).toBeNull()
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
   })

@@ -61,6 +61,8 @@ const TurnPreview = import.meta.env.DEV ? lazy(() => import('./preview/TurnPrevi
 const CompositesPreview = import.meta.env.DEV ? lazy(() => import('./preview/CompositesPreview.jsx')) : null
 // 8C.4's conversation layer, the same way (design-system.md §18).
 const ConversationPreview = import.meta.env.DEV ? lazy(() => import('./preview/ConversationPreview.jsx')) : null
+// the administrator's console, signed in and answered from sample data (development builds only; Decision 154's redesign)
+const AdminPreview = import.meta.env.DEV ? lazy(() => import('./preview/AdminPreview.jsx')) : null
 
 /**
  * A boundary around a whole page (T-26; design-system.md §20): the student's shell, the administrator's layout and the signed-out screens
@@ -141,18 +143,20 @@ export function App() {
                 }
               />
             )}
+            {AdminPreview !== null && (
+              <Route
+                path="/_preview/admin"
+                element={
+                  <Suspense fallback={null}>
+                    <AdminPreview />
+                  </Suspense>
+                }
+              />
+            )}
             {/* Open to anyone, signed in or not: the full consent statement, which Google's consent screen links to (Decision 140). */}
             <Route path="/consent" element={<Consent />} />
             {/* Open to anyone: the emailed link's token decides what happens (FR-11, FR-12). */}
             <Route path="/set-password" element={<SetPassword />} />
-            <Route
-              path="/admin"
-              element={
-                <RequireRole role="ADMINISTRATOR">
-                  <AdminHome />
-                </RequireRole>
-              }
-            />
             <Route
               element={
                 <RequireRole role="ADMINISTRATOR">
@@ -160,6 +164,7 @@ export function App() {
                 </RequireRole>
               }
             >
+              <Route path="/admin" element={<AdminHome />} />
               <Route path="/admin/accounts" element={<AdminAccounts />} />
               <Route path="/admin/usage" element={<AdminUsage />} />
               <Route path="/admin/gaps" element={<AdminGaps />} />

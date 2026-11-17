@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { CircleCheck, Clock, FileClock, ShieldCheck, Trash2, UserX } from 'lucide-react'
 
 import { deleteStudent, listAccounts, lookUpPerson, purgeStudents } from '../api.js'
 import {
@@ -8,38 +9,82 @@ import {
   deletedMany,
   deletedOne,
   formatDate,
-  roleLabel,
-  stateOf,
   studentAccounts,
 } from '../adminText.js'
-import { ErrorMessage, FieldError, cardClass, destructiveButtonClass, inputClass, noteClass, secondaryButtonClass } from '../components/ui.jsx'
+import { Initials, PageIntro, Panel, StatusChip } from '../components/AdminParts.jsx'
+import { Sheet, KEEP } from '../components/Sheet.jsx'
+import { Button, fieldClass } from '../components/controls.jsx'
+import { ErrorMessage, FieldError, PrimaryButton, noteClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 
-// FR-10 / UC-10, screen AS3 (Decision 55, Part 4). Deleting is permanent and is behind a typed confirmation: for
-// one person the address is typed again, for everyone a fixed phrase. A person is found by address (sent in the
-// request body, never a URL) and then named by id. The screen shows an account's address and state and nothing a
-// student wrote, and reports what happened without counting any of it (FR-10 "Not output").
+/** The sheet that asks before a person's data goes for good: it names what goes, and the address or phrase is typed again to confirm. */
+function ConfirmByTyping({ title, confirm, expected, label, onConfirm, onClose, children }) {
+  const [typed, setTyped] = useState('')
+  const [failure, setFailure] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  async function press() {
+    if (typed.trim() !== expected) {
+      setFailure(`Type ${expected === PURGE_PHRASE ? `"${PURGE_PHRASE}"` : 'the address'} exactly as shown, then press again.`)
+      return
+    }
+    setFailure(null)
+    setBusy(true)
+    try {
+      await onConfirm()
+    } catch (error) {
+      setFailure(describe(error))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet
+      title={title}
+      onClose={onClose}
+      footer={
+        <div className="grid grid-cols-2 gap-2">
+          <Button onClick={onClose}>{KEEP}</Button>
+          <Button kind="destructive-confirm" busy={busy} onClick={press}>
+            {confirm}
+          </Button>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {children}
+        <div className="flex flex-col gap-2">
+          <label htmlFor="confirm-typing" className="font-semibold">
+            {label}
+          </label>
+          <input id="confirm-typing" type="text" autoComplete="off" value={typed} onChange={(event) => setTyped(event.target.value)} className={fieldClass} />
+        </div>
+        <div aria-live="polite" className="empty:hidden">
+          <ErrorMessage>{failure}</ErrorMessage>
+        </div>
+      </div>
+    </Sheet>
+  )
+}
+
+// FR-10 / UC-10, screen AS3 (Decision 55, 154), redesigned: find a person by address and, if they are a student, delete their data. Deleting
+// is permanent and sits behind a sheet that asks for the address again. The screen shows an account's address and state and nothing a student
+// wrote, and reports what happened without counting any of it (FR-10 "Not output"). It is pushed from Accounts, so Back returns there.
 export function AdminPersonalData() {
-  // One person.
   const [address, setAddress] = useState('')
   const [looking, setLooking] = useState(false)
   const [found, setFound] = useState(null)
   const [lookupMessage, setLookupMessage] = useState(null)
   const [lookupFieldError, setLookupFieldError] = useState(null)
-  const [retyped, setRetyped] = useState('')
-  const [deleting, setDeleting] = useState(false)
-  const [deleteError, setDeleteError] = useState(null)
   const [deleted, setDeleted] = useState(null)
-
+  const [confirmOne, setConfirmOne] = useState(false)
   // Everyone.
   const [students, setStudents] = useState(null)
-  // Decision 153: the server says whether it allows deleting everyone at all; until it has said, the section is shown
-  const [purgeEnabled, setPurgeEnabled] = useState(true)
+  // Decision 153: the server says whether it allows deleting everyone at all; until it has said, the section is not drawn
+  const [purgeEnabled, setPurgeEnabled] = useState(false)
   const [countError, setCountError] = useState(null)
-  const [phrase, setPhrase] = useState('')
-  const [purging, setPurging] = useState(false)
-  const [purgeError, setPurgeError] = useState(null)
   const [purged, setPurged] = useState(null)
+  const [confirmAll, setConfirmAll] = useState(false)
 
   const loadCount = useCallback(async () => {
     setCountError(null)
@@ -52,7 +97,6 @@ export function AdminPersonalData() {
     }
   }, [])
 
-  // The number of student accounts is read on arrival, and again after anything that changes it.
   useEffect(() => {
     loadCount()
   }, [loadCount])
@@ -63,9 +107,7 @@ export function AdminPersonalData() {
     setFound(null)
     setLookupMessage(null)
     setLookupFieldError(null)
-    setDeleteError(null)
     setDeleted(null)
-    setRetyped('')
     try {
       setFound(await lookUpPerson(address))
     } catch (failure) {
@@ -82,69 +124,35 @@ export function AdminPersonalData() {
   }
 
   async function deleteOne() {
-    setDeleting(true)
-    setDeleteError(null)
-    try {
-      await deleteStudent(found.id)
-      setDeleted(deletedOne(found.email))
-      setFound(null)
-      setAddress('')
-      setRetyped('')
-      await loadCount()
-    } catch (failure) {
-      setDeleteError(describe(failure))
-    } finally {
-      setDeleting(false)
-    }
+    await deleteStudent(found.id)
+    setDeleted(deletedOne(found.email))
+    setFound(null)
+    setAddress('')
+    setConfirmOne(false)
+    await loadCount()
   }
 
   async function purge() {
-    setPurging(true)
-    setPurgeError(null)
-    setPurged(null)
     try {
       const result = await purgeStudents(students)
       setPurged(deletedMany(result.deleted))
-      setPhrase('')
-      await loadCount()
-    } catch (failure) {
-      setPurgeError(describe(failure))
-      setPhrase('')
-      await loadCount()
+      setConfirmAll(false)
     } finally {
-      setPurging(false)
+      await loadCount()
     }
   }
 
-  const canDeleteOne = found !== null && found.role === 'STUDENT' && retyped.trim() === found.email
-
   return (
     <>
-      <h1 className="text-title-1">Personal data</h1>
-      <p className="text-text-secondary">
-        Deleting is permanent. It removes the account and everything held for it, and does not touch the careers data
-        or the knowledge base.
-      </p>
+      <PageIntro
+        title="Look up a person"
+        lead="Find an account by its address. You can see where it stands and delete one student's data. You cannot see anything they wrote."
+      />
 
-      <section aria-labelledby="delete-one-title" className={cardClass}>
-        <h2 id="delete-one-title" className="text-title-2">
-          Delete one person&rsquo;s data
-        </h2>
-        <div aria-live="polite" className="flex flex-col gap-2">
-          {deleted && (
-            <p role="status" className={noteClass}>
-              {deleted}
-            </p>
-          )}
-          {lookupMessage && (
-            <p role="status" className={noteClass}>
-              {lookupMessage}
-            </p>
-          )}
-        </div>
+      <Panel title="Find a person">
         <form noValidate onSubmit={lookUp} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <label htmlFor="lookup-email" className="font-semibold">
+            <label htmlFor="lookup-email" className="text-subhead font-semibold">
               Email address
             </label>
             <input
@@ -156,117 +164,110 @@ export function AdminPersonalData() {
               onChange={(event) => setAddress(event.target.value)}
               aria-invalid={Boolean(lookupFieldError)}
               aria-describedby={lookupFieldError ? 'lookup-email-error' : undefined}
-              className={inputClass}
+              className={fieldClass}
             />
             <FieldError id="lookup-email-error">{lookupFieldError}</FieldError>
           </div>
-          <button type="submit" disabled={looking || address.trim() === ''} className={`${secondaryButtonClass} self-start`}>
+          <PrimaryButton type="submit" busy={looking} disabled={address.trim() === ''} className="self-start">
             {looking ? 'Looking…' : 'Look up'}
-          </button>
+          </PrimaryButton>
         </form>
+        <div aria-live="polite" className="flex flex-col gap-2 empty:hidden">
+          {deleted && (
+            <p role="status" className={noteClass}>
+              {deleted}
+            </p>
+          )}
+          {lookupMessage && (
+            <p role="status" className={noteClass}>
+              {lookupMessage}
+            </p>
+          )}
+        </div>
+      </Panel>
 
-        {found && found.role === 'ADMINISTRATOR' && (
-          <p role="status" className={noteClass}>
-            {ADMINISTRATOR_NOT_DELETABLE}
-          </p>
-        )}
-        {found && found.role === 'STUDENT' && (
-          <div className="flex flex-col gap-4 border-t border-separator pt-4">
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-              <dt className="font-semibold">Address</dt>
-              <dd className="break-all">{found.email}</dd>
-              <dt className="font-semibold">Role</dt>
-              <dd>{roleLabel(found.role)}</dd>
-              <dt className="font-semibold">State</dt>
-              <dd>{stateOf(found)}</dd>
-              <dt className="font-semibold">Consent</dt>
-              <dd>{found.consentCurrent ? 'Current' : 'Asked again at next sign-in'}</dd>
-              {found.deletionDueAt && (
-                <>
-                  <dt className="font-semibold">Their own deletion</dt>
-                  <dd>Due {formatDate(found.deletionDueAt)}</dd>
-                </>
-              )}
-            </dl>
-            <ErrorMessage>{deleteError}</ErrorMessage>
-            <div className="flex flex-col gap-2">
-              <label htmlFor="retype-email" className="font-semibold">
-                Type the address again to confirm
-              </label>
-              <input
-                id="retype-email"
-                type="text"
-                autoComplete="off"
-                value={retyped}
-                onChange={(event) => setRetyped(event.target.value)}
-                className={inputClass}
-              />
+      {found && (
+        <Panel title="This account">
+          <div className="flex items-center gap-3 rounded-card bg-page p-4">
+            <Initials address={found.email} />
+            <div className="flex min-w-0 flex-col gap-2">
+              <span className="font-semibold break-all">{found.email}</span>
+              <span className="flex flex-wrap gap-2">
+                {found.role === 'ADMINISTRATOR' ? (
+                  <StatusChip icon={ShieldCheck}>Administrator</StatusChip>
+                ) : (
+                  <>
+                    {!found.active && <StatusChip icon={UserX}>Deactivated</StatusChip>}
+                    {found.active && !found.passwordSet && <StatusChip icon={Clock}>Waiting for a password</StatusChip>}
+                    {found.active && found.passwordSet && <StatusChip icon={CircleCheck}>Active</StatusChip>}
+                    <StatusChip icon={FileClock}>{found.consentCurrent ? 'Consent is current' : 'Will be asked to agree again'}</StatusChip>
+                  </>
+                )}
+              </span>
             </div>
-            <button
-              type="button"
-              disabled={!canDeleteOne || deleting}
-              onClick={deleteOne}
-              className={`${destructiveButtonClass} self-start`}
-            >
-              {deleting ? 'Deleting…' : 'Delete account and data'}
-            </button>
           </div>
-        )}
-      </section>
+          {found.deletionDueAt && (
+            <p className="text-subhead text-text-secondary">They asked to delete their own account. It is deleted on {formatDate(found.deletionDueAt)}, unless they restore it.</p>
+          )}
+          {found.role === 'ADMINISTRATOR' && <p className={noteClass}>{ADMINISTRATOR_NOT_DELETABLE}</p>}
+          {found.role === 'STUDENT' && (
+            <Button kind="destructive" onClick={() => setConfirmOne(true)} className="self-start">
+              <Trash2 aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
+              Delete account and data
+            </Button>
+          )}
+        </Panel>
+      )}
 
       {purgeEnabled && (
-      <section aria-labelledby="delete-all-title" className={cardClass}>
-        <h2 id="delete-all-title" className="text-title-2">
-          Delete all students&rsquo; data
-        </h2>
-        <div aria-live="polite" className="flex flex-col gap-2">
-          <ErrorMessage>{purgeError}</ErrorMessage>
+        <Panel
+          title="Delete all students' data"
+          lead="Switched on at the server. Deleting is permanent, and administrator accounts are not touched."
+        >
+          {countError && <ErrorMessage>{countError}</ErrorMessage>}
           {purged && (
             <p role="status" className={noteClass}>
               {purged}
             </p>
           )}
-        </div>
-        {countError && (
-          <div className="flex flex-col items-start gap-4">
-            <ErrorMessage>{countError}</ErrorMessage>
-            <button type="button" onClick={loadCount} className={secondaryButtonClass}>
-              Try again
-            </button>
-          </div>
-        )}
-        {!countError && students === null && <p className="text-text-secondary">Counting student accounts…</p>}
-        {students === 0 && <p className="text-text-secondary">There are no student accounts to delete.</p>}
-        {students > 0 && (
-          <>
-            <p>{studentAccounts(students)} will be deleted.</p>
-            <p className="text-text-secondary">
-              Everything held for {students === 1 ? 'it' : 'them'} goes too. Administrator accounts are not touched.
-            </p>
-            <div className="flex flex-col gap-2">
-              <label htmlFor="purge-phrase" className="font-semibold">
-                Type &ldquo;{PURGE_PHRASE}&rdquo; to confirm
-              </label>
-              <input
-                id="purge-phrase"
-                type="text"
-                autoComplete="off"
-                value={phrase}
-                onChange={(event) => setPhrase(event.target.value)}
-                className={inputClass}
-              />
-            </div>
-            <button
-              type="button"
-              disabled={phrase !== PURGE_PHRASE || purging}
-              onClick={purge}
-              className={`${destructiveButtonClass} self-start`}
-            >
-              {purging ? 'Deleting…' : 'Delete all students'}
-            </button>
-          </>
-        )}
-      </section>
+          {students === null && !countError && <p className="text-text-secondary">Counting student accounts…</p>}
+          {students === 0 && <p className="text-text-secondary">There are no student accounts to delete.</p>}
+          {students > 0 && (
+            <>
+              <p>{studentAccounts(students)} will be deleted, with everything held for {students === 1 ? 'it' : 'them'}.</p>
+              <Button kind="destructive" onClick={() => setConfirmAll(true)} className="self-start">
+                Delete all students
+              </Button>
+            </>
+          )}
+        </Panel>
+      )}
+
+      {confirmOne && found && (
+        <ConfirmByTyping
+          title="Delete this person's data?"
+          confirm="Delete account and data"
+          expected={found.email}
+          label="Type the address again to confirm"
+          onConfirm={deleteOne}
+          onClose={() => setConfirmOne(false)}
+        >
+          <p>
+            <span className="font-semibold break-all">{found.email}</span> and everything held for it goes for good. It cannot be undone. The knowledge base and the careers data are not touched.
+          </p>
+        </ConfirmByTyping>
+      )}
+      {confirmAll && (
+        <ConfirmByTyping
+          title="Delete all students' data?"
+          confirm="Delete all students"
+          expected={PURGE_PHRASE}
+          label={`Type "${PURGE_PHRASE}" to confirm`}
+          onConfirm={purge}
+          onClose={() => setConfirmAll(false)}
+        >
+          <p>{studentAccounts(students ?? 0)} and all personal data held for {students === 1 ? 'it' : 'them'} will be deleted. It cannot be undone.</p>
+        </ConfirmByTyping>
       )}
     </>
   )

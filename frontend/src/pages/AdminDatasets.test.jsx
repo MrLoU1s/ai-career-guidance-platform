@@ -73,7 +73,7 @@ afterEach(() => {
 })
 
 async function ready() {
-  await screen.findByRole('heading', { level: 1, name: 'Careers data and knowledge base' })
+  await screen.findByRole('heading', { level: 1, name: 'Careers and knowledge base' })
   await screen.findByRole('region', { name: 'Careers dataset' })
 }
 
@@ -125,7 +125,8 @@ describe('the careers data and knowledge base screen: nothing to edit (Decision 
     const main = screen.getByRole('main')
     expect(within(main).getAllByRole('button').map((button) => button.textContent)).toEqual([IMPORT_BUTTON])
     expect(main.querySelectorAll('input, textarea, select, [contenteditable], [type="file"]')).toHaveLength(0)
-    expect(within(main).queryAllByRole('link')).toHaveLength(0)
+    // the only links are the two halves of Content (the switch at the top), never a way to change a record
+    expect(within(main).getAllByRole('link').map((link) => link.textContent)).toEqual(['What students need', 'Careers and knowledge base'])
     expect(main.textContent).not.toMatch(/upload|\bedit\b|delete|\bsave\b|rename|choose a version|download|schedule/i)
   })
 

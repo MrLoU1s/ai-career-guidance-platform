@@ -68,6 +68,10 @@ class AdminConsoleIntegrationTest {
     @Autowired
     private Mailpit mailpit;
 
+    /** The app's own clock: the day it counts tokens and accounts by is the day in its zone, not the test JVM's. */
+    @Autowired
+    private java.time.Clock clock;
+
     @BeforeEach
     void freshState() throws Exception {
         jdbc.execute("TRUNCATE users RESTART IDENTITY CASCADE");
@@ -112,7 +116,7 @@ class AdminConsoleIntegrationTest {
         User waiting = users.save(User.newStudent("waiting@strathmore.edu", Instant.now()));
         User leaving = existingStudent("leaving@strathmore.edu");
         jdbc.update("UPDATE users SET deletion_due_at = now() + interval '3 days' WHERE user_id = ?", leaving.getId());
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         usage(today, one.getId(), "chat", 100, 50);
         usage(today, two.getId(), "coaching", 1000, 500);
         usage(today.minusDays(1), two.getId(), "chat", 7000, 7000);
@@ -135,7 +139,13 @@ class AdminConsoleIntegrationTest {
                 .andExpect(jsonPath("$.emails.limit").isNumber())
                 .andExpect(jsonPath("$.signUp.open").value(true))
                 .andExpect(jsonPath("$.signUp.setHere").value(false))
-                .andExpect(jsonPath("$.versions.consent").value(User.CONSENT_VERSION));
+                .andExpect(jsonPath("$.versions.consent").value(User.CONSENT_VERSION))
+                // the trend: seven days, today last, with the tokens of that day and the students made on it
+                .andExpect(jsonPath("$.trend.length()").value(7))
+                .andExpect(jsonPath("$.trend[6].tokens").value(1650))
+                .andExpect(jsonPath("$.trend[5].tokens").value(14000))
+                .andExpect(jsonPath("$.trend[6].newAccounts").value(5))
+                .andExpect(jsonPath("$.trend[0].tokens").value(0));
         assertThat(waiting.getId()).isNotNull();
     }
 
@@ -203,7 +213,7 @@ class AdminConsoleIntegrationTest {
 
     @Test
     void theGapLogIsSummedByKindAndTopicOverTheDaysAsked() throws Exception {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         jdbc.update("INSERT INTO gap_log (day, kind, topic, kb_version, count) VALUES (?, 'NOT_COVERED', 'fees', '0.48.0', 4)", today);
         jdbc.update("INSERT INTO gap_log (day, kind, topic, kb_version, count) VALUES (?, 'NOT_COVERED', 'fees', '0.48.0', 3)",
                 today.minusDays(2));
@@ -232,7 +242,7 @@ class AdminConsoleIntegrationTest {
         User light = existingStudent("light@strathmore.edu");
         User quiet = existingStudent("quiet@strathmore.edu");
         User leaver = existingStudent("leaver@strathmore.edu");
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         usage(today, heavy.getId(), "chat", (int) (perStudent / 2), 10);
         usage(today, light.getId(), "coaching", 1000, 500);
         usage(today, light.getId(), "chat", 100, 50);

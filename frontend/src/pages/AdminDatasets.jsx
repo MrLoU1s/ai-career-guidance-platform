@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { CircleAlert, CircleCheck, Database, RefreshCw } from 'lucide-react'
 
 import { getDatasets, importDatasets } from '../api.js'
 import {
@@ -15,15 +16,20 @@ import {
   updatedLine,
   versionChange,
 } from '../adminText.js'
-import { ErrorMessage, PrimaryButton, cardClass, secondaryButtonClass } from '../components/ui.jsx'
+import { ADMIN_CAREERS, CONTENT_SECTIONS } from '../adminRoutes.js'
+import { PageIntro, Panel, StatusChip } from '../components/AdminParts.jsx'
+import { SectionSwitch } from '../components/SectionSwitch.jsx'
+import { Spinner } from '../components/controls.jsx'
+import { Loading, LoadFailed, SkeletonCard } from '../components/states.jsx'
+import { ErrorMessage, PrimaryButton } from '../components/ui.jsx'
 import { describe } from '../errors.js'
 
-// FR-07 and FR-08 / UC-07 and UC-08, screen AS4 (Decision 54; specification Part 5): what is loaded, what the
-// repository copy holds, and one button that loads the copy. The careers and the knowledge base are imported as one
-// unit, validated in full and applied completely or not at all; the report that comes back is shown once.
+// FR-07 and FR-08 / UC-07 and UC-08, screen AS4 (Decision 54; specification Part 5), redesigned as the second half of Content: what is loaded,
+// what the repository copy holds, and one button that loads the copy. The careers and the knowledge base are imported as one unit,
+// validated in full and applied completely or not at all; the report that comes back is shown once.
 //
-// There is deliberately nothing here to edit a career or a document, to upload a file, to choose a version, or to
-// read an earlier import: data changes only in the repository, with its provenance (Decision 54(b); DR-05, DR-07).
+// There is deliberately nothing here to edit a career or a document, to upload a file, to choose a version, or to read an earlier import:
+// data changes only in the repository, with its provenance (Decision 54(b); DR-05, DR-07).
 export function AdminDatasets() {
   const [status, setStatus] = useState(null)
   const [loadError, setLoadError] = useState(null)
@@ -62,74 +68,84 @@ export function AdminDatasets() {
 
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <h1 className="text-title-1">Careers data and knowledge base</h1>
-        <p className="max-w-reading text-text-secondary">{DATASETS_INTRO}</p>
-      </div>
+      <PageIntro title="Careers and knowledge base" lead={DATASETS_INTRO} />
+      <SectionSwitch label="Content" items={CONTENT_SECTIONS} current={ADMIN_CAREERS} />
 
-      {loadError && (
-        <div className="flex flex-col items-start gap-4">
-          <ErrorMessage>{loadError}</ErrorMessage>
-          <button type="button" onClick={load} className={secondaryButtonClass}>
-            Try again
-          </button>
-        </div>
+      {loadError && <LoadFailed onRetry={load} what="The versions">{loadError}</LoadFailed>}
+      {!loadError && status === null && (
+        <Loading what="Loading the versions…">
+          <SkeletonCard lines={3} />
+        </Loading>
       )}
-      {!loadError && status === null && <p className="text-text-secondary">Loading the versions…</p>}
       {status && (
         <div className="grid gap-6 lg:grid-cols-2">
           <Block
             title="Careers dataset"
+            loaded={status.careers.loadedVersion}
+            repository={status.careers.repositoryVersion}
             rows={[
-              ['Loaded version', status.careers.loadedVersion ?? NOTHING_LOADED],
               ['Active careers', status.careers.active],
               ['Retired careers', status.careers.retired],
-              ['Repository copy version', status.careers.repositoryVersion],
             ]}
           />
           <Block
             title="Knowledge base"
+            loaded={status.knowledgeBase.loadedVersion}
+            repository={status.knowledgeBase.repositoryVersion}
             rows={[
-              ['Loaded version', status.knowledgeBase.loadedVersion ?? NOTHING_LOADED],
               ['Documents', status.knowledgeBase.documents],
               ['Passages', status.knowledgeBase.passages],
-              ['Repository copy version', status.knowledgeBase.repositoryVersion],
             ]}
           />
         </div>
       )}
 
-      <section aria-labelledby="import-title" className={cardClass}>
-        <h2 id="import-title" className="text-title-2">
-          Re-import
-        </h2>
+      <Panel title="Re-import" lead="Loads the repository copy into the platform now, without a restart. Use it after you change a career or a document and pull the change on the server.">
         <PrimaryButton type="button" onClick={reImport} disabled={running} className="self-start">
+          <RefreshCw aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
           {IMPORT_BUTTON}
         </PrimaryButton>
-        <div aria-live="polite" className="flex flex-col gap-4">
+        <div aria-live="polite" className="flex flex-col gap-4 empty:hidden">
           {running && (
-            <p role="status" className="text-text-secondary">
+            <p role="status" className="flex items-center gap-3 text-text-secondary">
+              <Spinner />
               {IMPORTING}
             </p>
           )}
           <ErrorMessage>{importError}</ErrorMessage>
           {report && <Report report={report} />}
         </div>
-      </section>
+      </Panel>
     </>
   )
 }
 
-/** A block of figures: plain terms and values, nothing to click. */
-function Block({ title, rows }) {
+/** A block of figures: the loaded version large, whether the repository copy matches it, then the counts. Nothing to click. */
+function Block({ title, loaded, repository, rows }) {
+  const upToDate = loaded !== null && loaded === repository
   return (
-    <section aria-label={title} className={cardClass}>
-      <h2 className="text-title-2">{title}</h2>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+    <section aria-label={title} className="flex flex-col gap-4 rounded-card bg-grouped p-4 md:p-6">
+      <div className="flex flex-col items-start gap-2">
+        <h2 className="flex items-center gap-2 text-title-3">
+          <Database aria-hidden="true" strokeWidth={1.75} className="size-5 text-text-secondary" />
+          {title}
+        </h2>
+        {loaded !== null &&
+          (upToDate ? <StatusChip icon={CircleCheck}>Up to date</StatusChip> : <StatusChip icon={CircleAlert}>The repository copy differs</StatusChip>)}
+      </div>
+      <dl className="flex flex-col rounded-card bg-page [&>div+div]:border-t [&>div+div]:border-separator">
+        <div className="flex items-baseline justify-between gap-4 px-4 py-3">
+          <dt className="text-text-secondary">Loaded version</dt>
+          <dd className="text-title-3 tabular-nums">{loaded ?? NOTHING_LOADED}</dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-4 px-4 py-3">
+          <dt className="text-text-secondary">Repository copy version</dt>
+          <dd className="font-semibold tabular-nums">{repository}</dd>
+        </div>
         {rows.map(([term, value]) => (
-          <div key={term} className="contents">
+          <div key={term} className="flex items-baseline justify-between gap-4 px-4 py-3">
             <dt className="text-text-secondary">{term}</dt>
-            <dd className="font-semibold">{value}</dd>
+            <dd className="font-semibold tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>
@@ -137,16 +153,20 @@ function Block({ title, rows }) {
   )
 }
 
-/** The import's report, as plain lists: records and field names only, never a value. */
+/** The import's report: the outcome in a sentence with an icon, then plain lists of records and field names, never a value. */
 function Report({ report }) {
   const { careers, knowledgeBase: knowledge } = report
+  const outcome =
+    report.outcome === 'REFUSED' ? { icon: CircleAlert, text: REFUSED_TEXT } : report.outcome === 'NO_CHANGE' ? { icon: CircleCheck, text: NO_CHANGE_TEXT } : { icon: CircleCheck, text: APPLIED_TEXT }
+  const Icon = outcome.icon
   return (
-    <div className="flex flex-col gap-4">
-      {report.outcome === 'REFUSED' && <p className="font-semibold">{REFUSED_TEXT}</p>}
-      {report.outcome === 'NO_CHANGE' && <p className="font-semibold">{NO_CHANGE_TEXT}</p>}
+    <div className="flex flex-col gap-4 rounded-card bg-page p-4">
+      <p className="flex items-center gap-3 font-semibold">
+        <Icon aria-hidden="true" strokeWidth={1.75} className="size-5 shrink-0" />
+        {outcome.text}
+      </p>
       {report.outcome === 'APPLIED' && (
         <>
-          <p className="font-semibold">{APPLIED_TEXT}</p>
           <ReportList
             title="Careers dataset changes"
             lines={[

@@ -266,7 +266,7 @@ When something is wrong, in this order (the first two are in Cloudflare's dashbo
 
 What the administrator sees and does, all behind the administrator role, and none of it showing anything a student wrote:
 
-- **Home, "Today".** Tokens used today against the platform's daily budget, account emails in the last 24 hours against the daily limit (80),
+- **Overview, "Today"** (the first screen; the administrator's shell has five areas: Overview, Accounts, Usage, Content and Activity). Tokens used today against the platform's daily budget, account emails in the last 24 hours against the daily limit (80),
   new accounts today, student accounts, deletions waiting (students who asked to delete themselves; they are counted, not listed), deactivated
   accounts, the knowledge-base, careers and consent versions, and the **sign-up switch** (see "If the site is attacked").
 - **Accounts.** Search by part of an address, narrow by state (active, waiting for password, deactivated), 50 to a page. Each account shows its
@@ -277,8 +277,8 @@ What the administrator sees and does, all behind the administrator role, and non
   very next request. Reactivating needs none.
 - **Usage.** Every student account with its tokens today, over the period and by kind of work, sortable and filterable; calls with no account
   (deleted accounts and background work) are one line. Counts only.
-- **What students need** (the gap log, see its section below): counts by kind and topic for 7, 30 or 90 days.
-- **Admin actions.** The record: the administrator's account number, the action, the account concerned as a number, a count, a reason or an
+- **Content, What students need** (the gap log, see its section below; the other half of Content is the careers and knowledge-base import): counts by kind and topic for 7, 30 or 90 days.
+- **Activity** (the record of what administrators did): the administrator's account number, the action, the account concerned as a number, a count, a reason or an
   outcome, and the time, never an address. A row stays after the student it names is deleted. It records creating nothing any more, but
   deactivating (with its reason), reactivating, looking a person up, deleting one student or all, importing the datasets (and whether it was
   applied, changed nothing or was refused), opening or pausing sign-up, and every sign-in and every **failed sign-in to an administrator's

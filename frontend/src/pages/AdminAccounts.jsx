@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
+import { CircleCheck, Clock, FileClock, ShieldCheck, UserX, UserSearch } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router'
 
 import { deactivateAccount, listAccounts, reactivateAccount } from '../api.js'
-import { DEACTIVATION_REASONS, consentLabel, formatDate, roleLabel, stateOf } from '../adminText.js'
-import { ErrorMessage, cardClass, inputClass, secondaryButtonClass } from '../components/ui.jsx'
-import { Select } from '../components/controls.jsx'
+import { ADMIN_PERSON } from '../adminRoutes.js'
+import { DEACTIVATION_REASONS, formatDate } from '../adminText.js'
+import { DataList, Initials, PageIntro, Pager, Panel, SearchField, StatusChip } from '../components/AdminParts.jsx'
+import { SegmentedControl } from '../components/SegmentedControl.jsx'
+import { Sheet, KEEP } from '../components/Sheet.jsx'
+import { Button, Radio, choiceRowClass } from '../components/controls.jsx'
+import { EmptyState, Loading, LoadFailed, SkeletonRows } from '../components/states.jsx'
+import { ErrorMessage, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
-
-/** A cell that, below the `md` breakpoint, becomes a "label ... value" line; its label is its `data-label`. */
-const STACKED_CELL =
-  'max-md:flex max-md:justify-between max-md:gap-4 max-md:py-1 max-md:before:content-[attr(data-label)] max-md:before:text-text-secondary'
 
 const STATES = [
   { value: 'all', label: 'Everyone' },
@@ -16,22 +19,93 @@ const STATES = [
   { value: 'waiting', label: 'Waiting for password' },
   { value: 'deactivated', label: 'Deactivated' },
 ]
+const KNOWN = new Set(STATES.map((state) => state.value))
 
-// FR-09 / UC-09, screen AS2 (Decision 55, Part 4, as Decision 154 changed it): who can sign in, found by address or by state, a page at a
-// time, with what the administrator needs to answer a student ("it will not let me in"): the state, whether the consent is current, and
-// when the account was made. One button per student to deactivate, with a reason, or reactivate. There is no form to create an account
-// for someone: a student makes their own and agrees to the consent statement themselves. Nothing here shows what a student has done.
+/** The words that say where an account stands, as chips: a state said in words with an icon, never in a colour alone. */
+function Standing({ account }) {
+  if (account.role === 'ADMINISTRATOR') {
+    return <StatusChip icon={ShieldCheck}>Administrator</StatusChip>
+  }
+  return (
+    <>
+      {!account.active && <StatusChip icon={UserX}>Deactivated</StatusChip>}
+      {account.active && !account.passwordSet && <StatusChip icon={Clock}>Waiting for a password</StatusChip>}
+      {account.active && account.passwordSet && <StatusChip icon={CircleCheck}>Active</StatusChip>}
+      {!account.consentCurrent && (
+        <StatusChip icon={FileClock}>Will be asked to agree again (version {account.consentVersion})</StatusChip>
+      )}
+    </>
+  )
+}
+
+/** The sheet that asks why before an account is deactivated: a fixed list, one reason kept in the administrator's record. */
+function DeactivateSheet({ account, onClose, onDone }) {
+  const [reason, setReason] = useState('')
+  const [failure, setFailure] = useState(null)
+
+  async function press() {
+    if (reason === '') {
+      setFailure('Choose a reason first. It is kept in the record of what administrators did.')
+      return
+    }
+    setFailure(null)
+    try {
+      await onDone(reason)
+    } catch (error) {
+      setFailure(describe(error))
+    }
+  }
+
+  return (
+    <Sheet
+      title={`Deactivate ${account.email}?`}
+      onClose={onClose}
+      footer={
+        <div className="grid grid-cols-2 gap-2">
+          <Button onClick={onClose}>{KEEP}</Button>
+          <Button kind="destructive-confirm" onClick={press} aria-label={`Confirm deactivating ${account.email}`}>
+            Deactivate
+          </Button>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <p className="text-text-secondary">
+          They are signed out at once and cannot sign in. Nothing they saved is deleted, and you can reactivate the account whenever you like.
+        </p>
+        <fieldset className="flex flex-col">
+          <legend className="pb-2 font-semibold">Reason for deactivating {account.email}</legend>
+          {DEACTIVATION_REASONS.map((choice) => (
+            <label key={choice.value} className={choiceRowClass}>
+              <Radio name="reason" value={choice.value} checked={reason === choice.value} onChange={() => setReason(choice.value)} />
+              {choice.label}
+            </label>
+          ))}
+        </fieldset>
+        <div aria-live="polite" className="empty:hidden">
+          <ErrorMessage>{failure}</ErrorMessage>
+        </div>
+      </div>
+    </Sheet>
+  )
+}
+
+// FR-09 / UC-09, screen AS2 (Decision 55, 154), redesigned: who can sign in. Search as you type, narrowed by state; each person is a row with
+// their state said in words, whether their consent is current and when they joined. The administrator can deactivate a student (with a
+// reason, in a sheet) or reactivate one. There is no form to create an account for someone: a student makes their own and agrees to the
+// consent statement themselves. Nothing here shows what a student has done or wrote.
 export function AdminAccounts() {
+  const [params] = useSearchParams()
+  const asked = params.get('show')
+  const [text, setText] = useState('')
+  const [state, setState] = useState(KNOWN.has(asked) ? asked : 'all')
+  const [applied, setApplied] = useState({ q: '', state: KNOWN.has(asked) ? asked : 'all', page: 0 })
   const [data, setData] = useState(null)
   const [loadError, setLoadError] = useState(null)
   const [actionError, setActionError] = useState(null)
+  const [done, setDone] = useState('')
+  const [deactivating, setDeactivating] = useState(null)
   const [busyId, setBusyId] = useState(null)
-
-  const [search, setSearch] = useState('')
-  const [state, setState] = useState('all')
-  const [applied, setApplied] = useState({ q: '', state: 'all', page: 0 })
-  const [choosing, setChoosing] = useState(null)
-  const [reason, setReason] = useState('')
 
   const load = useCallback(async () => {
     setLoadError(null)
@@ -46,22 +120,31 @@ export function AdminAccounts() {
     load()
   }, [load])
 
-  function submit(event) {
-    event.preventDefault()
-    setApplied({ q: search.trim(), state, page: 0 })
+  // Search as the administrator types (search-fields.md: "start search immediately when a person types"), a moment after the last key
+  useEffect(() => {
+    const typed = text.trim()
+    if (typed === applied.q) {
+      return undefined
+    }
+    const wait = setTimeout(() => setApplied((current) => ({ ...current, q: typed, page: 0 })), 300)
+    return () => clearTimeout(wait)
+  }, [text, applied.q])
+
+  function show(next) {
+    setState(next)
+    setApplied((current) => ({ ...current, state: next, page: 0 }))
   }
 
-  async function change(account, action) {
+  function replace(updated) {
+    setData((current) => ({ ...current, accounts: current.accounts.map((row) => (row.id === updated.id ? updated : row)) }))
+  }
+
+  async function reactivate(account) {
     setBusyId(account.id)
     setActionError(null)
     try {
-      const updated = await action()
-      setChoosing(null)
-      setReason('')
-      setData((current) => ({
-        ...current,
-        accounts: current.accounts.map((row) => (row.id === updated.id ? updated : row)),
-      }))
+      replace(await reactivateAccount(account.id))
+      setDone(`${account.email} was reactivated.`)
     } catch (failure) {
       setActionError(describe(failure))
     } finally {
@@ -69,186 +152,98 @@ export function AdminAccounts() {
     }
   }
 
-  const from = data && data.matching > 0 ? data.page * data.pageSize + 1 : 0
-  const to = data ? data.page * data.pageSize + data.shown : 0
+  async function deactivate(reason) {
+    const account = deactivating
+    replace(await deactivateAccount(account.id, reason))
+    setDone(`${account.email} was deactivated.`)
+    setDeactivating(null)
+  }
+
+  const filtered = applied.q !== '' || applied.state !== 'all'
 
   return (
     <>
-      <h1 className="text-title-1">Accounts</h1>
+      <PageIntro title="Accounts" lead="Everyone who can sign in. Search by address, and see who needs help signing in.">
+        <Link to={ADMIN_PERSON} className={secondaryButtonClass}>
+          <UserSearch aria-hidden="true" strokeWidth={1.75} className="size-[1.25em]" />
+          Look up a person
+        </Link>
+      </PageIntro>
 
-      <form noValidate onSubmit={submit} role="search" className={cardClass}>
-        <h2 className="text-title-2">Find an account</h2>
-        <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <Panel title="Find an account">
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] md:items-start">
+          <SearchField label="Search by address" placeholder="Part of an email address" value={text} onChange={setText} />
           <div className="flex flex-col gap-2">
-            <label htmlFor="account-search" className="font-semibold">
-              Part of an address
-            </label>
-            <input
-              id="account-search"
-              type="search"
-              autoComplete="off"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className={inputClass}
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <label htmlFor="account-state" className="font-semibold">
+            <span id="accounts-show-label" className="text-subhead font-semibold">
               Show
-            </label>
-            <Select id="account-state" value={state} onChange={(event) => setState(event.target.value)}>
-              {STATES.map((choice) => (
-                <option key={choice.value} value={choice.value}>
-                  {choice.label}
-                </option>
-              ))}
-            </Select>
+            </span>
+            <SegmentedControl label="Show" options={STATES} value={state} onChange={show} />
           </div>
         </div>
-        <button type="submit" className={`${secondaryButtonClass} self-start`}>
-          Search
-        </button>
-      </form>
+      </Panel>
 
-      <section aria-labelledby="accounts-list-title" className={cardClass}>
-        <h2 id="accounts-list-title" className="text-title-2">
-          Everyone who can sign in
-        </h2>
-        <div aria-live="polite">
-          <ErrorMessage>{actionError}</ErrorMessage>
-        </div>
-        {loadError && (
-          <div className="flex flex-col items-start gap-4">
-            <ErrorMessage>{loadError}</ErrorMessage>
-            <button type="button" onClick={load} className={secondaryButtonClass}>
-              Try again
-            </button>
+      <div aria-live="polite" className="empty:hidden">
+        {done && <p role="status" className="px-1 text-subhead text-text-secondary">{done}</p>}
+        <ErrorMessage>{actionError}</ErrorMessage>
+      </div>
+
+      {loadError && <LoadFailed onRetry={load} what="The accounts">{loadError}</LoadFailed>}
+      {!loadError && data === null && (
+        <Loading what="Loading accounts…">
+          <div className="rounded-card bg-grouped px-4">
+            <SkeletonRows rows={5} />
           </div>
-        )}
-        {!loadError && data === null && <p className="text-text-secondary">Loading accounts…</p>}
-        {data && data.accounts.length === 0 && (
-          <p className="text-text-secondary">{applied.q || applied.state !== 'all' ? 'No account matches.' : 'There are no accounts yet.'}</p>
-        )}
-        {data && data.accounts.length > 0 && (
-          // From the `md` breakpoint up this is a table. Below it each row stacks as a labelled block, so a phone reads every column without
-          // scrolling sideways. The headings stay for screen readers, and the roles are explicit because some browsers drop table semantics
-          // once a table is displayed as blocks.
-          <div className="relative overflow-x-auto">
-            <table role="table" className="w-full border-collapse text-left md:min-w-reading max-md:block">
-              <caption className="pb-3 text-left text-text-secondary max-md:block">
-                Showing {from} to {to} of {data.matching} {data.matching === 1 ? 'account' : 'accounts'}. {data.total} in all
-                {data.pendingDeletion > 0 ? `, and ${data.pendingDeletion} waiting to be deleted, which are not listed` : ''}.
-              </caption>
-              <thead role="rowgroup" className="max-md:sr-only">
-                <tr role="row" className="border-b border-separator">
-                  {['Email', 'State', 'Consent', 'Created'].map((heading) => (
-                    <th key={heading} role="columnheader" scope="col" className="py-2 pr-4 font-semibold">
-                      {heading}
-                    </th>
-                  ))}
-                  <th role="columnheader" scope="col" className="py-2 font-semibold">
-                    <span className="sr-only">Action</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody role="rowgroup" className="max-md:block">
-                {data.accounts.map((account) => (
-                  <tr key={account.id} role="row" className="border-b border-separator max-md:block max-md:py-3">
-                    <td role="cell" className="py-3 pr-4 break-all max-md:block max-md:py-1 max-md:font-semibold">
-                      {account.email}
-                      {account.role === 'ADMINISTRATOR' && <span className="text-text-secondary"> · {roleLabel(account.role)}</span>}
-                    </td>
-                    <td role="cell" data-label="State" className={`py-3 pr-4 ${STACKED_CELL}`}>
-                      {stateOf(account)}
-                    </td>
-                    <td role="cell" data-label="Consent" className={`py-3 pr-4 ${STACKED_CELL}`}>
-                      {consentLabel(account)}
-                    </td>
-                    <td role="cell" data-label="Created" className={`py-3 pr-4 ${STACKED_CELL}`}>
-                      {formatDate(account.createdAt)}
-                    </td>
-                    <td role="cell" className="py-3 max-md:block max-md:pt-2 max-md:pb-0">
-                      {account.role === 'STUDENT' && !account.active && (
-                        <button
-                          type="button"
-                          disabled={busyId === account.id}
-                          onClick={() => change(account, () => reactivateAccount(account.id))}
-                          aria-label={`Reactivate ${account.email}`}
-                          className={secondaryButtonClass}
-                        >
-                          Reactivate
-                        </button>
-                      )}
-                      {account.role === 'STUDENT' && account.active && choosing !== account.id && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setChoosing(account.id)
-                            setReason('')
-                          }}
-                          aria-label={`Deactivate ${account.email}`}
-                          className={secondaryButtonClass}
-                        >
-                          Deactivate
-                        </button>
-                      )}
-                      {account.role === 'STUDENT' && account.active && choosing === account.id && (
-                        <div className="flex flex-col gap-2">
-                          <label htmlFor={`reason-${account.id}`} className="text-subhead font-semibold">
-                            Reason for deactivating {account.email}
-                          </label>
-                          <Select id={`reason-${account.id}`} value={reason} onChange={(event) => setReason(event.target.value)}>
-                            <option value="">Choose a reason</option>
-                            {DEACTIVATION_REASONS.map((choice) => (
-                              <option key={choice.value} value={choice.value}>
-                                {choice.label}
-                              </option>
-                            ))}
-                          </Select>
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              disabled={reason === '' || busyId === account.id}
-                              onClick={() => change(account, () => deactivateAccount(account.id, reason))}
-                              aria-label={`Confirm deactivating ${account.email}`}
-                              className={secondaryButtonClass}
-                            >
-                              Confirm
-                            </button>
-                            <button type="button" onClick={() => setChoosing(null)} className={secondaryButtonClass}>
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {data && data.matching > data.pageSize && (
-          <nav aria-label="Pages of accounts" className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              disabled={data.page === 0}
-              onClick={() => setApplied((current) => ({ ...current, page: current.page - 1 }))}
-              className={secondaryButtonClass}
-            >
-              Previous page
-            </button>
-            <button
-              type="button"
-              disabled={to >= data.matching}
-              onClick={() => setApplied((current) => ({ ...current, page: current.page + 1 }))}
-              className={secondaryButtonClass}
-            >
-              Next page
-            </button>
-          </nav>
-        )}
-      </section>
+        </Loading>
+      )}
+      {data && data.accounts.length === 0 && (
+        <EmptyState>{filtered ? 'No account matches. Try fewer letters, or choose Everyone.' : 'There are no accounts yet.'}</EmptyState>
+      )}
+      {data && data.accounts.length > 0 && (
+        <section aria-label="Accounts" className="flex flex-col gap-3">
+          <p className="px-1 text-subhead text-text-secondary">
+            {data.total} {data.total === 1 ? 'account' : 'accounts'} in all
+            {data.pendingDeletion > 0 ? `. ${data.pendingDeletion} waiting to be deleted, which ${data.pendingDeletion === 1 ? 'is' : 'are'} not listed` : ''}.
+          </p>
+          <DataList label="Accounts">
+            {data.accounts.map((account) => (
+              <li key={account.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 md:flex-nowrap">
+                <Initials address={account.email} />
+                <div className="flex min-w-0 grow basis-48 flex-col gap-2">
+                  <span className="font-semibold break-all">{account.email}</span>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <Standing account={account} />
+                    <span className="text-footnote text-text-secondary">Joined {formatDate(account.createdAt)}</span>
+                  </span>
+                </div>
+                {account.role === 'STUDENT' && !account.active && (
+                  <Button disabled={busyId === account.id} onClick={() => reactivate(account)} aria-label={`Reactivate ${account.email}`}>
+                    Reactivate
+                  </Button>
+                )}
+                {account.role === 'STUDENT' && account.active && (
+                  <Button
+                    onClick={() => setDeactivating(account)}
+                    aria-label={`Deactivate ${account.email}`}
+                  >
+                    Deactivate
+                  </Button>
+                )}
+              </li>
+            ))}
+          </DataList>
+          <Pager
+            page={data.page}
+            pageSize={data.pageSize}
+            shown={data.shown}
+            matching={data.matching}
+            noun="accounts"
+            buttonClass={secondaryButtonClass}
+            onPage={(page) => setApplied((current) => ({ ...current, page }))}
+          />
+        </section>
+      )}
+
+      {deactivating && <DeactivateSheet account={deactivating} onClose={() => setDeactivating(null)} onDone={deactivate} />}
     </>
   )
 }

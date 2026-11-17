@@ -87,8 +87,10 @@ describe('sign-in (FR-01; Figure 4.9)', () => {
       ),
     )
     await signIn()
-    expect(await screen.findByRole('heading', { name: /Signed in as an administrator/ })).toBeInTheDocument()
-    expect(await screen.findByText('Tokens used today')).toBeInTheDocument()
+    // the administrator lands on the overview, in the administrator's shell
+    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Administrator' })).toBeInTheDocument()
+    expect(await screen.findByText('Tokens used')).toBeInTheDocument()
   })
 
   it("shows the server's one sign-in message as sent, and stores nothing", async () => {

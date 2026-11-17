@@ -49,7 +49,11 @@ public class AdminConsoleService {
     public record Versions(String knowledgeBase, String careers, int consent) {
     }
 
-    public record Overview(Accounts accounts, Tokens tokens, Emails emails, SignUp signUp, Versions versions) {
+    /** One day of the trend the overview draws: tokens the model's calls used and student accounts made, oldest day first. */
+    public record TrendDay(LocalDate day, long tokens, long newAccounts) {
+    }
+
+    public record Overview(Accounts accounts, Tokens tokens, Emails emails, SignUp signUp, Versions versions, List<TrendDay> trend) {
     }
 
     public record ActionRow(long id, Instant at, long adminId, String action, Long targetId, Integer count, String reason,
@@ -115,7 +119,25 @@ public class AdminConsoleService {
         DatasetStatus status = datasets.status();
         Versions versions = new Versions(status.knowledgeBase() == null ? null : status.knowledgeBase().loadedVersion(),
                 status.careers() == null ? null : status.careers().loadedVersion(), User.CONSENT_VERSION);
-        return new Overview(accounts, tokens, emails, new SignUp(settings.signUpOpen(), settings.signUpSetHere()), versions);
+        return new Overview(accounts, tokens, emails, new SignUp(settings.signUpOpen(), settings.signUpSetHere()), versions, trend(today));
+    }
+
+    /** The last seven days, today last, with a zero for a day with nothing: what the overview draws as bars. Counts only. */
+    private List<TrendDay> trend(LocalDate today) {
+        LocalDate from = today.minusDays(6);
+        Map<LocalDate, Long> tokens = new LinkedHashMap<>();
+        jdbc.query("SELECT day, SUM(tokens_in + tokens_out) AS total FROM llm_usage WHERE day >= ? AND day <= ? GROUP BY day",
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> tokens.put(rs.getDate("day").toLocalDate(), rs.getLong("total")),
+                java.sql.Date.valueOf(from), java.sql.Date.valueOf(today));
+        Map<LocalDate, Long> made = new LinkedHashMap<>();
+        jdbc.query("SELECT (created_at AT TIME ZONE ?)::date AS day, count(*) AS total FROM users WHERE role = 'STUDENT' AND created_at >= ? "
+                + "GROUP BY 1", (org.springframework.jdbc.core.RowCallbackHandler) rs -> made.put(rs.getDate("day").toLocalDate(), rs.getLong("total")),
+                clock.getZone().getId(), java.sql.Timestamp.from(from.atStartOfDay(clock.getZone()).toInstant()));
+        List<TrendDay> days = new ArrayList<>();
+        for (LocalDate day = from; !day.isAfter(today); day = day.plusDays(1)) {
+            days.add(new TrendDay(day, tokens.getOrDefault(day, 0L), made.getOrDefault(day, 0L)));
+        }
+        return days;
     }
 
     @Transactional(readOnly = true)

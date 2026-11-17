@@ -112,17 +112,6 @@ export function fullness(used, limit) {
   return { share, word: 'Plenty left' }
 }
 
-/** The administrator's pages: the home lists them with these words, and the header links to the same. */
-export const ADMIN_INTRO = 'Choose an administrator function.'
-export const ADMIN_SECTIONS = [
-  { title: 'Accounts', description: 'Search for a student, see their state and consent, and deactivate or reactivate one.', path: '/admin/accounts' },
-  { title: 'Usage', description: 'How many tokens each account used, sorted and filtered.', path: '/admin/usage' },
-  { title: 'What students need', description: 'Questions the knowledge base missed and careers outside the catalogue, with no student text.', path: '/admin/gaps' },
-  { title: 'Admin actions', description: 'What administrators did, and when.', path: '/admin/actions' },
-  { title: 'Personal data', description: "Look up a person and delete one student's data.", path: '/admin/personal-data' },
-  { title: 'Careers data and knowledge base', description: 'See the current versions and re-import them from the repository copy.', path: '/admin/careers' },
-]
-
 export const NOTHING_FOUND = 'No account has that address. Nothing was deleted.'
 export const ADMINISTRATOR_NOT_DELETABLE = 'This is an administrator account and cannot be deleted here.'
 export const deletedOne = (address) => `The account for ${address} and all personal data held for it were deleted.`
