@@ -105,6 +105,13 @@ public class AccountCodes {
         return dailyLimitReached(now);
     }
 
+    /** How many account messages were sent in the last day, for the administrator's numbers for today (Decision 154). */
+    public int sentInLastDay(Instant now) {
+        Integer today = jdbc.queryForObject("SELECT count(*) FROM account_codes WHERE created_at > ?", Integer.class,
+                Timestamp.from(now.minus(DAY)));
+        return today == null ? 0 : today;
+    }
+
     /** The platform's daily limit on account messages, kept below the relay's daily quota; every code counts. */
     boolean dailyLimitReached(Instant now) {
         Integer today = jdbc.queryForObject("SELECT count(*) FROM account_codes WHERE created_at > ?", Integer.class,

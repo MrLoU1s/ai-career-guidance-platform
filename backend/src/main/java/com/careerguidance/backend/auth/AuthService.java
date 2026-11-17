@@ -28,13 +28,15 @@ public class AuthService {
     private final SignInLimit limit;
     private final PasswordChecks checks;
     private final java.time.Clock clock;
+    private final com.careerguidance.backend.account.AdminAudit audit;
 
     /** A real hash of a throwaway value, checked when there is no real hash to check against. */
     private final String timingDecoy;
 
     public AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokens, SignInLimit limit,
-            PasswordChecks checks, java.time.Clock clock) {
+            PasswordChecks checks, java.time.Clock clock, com.careerguidance.backend.account.AdminAudit audit) {
         this.clock = clock;
+        this.audit = audit;
         this.checks = checks;
         this.users = users;
         this.passwordEncoder = passwordEncoder;
@@ -101,9 +103,27 @@ public class AuthService {
 
         if (found.isEmpty() || !found.get().hasPassword() || !found.get().isActive() || !matches) {
             limit.recordFailure(address, origin);
+            // Decision 154: a failed try at an administrator's account is recorded under the administrator's own number (never what was
+            // typed); the answer is the same for every failure, so this tells the caller nothing
+            found.filter(candidate -> candidate.getRole() == Role.ADMINISTRATOR)
+                    .ifPresent(admin -> recordAdministrator(admin, com.careerguidance.backend.account.AdminAudit.ADMIN_SIGN_IN_FAILED));
             throw new InvalidCredentialsException();
         }
         limit.recordSuccess(address, origin);
+        if (found.get().getRole() == Role.ADMINISTRATOR) {
+            recordAdministrator(found.get(), com.careerguidance.backend.account.AdminAudit.ADMIN_SIGN_IN);
+        }
         return found.get();
+    }
+
+    /** A record that cannot be written is logged and never changes what the person signing in is told. */
+    private void recordAdministrator(User admin, String action) {
+        try {
+            audit.recordFor(admin.getId(), action, null, null, null, null);
+        }
+        catch (RuntimeException ex) {
+            org.slf4j.LoggerFactory.getLogger(AuthService.class).warn("An administrator sign-in could not be recorded ({}).",
+                    ex.getClass().getSimpleName());
+        }
     }
 }

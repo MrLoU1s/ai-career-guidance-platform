@@ -40,7 +40,7 @@ public class AdminDatasetController {
     @PostMapping("/import")
     public DatasetReport importCopy() {
         DatasetReport report = datasets.importCopy();
-        audit.record(com.careerguidance.backend.account.AdminAudit.IMPORT_DATASETS, null, null);
+        audit.record(com.careerguidance.backend.account.AdminAudit.IMPORT_DATASETS, null, null, null, report.outcome().name());
         return report;
     }
 }

@@ -66,7 +66,6 @@ class AccountMailer {
             case FINISH_REGISTRATION -> "Your code to finish creating your account";
             case ALREADY_REGISTERED -> "You already have an account";
             case RESET -> "Your code to choose a new password";
-            case ADMIN_CREATED -> "An account has been created for you";
         };
     }
 
@@ -109,15 +108,6 @@ class AccountMailer {
                     List.of(expiry,
                     "Choosing a new password signs you out on every device.",
                     "If you did not ask for this, you can ignore this email: your password has not changed."));
-            case ADMIN_CREATED -> new Parts(List.of(
-                    "Hello,",
-                    "The administrator of " + PLATFORM + ", has created an account for this address.",
-                    "To choose your password and start, open the platform, choose Forgot password? on the sign-in page and enter this "
-                            + "address. A code is then sent to you here.",
-                    "If you were not expecting this, you can ignore this email: no one can sign in to the account without a code "
-                            + "sent to this address."),
-                    null,
-                    List.of());
         };
     }
 

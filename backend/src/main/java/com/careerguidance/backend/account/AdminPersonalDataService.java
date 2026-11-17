@@ -29,7 +29,8 @@ public class AdminPersonalDataService {
 
     /** What the administrator may see of the account they are about to delete: account facts, no content. */
     /** @param deletionDueAt when the student's own deletion is due (FR-14), or null; the administrator can still delete at once */
-    public record LookupView(Long id, String email, Role role, boolean active, boolean passwordSet, java.time.Instant deletionDueAt) {
+    public record LookupView(Long id, String email, Role role, boolean active, boolean passwordSet, java.time.Instant deletionDueAt,
+            boolean consentCurrent) {
     }
 
     public record PurgeResult(int deleted) {
@@ -53,7 +54,7 @@ public class AdminPersonalDataService {
         User user = users.findByEmail(User.normaliseEmail(email)).orElseThrow(AdminRefusedException::accountNotFound);
         audit.record(AdminAudit.LOOK_UP, user.getId(), null);
         return new LookupView(user.getId(), user.getEmail(), user.getRole(), user.isActive(), user.hasPassword(),
-                user.getDeletionDueAt());
+                user.getDeletionDueAt(), user.getRole() == Role.STUDENT && user.getConsentVersion() >= User.CONSENT_VERSION);
     }
 
     /** FR-10 rule 2. Nothing identifying the student is logged. */

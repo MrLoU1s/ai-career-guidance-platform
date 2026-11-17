@@ -43,9 +43,12 @@ public class AccountService {
     private final AccountCodes codes;
     private final TransactionTemplate tx;
     private final Clock clock;
+    private final AdminSettings settings;
 
     public AccountService(UserRepository users, PasswordTokenRepository tokens, PasswordEncoder passwordEncoder,
-            ApplicationEventPublisher events, AccountProperties properties, AccountCodes codes, TransactionTemplate tx, Clock clock) {
+            ApplicationEventPublisher events, AccountProperties properties, AccountCodes codes, TransactionTemplate tx, Clock clock,
+            AdminSettings settings) {
+        this.settings = settings;
         this.users = users;
         this.tokens = tokens;
         this.passwordEncoder = passwordEncoder;
@@ -148,9 +151,12 @@ public class AccountService {
         tokens.markAllUnusedAsUsed(user.getId(), now);
     }
 
-    /** Decision 153: with sign-up paused, nothing that creates or starts an account goes ahead; one answer, whoever asks. */
+    /**
+     * Decision 153: with sign-up paused, nothing that creates or starts an account goes ahead; one answer, whoever asks. Decision 154: the
+     * administrator can pause it while the server runs, so the stored setting is read, with the server's own as the starting value.
+     */
     public boolean signUpOpen() {
-        return Boolean.TRUE.equals(properties.signUpOpen());
+        return settings.signUpOpen();
     }
 
     private void refuseWhilePaused() {
@@ -170,21 +176,11 @@ public class AccountService {
         return user.getRole() == Role.STUDENT && user.isActive();
     }
 
-    /** Also checked by the administrator's create (FR-09 rule 2), so one daily limit governs every message. */
-    boolean dailyLimitReached(Instant now) {
-        return codes.dailyLimitReached(now);
-    }
-
     /** The token for the set-password step: only the latest works, it is stored hashed (FR-11 rule 3) and returned once. */
     private String issuePasswordStep(User user, Instant now) {
         tokens.markAllUnusedAsUsed(user.getId(), now);
         String raw = SetPasswordTokens.newToken();
         tokens.save(new PasswordToken(user.getId(), SetPasswordTokens.hash(raw), now, now.plus(properties.passwordStepLifetime())));
         return raw;
-    }
-
-    /** FR-09 rule 2 (as Decision 134 changed it): the message that tells a student an administrator made them an account. No link, no code. */
-    void announce(User student) {
-        events.publishEvent(new AccountMessage(AccountMessage.Kind.ADMIN_CREATED, student.getEmail(), null));
     }
 }

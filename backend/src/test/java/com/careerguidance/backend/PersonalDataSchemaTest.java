@@ -67,7 +67,10 @@ class PersonalDataSchemaTest {
             // What an administrator did (Decision 153, V37): the administrator's account number, the action, the account concerned as a bare
             // number, a count and the time. No address, no name, no key to users, so a deletion neither cascades into it nor is blocked by it,
             // and the number of a deleted student leads nowhere. AdminHardeningIntegrationTest proves a deletion leaves its row.
-            "admin_actions");
+            "admin_actions",
+            // A setting the administrator changes while the server runs (Decision 154, V38): a name and a value, such as whether sign-up is
+            // open. It holds nothing about any student and has no key to users.
+            "app_settings");
 
     /** One foreign key: {@code child} refers to {@code parent}, and deleting the parent does or does not cascade. */
     record Edge(String child, String parent, boolean cascades) {

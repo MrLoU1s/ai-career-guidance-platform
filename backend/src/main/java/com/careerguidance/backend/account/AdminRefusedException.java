@@ -30,21 +30,15 @@ public class AdminRefusedException extends RuntimeException {
                 "Only student accounts can be changed here.");
     }
 
-    /** FR-09 rule 2: the address already has an account. */
-    public static AdminRefusedException addressInUse() {
-        return new AdminRefusedException(HttpStatus.CONFLICT, "email", "An account with that address already exists.");
-    }
-
-    /** FR-09 rule 2: nothing is created past the platform-wide daily message limit. */
-    public static AdminRefusedException dailyLimitReached() {
-        return new AdminRefusedException(HttpStatus.TOO_MANY_REQUESTS, null,
-                "The daily limit on account messages has been reached. Nothing was created.");
-    }
-
     /** FR-10 rule 3: the purge deletes what the administrator was shown, not whoever registered since. */
     public static AdminRefusedException studentCountChanged() {
         return new AdminRefusedException(HttpStatus.CONFLICT, null,
                 "The number of student accounts changed. Look again before deleting.");
+    }
+
+    /** Decision 154: a deactivation names one of the fixed reasons. */
+    public static AdminRefusedException reasonRequired() {
+        return new AdminRefusedException(HttpStatus.BAD_REQUEST, "reason", "Choose a reason: abuse, request, test or other.");
     }
 
     /** Decision 153: "delete every student's data" is switched off on this server (ADMIN_PURGE_ENABLED). */

@@ -110,7 +110,8 @@ class AdminHardeningIntegrationTest {
         User other = student("three@strathmore.edu");
         String token = adminToken(false);
 
-        mvc.perform(post("/api/admin/accounts/" + one.getId() + "/deactivate").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+        mvc.perform(post("/api/admin/accounts/" + one.getId() + "/deactivate").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"TEST\"}").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk());
         mvc.perform(post("/api/admin/accounts/" + one.getId() + "/reactivate").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk());
@@ -120,7 +121,7 @@ class AdminHardeningIntegrationTest {
         mvc.perform(delete("/api/admin/students/" + other.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isNoContent());
 
-        List<Map<String, Object>> all = jdbc.queryForList("SELECT admin_id, action, target_id FROM admin_actions ORDER BY id");
+        List<Map<String, Object>> all = jdbc.queryForList("SELECT admin_id, action, target_id FROM admin_actions WHERE action <> 'ADMIN_SIGN_IN' ORDER BY id");
         assertThat(all).extracting(row -> row.get("action"))
                 .containsExactly("DEACTIVATE", "REACTIVATE", "LOOK_UP", "DELETE_STUDENT");
         Long adminId = users.findByEmail(ADMIN_EMAIL).orElseThrow().getId();
@@ -129,14 +130,15 @@ class AdminHardeningIntegrationTest {
         assertThat(users.findById(other.getId())).isEmpty();
         assertThat(rows("DELETE_STUDENT")).hasSize(1);
         assertThat(jdbc.queryForList("SELECT column_name FROM information_schema.columns WHERE table_name = 'admin_actions'", String.class))
-                .containsExactlyInAnyOrder("id", "admin_id", "action", "target_id", "count", "created_at");
+                .containsExactlyInAnyOrder("id", "admin_id", "action", "target_id", "count", "created_at", "reason", "outcome");
     }
 
     @Test
     void anActionThatIsRefusedLeavesNoRow() throws Exception {
         String token = adminToken(false);
 
-        mvc.perform(post("/api/admin/accounts/9999/deactivate").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+        mvc.perform(post("/api/admin/accounts/9999/deactivate").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"TEST\"}").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isNotFound());
 
         assertThat(rows("DEACTIVATE")).isEmpty();
