@@ -155,6 +155,12 @@ docker compose logs backend | grep "first administrator"
 - **`JWT_SIGNING_KEY`** signs every sign-in token. Anyone holding it can forge a
   token for any account, so it lives only in `.env`. Changing it signs everyone out.
   Use a different key on the server from the one on the laptop.
+- **A bad `ADMIN_INITIAL_PASSWORD` takes the whole backend down** (found 2026-11-17, Decision 154). When no administrator exists and the line breaks the
+  password rule (12 to 64 characters, all four kinds, **not a common password** with digits, symbols and letter swaps stripped, and **not containing
+  the part of `ADMIN_EMAIL` before the @**), the start-up refuses to complete, so the backend restarts again and again and every student gets 503. The
+  log says `ADMIN_INITIAL_PASSWORD does not meet the password rule` and never the value. Use a generated password of 16 or more characters, and
+  **never delete the administrator row before the new line is known good**. To recover: delete the line (`sed -i '/^ADMIN_INITIAL_PASSWORD=/d' .env`) and
+  `docker compose up -d backend`; the site is back at once, without an administrator, until a good line is set and the backend is recreated.
 - **`ADMIN_EMAIL` / `ADMIN_INITIAL_PASSWORD`** (the second only until the first start) create the first administrator, and
   only when no administrator exists yet. Look for *"Created the first administrator
   account from the environment"* in the log.
