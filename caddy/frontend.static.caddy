@@ -1,6 +1,12 @@
 # The production build, served from this image's /srv (frontend/Dockerfile, stage `web`).
 root * /srv
 
+# Decision 153: what a page may load. Every script, image and request is this site's own (the built bundle references no other host and never
+# evaluates text as code); styles allow inline because React sets style attributes; images allow data: and blob: for the device-only profile
+# photo and downloads. A script injected into a page therefore cannot load more script, nor send what it reads to another site. It sits here
+# and not in the Caddyfile's shared headers because the Vite dev server (frontend.dev.caddy) injects inline scripts and a websocket.
+header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
 # Vite names its bundles by content hash, so they never change under one name: cache them for a year (Cloudflare keeps them at its edge
 # too). Everything else is checked again each time: index.html names the current bundles, and the manifest, the icons and the appearance
 # script keep one name across releases (an ETag answers "not modified" with no body, so a repeat visit costs a few hundred bytes). The icons

@@ -40,6 +40,12 @@
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy strict-origin-when-cross-origin
+		# Decision 153. The browser takes HSTS only over HTTPS, which is what Cloudflare presents to it (the origin itself speaks plain
+		# HTTP behind the tunnel), so on a laptop over http it is ignored. No includeSubDomains or preload: the domain holds other sites.
+		Strict-Transport-Security "max-age=31536000"
+		# Nothing in TunzaCV uses the camera, microphone, location, payments or USB, so the browser is told no page may.
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+		# The Content-Security-Policy is in frontend.static.caddy (Decision 153): the Vite dev server needs inline scripts and a websocket.
 	}
 
 	log {

@@ -150,8 +150,13 @@ public class GoogleSignInController {
         if (proved == null) {
             throw new InvalidCredentialsException();
         }
-        User user = tx.execute(status -> users.findByEmail(proved[0])
-                .orElseGet(() -> users.save(User.newStudent(proved[0], proved[1], clock.instant()))));
+        // Decision 153: with sign-up paused, a first Google sign-in creates nothing; an address that already has an account is unaffected
+        User user = tx.execute(status -> users.findByEmail(proved[0]).orElseGet(() -> {
+            if (!Boolean.TRUE.equals(account.signUpOpen())) {
+                throw new com.careerguidance.backend.account.SignUpPausedException();
+            }
+            return users.save(User.newStudent(proved[0], proved[1], clock.instant()));
+        }));
         if (user.getRole() != Role.STUDENT || !user.isActive() || user.isLocked()) {
             throw new InvalidCredentialsException();
         }

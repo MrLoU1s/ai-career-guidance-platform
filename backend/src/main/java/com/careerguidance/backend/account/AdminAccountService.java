@@ -9,6 +9,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.careerguidance.backend.auth.AdminProperties;
 import com.careerguidance.backend.user.Role;
 import com.careerguidance.backend.user.User;
 import com.careerguidance.backend.user.UserRepository;
@@ -40,17 +41,22 @@ public class AdminAccountService {
     /**
      * {@code total} is every account and {@code students} the student accounts among them: the purge screen
      * shows the second and sends it back, so a purge deletes what the administrator was shown (FR-10 rule 3).
+     * {@code purgeEnabled} says whether the server allows "delete every student's data" at all (Decision 153), so the screen can leave the control out.
      */
-    public record AccountList(List<AccountView> accounts, long total, long students, int shown) {
+    public record AccountList(List<AccountView> accounts, long total, long students, int shown, boolean purgeEnabled) {
     }
 
     private final UserRepository users;
     private final AccountService accountService;
     private final AccountProperties properties;
     private final Clock clock;
+    private final AdminAudit audit;
+    private final AdminProperties adminProperties;
 
     public AdminAccountService(UserRepository users, AccountService accountService, AccountProperties properties,
-            Clock clock) {
+            Clock clock, AdminAudit audit, AdminProperties adminProperties) {
+        this.audit = audit;
+        this.adminProperties = adminProperties;
         this.users = users;
         this.accountService = accountService;
         this.properties = properties;
@@ -62,7 +68,8 @@ public class AdminAccountService {
         // FR-14 rule 3: an account whose own deletion is waiting is left out of the list; the lookup of a named person still finds it
         List<AccountView> shown = users.findByDeletionDueAtIsNull(PageRequest.of(0, LIST_LIMIT, Sort.by(Sort.Direction.DESC, "id")))
                 .stream().map(AccountView::of).toList();
-        return new AccountList(shown, users.count(), users.countByRole(Role.STUDENT), shown.size());
+        return new AccountList(shown, users.count(), users.countByRole(Role.STUDENT), shown.size(),
+                adminProperties.purgeEnabled());
     }
 
     /**
@@ -82,6 +89,7 @@ public class AdminAccountService {
         User student = users.save(User.newStudent(address, now));
         // Decision 134: no link and no code in this message; the student asks for a code with "Forgot password?"
         accountService.announce(student);
+        audit.record(AdminAudit.CREATE_ACCOUNT, student.getId(), null);
         return AccountView.of(student);
     }
 
@@ -90,6 +98,7 @@ public class AdminAccountService {
     public AccountView deactivate(long id) {
         User student = student(id);
         student.deactivate();
+        audit.record(AdminAudit.DEACTIVATE, student.getId(), null);
         return AccountView.of(users.save(student));
     }
 
@@ -98,6 +107,7 @@ public class AdminAccountService {
     public AccountView reactivate(long id) {
         User student = student(id);
         student.reactivate();
+        audit.record(AdminAudit.REACTIVATE, student.getId(), null);
         return AccountView.of(users.save(student));
     }
 

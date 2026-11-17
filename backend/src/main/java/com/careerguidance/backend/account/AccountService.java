@@ -63,6 +63,7 @@ public class AccountService {
      */
     @Transactional
     public void register(String email, String origin) {
+        refuseWhilePaused();
         String address = User.normaliseEmail(email);
         Optional<User> existing = users.findByEmail(address);
         if (existing.isPresent() && !isEligible(existing.get())) {
@@ -94,6 +95,9 @@ public class AccountService {
      * @throws SignInLimitedException too many wrong tries came from this network
      */
     public String verifyCode(String email, Purpose purpose, String code, String name, boolean consentAccepted, String origin) {
+        if (purpose == Purpose.REGISTER) {
+            refuseWhilePaused();
+        }
         String address = User.normaliseEmail(email);
         Optional<java.time.Duration> wait = codes.waitFor(origin);
         if (wait.isPresent()) {
@@ -142,6 +146,17 @@ public class AccountService {
         user.changePassword(passwordEncoder.encode(newPassword));
         users.save(user);
         tokens.markAllUnusedAsUsed(user.getId(), now);
+    }
+
+    /** Decision 153: with sign-up paused, nothing that creates or starts an account goes ahead; one answer, whoever asks. */
+    public boolean signUpOpen() {
+        return Boolean.TRUE.equals(properties.signUpOpen());
+    }
+
+    private void refuseWhilePaused() {
+        if (!signUpOpen()) {
+            throw new SignUpPausedException();
+        }
     }
 
     private static void refuseUnless(Set<PasswordRules.Rule> unmet) {

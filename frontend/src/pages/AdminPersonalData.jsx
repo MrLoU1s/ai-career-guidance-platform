@@ -32,6 +32,8 @@ export function AdminPersonalData() {
 
   // Everyone.
   const [students, setStudents] = useState(null)
+  // Decision 153: the server says whether it allows deleting everyone at all; until it has said, the section is shown
+  const [purgeEnabled, setPurgeEnabled] = useState(true)
   const [countError, setCountError] = useState(null)
   const [phrase, setPhrase] = useState('')
   const [purging, setPurging] = useState(false)
@@ -41,7 +43,9 @@ export function AdminPersonalData() {
   const loadCount = useCallback(async () => {
     setCountError(null)
     try {
-      setStudents((await listAccounts()).students)
+      const list = await listAccounts()
+      setStudents(list.students)
+      setPurgeEnabled(list.purgeEnabled !== false)
     } catch (failure) {
       setCountError(describe(failure))
     }
@@ -201,6 +205,7 @@ export function AdminPersonalData() {
         )}
       </section>
 
+      {purgeEnabled && (
       <section aria-labelledby="delete-all-title" className={cardClass}>
         <h2 id="delete-all-title" className="text-title-2">
           Delete all students&rsquo; data
@@ -253,6 +258,7 @@ export function AdminPersonalData() {
           </>
         )}
       </section>
+      )}
     </>
   )
 }

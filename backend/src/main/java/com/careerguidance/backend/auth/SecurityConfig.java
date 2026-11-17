@@ -41,7 +41,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Configuration
 @EnableMethodSecurity
 @EnableConfigurationProperties({ AuthProperties.class, AdminProperties.class, SignInLimitProperties.class,
-        HttpGoogleIdentity.Properties.class })
+        PasswordCheckProperties.class, HttpGoogleIdentity.Properties.class })
 public class SecurityConfig {
 
     @Bean

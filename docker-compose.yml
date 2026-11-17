@@ -40,6 +40,9 @@ services:
       APP_AUTH_SIGNING_KEY: ${JWT_SIGNING_KEY}
       APP_ADMIN_EMAIL: ${ADMIN_EMAIL}
       APP_ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
+      # Decision 153: "Delete every student's data" is off unless this is true; sign-up is open unless this is false (the switch for an attack)
+      APP_ADMIN_PURGE_ENABLED: ${ADMIN_PURGE_ENABLED:-false}
+      APP_SIGNUP_OPEN: ${SIGNUP_OPEN:-true}
       # FR-11 / FR-12: where emailed links point, and who may register (Decision 41).
       APP_BASE_URL: ${APP_BASE_URL}
       # Decision 134: Google sign-in; with either empty it is not offered

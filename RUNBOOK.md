@@ -218,6 +218,41 @@ there means a shorter setting, with the consent statement's sentence changed in 
 
       docker compose logs caddy | grep '"/api/auth/login"' | grep -c '"status":429'
 
+## If the site is attacked, or a crowd arrives (Decision 153)
+
+What the code does by itself: a sign-in waits for one of 3 places for its password check (`app.auth.password-checks`; the server has two
+processor cores) and, past 2 seconds, is answered 503 with `Retry-After` and **not counted as a failed sign-in**; the database pool is 20
+connections with a 5-second wait, so overload shows as quick refusals and not as everything hanging; an administrator's token lasts 30
+minutes whatever "Keep me signed in" says; "Delete every student's data" is off.
+
+When something is wrong, in this order (the first two are in Cloudflare's dashboard, no deploy):
+
+1. Security, then **Under Attack Mode**: visitors get a short check first. Turn it off when it has been quiet for an hour.
+2. Security Analytics: the busiest paths and addresses. Block the address, or rate-limit the path. A shared campus address must not be
+   blocked: a class signs in from one address, so a rule on `/api/auth/login` should count dozens a minute, not ten.
+3. On the server: `docker stats --no-stream` (processor and memory per container) and `docker compose logs backend --tail 100`.
+   Do not restart anything first; a restart forgives the sign-in limit's memory.
+4. If accounts are being created in bulk, **pause sign-up**: set `SIGNUP_OPEN=false` in the server's `.env` and `docker compose up -d backend`.
+   Registration, its code step and Google's "Create my account" answer 503 "Creating new accounts is paused"; signing in and every existing
+   account go on. Set it back to `true` the same way. (If it is Google that is abused, empty `GOOGLE_CLIENT_ID` and do the same.)
+5. Afterwards: the accounts that agreed to the consent statement that day
+   (`SELECT count(*) FROM users WHERE consented_at > now() - interval '1 day'`), the day's tokens
+   (`SELECT sum(tokens_in + tokens_out) FROM llm_usage WHERE day = current_date`), and a line in the log of what happened.
+
+`scripts/load/` holds two k6 tests that find the limits on a laptop (`README.md` there). They are never run against the live site.
+
+## The administrator's record (Decision 153)
+
+Every administrator action that changes an account, looks a person up, deletes personal data or imports the datasets leaves a row in
+`admin_actions` (V37): the administrator's account number, the action, the account concerned as a number, a count and the time, never an
+address. A row stays after the student it names is deleted. There is no screen for it yet; read it with:
+
+    docker exec careerguidance-db-1 psql -U careerguidance -d careerguidance -c \
+      "SELECT created_at, admin_id, action, target_id, count FROM admin_actions ORDER BY id DESC LIMIT 50"
+
+`ADMIN_PURGE_ENABLED` (default `false`) switches the "Delete all students' data" control and its endpoint on; leave it off while sign-up is
+open.
+
 ## Registration and password-recovery mail (Sprint 1a)
 
 One more variable (FR-11, FR-12). The backend **will not start** without

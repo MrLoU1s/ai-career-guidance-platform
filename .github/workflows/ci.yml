@@ -62,6 +62,10 @@ jobs:
       - name: Test
         working-directory: frontend
         run: npm test
+      # Decision 153: a library with a known high or critical vulnerability in what ships to students stops the build. Found 0 on 2026-11-17.
+      - name: Audit shipped dependencies
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high
       - name: Build
         working-directory: frontend
         run: npm run build

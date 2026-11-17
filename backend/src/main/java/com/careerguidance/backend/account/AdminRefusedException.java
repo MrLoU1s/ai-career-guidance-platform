@@ -47,6 +47,12 @@ public class AdminRefusedException extends RuntimeException {
                 "The number of student accounts changed. Look again before deleting.");
     }
 
+    /** Decision 153: "delete every student's data" is switched off on this server (ADMIN_PURGE_ENABLED). */
+    public static AdminRefusedException purgeDisabled() {
+        return new AdminRefusedException(HttpStatus.FORBIDDEN, null,
+                "Deleting every student's data is switched off on this server.");
+    }
+
     public HttpStatus getStatus() {
         return status;
     }

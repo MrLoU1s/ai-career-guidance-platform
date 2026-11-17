@@ -20,9 +20,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminDatasetController {
 
     private final DatasetImportService datasets;
+    private final com.careerguidance.backend.account.AdminAudit audit;
 
-    public AdminDatasetController(DatasetImportService datasets) {
+    public AdminDatasetController(DatasetImportService datasets, com.careerguidance.backend.account.AdminAudit audit) {
         this.datasets = datasets;
+        this.audit = audit;
     }
 
     @GetMapping
@@ -37,6 +39,8 @@ public class AdminDatasetController {
      */
     @PostMapping("/import")
     public DatasetReport importCopy() {
-        return datasets.importCopy();
+        DatasetReport report = datasets.importCopy();
+        audit.record(com.careerguidance.backend.account.AdminAudit.IMPORT_DATASETS, null, null);
+        return report;
     }
 }

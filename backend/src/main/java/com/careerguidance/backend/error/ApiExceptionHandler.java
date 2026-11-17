@@ -104,6 +104,22 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage()));
     }
 
+    /** Decision 153: sign-up is switched off; one plain answer that says nothing about any address. */
+    @ExceptionHandler(com.careerguidance.backend.account.SignUpPausedException.class)
+    ResponseEntity<ProblemDetail> handleSignUpPaused(com.careerguidance.backend.account.SignUpPausedException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "300")
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage()));
+    }
+
+    /** Decision 153: every place for a password check stayed taken; not a failed sign-in, so nothing is counted. */
+    @ExceptionHandler(com.careerguidance.backend.auth.SignInBusyException.class)
+    ResponseEntity<ProblemDetail> handleSignInBusy(com.careerguidance.backend.auth.SignInBusyException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()))
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage()));
+    }
+
     /** FR-11 / FR-12: one message for every unusable set-password link. */
     /** One answer for every code that does not prove its address (Decision 134; FR-12 rule 5). */
     @ExceptionHandler(com.careerguidance.backend.account.InvalidCodeException.class)

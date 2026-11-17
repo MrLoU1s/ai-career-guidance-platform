@@ -6,6 +6,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.careerguidance.backend.auth.AdminProperties;
 import com.careerguidance.backend.user.Role;
 import com.careerguidance.backend.user.User;
 import com.careerguidance.backend.user.UserRepository;
@@ -36,16 +37,21 @@ public class AdminPersonalDataService {
 
     private final UserRepository users;
     private final JdbcTemplate jdbc;
+    private final AdminAudit audit;
+    private final AdminProperties adminProperties;
 
-    public AdminPersonalDataService(UserRepository users, JdbcTemplate jdbc) {
+    public AdminPersonalDataService(UserRepository users, JdbcTemplate jdbc, AdminAudit audit, AdminProperties adminProperties) {
         this.users = users;
         this.jdbc = jdbc;
+        this.audit = audit;
+        this.adminProperties = adminProperties;
     }
 
     /** FR-10 rule 1. The address arrives in a request body, never a URL, so no access log records it (A8). */
-    @Transactional(readOnly = true)
+    @Transactional
     public LookupView lookup(String email) {
         User user = users.findByEmail(User.normaliseEmail(email)).orElseThrow(AdminRefusedException::accountNotFound);
+        audit.record(AdminAudit.LOOK_UP, user.getId(), null);
         return new LookupView(user.getId(), user.getEmail(), user.getRole(), user.isActive(), user.hasPassword(),
                 user.getDeletionDueAt());
     }
@@ -59,6 +65,7 @@ public class AdminPersonalDataService {
         }
         users.delete(user);
         users.flush();
+        audit.record(AdminAudit.DELETE_STUDENT, id, null);
         log.info("Personal data for one student was deleted.");
     }
 
@@ -69,6 +76,9 @@ public class AdminPersonalDataService {
      */
     @Transactional
     public PurgeResult purgeStudents(long expectedCount) {
+        if (!adminProperties.purgeEnabled()) {
+            throw AdminRefusedException.purgeDisabled();
+        }
         int deleted = users.deleteAllByRole(Role.STUDENT);
         if (deleted != expectedCount) {
             throw AdminRefusedException.studentCountChanged();
@@ -78,6 +88,7 @@ public class AdminPersonalDataService {
         // Decision 134: a sign-up or reset code hangs from no account (it may be asked for before one exists), so the purge empties its
         // table too; a row holds only keyed hashes, and is deleted within a day in any case
         jdbc.update("DELETE FROM account_codes");
+        audit.record(AdminAudit.PURGE_STUDENTS, null, deleted);
         log.info("Personal data for {} students was deleted.", deleted);
         return new PurgeResult(deleted);
     }

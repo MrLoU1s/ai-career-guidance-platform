@@ -11,6 +11,10 @@ spring:
     enabled: true
   datasource:
     hikari:
+      # Decision 153: twenty connections (the default is ten) and a five-second wait for one, so a surge fails fast and visibly instead
+      # of every request hanging for the default thirty seconds. PostgreSQL's own limit is 100.
+      maximum-pool-size: 20
+      connection-timeout: 5000
       data-source-properties:
         # PostgreSQL puts the offending key in a constraint error's detail line
         # ("Key (email)=(...) already exists"), and both the driver's exceptions and
@@ -73,6 +77,13 @@ app:
     # FR-01 rule 3 (Decision 41(e)): a normal sign-in, and "Keep me signed in".
     token-lifetime: 2h
     kept-token-lifetime: 7d
+    # Decision 153: an administrator's token lives this long whatever "Keep me signed in" says
+    admin-token-lifetime: 30m
+    # Decision 153: at most this many password checks (bcrypt) run at once, because the server has two processor cores and a flood of
+    # sign-ins would otherwise use them up. A sign-in waits up to `max-wait` for a place and is then told to try again (503, Retry-After).
+    password-checks:
+      concurrent: 3
+      max-wait: 2s
     # Decision 100(b): failed sign-ins per email address, and different addresses failing from one address of origin
     # (Decision 102(k): addresses, not failures, so one campus network is not held up by students mistyping), within the
     # window, before the next attempt waits; the wait is short so nobody can use it to keep a student out for long. In memory.
@@ -90,7 +101,13 @@ app:
     # FR-01 rule 9; from ADMIN_EMAIL / ADMIN_INITIAL_PASSWORD in .env.
     email: ${APP_ADMIN_EMAIL:}
     initial-password: ${APP_ADMIN_INITIAL_PASSWORD:}
+    # Decision 153 (supersedes FR-10 rule 3 as a standing feature): "Delete every student's data" is off unless ADMIN_PURGE_ENABLED is
+    # true. Sign-up is open, so the purge would erase real people; it stays available for a closed pilot or a reset of a demo.
+    purge-enabled: ${APP_ADMIN_PURGE_ENABLED:false}
   account:
+    # Decision 153: SIGNUP_OPEN=false pauses creating accounts (register, the register code step, Google's "Create my account"); signing in
+    # and every existing account go on. A switch for the minute an attack or a surge needs one; true when not set.
+    sign-up-open: ${APP_SIGNUP_OPEN:true}
     # Where emailed links point: http://localhost:<HTTP_PORT> locally, https://careers.stream.sarl deployed.
     # Never derived from a request, whose Host header an attacker controls.
     base-url: ${APP_BASE_URL:}

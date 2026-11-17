@@ -59,6 +59,16 @@ describe('administrator personal data (FR-10, UC-10; screen AS3)', () => {
     expect(screen.queryByRole('button', { name: 'Delete all students' })).not.toBeInTheDocument()
   })
 
+  it('leaves "Delete all students" out when the server has switched it off (Decision 153), and keeps deleting one person', async () => {
+    stubApi({ [LIST]: reply(200, { accounts: [], total: 13, students: 12, shown: 0, purgeEnabled: false }) })
+    open()
+    expect(await screen.findByRole('heading', { name: 'Personal data' })).toBeInTheDocument()
+    expect(await screen.findByLabelText('Email address')).toBeInTheDocument()
+    expect(screen.queryByText('12 student accounts will be deleted.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete all students' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Delete all students/ })).not.toBeInTheDocument()
+  })
+
   // ----- one person -------------------------------------------------------------------------------------------
 
   it('finds a person by address in the request body, never in a URL, and shows only account facts', async () => {

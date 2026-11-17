@@ -6,7 +6,6 @@ import java.util.Optional;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.careerguidance.backend.user.Role;
 import com.careerguidance.backend.user.User;
@@ -27,14 +26,16 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokens;
     private final SignInLimit limit;
+    private final PasswordChecks checks;
     private final java.time.Clock clock;
 
     /** A real hash of a throwaway value, checked when there is no real hash to check against. */
     private final String timingDecoy;
 
     public AuthService(UserRepository users, PasswordEncoder passwordEncoder, TokenService tokens, SignInLimit limit,
-            java.time.Clock clock) {
+            PasswordChecks checks, java.time.Clock clock) {
         this.clock = clock;
+        this.checks = checks;
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.tokens = tokens;
@@ -49,8 +50,11 @@ public class AuthService {
      * FR-01 sign-in. An account whose own deletion is waiting (FR-14 rule 3) is told so after its password matched, and given no token.
      *
      * @throws DeletionScheduledException the password matched and the account is locked
+     * @throws SignInBusyException every place for a password check stayed taken for the wait (Decision 153)
+     *
+     * <p>Deliberately not transactional: the password check is slow, and a transaction would hold one of the few database connections
+     * for all of it, so a flood of sign-ins could starve every other request. The lookup runs in the repository's own short transaction.
      */
-    @Transactional(readOnly = true)
     public SignedIn signIn(String email, String password, boolean keepSignedIn, String origin) {
         User user = checked(email, password, origin);
         if (user.isLocked()) {
@@ -65,8 +69,9 @@ public class AuthService {
      * nothing removed, and signed in. An account that is not locked is simply signed in.
      *
      * @throws DeletionScheduledException with {@code tooLate} once the date has passed
+     *
+     * <p>Not transactional, for the reason given at {@link #signIn}: the one write, {@code save}, is its own short transaction.
      */
-    @Transactional
     public SignedIn restore(String email, String password, boolean keepSignedIn, String origin) {
         User user = checked(email, password, origin);
         if (user.isLocked()) {
@@ -91,8 +96,8 @@ public class AuthService {
         String hash = found.filter(User::hasPassword).map(User::getPasswordHash).orElse(timingDecoy);
         // bcrypt reads at most 72 bytes; a longer input cannot be anyone's password (FR-11 rule 8).
         boolean matches = PasswordRules.fitsHashingLimit(password)
-                ? passwordEncoder.matches(password, hash)
-                : passwordEncoder.matches("", timingDecoy);
+                ? checks.matches(passwordEncoder, password, hash)
+                : checks.matches(passwordEncoder, "", timingDecoy);
 
         if (found.isEmpty() || !found.get().hasPassword() || !found.get().isActive() || !matches) {
             limit.recordFailure(address, origin);

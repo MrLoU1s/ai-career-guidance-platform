@@ -10,6 +10,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
+import com.careerguidance.backend.user.Role;
 import com.careerguidance.backend.user.User;
 
 /**
@@ -39,7 +40,10 @@ public class TokenService {
 
     public IssuedToken issue(User user, boolean keepSignedIn) {
         Instant now = clock.instant();
-        Instant expiresAt = now.plus(keepSignedIn ? properties.keptTokenLifetime() : properties.tokenLifetime());
+        // Decision 153: an administrator's token is short and "Keep me signed in" does not lengthen it
+        Instant expiresAt = user.getRole() == Role.ADMINISTRATOR
+                ? now.plus(properties.adminTokenLifetime())
+                : now.plus(keepSignedIn ? properties.keptTokenLifetime() : properties.tokenLifetime());
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .subject(String.valueOf(user.getId()))
                 .issuedAt(now)

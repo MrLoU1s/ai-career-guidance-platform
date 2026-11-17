@@ -8,7 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * and should then be removed from the server's {@code .env}.
  */
 @ConfigurationProperties("app.admin")
-public record AdminProperties(String email, String initialPassword) {
+public record AdminProperties(String email, String initialPassword, boolean purgeEnabled) {
 
     boolean isConfigured() {
         return email != null && !email.isBlank() && initialPassword != null && !initialPassword.isBlank();

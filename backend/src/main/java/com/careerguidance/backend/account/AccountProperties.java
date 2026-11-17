@@ -24,9 +24,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties("app.account")
 public record AccountProperties(String baseUrl, String mailFrom, Duration codeLifetime, Duration codeResendWait,
         int codesPerAddressPerHour, int codesPerOriginPerHour, int codeTries, int codeTriesPerOrigin, Duration codeTriesWindow,
-        Duration codeTriesWait, Duration passwordStepLifetime, int messagesPerDay) {
+        Duration codeTriesWait, Duration passwordStepLifetime, int messagesPerDay, Boolean signUpOpen) {
 
     public AccountProperties {
+        // Decision 153: open unless SIGNUP_OPEN says otherwise
+        signUpOpen = signUpOpen == null ? Boolean.TRUE : signUpOpen;
         if (baseUrl == null || baseUrl.isBlank()) {
             throw new IllegalStateException("app.account.base-url is not set. Supply APP_BASE_URL in .env.");
         }
