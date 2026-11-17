@@ -69,9 +69,26 @@ describe('sign-in (FR-01; Figure 4.9)', () => {
   })
 
   it('lands an administrator on the administrator page', async () => {
-    stubFetch(200, { accessToken: 't3', tokenType: 'Bearer', expiresAt: future, role: 'ADMINISTRATOR' })
+    // The administrator's home reads today's numbers (Decision 154), so that request is answered with the shape the server sends
+    const overview = {
+      accounts: { total: 1, students: 0, newToday: 0, newLast7Days: 0, pendingDeletion: 0, deactivated: 0, waitingForPassword: 0 },
+      tokens: { usedToday: 0, dailyBudget: 3000000, perStudentBudget: 400000, callsToday: 0 },
+      emails: { sentLastDay: 0, limit: 80 },
+      signUp: { open: true, setHere: false },
+      versions: { knowledgeBase: '0.48.0', careers: '1.4.0', consent: 12 },
+    }
+    vi.stubGlobal('fetch', (url) =>
+      Promise.resolve(
+        url === '/api/auth/providers'
+          ? new Response(JSON.stringify({ google: false }), { status: 200 })
+          : url === '/api/admin/overview'
+            ? new Response(JSON.stringify(overview), { status: 200 })
+            : new Response(JSON.stringify({ accessToken: 't3', tokenType: 'Bearer', expiresAt: future, role: 'ADMINISTRATOR' }), { status: 200 }),
+      ),
+    )
     await signIn()
     expect(await screen.findByRole('heading', { name: /Signed in as an administrator/ })).toBeInTheDocument()
+    expect(await screen.findByText('Tokens used today')).toBeInTheDocument()
   })
 
   it("shows the server's one sign-in message as sent, and stores nothing", async () => {
