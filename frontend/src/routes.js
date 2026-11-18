@@ -89,6 +89,7 @@ export const PAGES = [
   { path: `${SETTINGS}/appearance`, title: 'Appearance', area: PROFILE, back: SETTINGS },
   { path: `${SETTINGS}/devices`, title: 'Signed-in devices', area: PROFILE, back: SETTINGS },
   { path: `${SETTINGS}/consent`, title: 'Consent statement', area: PROFILE, back: SETTINGS },
+  { path: `${SETTINGS}/data`, title: 'Download my data', area: PROFILE, back: SETTINGS },
   { path: `${SETTINGS}/delete`, title: 'Delete my account', area: PROFILE, back: SETTINGS },
   { path: `${SETTINGS}/about`, title: 'TunzaCV', area: PROFILE, back: SETTINGS },
   // a page of the Profile area, reached from the Profile and the sidebar's foot (design-system.md §24); not a sixth tab

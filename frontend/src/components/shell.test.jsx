@@ -247,6 +247,14 @@ describe('the route table the shell reads', () => {
     ['/interview/earlier/4', 'Earlier practice'],
     ['/you', 'You'],
     ['/sources', 'Sources and credits'],
+    // every page Settings links to has its own title; "Download my data" once showed "Page not found" (Decision 154)
+    ['/settings/account', 'Account'],
+    ['/settings/appearance', 'Appearance'],
+    ['/settings/memory', 'Memory'],
+    ['/settings/devices', 'Signed-in devices'],
+    ['/settings/consent', 'Consent statement'],
+    ['/settings/data', 'Download my data'],
+    ['/settings/delete', 'Delete my account'],
     ['/nowhere', 'Page not found'],
   ])('titles %s "%s"', (path, title) => {
     expect(pageFor(path).title).toBe(title)
