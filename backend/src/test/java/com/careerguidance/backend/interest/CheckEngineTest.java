@@ -27,6 +27,7 @@ import com.careerguidance.backend.interest.InterestFacets.Strength;
 import com.careerguidance.backend.knowledge.Csv;
 import com.careerguidance.backend.picture.FieldStrands;
 import com.careerguidance.backend.picture.PictureScorer;
+import com.careerguidance.backend.picture.StudentPicture;
 import com.careerguidance.backend.picture.WorkKinds;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -318,6 +319,97 @@ class CheckEngineTest {
         assertThat(CheckEngine.strandLineText(STRANDS, "computing.security", Direction.FOR)).isEqualTo("Would enjoy: Security, within computing");
         assertThat(CheckEngine.strandLineText(STRANDS, "computing.ai-data", Direction.AGAINST))
                 .isEqualTo("Would rather avoid: AI and data, within computing");
+    }
+
+    /** Two answers to the one-strand questions of a strand, in the given words (the bank holds two for most strands). */
+    private static List<Answered> strandAnswers(String strandId, String answer, int count) {
+        return STRAND_BANK.questions().stream().filter(q -> q.strands().equals(List.of(strandId))).limit(count)
+                .map(q -> strand(q.id(), answer)).toList();
+    }
+
+    private static List<Answered> threeStrongForOneMildAgainst() {
+        List<Answered> answers = new ArrayList<>();
+        answers.addAll(strandAnswers("computing.software", "enjoy", 2));
+        answers.addAll(strandAnswers("computing.ai-data", "enjoy", 2));
+        answers.addAll(strandAnswers("computing.security", "enjoy", 2));
+        answers.addAll(strandAnswers("computing.hardware-iot", "avoid", 1));
+        return answers;
+    }
+
+    @Test
+    void theStrongestRatherNotStrandTakesTheThirdPlaceWhenThreeStrongEnjoyLinesWouldPushItOut() {
+        List<StrandLine> lines = ENGINE.strandLines(threeStrongForOneMildAgainst());
+
+        assertThat(lines).hasSize(CheckEngine.STRAND_LINES);
+        assertThat(lines).extracting(StrandLine::strand).contains("computing.hardware-iot");
+        assertThat(lines).filteredOn(l -> l.direction() == Direction.AGAINST).singleElement()
+                .satisfies(l -> assertThat(l.strand()).isEqualTo("computing.hardware-iot"));
+        // the two strongest "enjoy" lines stay, in the order of their evidence; only the third gives way
+        assertThat(lines.subList(0, 2)).extracting(StrandLine::direction).containsOnly(Direction.FOR);
+        assertThat(lines.get(2).direction()).isEqualTo(Direction.AGAINST);
+    }
+
+    @Test
+    void theStrongestOfSeveralRatherNotStrandsIsTheOneOffered() {
+        List<Answered> answers = new ArrayList<>(threeStrongForOneMildAgainst());
+        answers.addAll(strandAnswers("computing.systems-support", "avoid", 2));
+
+        assertThat(ENGINE.strandLines(answers)).filteredOn(l -> l.direction() == Direction.AGAINST).singleElement()
+                .satisfies(l -> {
+                    assertThat(l.strand()).isEqualTo("computing.systems-support");
+                    assertThat(l.strength()).isEqualTo(Strength.STRONG);
+                });
+    }
+
+    @Test
+    void aSayBackThatAlreadyHoldsARatherNotLineIsLeftAsItWasAndNoOneIsAddedWhenNoneQualifies() {
+        // an AGAINST line already among the three: nothing is replaced
+        List<Answered> mixed = new ArrayList<>();
+        mixed.addAll(strandAnswers("computing.software", "enjoy", 2));
+        mixed.addAll(strandAnswers("computing.ai-data", "avoid", 2));
+        mixed.addAll(strandAnswers("computing.security", "enjoy", 2));
+        mixed.addAll(strandAnswers("computing.hardware-iot", "enjoy", 1));
+        assertThat(ENGINE.strandLines(mixed)).extracting(StrandLine::strand)
+                .containsExactlyInAnyOrder("computing.software", "computing.ai-data", "computing.security");
+        // none that qualifies: three enjoy lines stay three enjoy lines
+        List<Answered> allFor = new ArrayList<>(threeStrongForOneMildAgainst());
+        allFor.removeIf(a -> a.id().equals(strandAnswers("computing.hardware-iot", "avoid", 1).get(0).id()));
+        assertThat(ENGINE.strandLines(allFor)).hasSize(3).extracting(StrandLine::direction).containsOnly(Direction.FOR);
+    }
+
+    @Test
+    void aRatherNotStrandLineThatIsKeptReachesThePictureScorersStrandTermAndLowersTheCareersCarryingIt() {
+        String avoided = "computing.hardware-iot";
+        List<StrandLine> lines = ENGINE.strandLines(threeStrongForOneMildAgainst());
+        StrandLine against = lines.stream().filter(l -> l.strand().equals(avoided)).findFirst().orElseThrow();
+
+        // kept as the say-back offered it, the line becomes the same strand entry the picture is built from (StudentPicture)
+        List<StudentPicture.Entry> without = new ArrayList<>();
+        for (StrandLine l : lines) {
+            if (l != against) {
+                without.add(strandEntry(l));
+            }
+        }
+        List<StudentPicture.Entry> with = new ArrayList<>(without);
+        with.add(strandEntry(against));
+
+        PictureScorer.StrandWeights kept = PictureScorer.strandWeights(with, STRANDS);
+        assertThat(kept.of(avoided)).isNegative();
+        Map<String, Double> before = PictureScorer.strandTerms(PictureScorer.strandWeights(without, STRANDS), STRANDS, FIELDS, PICTURES.keySet());
+        Map<String, Double> after = PictureScorer.strandTerms(kept, STRANDS, FIELDS, PICTURES.keySet());
+        List<String> carrying = PICTURES.keySet().stream().filter(c -> STRANDS.strandsOf(c).contains(avoided)).toList();
+        assertThat(carrying).isNotEmpty();
+        // a career carrying the avoided strand and none of the enjoyed ones sinks below where it stood
+        List<String> sinking = carrying.stream().filter(c -> STRANDS.strandsOf(c).stream().noneMatch(t -> lines.stream()
+                .anyMatch(l -> l.direction() == Direction.FOR && l.strand().equals(t)))).toList();
+        assertThat(sinking).isNotEmpty();
+        sinking.forEach(c -> assertThat(after.getOrDefault(c, 0.0)).isLessThan(before.getOrDefault(c, 0.0)));
+    }
+
+    private static StudentPicture.Entry strandEntry(StrandLine line) {
+        return new StudentPicture.Entry(0, StudentPicture.Type.STRAND,
+                line.strand(), line.direction(), line.strength(), null, "words", StudentPicture.Source.FACET,
+                null, "1", null);
     }
 
     // ---- the say-back ----------------------------------------------------------------------------------------------------------

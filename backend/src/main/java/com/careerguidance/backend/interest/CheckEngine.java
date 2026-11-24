@@ -636,8 +636,15 @@ public final class CheckEngine {
             int c = Double.compare(Math.abs(net[b]), Math.abs(net[a]));
             return c != 0 ? c : Integer.compare(a, b);
         });
+        List<Integer> chosen = new ArrayList<>(order.subList(0, Math.min(STRAND_LINES, order.size())));
+        // Decision 158, A3: an "I'd rather not" is always offered. When the lines kept hold none and one qualifies (net of at most minus
+        // 1, which every entry of the order already is), the strongest one takes the place of the last, so three strong "enjoy" strands
+        // cannot push it out of the say-back, and only a kept line reaches the picture
+        if (chosen.size() == STRAND_LINES && chosen.stream().noneMatch(i -> net[i] < 0)) {
+            order.stream().filter(i -> net[i] < 0).findFirst().ifPresent(against -> chosen.set(STRAND_LINES - 1, against));
+        }
         List<StrandLine> lines = new ArrayList<>();
-        for (int i : order.subList(0, Math.min(STRAND_LINES, order.size()))) {
+        for (int i : chosen) {
             int sign = net[i] > 0 ? 1 : -1;
             List<Integer> from = by.get(i).stream().filter(p -> p[1] == sign).map(p -> p[0]).distinct().sorted().toList();
             lines.add(new StrandLine(ids.get(i), sign > 0 ? Direction.FOR : Direction.AGAINST,
