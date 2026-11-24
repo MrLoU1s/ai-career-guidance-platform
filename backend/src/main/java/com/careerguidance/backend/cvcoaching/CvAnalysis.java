@@ -67,7 +67,9 @@ public final class CvAnalysis {
                 "education and training", "educational background", "academic history", "education history", "academics"));
         HEADINGS.put(Label.EXPERIENCE, Set.of("experience", "work experience", "professional experience", "employment",
                 "employment history", "work history", "relevant experience", "career history", "internships", "internship",
-                "internship experience", "industrial attachment", "attachment", "work attachment", "professional background"));
+                "internship experience", "industrial attachment", "attachment", "attachments", "work attachment", "field attachment",
+                "professional background", "clinical placements", "clinical placement", "clinical experience", "practicum",
+                "teaching practice"));
         HEADINGS.put(Label.SKILLS, Set.of("skills", "technical skills", "key skills", "core skills", "skills and abilities",
                 "relevant skills", "professional skills", "soft skills", "competencies", "core competencies", "skills summary",
                 "skills and tools"));
@@ -97,8 +99,12 @@ public final class CvAnalysis {
     private static final String DATE = "(?:" + MONTH + "\\s+(?:19|20)\\d\\d|(?:0?[1-9]|1[0-2])[/.](?:19|20)\\d\\d|(?:19|20)\\d\\d)";
     // between two dates: a dash of any length, "to", "until", or what a PDF's extraction makes of a dash it cannot encode (a middle
     // dot, a bar or the replacement character); seen on the real stack, 2026-10-20, where an en dash came out as a middle dot
-    private static final Pattern RANGE = Pattern.compile("(?i)(" + DATE + ")\\s*(?:\\u2013|\\u2014|\\u2212|-|to|until|\\u00B7|\\||\\uFFFD)\\s*(" + DATE
-            + "|present|current|now|to date|ongoing|date)(?![\\w])");
+    private static final String RANGE_SEPARATOR = "(?:\\u2013|\\u2014|\\u2212|-|to|until|\\u00B7|\\||\\uFFFD)";
+    // the year may be on the second date only ("May to July 2025", "May - July 2025"): a bare month starts a range only when a month
+    // and a year follow the separator (Decision 158, A4)
+    private static final Pattern RANGE = Pattern.compile("(?i)(" + DATE + "|(?<![\\w])" + MONTH + "(?=\\s*" + RANGE_SEPARATOR + "\\s*" + MONTH
+            + "\\s+(?:19|20)\\d\\d))\\s*" + RANGE_SEPARATOR + "\\s*(" + DATE + "|present|current|now|to date|ongoing|date)(?![\\w])");
+    private static final Pattern BARE_MONTH = Pattern.compile("(?i)^" + MONTH + "$");
     private static final Pattern YEAR = Pattern.compile("(?<!\\d)(?:19|20)\\d\\d(?!\\d)");
     private static final Pattern ALPHA_MONTH_DATE = Pattern.compile("(?i)" + MONTH + "\\s+((?:19|20)\\d\\d)");
     private static final Pattern NUMERIC_MONTH_DATE = Pattern.compile("(0?[1-9]|1[0-2])[/.]((?:19|20)\\d\\d)");
@@ -380,7 +386,19 @@ public final class CvAnalysis {
         for (String line : lines) {
             Matcher m = RANGE.matcher(line);
             while (m.find()) {
-                found.add(new Range(ordinal(m.group(1), false), ordinal(m.group(2), true), line, m.group(1), m.group(2)));
+                String start = m.group(1);
+                int end = ordinal(m.group(2), true);
+                if (BARE_MONTH.matcher(start.strip()).matches()) {
+                    // the year is the second date's; a start month after the end month is in the year before ("November to February 2025")
+                    Matcher year = YEAR.matcher(m.group(2));
+                    if (year.find()) {
+                        start = start.strip() + " " + year.group();
+                        if (ordinal(start, false) > end) {
+                            start = start.strip().replaceAll("\\d{4}$", String.valueOf(Integer.parseInt(year.group()) - 1));
+                        }
+                    }
+                }
+                found.add(new Range(ordinal(start, false), end, line, start, m.group(2)));
             }
         }
         return found;

@@ -305,6 +305,66 @@ class CvAnalysisTest {
                 .contains("Your education section (\"EDUCATION\") has 1 line and a year.");
     }
 
+    /** Decision 158, A4: the nursing CV's lines, a year on the second date only and a placement heading. */
+    private static final String NURSING = """
+            Achieng Otieno
+            achieng@example.com · 0700 222 333 · linkedin.com/in/achieng
+            PROFILE
+            Third-year nursing student.
+            EDUCATION
+            Bachelor of Science in Nursing, Example University · 2023 – 2027
+            CLINICAL PLACEMENTS
+            Example County Referral Hospital — Medical ward
+            May to August 2025
+            • Took vital signs for up to 12 patients a shift under supervision.
+            Example Health Centre — Maternity
+            May - July 2025
+            • Assisted with antenatal clinics.
+            """;
+
+    @Test
+    void aRangeWithTheYearOnTheSecondDateOnlyIsADateRangeInEveryForm() {
+        for (String form : List.of("May to July 2025", "May - July 2025", "May–July 2025", "May until July 2025", "May — July 2025")) {
+            Result result = CvAnalysis.analyse(NURSING.replace("May to August 2025", form));
+
+            assertThat(result.shows()).as(form).contains("Dates: I found 3 date ranges.");
+            assertThat(findings(result)).as(form).doesNotContain("A date range ends before it starts.");
+        }
+    }
+
+    @Test
+    void aClinicalPlacementsHeadingIsReadAsWorkExperienceWithItsDateRanges() {
+        Result result = CvAnalysis.analyse(NURSING);
+
+        assertThat(result.shows()).contains("Your work experience (\"CLINICAL PLACEMENTS\") has 2 date ranges.");
+        assertThat(findings(result)).doesNotContain("I could not find a work experience, projects or volunteering section.",
+                "I could not find the dates you worked in your work experience section.");
+    }
+
+    @Test
+    void theOtherPlacementPracticumAndAttachmentHeadingsAreReadAsExperience() {
+        for (String heading : List.of("Clinical placement", "Clinical experience", "Practicum", "Teaching practice", "Field attachment",
+                "Attachments", "Industrial attachment")) {
+            Result result = CvAnalysis.analyse(NURSING.replace("CLINICAL PLACEMENTS", heading));
+
+            assertThat(result.shows()).as(heading).contains("Your work experience (\"" + heading + "\") has 2 date ranges.");
+        }
+    }
+
+    @Test
+    void aStartMonthAfterTheEndMonthIsTheYearBeforeAndNotABackwardsRange() {
+        Result result = CvAnalysis.analyse(NURSING.replace("May to August 2025", "November to February 2025"));
+
+        assertThat(findings(result)).doesNotContain("A date range ends before it starts.");
+    }
+
+    @Test
+    void aMonthInProseIsNotTheStartOfARange() {
+        Result result = CvAnalysis.analyse(NURSING.replace("• Assisted with antenatal clinics.", "• Helped patients who may need a visit in July 2025."));
+
+        assertThat(result.shows()).contains("Dates: I found 3 date ranges.");
+    }
+
     @Test
     void theDomainOfAnEmailAddressIsNotALink() {
         Result result = CvAnalysis.analyse("Grace Achieng\ngrace.achieng@gmail.com · 0722 111 000\nPROFILE\nA student.");
