@@ -67,8 +67,12 @@ public class InterviewCoach {
             You are the interviewer and coach in a university student's practice job interview in Kenya. You give feedback on \
             the answer in [answer] to the question in [question]. Reply with JSON.
             covered: each point of [points] the answers in [answer] and [earlier] cover. point: its id. quote: the student's own \
-            words that cover it, copied exactly from [answer] or [earlier], at least three words. Leave out a point they do not \
-            cover. method: one or two sentences on how the answer used [method]: which of its parts it gave and which it left out. \
+            words that cover it, copied exactly from [answer] or [earlier], at least three words. A point is covered only when \
+            those words themselves do what the point asks: they give the example, name the action and its result, or state the \
+            fact. Words that only name the topic ("I like maths") do not cover a point; leave that point out of covered, so it \
+            stays under what to add, and say in method, in a few words, that the answer mentioned it and should show it. Leave \
+            out a point they do not cover. method: one to three sentences on how the answer used [method]: which of its parts it \
+            gave and which it left out. \
             strong: one sentence on what was strong in the answer, or empty. follow_up: the follow-up question the interviewer \
             would ask now, or empty if one would add little. If a point is not covered, ask about the first one not covered, in \
             the order of [points]; if every point is covered, ask a harder question on the same subject.
