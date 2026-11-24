@@ -19,6 +19,7 @@ import {
   MODEL_TAG,
   NO_FACETS,
   NOTHING_KEPT,
+  NOTHING_KEPT_REPLACES,
   TALK_IT_THROUGH,
   QUESTIONS_UNAVAILABLE,
   SAYBACK_LEAD,
@@ -436,6 +437,26 @@ describe('the interest check screen: the say-back and Finish (item 6C.4)', () =>
     expect(screen.queryByRole('button', { name: TALK_IT_THROUGH })).toBeNull()
   })
 
+  it('"Talk it through with the assistant" from a conversation tells it, as Not now does, and returns there (Decision 158, B2)', async () => {
+    open(
+      {
+        'POST /api/interests/next': asker({ lines: [], leaning: [] }),
+        'POST /api/conversations/7/interest-check': reply(200, {}),
+        'GET /api/conversations/7/messages': reply(200, []),
+        'GET /api/conversations/answer-status': reply(200, { state: 'IDLE' }),
+      },
+      { conversationId: 7 },
+    )
+    await toTheSayBack().catch(() => {})
+    await screen.findByText(NO_FACETS)
+
+    await press(TALK_IT_THROUGH)
+    await waitFor(() => expect(api.count('POST /api/conversations/7/interest-check')).toBe(1))
+    expect(api.bodyOf('POST /api/conversations/7/interest-check')).toEqual({ outcome: 'declined' })
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/assistant\/7$/))
+    expect(api.count('PUT /api/interests')).toBe(0)
+  })
+
   it('an empty result goes to the assistant from "Talk it through with the assistant", and saves nothing (Decision 158, B2)', async () => {
     open({ 'POST /api/interests/next': asker({ lines: [], leaning: [] }), 'GET /api/conversations': reply(200, []) })
     await toTheSayBack().catch(() => {})
@@ -472,13 +493,40 @@ describe('the interest check screen: the say-back and Finish (item 6C.4)', () =>
   it('says by Save and finish that nothing is kept, until a line is, and never when one is (Decision 158, B5)', async () => {
     open({ 'POST /api/interests/next': asker(), 'PUT /api/interests': SAVED })
     await toTheSayBack()
-    expect(screen.getByText(NOTHING_KEPT)).toBeInTheDocument()
+    expect(await screen.findByText(NOTHING_KEPT)).toBeInTheDocument()
 
     await userEvent.click(within(screen.getAllByRole('listitem').find((item) => item.textContent.startsWith('Would enjoy: Working outdoors'))).getByRole('radio', { name: 'Keep' }))
     expect(screen.queryByText(NOTHING_KEPT)).toBeNull()
 
     await userEvent.click(within(screen.getAllByRole('listitem').find((item) => item.textContent.startsWith('Would enjoy: Working outdoors'))).getByRole('radio', { name: 'Drop' }))
     expect(screen.getByText(NOTHING_KEPT)).toBeInTheDocument()
+  })
+
+  it('does not say recommendations will not change when saving would remove the lines kept in an earlier check (Decision 158, B5)', async () => {
+    open({
+      'POST /api/interests/next': asker(),
+      'GET /api/interests/facets': reply(200, [{ id: 4, content: 'Would enjoy: Working outdoors', source: 'check' }]),
+    })
+    await toTheSayBack()
+
+    expect(await screen.findByText(NOTHING_KEPT_REPLACES)).toBeInTheDocument()
+    expect(screen.queryByText(NOTHING_KEPT)).toBeNull()
+  })
+
+  it('Keep all leaves a line the student flipped as they flipped it (Decision 158, B5)', async () => {
+    open({ 'POST /api/interests/next': asker(), 'PUT /api/interests': SAVED })
+    await toTheSayBack()
+    const line = (start) => screen.getAllByRole('listitem').find((item) => item.textContent.startsWith(start))
+    await userEvent.click(within(line('Would rather avoid: Keeping records')).getByRole('radio', { name: 'Flip' }))
+    await press(KEEP_ALL)
+    await press('Save and finish')
+
+    await waitFor(() => expect(api.count('PUT /api/interests')).toBe(1))
+    expect(api.bodyOf('PUT /api/interests').lines).toEqual([
+      { kind: 'nature', direction: 'for', edited: false },
+      { kind: 'records', direction: 'for', edited: false },
+      { kind: 'outdoors', direction: 'for', edited: false },
+    ])
   })
 
   it('can change a choice freely: Flip and then Keep puts the line back as offered, and the control is reachable by keyboard before any choice', async () => {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
-import { continueAfterInterestCheck, nextInterestQuestion, saveInterestResult } from '../api.js'
+import { continueAfterInterestCheck, getInterestFacets, nextInterestQuestion, saveInterestResult } from '../api.js'
 import { useAppearance } from '../appearance.js'
 import { Check, Pencil } from 'lucide-react'
 
@@ -11,7 +11,7 @@ import { SegmentedControl } from '../components/SegmentedControl.jsx'
 import { MissingNote, useMissing } from '../components/missing.jsx'
 import { ErrorMessage, PrimaryButton, inputClass, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
-import { ASSISTANT, conversationPath } from '../routes.js'
+import { ASSISTANT } from '../routes.js'
 import {
   ACTIVITY_LEAD,
   BACK,
@@ -43,6 +43,7 @@ import {
   NOT_NOW,
   NOT_SURE,
   NOTHING_KEPT,
+  NOTHING_KEPT_REPLACES,
   OWN_WORDS_LABEL,
   QUESTIONS_UNAVAILABLE,
   SAVE_AND_FINISH,
@@ -144,6 +145,8 @@ export function InterestCheck() {
   // about a strand within a field (Decision 146) has a strand and no kind, and its label already names the field.
   const [lines, setLines] = useState(null)
   const [leaning, setLeaning] = useState([])
+  // How many lines the student kept in an earlier check, once known (null until then): what "nothing is kept" means depends on it (B5)
+  const [earlier, setEarlier] = useState(null)
   const [editing, setEditing] = useState(null)
   const [draft, setDraft] = useState('')
   // The last request that failed, so Try again can repeat it.
@@ -222,6 +225,10 @@ export function InterestCheck() {
           setPhase('sayback')
         } else {
           setMessage(null)
+          setEarlier(null)
+          getInterestFacets()
+            .then((held) => setEarlier(Array.isArray(held) ? held.length : null))
+            .catch(() => setEarlier(null))
           setLines(next.lines.map((line) => ({ ...line, origDirection: line.direction, status: 'open', edited: false })))
           setPhase('sayback')
         }
@@ -364,18 +371,21 @@ export function InterestCheck() {
     if (toContinue.check()) {
       return
     }
+    // a line the student already kept stays as they made it (flipped or edited); the others are kept as offered
     setLines((current) =>
       current.map((line) =>
-        line.edited
-          ? { ...line, status: 'kept' }
-          : { ...line, direction: line.origDirection, text: lineText(line.label, line.origDirection), status: 'kept' },
+        line.status === 'kept'
+          ? line
+          : line.edited
+            ? { ...line, status: 'kept' }
+            : { ...line, direction: line.origDirection, text: lineText(line.label, line.origDirection), status: 'kept' },
       ),
     )
   }
 
-  /** From an empty result to the assistant: back into the conversation the check came from, or to the assistant (Decision 158, B2). */
+  /** From an empty result to the assistant, the way Not now leaves: into the conversation the check came from (telling it), or to the assistant (Decision 158, B2). */
   function talkItThrough() {
-    navigate(origin.conversationId != null ? conversationPath(origin.conversationId) : ASSISTANT)
+    return leave('declined', ASSISTANT)
   }
 
   function saveEdit(position) {
@@ -692,7 +702,9 @@ export function InterestCheck() {
                       lines.filter((line) => line.status === 'open').length,
                     )}
                   </p>
-                  {!lines.some((line) => line.status === 'kept') && <p>{NOTHING_KEPT}</p>}
+                  {!lines.some((line) => line.status === 'kept') && earlier !== null && (
+                    <p>{earlier === 0 ? NOTHING_KEPT : NOTHING_KEPT_REPLACES}</p>
+                  )}
                 </div>
               )
             }

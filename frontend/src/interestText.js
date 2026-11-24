@@ -87,6 +87,11 @@ export const TALK_IT_THROUGH = 'Talk it through with the assistant'
 export const KEEP_ALL = 'Keep all'
 /** B5 (Decision 158): said by Save and finish when no line is kept, so a student never thinks the check changed their list. */
 export const NOTHING_KEPT = 'Nothing is kept, so your recommendations will not change.'
+/**
+ * B5 (Decision 158), the same line for a student who kept lines in an earlier check: saving with none kept replaces them with none
+ * (InterestFacets.replaceKept), so saying that nothing changes would be false. Said only once the earlier lines are known.
+ */
+export const NOTHING_KEPT_REPLACES = 'Nothing is kept, so the lines you kept before will be removed.'
 export const TRY_AGAIN = 'Try again'
 // After an answer that suggested distress: going on leaves that answer out.
 export const LEAVE_OUT = 'Go on without that answer'
