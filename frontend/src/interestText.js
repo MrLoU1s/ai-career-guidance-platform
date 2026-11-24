@@ -81,6 +81,12 @@ export const NO_FACETS =
   'There was not enough in your answers to say back yet. You can go back and answer a few more, or take the check again later.'
 export const QUESTIONS_UNAVAILABLE =
   'The next question is not available just now. You can try again, or finish now with what you have answered.'
+/** B2 (Decision 158): what an empty result offers beside the way back, so it is never a dead end. */
+export const TALK_IT_THROUGH = 'Talk it through with the assistant'
+/** B5 (Decision 158): keeps every line the say-back offered; still the student's own press, so nothing is kept unless they press it. */
+export const KEEP_ALL = 'Keep all'
+/** B5 (Decision 158): said by Save and finish when no line is kept, so a student never thinks the check changed their list. */
+export const NOTHING_KEPT = 'Nothing is kept, so your recommendations will not change.'
 export const TRY_AGAIN = 'Try again'
 // After an answer that suggested distress: going on leaves that answer out.
 export const LEAVE_OUT = 'Go on without that answer'

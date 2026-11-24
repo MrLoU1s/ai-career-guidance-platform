@@ -89,7 +89,8 @@ export const lookAtCount = (n) => (n === 0 ? 'Nothing needs a second look' : `${
 export const fixCount = (n) => (n === 0 ? 'Nothing to change' : `${n} ${n === 1 ? 'thing' : 'things'} to change`)
 export const PART_RUNNING = 'Working on this part…'
 
-export const FROM_CAREER = "No job description was given, so these are the career's own skills, knowledge areas and tools."
+export const FROM_CAREER =
+  "No job description was given, so these are what the career asks for: its skills, the work it involves, some of what it takes you to know, and the way into it."
 export const REQUIRED = 'Required'
 export const PREFERRED = 'Preferred'
 export const theJobSays = (quote) => `The job description says: "${quote}"`
@@ -108,7 +109,8 @@ export const PROJECT_NOTICE =
   'This project is here to show what it could look like on your CV. Build it before you send this CV, and make sure you can explain it in an interview.'
 export const BUILDS_ON = 'Builds on'
 export const DATA_FROM = 'Data'
-export const NO_GAPS = 'Your CV shows everything the job asks for, so there is no gap to build a project for.'
+export const NO_GAPS =
+  'No project is suggested. Either your CV already shows what is asked, or what is missing is a qualification or a licence, which a project cannot stand in for, or no safe project fitted.'
 export const CAREER_GAP = (career) => `${career} also asks for these, which your profile does not show yet:`
 
 export const ORIGINAL = 'Your line'

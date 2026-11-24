@@ -6,7 +6,7 @@ export const MODEL_WRITTEN = 'A direction written by the model, not checked by u
 
 /** The coaching review's line over a direction's requirements, in place of the career's. */
 export const FROM_DIRECTION =
-  "No job description was given, so these are the direction's skills, knowledge areas and tools, as the model wrote them."
+  "No job description was given, so these are the direction's skills, the work it involves and what it takes you to know, as the model wrote them."
 
 /** While a direction handed over from Careers (or chosen in the picker) has its profile read or written. */
 export const WRITING_PROFILE = (title) => `Getting “${title}” ready. A new career takes a few seconds, once.`

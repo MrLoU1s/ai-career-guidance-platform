@@ -11,6 +11,7 @@ import { SegmentedControl } from '../components/SegmentedControl.jsx'
 import { MissingNote, useMissing } from '../components/missing.jsx'
 import { ErrorMessage, PrimaryButton, inputClass, secondaryButtonClass } from '../components/ui.jsx'
 import { describe } from '../errors.js'
+import { ASSISTANT, conversationPath } from '../routes.js'
 import {
   ACTIVITY_LEAD,
   BACK,
@@ -30,6 +31,7 @@ import {
   INTRO_PARAGRAPHS,
   INTRO_SUMMARY,
   KEEP,
+  KEEP_ALL,
   LEANING_HEADING,
   LEAVE_OUT,
   MAX_FACET,
@@ -40,6 +42,7 @@ import {
   NO_FACETS,
   NOT_NOW,
   NOT_SURE,
+  NOTHING_KEPT,
   OWN_WORDS_LABEL,
   QUESTIONS_UNAVAILABLE,
   SAVE_AND_FINISH,
@@ -51,6 +54,7 @@ import {
   START,
   STRONG,
   TAKE_AGAIN,
+  TALK_IT_THROUGH,
   TRY_AGAIN,
   WRITING,
   editLine,
@@ -355,6 +359,25 @@ export function InterestCheck() {
     )
   }
 
+  /** Keeps every line as it was offered (Decision 158, B5). It is the student's press, so nothing is kept until they make it. */
+  function keepAll() {
+    if (toContinue.check()) {
+      return
+    }
+    setLines((current) =>
+      current.map((line) =>
+        line.edited
+          ? { ...line, status: 'kept' }
+          : { ...line, direction: line.origDirection, text: lineText(line.label, line.origDirection), status: 'kept' },
+      ),
+    )
+  }
+
+  /** From an empty result to the assistant: back into the conversation the check came from, or to the assistant (Decision 158, B2). */
+  function talkItThrough() {
+    navigate(origin.conversationId != null ? conversationPath(origin.conversationId) : ASSISTANT)
+  }
+
   function saveEdit(position) {
     const text = draft.trim()
     if (toKeepLine.check() || text.length > MAX_FACET) {
@@ -542,7 +565,22 @@ export function InterestCheck() {
             </h2>
             {lines !== null && <p>{SAYBACK_LEAD}</p>}
             {message && <p>{message}</p>}
+            {lines !== null && lines.length > 1 && (
+              <Button className="self-start" disabled={waiting || lines.every((line) => line.status === 'kept')} onClick={keepAll}>
+                {KEEP_ALL}
+              </Button>
+            )}
           </div>
+          {lines === null && leaning.length === 0 && (
+            <div className="flex flex-wrap items-center gap-4">
+              <PrimaryButton type="button" onClick={talkItThrough}>
+                {TALK_IT_THROUGH}
+              </PrimaryButton>
+              <button type="button" className={secondaryButtonClass} disabled={waiting} onClick={start}>
+                {TAKE_AGAIN}
+              </button>
+            </div>
+          )}
           {lines !== null && (
             <ul className="flex flex-col gap-4">
               {lines.map((line, position) => (
@@ -646,13 +684,16 @@ export function InterestCheck() {
             pinned={pinned}
             note={
               lines !== null && (
-                <p role="status" className="text-center text-subhead text-text-secondary">
-                  {lineCounts(
-                    lines.filter((line) => line.status === 'kept').length,
-                    lines.filter((line) => line.status === 'dropped').length,
-                    lines.filter((line) => line.status === 'open').length,
-                  )}
-                </p>
+                <div role="status" className="flex flex-col gap-1 text-center text-subhead text-text-secondary">
+                  <p>
+                    {lineCounts(
+                      lines.filter((line) => line.status === 'kept').length,
+                      lines.filter((line) => line.status === 'dropped').length,
+                      lines.filter((line) => line.status === 'open').length,
+                    )}
+                  </p>
+                  {!lines.some((line) => line.status === 'kept') && <p>{NOTHING_KEPT}</p>}
+                </div>
               )
             }
           >

@@ -14,9 +14,12 @@ import {
   NEEDS_ANSWER,
   FLAT,
   INTRO_PARAGRAPHS,
+  KEEP_ALL,
   LEANING_HEADING,
   MODEL_TAG,
   NO_FACETS,
+  NOTHING_KEPT,
+  TALK_IT_THROUGH,
   QUESTIONS_UNAVAILABLE,
   SAYBACK_LEAD,
 } from '../interestText.js'
@@ -96,6 +99,7 @@ afterEach(() => {
 
 const choose = (label) => userEvent.click(screen.getByRole('radio', { name: label }))
 const press = (name) => userEvent.click(screen.getByRole('button', { name }))
+const sentCount = () => api.fetchMock.mock.calls.filter(([url]) => url === '/api/interests/next').length
 const sentTo = (n) => JSON.parse(api.fetchMock.mock.calls.filter(([url]) => url === '/api/interests/next')[n][1].body)
 
 /** From Start, answers the opener, the activity and the model's situation by the given choices, and reaches the say-back. */
@@ -417,6 +421,64 @@ describe('the interest check screen: the say-back and Finish (item 6C.4)', () =>
 
     expect(await screen.findByText(NO_FACETS)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save and finish' })).toBeNull()
+  })
+
+  it('an empty result offers the assistant and a new check beside the way back (Decision 158, B2)', async () => {
+    open({ 'POST /api/interests/next': asker({ lines: [], leaning: [] }), 'GET /api/conversations': reply(200, []) })
+    await toTheSayBack().catch(() => {})
+    expect(await screen.findByText(NO_FACETS)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument()
+
+    // Take it again starts a new check from the first question
+    await press('Take it again')
+    expect(await screen.findByText(QUESTIONS[0].text)).toBeInTheDocument()
+    expect(sentTo(sentCount() - 1).asked).toEqual([])
+    expect(screen.queryByRole('button', { name: TALK_IT_THROUGH })).toBeNull()
+  })
+
+  it('an empty result goes to the assistant from "Talk it through with the assistant", and saves nothing (Decision 158, B2)', async () => {
+    open({ 'POST /api/interests/next': asker({ lines: [], leaning: [] }), 'GET /api/conversations': reply(200, []) })
+    await toTheSayBack().catch(() => {})
+    await screen.findByText(NO_FACETS)
+
+    await press(TALK_IT_THROUGH)
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/assistant$/))
+    expect(api.count('PUT /api/interests')).toBe(0)
+  })
+
+  it('Keep all keeps every offered line, and the student can still change one afterwards (Decision 158, B5)', async () => {
+    open({ 'POST /api/interests/next': asker(), 'PUT /api/interests': SAVED })
+    await toTheSayBack()
+    const line = (start) => screen.getAllByRole('listitem').find((item) => item.textContent.startsWith(start))
+    // nothing is kept until the student presses it
+    expect(screen.getByText(/0 kept · 0 dropped · 3 not chosen/)).toBeInTheDocument()
+
+    await press(KEEP_ALL)
+    expect(screen.getByText(/3 kept · 0 dropped · 0 not chosen/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: KEEP_ALL })).toBeDisabled()
+    await userEvent.click(within(line('Would enjoy: Working outdoors')).getByRole('radio', { name: 'Drop' }))
+    expect(screen.getByRole('button', { name: KEEP_ALL })).toBeEnabled()
+    await press(KEEP_ALL)
+    await press('Save and finish')
+
+    await waitFor(() => expect(api.count('PUT /api/interests')).toBe(1))
+    expect(api.bodyOf('PUT /api/interests').lines).toEqual([
+      { kind: 'nature', direction: 'for', edited: false },
+      { kind: 'records', direction: 'against', edited: false },
+      { kind: 'outdoors', direction: 'for', edited: false },
+    ])
+  })
+
+  it('says by Save and finish that nothing is kept, until a line is, and never when one is (Decision 158, B5)', async () => {
+    open({ 'POST /api/interests/next': asker(), 'PUT /api/interests': SAVED })
+    await toTheSayBack()
+    expect(screen.getByText(NOTHING_KEPT)).toBeInTheDocument()
+
+    await userEvent.click(within(screen.getAllByRole('listitem').find((item) => item.textContent.startsWith('Would enjoy: Working outdoors'))).getByRole('radio', { name: 'Keep' }))
+    expect(screen.queryByText(NOTHING_KEPT)).toBeNull()
+
+    await userEvent.click(within(screen.getAllByRole('listitem').find((item) => item.textContent.startsWith('Would enjoy: Working outdoors'))).getByRole('radio', { name: 'Drop' }))
+    expect(screen.getByText(NOTHING_KEPT)).toBeInTheDocument()
   })
 
   it('can change a choice freely: Flip and then Keep puts the line back as offered, and the control is reachable by keyboard before any choice', async () => {
