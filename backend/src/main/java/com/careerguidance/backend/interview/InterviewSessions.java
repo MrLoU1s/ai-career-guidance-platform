@@ -223,8 +223,13 @@ public class InterviewSessions {
             stage(sessionId, "questions");
             List<Map<String, Object>> blueprint = planner.blueprint(userId, career, field, requirements, jobText, exampleKind);
             if (includeProjects && record != null) {
-                // FR-13 rule 16: a question on each of up to two of the student's projects, worded by rule, its points fixed below
-                blueprint = InterviewPlanner.withProjects(blueprint, record.projects(userId), requirements, field);
+                // FR-13 rule 16: a question on each of up to two of the student's projects, worded by rule, its points fixed below;
+                // the plan leaves room for them, so the points of at most max-questions are asked for (Decision 158, B3)
+                List<RecordEntries.Entry> projects = record.projects(userId);
+                blueprint = planner.leavingRoomFor(blueprint, Math.min(InterviewPlanner.MAX_PROJECTS, projects.size()));
+                blueprint = InterviewPlanner.withProjects(blueprint, projects, requirements, field);
+            } else {
+                blueprint = planner.leavingRoomFor(blueprint, 0);
             }
             stage(sessionId, "points");
             InterviewPlanner.Points points = planner.points(userId, career, requirements, blueprint, jobText,
@@ -676,6 +681,14 @@ public class InterviewSessions {
         return v;
     }
 
+    /**
+     * A session that could not be prepared is not a past session: it has no turn to read back (FR-06: the turns, stored in order), and
+     * the student was told so when it failed. It stays in the database for usage and deletion (Decision 158, B3).
+     */
+    static List<Map<String, Object>> withoutFailed(List<Map<String, Object>> sessions) {
+        return sessions.stream().filter(s -> !"FAILED".equals(s.get("status"))).toList();
+    }
+
     /** The caller's sessions, newest first, and their sessions from version 1, which can still be read. */
     public Map<String, Object> list(long userId) {
         closeStale(userId);
@@ -696,6 +709,7 @@ public class InterviewSessions {
                     m.put("answered", rs.getInt(8));
                     return m;
                 }, userId);
+        sessions = withoutFailed(sessions);
         List<Map<String, Object>> earlier = jdbc.query("SELECT v.conversation_id, v.started_at, c.title FROM conversations v "
                 + "LEFT JOIN career_records c ON c.career_id = v.career_id WHERE v.user_id = ? AND v.kind = 'INTERVIEW' "
                 + "ORDER BY v.started_at DESC, v.conversation_id DESC", (rs, i) -> {

@@ -11,6 +11,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.careerguidance.backend.assistant.InputScreen;
 import com.careerguidance.backend.conversation.GenerationClient.ChatMessage;
 import com.careerguidance.backend.conversation.GenerationGuard;
@@ -49,6 +52,8 @@ import tools.jackson.databind.json.JsonMapper;
  * The job description and web pages are untrusted text: they travel only inside their blocks, with the platform's own tags taken out.
  */
 public class InterviewPlanner {
+
+    private static final Logger log = LoggerFactory.getLogger(InterviewPlanner.class);
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -144,7 +149,9 @@ public class InterviewPlanner {
             case "work" -> "from the student's paid work or work experience";
             default -> "from the student's own studies, projects, volunteering, work or life";
         };
-        String rules = BLUEPRINT_RULES.formatted(limits.questions(), from);
+        // Decision 158, B3: more are planned than are asked, so that a question whose points do not survive does not fail the session;
+        // the first limits.questions() that keep their points are the ones asked (see points)
+        String rules = BLUEPRINT_RULES.formatted(limits.maxQuestions(), from);
         StringBuilder prompt = new StringBuilder(careerBlock(career));
         prompt.append("\n[formats]\n");
         for (InterviewFormats.Format f : field.all()) {
@@ -445,8 +452,13 @@ public class InterviewPlanner {
                 CoachingModel.array(CoachingModel.object(item), questions.size())));
         for (int attempt = 0; attempt < 2; attempt++) {
             JsonNode reply = call(userId, "interview_points", POINT_RULES, prompt.toString(), schema);
-            List<Map<String, Object>> kept = checkPoints(reply, questions, citable);
-            if (kept.size() >= limits.minQuestions()) {
+            Map<String, Integer> dropped = new java.util.TreeMap<>();
+            List<Map<String, Object>> checked = checkPoints(reply, questions, citable, dropped);
+            // reason codes and counts only, never the student's words or the model's (Decision 158, B3)
+            log.info("Interview points: {} of {} questions kept their points; dropped by reason: {}", checked.size(), questions.size(),
+                    dropped);
+            if (checked.size() >= limits.minQuestions()) {
+                List<Map<String, Object>> kept = firstThatPass(checked, limits.questions());
                 for (int i = 0; i < kept.size(); i++) {
                     kept.get(i).put("id", "Q" + (i + 1));
                 }
@@ -459,8 +471,39 @@ public class InterviewPlanner {
                 + "again.");
     }
 
+    /**
+     * The questions asked: the first {@code asked} that kept their points, in the order planned, and every question on the student's own
+     * project (at most {@link #MAX_PROJECTS}, which are added to the plan and not counted in it). The ones after them are the cushion
+     * the plan carried (Decision 158, B3).
+     */
+    static List<Map<String, Object>> firstThatPass(List<Map<String, Object>> kept, int asked) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        int others = 0;
+        for (Map<String, Object> q : kept) {
+            if (q.get("project") != null) {
+                out.add(q);
+            } else if (others < asked) {
+                out.add(q);
+                others++;
+            }
+        }
+        return out;
+    }
+
+    /** The blueprint cut so that it, with {@code projects} questions on the student's own projects, is at most {@code max-questions}. */
+    public List<Map<String, Object>> leavingRoomFor(List<Map<String, Object>> blueprint, int projects) {
+        int room = Math.max(limits.questions(), limits.maxQuestions() - Math.max(0, projects));
+        return blueprint.size() <= room ? blueprint : new ArrayList<>(blueprint.subList(0, room));
+    }
+
     /** The checks in code: points that cite what exists, read as points and not as answers; a question needs two or more. */
     List<Map<String, Object>> checkPoints(JsonNode reply, List<Map<String, Object>> questions, Set<String> citable) {
+        return checkPoints(reply, questions, citable, new java.util.TreeMap<>());
+    }
+
+    /** As above, counting what was dropped by reason code in {@code dropped}: NO_REPLY, TOO_SHORT, NO_SOURCE, FIRST_PERSON, QUOTATION, BANNED_WORDING, DUPLICATE, TOO_FEW_POINTS. */
+    List<Map<String, Object>> checkPoints(JsonNode reply, List<Map<String, Object>> questions, Set<String> citable,
+            Map<String, Integer> dropped) {
         Map<String, JsonNode> byQuestion = new LinkedHashMap<>();
         for (JsonNode q : reply.path("questions")) {
             byQuestion.putIfAbsent(q.path("question").asString("").strip(), q);
@@ -469,6 +512,7 @@ public class InterviewPlanner {
         for (Map<String, Object> question : questions) {
             JsonNode answer = byQuestion.get((String) question.get("id"));
             if (answer == null) {
+                dropped.merge("NO_REPLY", 1, Integer::sum);
                 continue;
             }
             List<Map<String, Object>> points = new ArrayList<>();
@@ -484,11 +528,17 @@ public class InterviewPlanner {
                 }
                 // a point on the student's own project comes from its entry (FR-13 rule 16)
                 if (question.get("project") instanceof Map<?, ?> project && !cited.contains(String.valueOf(project.get("source")))) {
+                    dropped.merge("NO_SOURCE", 1, Integer::sum);
                     continue;
                 }
-                if (text.length() < 8 || cited.isEmpty() || FIRST_PERSON.matcher(text).find() || text.contains("\"")
-                        || CoachingChecks.usesBannedWording(text) || !seen.add(CoachingChecks.comparable(text))) {
-                    continue; // a point with no source is not kept (v2 plan 6.7: cite claims)
+                // a point with no source is not kept (v2 plan 6.7: cite claims); the first reason that applies is the one counted
+                String reason = text.length() < 8 ? "TOO_SHORT" : cited.isEmpty() ? "NO_SOURCE"
+                        : FIRST_PERSON.matcher(text).find() ? "FIRST_PERSON" : text.contains("\"") ? "QUOTATION"
+                        : CoachingChecks.usesBannedWording(text) ? "BANNED_WORDING" : !seen.add(CoachingChecks.comparable(text))
+                        ? "DUPLICATE" : null;
+                if (reason != null) {
+                    dropped.merge(reason, 1, Integer::sum);
+                    continue;
                 }
                 Map<String, Object> kept1 = new LinkedHashMap<>();
                 kept1.put("id", "P" + (points.size() + 1));
@@ -503,6 +553,8 @@ public class InterviewPlanner {
                 Map<String, Object> q = new LinkedHashMap<>(question);
                 q.put("points", points);
                 kept.add(q);
+            } else {
+                dropped.merge("TOO_FEW_POINTS", 1, Integer::sum);
             }
         }
         return kept;
