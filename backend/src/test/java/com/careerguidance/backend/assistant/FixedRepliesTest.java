@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Decision 158, A2: the distress reply answers career stress as well, names no number it has not read on the organisation's own page,
+ * Decision 158, A2: the distress reply answers career stress as well, names only numbers it has read on an official page,
  * and the screen that sends it is unchanged.
  */
 class FixedRepliesTest {
@@ -20,14 +20,16 @@ class FixedRepliesTest {
     @Test
     void theReplyKeepsItsKindWordsAndEndsWithTheCareerStressSentenceWordForWord() {
         assertThat(FixedReplies.DISTRESS).startsWith("I'm really sorry you're feeling this way, and I'm glad you said so.")
-                .contains("If you are in immediate danger, contact your local emergency services.")
+                .contains("If you are in immediate danger, call 999 or 112, or contact your local emergency services.")
                 .endsWith("If you meant the pressure of applications, exams or the job search, ask me about the task itself, for "
                         + "example which applications to send first or how to plan this week, and I will help.");
     }
 
     @Test
-    void theReplyNamesNoTelephoneNumberSinceNoneWasReadOnAnOfficialPage() {
-        assertThat(FixedReplies.DISTRESS).doesNotContainPattern("\\d{3,}");
+    void theReplyNamesOnlyTheNumbersReadOnTheNationalPoliceServicesOwnDocuments() {
+        // 999 and 112 are on its service standards (Decision 158, A2); the Red Cross 1199 and Befrienders were not confirmed
+        assertThat(FixedReplies.DISTRESS.replace("999", "").replace("112", "")).doesNotContainPattern("\\d{3,}");
+        assertThat(FixedReplies.DISTRESS).contains("999").contains("112").doesNotContain("1199").doesNotContain("911");
     }
 
     @Test

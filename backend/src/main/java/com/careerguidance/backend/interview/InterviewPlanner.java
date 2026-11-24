@@ -474,26 +474,48 @@ public class InterviewPlanner {
     /**
      * The questions asked: the first {@code asked} that kept their points, in the order planned, and every question on the student's own
      * project (at most {@link #MAX_PROJECTS}, which are added to the plan and not counted in it). The ones after them are the cushion
-     * the plan carried (Decision 158, B3).
+     * the plan carried (Decision 158, B3); a cushion question that is the last of its kind (motivation, behavioural, technical or
+     * situational: the mix I2 checked) is kept and an earlier one of the surplus goes instead.
      */
     static List<Map<String, Object>> firstThatPass(List<Map<String, Object>> kept, int asked) {
-        List<Map<String, Object>> out = new ArrayList<>();
-        int others = 0;
-        for (Map<String, Object> q : kept) {
-            if (q.get("project") != null) {
-                out.add(q);
-            } else if (others < asked) {
-                out.add(q);
-                others++;
-            }
-        }
-        return out;
+        return trim(kept, asked, q -> q.get("project") == null);
     }
 
     /** The blueprint cut so that it, with {@code projects} questions on the student's own projects, is at most {@code max-questions}. */
     public List<Map<String, Object>> leavingRoomFor(List<Map<String, Object>> blueprint, int projects) {
-        int room = Math.max(limits.questions(), limits.maxQuestions() - Math.max(0, projects));
-        return blueprint.size() <= room ? blueprint : new ArrayList<>(blueprint.subList(0, room));
+        return trim(blueprint, Math.max(limits.questions(), limits.maxQuestions() - Math.max(0, projects)), q -> true);
+    }
+
+    /**
+     * The list with at most {@code keep} of the questions {@code counted} selects, taken from the tail, but never one whose removal
+     * leaves a kind of question the list had with none (the first question, the motivation one, never goes either).
+     */
+    static List<Map<String, Object>> trim(List<Map<String, Object>> list, int keep, java.util.function.Predicate<Map<String, Object>> counted) {
+        List<Map<String, Object>> out = new ArrayList<>(list);
+        long over = out.stream().filter(counted).count() - keep;
+        for (int i = out.size() - 1; i >= 1 && over > 0; i--) {
+            Map<String, Object> q = out.get(i);
+            if (!counted.test(q)) {
+                continue;
+            }
+            List<Map<String, Object>> without = new ArrayList<>(out);
+            without.remove(i);
+            if (kinds(without).containsAll(kinds(out))) {
+                out = without;
+                over--;
+            }
+        }
+        return out.size() == list.size() ? list : out;
+    }
+
+    /** The kinds of the mix I2 checks: motivation, behavioural, and technical or situational (as one). */
+    private static Set<String> kinds(List<Map<String, Object>> questions) {
+        Set<String> out = new HashSet<>();
+        for (Map<String, Object> q : questions) {
+            String type = String.valueOf(q.get("type"));
+            out.add("technical".equals(type) || "situational".equals(type) ? "technical-or-situational" : type);
+        }
+        return out;
     }
 
     /** The checks in code: points that cite what exists, read as points and not as answers; a question needs two or more. */

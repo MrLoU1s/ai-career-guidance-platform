@@ -169,6 +169,35 @@ class InterviewPlanningTest {
         assertThat(planner.leavingRoomFor(plan(5), 2)).hasSize(5);
     }
 
+    /** Q1 motivation, then behavioural questions, with these numbers technical or situational. */
+    private static List<Map<String, Object>> planWithTechnical(int... technical) {
+        List<Map<String, Object>> out = plan(8);
+        for (Map<String, Object> q : out) {
+            q.put("type", "Q1".equals(q.get("id")) ? "motivation" : "behavioural");
+        }
+        for (int n : technical) {
+            out.get(n - 1).put("type", n == 8 ? "situational" : "technical");
+        }
+        return out;
+    }
+
+    @Test
+    void cuttingTheCushionNeverTakesTheOnlyTechnicalOrSituationalQuestionOrTheMotivationOne() {
+        InterviewPlanner planner = planner(null);
+
+        // the only technical questions are the last two: the last of them goes, and a behavioural one with it, not the lone technical one
+        assertThat(planner.leavingRoomFor(planWithTechnical(7, 8), 2)).extracting(q -> q.get("id"))
+                .containsExactly("Q1", "Q2", "Q3", "Q4", "Q5", "Q7");
+        // the only one is the last: it stays and the behavioural ones before it go
+        assertThat(planner.leavingRoomFor(planWithTechnical(8), 2)).extracting(q -> q.get("id"))
+                .containsExactly("Q1", "Q2", "Q3", "Q4", "Q5", "Q8");
+        // the same when the questions that kept their points are cut to six
+        assertThat(InterviewPlanner.firstThatPass(planWithTechnical(8), 6)).extracting(q -> q.get("id"))
+                .containsExactly("Q1", "Q2", "Q3", "Q4", "Q5", "Q8");
+        // a plan that holds none to begin with is not blocked from being cut
+        assertThat(InterviewPlanner.firstThatPass(planWithTechnical(), 6)).hasSize(6);
+    }
+
     @Test
     void whyPointsWereDroppedIsCountedByReasonCodeAndCarriesNoText() {
         String reply = """

@@ -110,6 +110,8 @@ class DirectionTargetsIntegrationTest {
             "Reviewing algorithms for bias", "Facilitating workshops");
     static final List<String> KNOWLEDGE = List.of("Data protection law", "Ethics", "Machine learning basics");
     static final List<String> TOOLS = List.of("Impact assessment templates", "Data catalogue software", "Notebook environments");
+    static final List<String> ACTIVITIES = List.of("Review a new data project", "Advise product teams", "Draft guidance for staff",
+            "Audit a model's outputs");
 
     private static final String PROFILE = """
             {"is_career": true, "description": "They review how organisations collect and use data. They work in firms and agencies.",
@@ -293,9 +295,10 @@ class DirectionTargetsIntegrationTest {
                 .andExpect(jsonPath("$.career.title").value("Data ethics specialist"))
                 .andExpect(jsonPath("$.career.target").value("direction:" + id))
                 .andExpect(jsonPath("$.parts.requirements.from").value("direction")).andReturn().getResponse().getContentAsString();
+        // Decision 158, B1: a career alone is listed by what the work is: skills, then its activities and its knowledge, and no tools
         List<String> expected = new ArrayList<>(SKILLS);
+        expected.addAll(ACTIVITIES);
         expected.addAll(KNOWLEDGE);
-        expected.addAll(TOOLS);
         assertThat(JsonPath.<List<String>>read(body, "$.parts.requirements.items[*].text")).containsExactlyElementsOf(expected);
         assertThat(JsonPath.<Map<String, Object>>read(body, "$.career").get("careerId")).isNull();
         // the strong-CV step was told the profile is the model's, not checked data

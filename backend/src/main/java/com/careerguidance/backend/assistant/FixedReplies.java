@@ -28,20 +28,21 @@ public class FixedReplies {
 
     /**
      * A student who sounds distressed (item T4). The model never improvises this: it is fixed, kind, and points to people.
-     * It names no telephone number or address, because a number is named only once it is read on the organisation's own page or a
-     * Kenyan government page (Decision 60; design record O1; Decision 158, A2). It offers to carry on, and does not insist.
+     * A number is named only once it is read on the organisation's own page or a Kenyan government page, with its URL and the date
+     * (Decision 60; design record O1; Decision 158, A2). It offers to carry on, and does not insist.
      *
-     * <p>Helplines read for Decision 158 on 2026-11-24, and none confirmed, so none is named:
+     * <p>Helplines read for Decision 158 on 2026-11-24:
      * <ul>
-     * <li>Kenya Red Cross Society, https://www.redcross.or.ke/?p=56: the page lists "Toll Free: 1199" under "Call Us Anytime" and says
-     * nothing of what the line is for, so it is not named as a counselling line (its 2023 publication that is said to describe it
-     * returns 404 at the address found);</li>
-     * <li>Befrienders Kenya: https://befrienders.org/find-support-now/befrienders-kenya/ and /befrienders-kenya/ return 404 and
-     * https://www.befrienderskenya.org/ is a placeholder page with no number;</li>
-     * <li>999 and 112: the National Police Service's customer service charter
-     * (https://nationalpolice.go.ke/sites/default/files/2025-01/NPS%20Customer%20Service%20Charter.pdf) could not be read as text, its
-     * home page answered with a certificate error, and https://www.interior.go.ke/ shows no number; the reply keeps saying "your
-     * local emergency services", with no number.</li>
+     * <li><b>999 and 112, named.</b> The National Police Service's own documents say "In an emergency, call Police Hotlines:
+     * 999/112/911 for assistance": https://nationalpolice.go.ke/sites/default/files/2025-01/NPS%20Service%20Standards.pdf and
+     * https://nationalpolice.go.ke/sites/default/files/2025-07/NPS%20poster%20-%20SERVICE%20STANDARDS_0.pdf (the text read with
+     * pdftotext). 911 is on the same line and is not named: Decision 158 lists 999 and 112.</li>
+     * <li><b>Kenya Red Cross 1199, not named.</b> https://www.redcross.or.ke/?p=56 lists "Toll Free: 1199" under "Call Us Anytime" and
+     * says nothing of what the line is for. A reply to a student in distress sends them only to a line the organisation says is for
+     * that, so it stays out until a page says so (its 2023 publication said to describe it returns 404 at the address found).</li>
+     * <li><b>Befrienders Kenya, not named.</b> https://befrienders.org/find-support-now/befrienders-kenya/ and
+     * https://befrienders.org/befrienders-kenya/ return 404, and https://www.befrienderskenya.org/ is a placeholder page with no
+     * number.</li>
      * </ul>
      * Add a number here only after its page is read and its URL and date are written in this list.
      */
@@ -52,7 +53,7 @@ public class FixedReplies {
     /** The words of {@link #distress()}, which the interest check's own-words answers also get (Decision 95(a)). */
     public static final String DISTRESS = "I'm really sorry you're feeling this way, and I'm glad you said so. You don't have to deal "
             + "with it alone: please talk to someone you trust, or to your university's counselling service, "
-            + "today if you can. If you are in immediate danger, contact your local emergency services. When you "
+            + "today if you can. If you are in immediate danger, call 999 or 112, or contact your local emergency services. When you "
             + "feel ready, I'm happy to carry on with your career questions. If you meant the pressure of applications, exams or "
             + "the job search, ask me about the task itself, for example which applications to send first or how to plan this "
             + "week, and I will help.";
