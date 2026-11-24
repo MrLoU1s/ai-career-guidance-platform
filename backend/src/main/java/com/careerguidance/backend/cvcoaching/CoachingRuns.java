@@ -201,7 +201,7 @@ public class CoachingRuns {
         try {
             requirements = attempt(runId, "requirements", () -> {
                 List<Requirement> found = jobText != null ? steps.requirementsFromJob(userId, jobText)
-                        : CoachingSteps.requirementsFromCareer(career);
+                        : CoachingSteps.requirementsFromCareerWork(career);
                 Map<String, Object> part = new LinkedHashMap<>();
                 // "direction": the requirements are a direction profile's, written by the model (Decision 149), and the screen says so
                 part.put("from", jobText != null ? "job" : career.modelWritten() ? "direction" : "career");
@@ -219,10 +219,12 @@ public class CoachingRuns {
             }
             if (evidence != null) {
                 List<Requirement> gaps = gaps(requirements, evidence);
+                // a qualification or a licence is a route to plan, not a gap a project closes (Decision 158, A1)
+                List<Requirement> routes = requirements.stream().filter(CoachingSteps::noProjectFor).toList();
                 List<Requirement> reqs = requirements;
                 List<Map<String, Object>> ev = evidence;
                 attempt(runId, "projects", () -> {
-                    List<Map<String, Object>> found = steps.projects(userId, gaps, jobText, student(userId, sent, ev));
+                    List<Map<String, Object>> found = steps.projects(userId, gaps, routes, jobText, student(userId, sent, ev));
                     Map<String, Object> part = new LinkedHashMap<>();
                     part.put("items", found);
                     if (career != null && career.careerId() != null) {
@@ -292,7 +294,8 @@ public class CoachingRuns {
     List<Requirement> gaps(List<Requirement> requirements, List<Map<String, Object>> evidence) {
         Map<String, String> status = new LinkedHashMap<>();
         evidence.forEach(e -> status.put((String) e.get("requirement"), (String) e.get("status")));
-        List<Requirement> gaps = new ArrayList<>(requirements.stream().filter(r -> !"shown".equals(status.get(r.id()))).toList());
+        List<Requirement> gaps = new ArrayList<>(requirements.stream().filter(r -> !"shown".equals(status.get(r.id())))
+                .filter(r -> !CoachingSteps.noProjectFor(r)).toList());
         gaps.sort((a, b) -> {
             int need = Boolean.compare("preferred".equals(a.need()), "preferred".equals(b.need()));
             if (need != 0) {
@@ -442,9 +445,10 @@ public class CoachingRuns {
     }
 
     private Career career(String careerId) {
-        return jdbc.query("SELECT career_id, title, required_skills, knowledge, tools, activities FROM career_records "
+        return jdbc.query("SELECT career_id, title, required_skills, knowledge, tools, activities, entry_routes FROM career_records "
                 + "WHERE career_id = ? AND status = 'active'", (rs, i) -> new Career(rs.getString(1), rs.getString(2),
-                        split(rs.getString(3)), split(rs.getString(4)), split(rs.getString(5)), split(rs.getString(6))), careerId)
+                        split(rs.getString(3)), split(rs.getString(4)), split(rs.getString(5)), split(rs.getString(6)))
+                        .withEntryRoute(rs.getString(7)), careerId)
                 .stream().findFirst().orElseThrow(CareerNotSelectable::new);
     }
 
