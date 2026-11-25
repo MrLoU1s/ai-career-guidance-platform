@@ -143,6 +143,26 @@ describe('role routing (NFR-05, client half; the specification rule R5)', () => 
     renderAt('/')
     expect(await assistantHeading()).toBeInTheDocument()
     expect(where()).toBe('/assistant')
+    // the landing page is for a visitor who is not signed in (Decision 159) and is never drawn for a student
+    expect(screen.queryByRole('heading', { level: 1, name: 'Find your direction, then get ready for it.' })).not.toBeInTheDocument()
+  })
+
+  it('opens an administrator on the console from "/"', async () => {
+    stubAdminHome()
+    signedInAs('ADMINISTRATOR')
+    renderAt('/')
+    expect(await screen.findByRole('navigation', { name: 'Administrator' })).toBeInTheDocument()
+    expect(where()).toBe('/admin')
+    expect(screen.queryByRole('heading', { level: 1, name: 'Find your direction, then get ready for it.' })).not.toBeInTheDocument()
+  })
+
+  it('shows a visitor who is not signed in the landing page at "/", and keeps /sign-in, /create-account and /consent as they were (Decision 159)', async () => {
+    renderAt('/')
+    expect(screen.getByRole('heading', { level: 1, name: 'Find your direction, then get ready for it.' })).toBeInTheDocument()
+    expect(where()).toBe('/')
+    await userEvent.click(screen.getAllByRole('link', { name: 'Sign in' })[0])
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(where()).toBe('/sign-in')
   })
 })
 

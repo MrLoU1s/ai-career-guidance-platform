@@ -15,7 +15,12 @@ header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src
 header @hashed Cache-Control "public, max-age=31536000, immutable"
 @icons path /icons/* /favicon.ico
 header @icons Cache-Control "public, max-age=86400"
-@shell not path /assets/* /icons/* /favicon.ico
+# The landing page's film and drawings (Decision 159; Sprint LB) are 5.5 MB and a few dozen KB that never change under one name in a release, and
+# they are the page's largest download: a day, like the icons, lets Cloudflare keep them at its edge near the visitor instead of asking the origin
+# through the tunnel each time (under `no-cache` it would). A changed file is renamed, as the hashed bundles are.
+@landing path /landing/*
+header @landing Cache-Control "public, max-age=86400"
+@shell not path /assets/* /icons/* /favicon.ico /landing/*
 header @shell Cache-Control "no-cache"
 # The manifest has an extension some servers do not know; its own type is what lets a browser read it as one.
 @manifest path /manifest.webmanifest

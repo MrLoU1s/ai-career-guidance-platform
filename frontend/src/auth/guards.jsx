@@ -1,5 +1,6 @@
 import { Navigate, useLocation } from 'react-router'
 
+import { Landing } from '../pages/landing/Landing.jsx'
 import { useAuth } from './AuthContext.jsx'
 import { homeFor } from './session.js'
 
@@ -27,8 +28,13 @@ export function SignedOutOnly({ children }) {
   return session === null ? children : <Navigate to={returnAfterSignIn(session.role, location.state?.from)} replace />
 }
 
-/** "/" and any unknown path: each user's home, or sign-in. */
+/**
+ * "/": a signed-in student or administrator goes to their home, as before; a visitor who is not signed in sees the landing page
+ * (Decision 159; v2 plan §6.24), which was a redirect to sign-in until then. `/` stays public and is never put behind sign-in: Google's
+ * Branding holds it as the app's home page. The page is in the first download, not fetched on arrival, because a first visit to `/` is
+ * exactly who it is for (design-system.md §25's rule for a new screen), and a returning student never draws it.
+ */
 export function HomeRedirect() {
   const { session } = useAuth()
-  return <Navigate to={session === null ? '/sign-in' : homeFor(session.role)} replace />
+  return session === null ? <Landing /> : <Navigate to={homeFor(session.role)} replace />
 }

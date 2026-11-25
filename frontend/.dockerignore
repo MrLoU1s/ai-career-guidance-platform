@@ -1,2 +1,4 @@
 node_modules/
 dist/
+# the landing page's sources (Decision 159): the screens, the generated frames and the assembly script are never part of the image
+landing-source/

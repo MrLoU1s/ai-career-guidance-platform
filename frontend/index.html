@@ -4,13 +4,33 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#faf8f4" />
-    <meta name="description" content="Personalised career guidance for students at Kenyan universities." />
+    <!-- Search and sharing (Decision 159; v2 plan section 6.24). The words are src/pages/landing/copy.js's PAGE_TITLE, PAGE_DESCRIPTION, OG_TITLE,
+         OG_DESCRIPTION and OG_IMAGE_ALT; install.test.js holds the two in step. The address is written here and nowhere in src/ (source-rules.test.js).
+         The canonical link and og:url are for the home page; the consent statement's own page moves them to its address once it is open. -->
+    <title>TunzaCV: career guidance for Kenyan university students</title>
+    <meta name="description" content="Find work you would enjoy, see careers close to what you told it, coach your CV for a real job and practise the interview. For university students in Kenya." />
+    <link rel="canonical" href="https://careers.stream.sarl/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TunzaCV" />
+    <meta property="og:locale" content="en_GB" />
+    <meta property="og:url" content="https://careers.stream.sarl/" />
+    <meta property="og:title" content="TunzaCV: career guidance for Kenyan university students" />
+    <meta property="og:description" content="Work out the kind of work you would enjoy, then coach your CV and practise the interview for it. A careers service for university students in Kenya." />
+    <meta property="og:image" content="https://careers.stream.sarl/landing/og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="TunzaCV, career guidance for Kenyan university students, beside an illustrated study desk by a window." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="TunzaCV: career guidance for Kenyan university students" />
+    <meta name="twitter:description" content="Work out the kind of work you would enjoy, then coach your CV and practise the interview for it. A careers service for university students in Kenya." />
+    <meta name="twitter:image" content="https://careers.stream.sarl/landing/og.jpg" />
+    <meta name="twitter:image:alt" content="TunzaCV, career guidance for Kenyan university students, beside an illustrated study desk by a window." />
     <!-- the home-screen name, icon and colours (Sprint 8C.5; design-system.md section 25): installable, with no offline mode -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <title>TunzaCV</title>
     <!-- the student's appearance (Settings), applied before the first paint so that a chosen dark or palette never flashes the default -->
     <script src="/appearance-init.js"></script>
   </head>
@@ -19,7 +39,7 @@
     <!-- for a reader that does not run scripts (Google's checks of the home page and the privacy link): what this is and where the policy is -->
     <noscript>
       <h1>TunzaCV</h1>
-      <p>Personalised career guidance for students at Kenyan universities. This site needs JavaScript to run.</p>
+      <p>Career guidance for university students in Kenya: find work you would enjoy, see careers close to what you told it, coach your CV for a real job and practise the interview. This site needs JavaScript to run.</p>
       <p><a href="/consent">Privacy policy and terms (the consent statement)</a></p>
     </noscript>
     <script type="module" src="/src/main.jsx"></script>

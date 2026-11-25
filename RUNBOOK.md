@@ -758,6 +758,25 @@ embeds. Everything about the model is in `app.llm` (`application.yml`) except th
 - **If the provider is down,** answers say "An answer could not be produced right now" and the rest of the platform keeps working.
   Change the model setting to switch quickly.
 
+## The home page for visitors (Decision 159; Sprint LB)
+
+`https://careers.stream.sarl/` shows a landing page to a visitor who is not signed in; a signed-in student or administrator is sent to their home as
+before. It is part of the frontend build (`frontend/src/pages/landing/`), so it deploys with the rest and needs no variable, no migration and no
+change to the Content-Security-Policy. Its film and drawings are in `frontend/public/landing/` (the film 5.4 MB, each drawing under 50 KB) and its
+sources, which are never part of the build or the image, in `frontend/landing-source/` (`frontend/.dockerignore`).
+
+- **The address stays what Google holds.** Google Auth Platform's Branding names `/` as the home page and `/consent` as the privacy policy and the terms
+  of service. Both addresses must keep answering without a sign-in; changing either in Branding means Google verifies the app again.
+- **Cache.** `/landing/*` is `public, max-age=86400` (`caddy/frontend.static.caddy`), so Cloudflare keeps the film at its edge; a changed file is
+  renamed, never replaced under its old name. `index.html` is still `no-cache`. If an old redirect from `/` to sign-in lingers after a deploy,
+  purge `/` and `/index.html` in Cloudflare (Caching, Purge Cache).
+- **Search.** `robots.txt` and `sitemap.xml` are served as files from the build (the sitemap names `/` and `/consent`; the app's own screens and `/api/`
+  are disallowed, `/assets/` and `/landing/` are not, because the page is drawn by script). To see the page indexed, Search Console needs a domain
+  property for `stream.sarl` verified through Cloudflare's DNS, then the sitemap submitted: Muiyuro's, optional.
+- **Prove it after a deploy.** `curl -sI https://careers.stream.sarl/landing/og.jpg` shows the day's cache; `curl -sI -H "Range: bytes=0-1"
+  https://careers.stream.sarl/landing/demo.mp4` answers 206 (a phone will not play a film without ranges); `curl -s https://careers.stream.sarl/robots.txt`
+  and `/sitemap.xml` answer with their own text, not the app's page.
+
 ## Things that will catch you
 
 - **`docker compose` only works from `/opt/careerguidance`.** Run it anywhere else

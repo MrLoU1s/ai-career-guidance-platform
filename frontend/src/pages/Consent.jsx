@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 
 import { useAuth } from '../auth/AuthContext.jsx'
+import { useCanonical } from '../canonical.js'
 import { ConsentStatement } from '../components/ConsentStatement.jsx'
 import { PublicPage, TextLink } from '../components/ui.jsx'
 import { SITE_NAME } from '../routes.js'
@@ -16,6 +17,8 @@ export function Consent() {
   useEffect(() => {
     document.title = `Consent statement · ${SITE_NAME}`
   }, [])
+  // index.html names the home page as the canonical address; this page is its own (Decision 159), and is the page Google holds as the privacy policy
+  useCanonical('/consent')
   return (
     <PublicPage>
       <div className="flex flex-col gap-2">

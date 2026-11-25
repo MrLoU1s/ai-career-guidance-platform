@@ -400,6 +400,52 @@
   background-size: 100% 100dvh;
 }
 
+/*
+ * The landing page's sections arriving (Decision 159; v2 plan §6.24; design-system.md §34): each `.reveal` rises 16 px (`space-4`) and fades in
+ * as it enters the screen, once, and nothing else on the page moves. Only transform and opacity animate. The page's root says how
+ * (`data-reveal`, set by script once it knows there is something to show them with, so no content is ever hidden for a visitor whose browser
+ * cannot show it): `timeline` is CSS scroll-driven animation, with no script in the loop; `observer` is a class added as each arrives, for a
+ * browser that has IntersectionObserver but not `animation-timeline`. A visitor who asked for less motion (the device's setting, or Settings,
+ * Appearance, Motion) gets `none`, and the rules below also name both, so a setting changed after the page opened is obeyed too.
+ */
+@keyframes landing-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion='reduced']) [data-reveal='timeline'] .reveal {
+      animation: landing-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) [data-reveal='observer'] .reveal {
+    transition:
+      opacity var(--duration-standard) var(--ease-standard),
+      transform var(--duration-standard) var(--ease-standard);
+  }
+  :root:not([data-motion='reduced']) [data-reveal='observer'] .reveal:not(.in-view) {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+
+/* The landing page's drawings are paper-light (Decision 159); in a dark look they would glow against the page, so each is darkened a little
+   (dark-mode.md › Icons and images: "slightly darkening the image to prevent the background from glowing"). The film is not: it is a recording
+   of the platform in its own look and is shown as it is. The attribute is the look in force, whether the student chose it or the device did. */
+:root[data-scheme='dark'] .landing-art {
+  filter: brightness(0.85);
+}
+
 /* A spinner turns; under reduced motion it stands still and its words carry the state (design-system.md §4.5). */
 @keyframes spin-turn {
   to {

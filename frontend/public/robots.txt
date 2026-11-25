@@ -1,0 +1,22 @@
+# TunzaCV (Decision 159; v2 plan section 6.24). The two pages a search engine may list are the home page (/) and the consent
+# statement (/consent), which is also the privacy policy and the terms of service. The rest is the signed-in app, the sign-in
+# forms and the API, which have nothing to show a visitor who is not signed in.
+#
+# The page is built by script, so a search engine has to fetch /assets/, /landing/, /icons/ and the manifest to draw it: none of
+# them is disallowed, and there is no blanket "Disallow: /".
+User-agent: *
+Disallow: /api/
+Disallow: /admin
+Disallow: /assistant
+Disallow: /careers
+Disallow: /cv
+Disallow: /interview
+Disallow: /you
+Disallow: /settings
+Disallow: /sources
+Disallow: /sign-in
+Disallow: /create-account
+Disallow: /forgot-password
+Disallow: /set-password
+
+Sitemap: https://careers.stream.sarl/sitemap.xml
