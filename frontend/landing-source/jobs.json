@@ -1,0 +1,222 @@
+{
+  "about": "Higgsfield jobs for TunzaCV's landing page (Decision 159, Sprint LA). Run them as GENERATION-BRIEF.md says. Paths are relative to frontend/landing-source/.",
+  "style": "Editorial gouache illustration on warm, slightly textured paper. Palette held to sand tones: paper #faf8f4, sand #f2eee6, deeper sand #e6e0d4, warm brown-grey #5d5549 for shading and line, near-black #1f1c17 used sparingly. Exactly one accent colour, a deep green #0b6b4f, and only on one small focal element: a young sprout with two leaves. Soft late-afternoon light from the left, gentle long shadows, matte finish, confident brush edges, calm simplified shapes, generous empty space. Any people are stylised illustrations with simplified features and no recognisable likeness: young Kenyan adults in everyday clothes. No text, letters, numbers, logos, brand marks, university crests or uniforms anywhere. No readable screens: a phone screen is only a soft plain glow.",
+  "screen_motion": "This is a real app screen. Slow, smooth, continuous camera push-in from the first frame to the last frame, ending exactly on the last frame, with a gentle ease-in and ease-out. The interface is a flat, rigid screen: every word, letter, number and icon stays exactly as it is in the frames, perfectly sharp and stable, never changing, morphing, flickering or being rewritten. No new interface elements, no cursor, no hands, no people, no particles, no added text. Soft natural light only; a very subtle softening at the frame edges is allowed. Silent.",
+  "round_1": {
+    "stills": [
+      {
+        "id": "hero-wide",
+        "model": "nano_banana_2_1",
+        "resolution": "2k",
+        "aspect_ratio": "16:9",
+        "count": 2,
+        "prompt": "{style} A university student in Nairobi sits at a small wooden desk by an open window in the early evening, reading something on a phone held in both hands, calm and focused. On the desk: a stack of lecture notes, a mug of chai, and a small clay pot with a young green sprout, the only green in the picture. Outside the window, the soft silhouette of a jacaranda tree against a pale sand sky. The student and the desk fill the right two-thirds; the left third is quiet open wall for a headline. Unhurried, hopeful, at home.",
+        "outputs": "generated/hero-wide-a.png and generated/hero-wide-b.png"
+      },
+      {
+        "id": "hero-tall",
+        "model": "nano_banana_2_1",
+        "resolution": "2k",
+        "aspect_ratio": "4:5",
+        "count": 2,
+        "prompt": "{style} A university student in Nairobi sits at a small wooden desk by an open window in the early evening, reading something on a phone held in both hands, calm and focused. On the desk: lecture notes, a mug of chai, and a small clay pot with a young green sprout, the only green in the picture. Outside, the soft silhouette of a jacaranda tree against a pale sand sky. The student and desk sit in the lower two-thirds; the top third is quiet open wall. Unhurried, hopeful, at home.",
+        "outputs": "generated/hero-tall-a.png and generated/hero-tall-b.png"
+      },
+      {
+        "id": "feature-direction",
+        "model": "nano_banana_2_1",
+        "resolution": "2k",
+        "aspect_ratio": "4:3",
+        "count": 2,
+        "prompt": "{style} A wide, gently rolling sand-coloured landscape seen from slightly above. A single footpath starts at the bottom centre beside a young green sprout, then divides into several paths that curve away towards soft distant hills. No people. Calm and open, a sense of choice.",
+        "outputs": "generated/feature-direction-a.png and generated/feature-direction-b.png"
+      },
+      {
+        "id": "feature-careers",
+        "model": "nano_banana_2_1",
+        "resolution": "2k",
+        "aspect_ratio": "4:3",
+        "count": 2,
+        "prompt": "{style} A tabletop seen from above at a slight angle: several plain cards laid out in a loose row on a sand linen cloth, each card blank apart from soft abstract shapes, with no writing. A stylised hand lifts one card slightly towards the light. A tiny clay pot with a young green sprout sits at the edge of the table.",
+        "outputs": "generated/feature-careers-a.png and generated/feature-careers-b.png"
+      },
+      {
+        "id": "feature-cv",
+        "model": "nano_banana_2_1",
+        "resolution": "2k",
+        "aspect_ratio": "4:3",
+        "count": 2,
+        "prompt": "{style} Overhead view of a single sheet of paper on a wooden desk; its lines are only soft horizontal brush strokes with nothing readable. Small pencil ticks sit beside some of the lines, and a second, smaller card is being slid in beside the page as if adding a new section. A pencil lies across the corner. A tiny clay pot with a young green sprout at the edge of the desk.",
+        "outputs": "generated/feature-cv-a.png and generated/feature-cv-b.png"
+      },
+      {
+        "id": "feature-interview",
+        "model": "nano_banana_2_1",
+        "resolution": "2k",
+        "aspect_ratio": "4:3",
+        "count": 2,
+        "prompt": "{style} Two simple wooden chairs face each other across a small low table in a quiet, sunlit room. On the table: an open notebook with no readable writing and a glass of water. On the windowsill behind, a tiny clay pot with a young green sprout. No people. Warm, calm, prepared.",
+        "outputs": "generated/feature-interview-a.png and generated/feature-interview-b.png"
+      },
+      {
+        "id": "og-base",
+        "model": "nano_banana_2_1",
+        "resolution": "2k",
+        "aspect_ratio": "16:9",
+        "count": 2,
+        "prompt": "{style} A calm study corner in Nairobi in the early evening: a small wooden desk by an open window, a phone lying face down, lecture notes, a mug of chai and a small clay pot with a young green sprout, the only green in the picture; a jacaranda silhouette outside. Everything sits in the right half of the picture; the left half is plain, quiet sand-coloured wall with nothing on it, for a title added later.",
+        "outputs": "generated/og-base-a.png and generated/og-base-b.png"
+      },
+      {
+        "id": "endcard",
+        "model": "nano_banana_2_1",
+        "resolution": "2k",
+        "aspect_ratio": "16:9",
+        "count": 2,
+        "prompt": "{style} A single young green sprout with two small leaves rising from a short horizontal brush line in near-black, centred on plain warm sand-coloured paper, with a great deal of empty space all round. Nothing else in the picture.",
+        "outputs": "generated/endcard-a.png and generated/endcard-b.png"
+      }
+    ],
+    "screen_shots": [
+      {
+        "id": "s01-matatu",
+        "focus": "The push-in moves towards the question 'Service a matatu's engine at a garage' and its three answers."
+      },
+      {
+        "id": "s02-written",
+        "focus": "The push-in moves towards the line 'Built on: fintech and mobile money; data pipelines' and the question below it, 'Build a pipeline that pulls mobile money transaction records each night and flags payments that look suspicious'."
+      },
+      {
+        "id": "s03-sayback",
+        "focus": "The push-in moves towards the heading 'Here is what your answers say' and the first line below it."
+      },
+      {
+        "id": "s04-careers",
+        "focus": "The push-in moves towards the tabs and the first two careers in the list."
+      },
+      {
+        "id": "s05-enter",
+        "focus": "The push-in moves towards the panel's 'How people usually enter' paragraph about KUCCPS."
+      },
+      {
+        "id": "s06-beyond",
+        "focus": "The push-in moves towards the tab 'Beyond our catalogue' and the first careers in the list: Payments Platform Engineer and Data Pipeline Engineer."
+      },
+      {
+        "id": "s07-cv-setup",
+        "focus": "The push-in moves towards the chosen career and job description fields."
+      },
+      {
+        "id": "s08-cv-shows",
+        "focus": "The push-in moves towards the requirements marked 'Shown' with the CV's own lines."
+      },
+      {
+        "id": "s09-cv-project",
+        "focus": "The push-in moves towards the suggested project's title and what it builds on."
+      },
+      {
+        "id": "s10-question",
+        "focus": "The push-in moves towards the interview question."
+      },
+      {
+        "id": "s11-feedback",
+        "focus": "The push-in moves towards the ticks for the points covered and the circle for the point to add."
+      }
+    ],
+    "screen_shot_params": {
+      "model": "seedance_2_5",
+      "mode": "omni_reference",
+      "duration": 5,
+      "resolution": "720p",
+      "aspect_ratio": "16:9",
+      "generate_audio": false,
+      "count": 2,
+      "medias": "start_image = frames/<id>-start.png, end_image = frames/<id>-end.png",
+      "prompt": "{screen_motion} {focus}",
+      "outputs": "generated/<id>-a.mp4 and generated/<id>-b.mp4"
+    }
+  },
+  "round_2": {
+    "note": "Run only after Muiyuro has chosen the stills (Claude Code writes the choice into round_2.chosen). Each interstitial animates a chosen still.",
+    "chosen": {
+      "opening": "generated/hero-wide-a.png",
+      "endcard": "generated/endcard-b.png"
+    },
+    "interstitials": [
+      {
+        "id": "i01-opening",
+        "start_image": "chosen.opening",
+        "model": "seedance_2_5",
+        "mode": "omni_reference",
+        "duration": 5,
+        "resolution": "720p",
+        "aspect_ratio": "16:9",
+        "generate_audio": false,
+        "count": 2,
+        "prompt": "Animate this painted illustration gently. A slow camera drift to the right; steam curls from the mug; the jacaranda outside sways slightly; the evening light warms a little. The student stays calm and still apart from a slight breath. Keep the gouache painting style exactly, flat and painterly; nothing new appears; no text, no logos, no interface. Silent."
+      },
+      {
+        "id": "i02-endcard",
+        "start_image": "chosen.endcard",
+        "model": "seedance_2_5",
+        "mode": "omni_reference",
+        "duration": 5,
+        "resolution": "720p",
+        "aspect_ratio": "16:9",
+        "generate_audio": false,
+        "count": 2,
+        "prompt": "Animate this painted illustration gently. The young green sprout grows slowly upwards from the brush line and its two leaves unfold; the camera does not move; the paper and the line do not change. Keep the gouache style exactly; nothing else appears; no text. Silent."
+      }
+    ]
+  },
+  "retries": {
+    "note": "Filled in by Claude Code after it has checked round 1. Each entry is a job id from round 1 to run again with the same settings (count 2), saved as generated/<id>-c and -d. Empty means nothing to retry.",
+    "items": [
+      {
+        "id": "s05-enter",
+        "kind": "screen_shot",
+        "why": "Both versions misspell small words mid-move (Micrcsoft, deta). Same settings as round 1."
+      },
+      {
+        "id": "s11-feedback",
+        "kind": "screen_shot",
+        "why": "Both versions push in past the end frame; B also drops the ticks. Same settings as round 1."
+      },
+      {
+        "id": "feature-cv",
+        "kind": "still",
+        "why": "A shows three people from above; B prints a picture of two people on the CV. Prompt below adds: no people, no hands, nothing pictured on the page.",
+        "prompt": "{style} Overhead view of a single sheet of paper on a warm wooden desk; its lines are only soft horizontal brush strokes with nothing readable, and there are no pictures, photographs or portraits on it. Small pencil ticks sit beside some of the lines, and a second, smaller blank card lies half-slid in beside the page as if adding a new section. A pencil lies across the corner. A tiny clay pot with a young green sprout at the edge of the desk. No people and no hands anywhere in the picture."
+      }
+    ]
+  },
+  "picks": {
+    "hero-wide": "a",
+    "hero-tall": "b",
+    "feature-direction": "b",
+    "feature-careers": "a",
+    "feature-cv": "c",
+    "feature-interview": "b",
+    "og-base": "b",
+    "endcard": "b",
+    "clips": {
+      "s01-matatu": "b",
+      "s02-written": "a",
+      "s03-sayback": "a",
+      "s04-careers": "a",
+      "s05-enter": "c",
+      "s06-beyond": "a",
+      "s07-cv-setup": "a",
+      "s08-cv-shows": "b",
+      "s09-cv-project": "b",
+      "s10-question": "b",
+      "s11-feedback": "c"
+    },
+    "approved_by": "Muiyuro, 2026-11-25",
+    "round2": {
+      "i01-opening": "a",
+      "i02-endcard": "a"
+    },
+    "run2_note": "s05-d garbles words (Practiee, date management); s11-d blurs and drops the ticks; s11-c is used to 3.5 s, where it meets the real screen; i01-b turns the jacaranda purple; feature-cv-d scatters ticks and has a black corner."
+  }
+}

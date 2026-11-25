@@ -1,0 +1,15 @@
+Graduate Data Engineer, a payments company in Nairobi (invented for the TunzaCV demo)
+
+You will join a small team that moves mobile money transaction data from our payment systems into our analytics warehouse.
+
+What you will do:
+- Build and maintain batch data pipelines in Python and SQL
+- Write data quality checks that flag missing or duplicated transactions
+- Reconcile daily transaction totals between systems and explain differences
+- Work with analysts to model data in PostgreSQL and a cloud data warehouse
+
+What we are looking for:
+- A degree in computer science, statistics or a related field
+- Good Python and SQL
+- Experience with an orchestration tool such as Airflow is a plus
+- Clear written communication
