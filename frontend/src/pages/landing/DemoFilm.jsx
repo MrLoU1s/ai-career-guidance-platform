@@ -19,12 +19,13 @@ const POSTER_MARGIN = '600px 0px'
  *
  * It starts by itself only where `filmMayAutoplay` says so (a wide screen, no request for less motion or less data), silent, once, when
  * most of it is in view, and stops when it has left the screen. On a phone it starts when pressed. It has no sound, so its captions are
- * the page's list beside it (`captionsId`), which is also what describes it to a reader who cannot see it.
+ * the page's chapters under it, and what it is (a real student's screens, an invented CV) is the fine print under those; `describedBy` names both,
+ * so a reader who cannot see the film is told its words and what is real in it.
  *
  * @param labelledBy the id of the heading that names it
- * @param captionsId the id of the list of its captions
+ * @param describedBy the ids, separated by a space, of the chapters of its captions and of the fine print
  */
-export function DemoFilm({ labelledBy, captionsId }) {
+export function DemoFilm({ labelledBy, describedBy }) {
   const video = useRef(null)
   const frame = useRef(null)
   const [started, setStarted] = useState(false)
@@ -93,7 +94,7 @@ export function DemoFilm({ labelledBy, captionsId }) {
         width="1280"
         height="720"
         aria-labelledby={labelledBy}
-        aria-describedby={captionsId}
+        aria-describedby={describedBy}
         onPlay={() => setStarted(true)}
         className="aspect-video w-full object-contain"
       >

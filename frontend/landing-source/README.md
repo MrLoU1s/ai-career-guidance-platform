@@ -7,6 +7,7 @@ These are the raw sources for the landing page's film and stills. They sit outsi
 | `screens/` | Captures of the platform: the live site, the Warm look, light, 1280 px wide. Taken on the demo account "Demo Debby", which is Muiyuro's own account used with his permission (a recorded deviation from Decision 159). | yes |
 | `demo-inputs/` | The invented CV (`demo-cv.md`, `.docx`) and the job advert used for CV coaching and interview practice | yes |
 | `build_frames.py` | Builds each shot's start and end frames from `screens/`. Run it with `python build_frames.py`. | yes |
+| `make_screens.py` | Crops four of the captures in `screens/` to their content column (no sidebar, no account name) and writes them as AVIF and WebP into `public/landing/` (`screen-*-750`), the real screens laid over the page's drawings (Sprint LC). Run it with `python make_screens.py`. | yes |
 | `frames/` | Its output: 1280×720 PNGs | no (rebuilt) |
 | `jobs.json`, `GENERATION-BRIEF.md` | The Higgsfield jobs and the brief Claude Cowork runs them from | yes |
 | `generated/` | Higgsfield's raw outputs | no (large) |

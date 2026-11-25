@@ -220,7 +220,8 @@ def encode(master: Path) -> None:
 def stills(picks: dict) -> None:
     """Each chosen still as AVIF with a WebP fallback, at the widths the page uses."""
     OUT.mkdir(parents=True, exist_ok=True)
-    plan = {'hero-wide': [1600, 960], 'hero-tall': [900], 'feature-direction': [800],
+    # the wide hero (hero-wide) is the film's opening frame and no longer a still of the page: the first screen is split (Sprint LC), so its files left public/landing
+    plan = {'hero-tall': [900], 'feature-direction': [800],
             'feature-careers': [800], 'feature-cv': [800], 'feature-interview': [800]}
     for sid, widths in plan.items():
         src = GEN / f'{sid}-{picks[sid]}.png'

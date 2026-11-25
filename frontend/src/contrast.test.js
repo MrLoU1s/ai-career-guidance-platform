@@ -97,6 +97,10 @@ describe.each(NAMES)('contrast of the %s look (design-system.md §2.1 and §24)'
     ['on-clay', 'clay', 'the quiet delete button while pressed'],
     ['on-toast', 'toast', 'the words of the notice after a small deletion'],
     ['toast-action', 'toast', 'Undo, and the trash beside the words'],
+    // the landing page's bands (Decision 159; design-system.md §34): the sand bands and rows, the chapter cards and the steps carry the text, the
+    // secondary text and the action's links; the closing band is the action tint, read in the text colour; a chapter's number is the page colour on the text colour
+    ['text', 'action-tint', "the closing band's heading and line"],
+    ['page', 'text', "a chapter's number, on its dark circle"],
   ])('%s on %s is at least 4.5:1 (%s)', (foreground, background) => {
     expect(contrast(token(foreground), token(background))).toBeGreaterThanOrEqual(4.5)
   })
@@ -110,6 +114,12 @@ describe.each(NAMES)('contrast of the %s look (design-system.md §2.1 and §24)'
     ['toast-action', 'toast'],
   ])("%s on %s is at least 3:1 (a control's boundary; the focus ring; a badge's icon)", (foreground, background) => {
     expect(contrast(token(foreground), token(background))).toBeGreaterThanOrEqual(3)
+  })
+
+  it("tells a landing band from the page, so that the wave edges, the sand rows and the step circles are seen in every look (design-system.md §34)", () => {
+    // not text and not a control: a surface, which needs only to be told from what it lies on (1.05:1); High contrast makes it plain
+    expect(contrast(token('grouped'), token('page'))).toBeGreaterThanOrEqual(1.05)
+    expect(contrast(token('action-tint'), token('page'))).toBeGreaterThanOrEqual(1.05)
   })
 
   it('treats the separator as decoration only: it is never text and never a control edge', () => {

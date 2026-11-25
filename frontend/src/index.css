@@ -96,6 +96,22 @@
      characters, because a student reads it once and must be able to read all of it */
   --text-statement: 1rem;
   --text-statement--line-height: 1.6;
+  /* The landing page's two display sizes (Decision 159; design-system.md §34): the heading of its first screen, 34 to 58 px, and the heading of
+     each of its sections, 26 to 40 px, both growing with the window and with the browser's size setting. Heading styles, so the student's
+     Headings step multiplies them too. Used nowhere but the page at "/" for a visitor who is not signed in. */
+  --text-display-1: calc(clamp(2.125rem, 1.35rem + 3.1vw, 3.625rem) * var(--heading-scale));
+  --text-display-1--line-height: 1.05;
+  --text-display-1--font-weight: 700;
+  --text-display-1--letter-spacing: -0.025em;
+  --text-display-2: calc(clamp(1.625rem, 1.2rem + 1.7vw, 2.5rem) * var(--heading-scale));
+  --text-display-2--line-height: 1.1;
+  --text-display-2--font-weight: 700;
+  --text-display-2--letter-spacing: -0.02em;
+  /* and the title of each of the four parts of "What it does", 24 to 32 px */
+  --text-display-3: calc(clamp(1.5rem, 1rem + 1.2vw, 2rem) * var(--heading-scale));
+  --text-display-3--line-height: 1.15;
+  --text-display-3--font-weight: 700;
+  --text-display-3--letter-spacing: -0.02em;
 
   /* What the navigation chrome draws at (the tab bar's labels and icons, the top bar's title), added at 8C.4's look pass (§22): rem up to a
      cap in px, so the bars that stay on screen keep their size when the text is set to 200 % and the screen between them is not eaten. The
@@ -145,6 +161,8 @@
   --container-answer: var(--answer-measure);
   --container-content: 45rem;
   --container-wide: 60rem;
+  /* the landing page's own width, wider than the app's `wide` so that its pictures and bands have room (design-system.md §34) */
+  --container-landing: 72rem;
   --container-statement: 62ch;
 }
 
@@ -444,6 +462,124 @@
    of the platform in its own look and is shown as it is. The attribute is the look in force, whether the student chose it or the device did. */
 :root[data-scheme='dark'] .landing-art {
   filter: brightness(0.85);
+}
+
+/*
+ * The landing page's geometry (Decision 159; design-system.md §34, which reopens "no new value" for this page only). Its bands, its wave edges and
+ * the real screens laid over its drawings need sizes beyond the app's seven spacing steps, so they are written once here, from tokens only and
+ * with no colour of their own. `.landing` carries the two values the rest read: how deep a wave edge is, and how deep a band is.
+ */
+.landing {
+  --landing-curve: clamp(1.125rem, 3.6vw, 3rem);
+  --landing-band: clamp(3rem, 1.5rem + 6vw, 6rem);
+  --landing-band-s: clamp(2.5rem, 1.25rem + 4vw, 4.5rem);
+}
+.landing-band {
+  padding-block: var(--landing-band);
+}
+.landing-band-s {
+  padding-block: var(--landing-band-s);
+}
+/* Each band begins with a soft wave edge in its own colour, laid over the foot of the section above it, so that the sections flow into each other
+   and are not cut straight. The shape is an inline SVG (`fill-current`, the band's own colour); a section above it keeps `--landing-curve` of
+   quiet space at its foot, so that no word sits under the wave. */
+.landing-wave {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% - 1px);
+  width: 100%;
+  height: var(--landing-curve);
+  pointer-events: none;
+}
+/* the first screen and each row are two columns from 768 px, 64 px apart (the app's widest step is 48) */
+@media (width >= 48rem) {
+  .landing-split {
+    column-gap: 4rem;
+  }
+}
+/* the first screen: the words, and the drawing with a real screen laid over it, which hangs below the drawing and so needs room under it */
+.landing-hero {
+  padding-block: 1.5rem 2.5rem;
+}
+.landing-hero-screen {
+  position: absolute;
+  left: 6%;
+  bottom: -2rem;
+  width: 88%;
+}
+@media (width >= 48rem) {
+  .landing-hero {
+    padding-block: 2.5rem 6rem;
+  }
+  .landing-hero-screen {
+    left: -10%;
+    bottom: -1.75rem;
+    width: 78%;
+  }
+}
+/* "What it does": each row's real screen is laid over its drawing, to the right and, on the second and fourth rows, to the left */
+.landing-row {
+  padding-block: var(--landing-band-s) calc(var(--landing-band-s) + 1rem);
+}
+.landing-row-screen {
+  position: absolute;
+  right: 5%;
+  bottom: -2rem;
+  width: 80%;
+}
+@media (width >= 48rem) {
+  .landing-row-screen {
+    right: -8%;
+    bottom: -1.5rem;
+    width: 74%;
+  }
+  .landing-row-alt .landing-row-screen {
+    right: auto;
+    left: -8%;
+  }
+}
+.landing-parts-head {
+  padding-bottom: calc(var(--landing-curve) + 1rem);
+}
+.landing-parts-note {
+  padding-bottom: calc(var(--landing-curve) + 1.5rem);
+}
+/* the film's chapters: each caption is a beat on a small timeline, a rail with a dot for each (the beats are in the film's order) */
+.landing-beats {
+  margin-left: 0.8125rem;
+  border-left: 2px solid color-mix(in srgb, var(--color-text-secondary) 45%, transparent);
+}
+.landing-beats > li {
+  position: relative;
+  padding-left: 1.125rem;
+}
+.landing-beats > li::before {
+  content: '';
+  position: absolute;
+  left: -0.4375rem;
+  top: 0.4375rem;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: var(--radius-full);
+  background-color: var(--color-grouped);
+  box-shadow: inset 0 0 0 2px var(--color-text-secondary);
+}
+/* the bar's Create account joins it while no other Create account is on the screen: it fades in, from the side it will sit on */
+@keyframes landing-bar-in {
+  from {
+    opacity: 0;
+    transform: translateX(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='reduced']) .landing-bar-cta {
+    animation: landing-bar-in var(--duration-standard) var(--ease-standard) both;
+  }
 }
 
 /* A spinner turns; under reduced motion it stands still and its words carry the state (design-system.md §4.5). */

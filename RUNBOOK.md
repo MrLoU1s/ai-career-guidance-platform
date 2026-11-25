@@ -763,13 +763,17 @@ embeds. Everything about the model is in `app.llm` (`application.yml`) except th
 
 `https://careers.stream.sarl/` shows a landing page to a visitor who is not signed in; a signed-in student or administrator is sent to their home as
 before. It is part of the frontend build (`frontend/src/pages/landing/`), so it deploys with the rest and needs no variable, no migration and no
-change to the Content-Security-Policy. Its film and drawings are in `frontend/public/landing/` (the film 5.4 MB, each drawing under 50 KB) and its
-sources, which are never part of the build or the image, in `frontend/landing-source/` (`frontend/.dockerignore`).
+change to the Content-Security-Policy. Its film, drawings and four real screens of the platform are in `frontend/public/landing/` (the film 5.4 MB, each
+drawing and each screen under 50 KB) and its sources, which are never part of the build or the image, in `frontend/landing-source/`
+(`frontend/.dockerignore`). The second release (Sprint LC, 25 November 2026) gave the page its look: bands with soft wave edges, a bar that stays on
+screen (Sign in, and Create account while no other is in view), a split first screen, four rows with a real screen over each drawing, the film's four
+chapters, and the trust part as a list; it needed no variable, no migration and no change to the Content-Security-Policy either.
 
 - **The address stays what Google holds.** Google Auth Platform's Branding names `/` as the home page and `/consent` as the privacy policy and the terms
   of service. Both addresses must keep answering without a sign-in; changing either in Branding means Google verifies the app again.
 - **Cache.** `/landing/*` is `public, max-age=86400` (`caddy/frontend.static.caddy`), so Cloudflare keeps the film at its edge; a changed file is
-  renamed, never replaced under its old name. `index.html` is still `no-cache`. If an old redirect from `/` to sign-in lingers after a deploy,
+  renamed, never replaced under its old name (the four `hero-wide-*` files of the first release left with the split first screen; nothing refers to them).
+  `index.html` is still `no-cache`. If an old redirect from `/` to sign-in lingers after a deploy,
   purge `/` and `/index.html` in Cloudflare (Caching, Purge Cache).
 - **Search.** `robots.txt` and `sitemap.xml` are served as files from the build (the sitemap names `/` and `/consent`; the app's own screens and `/api/`
   are disallowed, `/assets/` and `/landing/` are not, because the page is drawn by script). To see the page indexed, Search Console needs a domain

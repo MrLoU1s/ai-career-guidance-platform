@@ -141,7 +141,7 @@ describe('search and sharing (Decision 159; v2 plan §6.24)', () => {
   it("lets a crawler fetch what draws the page and the two pages it may list, and keeps it out of the app's own screens and the API", () => {
     const disallowed = [...robots.matchAll(/^Disallow:\s*(\S+)/gm)].map((match) => match[1])
     expect(disallowed).not.toContain('/')
-    for (const open of ['/', '/consent', '/assets/index.js', '/landing/hero-wide-960.avif', '/icons/favicon.svg', '/manifest.webmanifest', '/appearance-init.js']) {
+    for (const open of ['/', '/consent', '/assets/index.js', '/landing/hero-tall-900.avif', '/icons/favicon.svg', '/manifest.webmanifest', '/appearance-init.js']) {
       expect(disallowed.filter((prefix) => open.startsWith(prefix)), open).toEqual([])
     }
     for (const closed of ['/api/', '/admin', '/assistant', '/careers', '/cv', '/interview', '/you', '/settings', '/sign-in', '/create-account', '/set-password']) {
@@ -150,21 +150,35 @@ describe('search and sharing (Decision 159; v2 plan §6.24)', () => {
   })
 })
 
-describe("the landing page's files (Decision 159, addendum (o))", () => {
+describe("the landing page's files (Decision 159, addendum (o), and the second release's real screens)", () => {
   const landing = join(PUBLIC, 'landing')
   const sizeKb = (name) => statSync(join(landing, name)).size / 1024
 
   it('are exactly the ones the page uses: each still as AVIF with a WebP of the same name, the film as WebM and MP4 with a poster, and the link preview', () => {
     const names = readdirSync(landing).sort()
-    const stills = ['feature-careers-800', 'feature-cv-800', 'feature-direction-800', 'feature-interview-800', 'hero-tall-900', 'hero-wide-1600', 'hero-wide-960']
+    // the four drawings and the hero's; the four real screens laid over them (frontend/landing-source/make_screens.py); the wide hero is gone with the split first screen
+    const stills = [
+      'feature-careers-800',
+      'feature-cv-800',
+      'feature-direction-800',
+      'feature-interview-800',
+      'hero-tall-900',
+      'screen-careers-750',
+      'screen-cv-750',
+      'screen-direction-750',
+      'screen-interview-750',
+    ]
     expect(names).toEqual(
       [...stills.flatMap((still) => [`${still}.avif`, `${still}.webp`]), 'demo-poster.jpg', 'demo-poster.webp', 'demo.mp4', 'demo.webm', 'og.jpg'].sort(),
     )
   })
 
-  it('weigh what a phone on a data bundle can bear: the hero under 200 KB, the film under 6 MB, each drawing under 50 KB', () => {
-    for (const hero of ['hero-tall-900.avif', 'hero-tall-900.webp', 'hero-wide-1600.avif', 'hero-wide-1600.webp', 'hero-wide-960.avif', 'hero-wide-960.webp']) {
+  it('weigh what a phone on a data bundle can bear: the hero under 200 KB, the film under 6 MB, each drawing and each real screen under 50 KB', () => {
+    for (const hero of ['hero-tall-900.avif', 'hero-tall-900.webp']) {
       expect(sizeKb(hero), hero).toBeLessThan(200)
+    }
+    for (const screen of FEATURES.flatMap((feature) => [`screen-${feature.id}-750.avif`, `screen-${feature.id}-750.webp`])) {
+      expect(sizeKb(screen), screen).toBeLessThan(50)
     }
     for (const film of ['demo.mp4', 'demo.webm']) {
       expect(sizeKb(film), film).toBeLessThan(6 * 1024)

@@ -4,6 +4,11 @@
 // group, so a change to the platform that makes a line false can be traced here. The one line the guide does not hold is "Free to use"
 // (§6.24's trust section asks for it; no part of the platform charges a student).
 //
+// Changed on 25 November 2026, for the page's second release, and approved by Muiyuro in the session that designed it (the preview he approved is
+// described in Decision 159's addendum): the hero's text is cut to its first sentence, because the four parts below it say the rest; the paragraph under
+// the film's heading is gone, and the film's 11 numbered captions are now its four chapters, with Muiyuro's own fine print under them (the end card's
+// caption is in that fine print); the footer keeps only "Privacy and terms". No other line of the page was reworded.
+//
 // Left out on purpose (§6.24): testimonials, counts of students or universities, logos, percentages or accuracy claims, "AI-powered"
 // filler, and any feature the platform does not have. Never "fit" or "match" (FR-04's non-outputs; the guide's own wording is "close to
 // what you told the platform"), never "the language model" (design-system.md §9: an internal name; "the platform's AI" is the screen's
@@ -31,8 +36,7 @@ export const OG_IMAGE_ALT = 'TunzaCV, career guidance for Kenyan university stud
 // ——— 1. Hero (guide: "What this platform is") ———
 
 export const HERO_HEADING = 'Find your direction, then get ready for it.'
-export const HERO_BODY =
-  'TunzaCV is a careers service for university students in Kenya. Work out the kind of work you would enjoy, see careers close to what you told it, coach your CV for a real job and practise the interview, in one place.'
+export const HERO_BODY = 'TunzaCV is a careers service for university students in Kenya.'
 export const CREATE_ACCOUNT = 'Create account'
 export const SIGN_IN = 'Sign in'
 /** The hero visual's alternative text. */
@@ -50,31 +54,44 @@ export const PROBLEM_LINES = [
 // ——— 3. The demo film (§6.24 "The demo") ———
 
 export const DEMO_HEADING = 'See it in under a minute'
-export const DEMO_BODY =
-  'A student goes from not sure to practising an interview. Every screen in the film is the platform itself, on a real student’s account shown with their permission; the CV and the job advert in it are invented, and the drawings between screens are illustrations.'
 export const DEMO_PLAY = 'Play the film'
 export const DEMO_PAUSE = 'Pause the film'
-/** Said beside the film for anyone who cannot or does not play it: the film has no sound and its captions carry its words. */
-export const DEMO_NOTE = 'The film has no sound. Its captions are below for anyone who prefers to read them.'
-/** The film's captions in order, one per beat of the film (the shot list is in frontend/landing-source/README.md), so the page can offer them as text. */
-export const DEMO_CAPTIONS = [
-  // Chapter 1: direction
-  'Not sure what you want yet?',
-  'Short questions about kinds of work, written for students in Kenya.',
-  'See what your answers say. Keep only what sounds like you.',
-  // Chapter 2: careers
-  'Careers close to what you told it.',
-  'What the work involves, and how people enter it in Kenya.',
-  'Directions beyond its own list, clearly marked.',
-  // Chapter 3: CV
-  'Coach your CV against a real job description.',
-  'See what is missing, and a project that would show it.',
-  // Chapter 4: interview
-  'Practise the interview the way your field asks.',
-  'See which points you covered, and what a strong answer adds.',
-  // End card
-  'TunzaCV. Career guidance for Kenyan university students.',
+/** The film's four chapters in its order (the shot list is in frontend/landing-source/README.md), each with its captions: the film has no sound, so the page offers its words as text. */
+export const DEMO_CHAPTERS_LABEL = 'The film’s four chapters'
+export const DEMO_CHAPTERS = [
+  {
+    id: 'direction',
+    name: 'Direction',
+    captions: [
+      'Not sure what you want yet?',
+      'Short questions about kinds of work, written for students in Kenya.',
+      'See what your answers say. Keep only what sounds like you.',
+    ],
+  },
+  {
+    id: 'careers',
+    name: 'Careers',
+    captions: [
+      'Careers close to what you told it.',
+      'What the work involves, and how people enter it in Kenya.',
+      'Directions beyond its own list, clearly marked.',
+    ],
+  },
+  {
+    id: 'cv',
+    name: 'CV',
+    captions: ['Coach your CV against a real job description.', 'See what is missing, and a project that would show it.'],
+  },
+  {
+    id: 'interview',
+    name: 'Interview',
+    captions: ['Practise the interview the way your field asks.', 'See which points you covered, and what a strong answer adds.'],
+  },
 ]
+/** The card the film ends on, which is said in the fine print under it. */
+export const DEMO_END_CARD = 'TunzaCV. Career guidance for Kenyan university students.'
+/** Under the chapters: that the film has no sound, and what is real in it and what is not (Decision 159(c) and its recorded deviation). */
+export const DEMO_FINE_PRINT = `The film has no sound, and the captions above are its words. Every screen in it is the platform itself, on a real student’s account shown with their permission; the CV and the job advert in it are invented, and the drawings between screens are illustrations. It ends on a card that reads: ${DEMO_END_CARD}`
 /** The poster's alternative text, before the film plays. */
 export const DEMO_POSTER_ALT = 'The first frame of the film: an illustrated student reading a phone at a desk in the evening.'
 
@@ -90,6 +107,7 @@ export const FEATURES = [
       'At the end you see what your answers say, line by line, and keep only the lines that sound like you.',
     ],
     imageAlt: 'An illustration of a path that divides into several, with a sprout growing where it splits.',
+    screenAlt: 'A real screen of the platform: what your answers say, with Keep all and Save and finish.',
   },
   {
     id: 'careers',
@@ -99,6 +117,7 @@ export const FEATURES = [
       'No scores or percentages: each one says what it shares with the work you want. It can also suggest directions beyond its own list, clearly marked.',
     ],
     imageAlt: 'An illustration of career cards laid out on a table, one picked up.',
+    screenAlt: 'A real screen of the platform: the careers for you, each with what it shares with the work you want.',
   },
   {
     id: 'cv',
@@ -108,6 +127,7 @@ export const FEATURES = [
       'See what the job asks for, what your CV shows of each, and projects built on what you already have that would show what is missing.',
     ],
     imageAlt: 'An illustration of a CV page with some lines ticked and a blank card laid beside it for a new section.',
+    screenAlt: 'A real screen of the platform: what your CV shows of each requirement the job asks for.',
   },
   {
     id: 'interview',
@@ -117,6 +137,7 @@ export const FEATURES = [
       'After each answer, see which points you covered and which a strong answer would add. It never writes your answer for you.',
     ],
     imageAlt: 'An illustration of two chairs facing each other across a small table, with a notebook open.',
+    screenAlt: 'A real screen of the platform: interview feedback with four points covered and one to add.',
   },
 ]
 /** Under the four parts: the assistant is in each of them. */
@@ -158,6 +179,9 @@ export const TRUST = [
     body: 'Download a copy of everything kept about you at any time. Delete your account and it is removed after 14 days; backup copies go within 30 days after that.',
   },
 ]
+
+/** Under the hero's button: three of the trust lines' own titles, so the facts a student weighs are on the first screen in the words of the part below. */
+export const HERO_FACTS = ['free', 'sources', 'control'].map((id) => TRUST.find((item) => item.id === id).title)
 
 // ——— 7. FAQ (each answer is the guide's; the section it comes from is named) ———
 
@@ -204,5 +228,3 @@ export const CLOSING_BODY = 'Create an account, and the assistant will help you 
 
 export const FOOTER_ABOUT = 'A careers service for university students in Kenya, built as a final-year research project at Strathmore University.'
 export const FOOTER_PRIVACY = 'Privacy and terms'
-export const FOOTER_SIGN_IN = 'Sign in'
-export const FOOTER_CREATE = 'Create account'
