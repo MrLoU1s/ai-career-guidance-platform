@@ -335,9 +335,10 @@ echo "APP_BASE_URL=https://careers.stream.sarl" >> .env
 - **Google sign-in (Decision 134).** Offered only when both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set; with either
   empty the button is not shown and `/api/auth/google/start` answers 404. The Google client ("TunzaCV", Google Auth Platform,
   Clients) must hold the Authorised JavaScript origin `https://careers.stream.sarl` and the redirect URI
-  `https://careers.stream.sarl/api/auth/google/callback`. Its privacy and terms links point at
-  `https://careers.stream.sarl/create-account`, which shows the full consent statement without signing in; if that address ever
-  changes, change it in Google too. To prove it after a deploy: `curl -s https://careers.stream.sarl/api/auth/providers` says
+  `https://careers.stream.sarl/api/auth/google/callback`. Its Branding names `https://careers.stream.sarl` as the home page
+  (the landing page, since Decision 159) and `https://careers.stream.sarl/consent` as the privacy policy and the terms of service
+  (the full consent statement, a page of its own that anyone can read without signing in; Decision 140); if either address ever changes,
+  change it in Google too, which means Google verifies the app again. To prove it after a deploy: `curl -s https://careers.stream.sarl/api/auth/providers` says
   `{"google":true}`, and `curl -sI https://careers.stream.sarl/api/auth/google/start` is a 302 to `accounts.google.com` whose
   `redirect_uri` is the address above.
   If a cohort of more than about 80 ever registers on one day, move to Brevo: change `SMTP_*` in `.env` and add Brevo's SPF and DKIM
