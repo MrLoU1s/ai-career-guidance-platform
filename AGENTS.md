@@ -15,7 +15,7 @@ Run from the repository root unless noted.
 
 The implementation of a Strathmore University BSc ICS capstone: *An AI Career
 Guidance Platform for Personalised, Accessible Career Support Across Kenyan
-Universities*. Private. Version 2 (Decision 90) is branch `v2`; version 1, with
+Universities*. Public for assessment, all rights reserved. Version 2 (Decision 90) is branch `v2`; version 1, with
 Gemma running on the same server, is the tag `v1-local-gemma`.
 
 The **documentation** — proposal, Chapter 4 design, Chapter 5 write-up, and
